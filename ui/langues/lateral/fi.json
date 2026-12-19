@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Lähiverkon skannaus: {n} osoitetta kysytty minuutissa",
+ "msg.indice_balayage_interne": "Lähiverkon skannaus: {n} osoitetta kysytty minuutissa — yksittäinen viite, ei eristystä toistaiseksi"
+}

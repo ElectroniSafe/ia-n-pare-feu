@@ -1,0 +1,128 @@
+#!/bin/bash
+# IA-N Pare-feu — hub CrowdSec limité à la collection locale ianpf/base (décision B de la éditeur, 09/12/2026).
+#   ianpf-crowdsec-hub [-c config.yaml] appliquer   hub update ; retrait de tout ce qui est hors de ianpf/base ; installation
+#                                                   des éléments retenus ; sshd-logs remis à la version du hub ; ianpf/base
+#                                                   posée ; hub upgrade (n'agit que sur des éléments SANS données) ; contrôle
+#   ianpf-crowdsec-hub [-c config.yaml] nettoyer    retrait seul (local, aucun réseau)
+#   ianpf-crowdsec-hub [-c config.yaml] verifier    code 1 si un élément installé hors de ianpf/base ou porteur de données
+# Éléments retenus et raisons : etc/crowdsec/ianpf-base.yaml (sources) = /etc/crowdsec/collections/ianpf-base.yaml (box).
+# Les éléments LOCAUX (ianpf-*.yaml, ianpf/base) ne sont jamais touchés. Données (« data: ») = refus : aucune connexion
+# vers hub-data.crowdsec.net ni raw.githubusercontent.com. Aucune donnée personnelle traitée.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+CFG=(); [ "${1:-}" = -c ] && { CFG=(-c "$2"); shift 2; }
+BASE_SRC=${IANPF_HUB_BASE:-/opt/ianpf/etc-modeles/crowdsec/ianpf-base.yaml}
+cs() { cscli "${CFG[@]}" --error "$@"; }
+cle() { cscli "${CFG[@]}" config show --key "$1" 2>/dev/null | tail -1; }
+INDEX=$(cle Config.ConfigPaths.HubIndexFile)
+CONFDIR=$(cle Config.ConfigPaths.ConfigDir)
+HUBDIR=$(cle Config.ConfigPaths.HubDir)
+[ -n "$CONFDIR" ] || CONFDIR=/etc/crowdsec
+[ -f "$BASE_SRC" ] || BASE_SRC=$(dirname "$0")/../etc/crowdsec/ianpf-base.yaml
+
+# liste « type nom » des éléments du hub installés HORS de l'arbre de ianpf/base (collections d'abord) ; avec --donnees,
+# liste aussi les éléments installés dont le fichier porte des données (« data: » / source_url)
+trier() {
+  cs hub list -o json 2>/dev/null > "$T/liste.json" || return 1
+  python3 -I - "$INDEX" "$T/liste.json" "$BASE_SRC" "$HUBDIR" "${1:-}" <<'PY'
+import json, os, re, sys
+index, liste, base, hubdir, mode = sys.argv[1:6]
+idx = json.load(open(index, encoding="utf-8")) if os.path.exists(index) else {}
+inst = json.load(open(liste, encoding="utf-8")) or {}
+txt = open(base, encoding="utf-8").read()
+racines, sec = [], None
+for l in txt.splitlines():
+    m = re.match(r"^(parsers|collections|scenarios|postoverflows|contexts):\s*$", l)
+    if m: sec = m.group(1); continue
+    m = re.match(r"^\s*-\s*([\w./-]+)\s*$", l)
+    if m and sec: racines.append((sec, m.group(1)))
+    elif l and not l.startswith((" ", "#")): sec = None
+garde = set()
+def walk(k, n):
+    if (k, n) in garde: return
+    garde.add((k, n)); it = idx.get(k, {}).get(n) or {}
+    for kk in idx:
+        for nn in it.get(kk, []) or []: walk(kk, nn)
+for k, n in racines: walk(k, n)
+out = []
+for k, items in inst.items():
+    for it in items or []:
+        n = it.get("name") or ""; st = str(it.get("status", ""))
+        if not n or "local" in st: continue
+        if mode == "--donnees":
+            p = it.get("local_path") or ""
+            try:
+                if p and re.search(r"(?m)^\s*-?\s*source_url:", open(p, encoding="utf-8").read()): out.append((1, k, n))
+            except OSError:
+                pass
+        elif (k, n) not in garde:
+            out.append((0 if k == "collections" else 1, k, n))
+for _, k, n in sorted(set(out)): print(k, n)
+PY
+}
+nettoyer() {
+  local passe k n l t
+  # ancienne disposition (crowdsec 1.4 de la distribution : hub dans /var/lib/crowdsec/hub) : liens vers un AUTRE hub
+  # que celui de la configuration, ou cassés = éléments fantômes ; retirés (le hub courant les réinstalle si retenus)
+  if [ -n "$HUBDIR" ]; then
+    for d in collections parsers scenarios postoverflows contexts appsec-configs appsec-rules; do
+      [ -d "$CONFDIR/$d" ] || continue
+      find "$CONFDIR/$d" -type l 2>/dev/null | while read -r l; do
+        t=$(readlink -f "$l" 2>/dev/null)
+        case "$t" in "${HUBDIR%/}"/*) [ -e "$t" ] && continue ;; esac
+        echo "  hub : lien d'une ancienne disposition retiré : ${l#$CONFDIR/} -> $(readlink "$l")"; rm -f "$l"
+      done
+    done
+  fi
+  for passe in 1 2 3 4; do
+    trier > "$T/hors" || { echo "hub illisible (index absent ?) : rien retiré" >&2; return 1; }
+    [ -s "$T/hors" ] || return 0
+    while read -r k n; do
+      echo "  hub : retrait $k $n (hors ianpf/base)"
+      cs "$k" remove --purge --force "$n" >/dev/null 2>&1 || cs "$k" remove --purge "$n" >/dev/null 2>&1 || true
+    done < "$T/hors"
+  done
+  trier > "$T/hors"; [ ! -s "$T/hors" ]
+}
+verifier() {
+  local e=0
+  trier > "$T/hors" && [ ! -s "$T/hors" ] || { echo "hors ianpf/base :" >&2; cat "$T/hors" >&2; e=1; }
+  trier --donnees > "$T/donnees" && [ ! -s "$T/donnees" ] || { echo "éléments porteurs de données :" >&2; cat "$T/donnees" >&2; e=1; }
+  [ -f "$CONFDIR/collections/ianpf-base.yaml" ] || { echo "ianpf/base absente de $CONFDIR/collections" >&2; e=1; }
+  return $e
+}
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+case "${1:-}" in
+  nettoyer) nettoyer ;;
+  verifier) verifier ;;
+  appliquer)
+    cs hub update >/dev/null 2>&1 || echo "  hub : index non relu (réseau ?) : index présent gardé" >&2
+    nettoyer || true
+    P=""; C=""
+    while read -r k n; do case $k in parsers) P="$P $n" ;; collections) C="$C $n" ;; esac; done < <(python3 -I - "$BASE_SRC" <<'PY'
+import re, sys
+sec = None
+for l in open(sys.argv[1], encoding="utf-8").read().splitlines():
+    m = re.match(r"^(parsers|collections):\s*$", l)
+    if m: sec = m.group(1); continue
+    m = re.match(r"^\s*-\s*([\w./-]+)\s*$", l)
+    if m and sec: print(sec, m.group(1))
+    elif l and not l.startswith((" ", "#")): sec = None
+PY
+)
+    [ -n "$P" ] && { cs parsers install $P >/dev/null 2>&1 || echo "  hub : parseurs non installés :$P" >&2; }
+    [ -n "$C" ] && { cs collections install $C >/dev/null 2>&1 || echo "  hub : collections non installées :$C" >&2; }
+    # sshd-logs : TOUJOURS la version du hub (le produit n'en a pas besoin de modifiée ; une copie modifiée la figerait)
+    cs parsers install --force crowdsecurity/sshd-logs >/dev/null 2>&1 || true
+    install -d -m 755 "$CONFDIR/collections"
+    install -m 644 "$BASE_SRC" "$CONFDIR/collections/ianpf-base.yaml"
+    cs hub upgrade >/dev/null 2>&1 || true      # éléments retenus seulement : tous sans données
+    nettoyer || true
+    verifier ;;
+  *) echo "usage : ianpf-crowdsec-hub [-c config.yaml] appliquer|nettoyer|verifier" >&2; exit 2 ;;
+esac

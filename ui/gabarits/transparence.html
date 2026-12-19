@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('tr.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('tr.titre') }}</h1>
+{{ chapeau(_('tr.intro')) }}
+
+<section class="carte">
+  <h2>{{ _('tr.stats_titre') }}</h2>
+  <p>{% if stats_actif %}<span class="etiquette g-important">{{ _('tr.actif') }}</span>{% else %}<span class="etiquette">{{ _('tr.coupe') }}</span>{% endif %}</p>
+  {# D-STATS-2 : même case que l'assistant et les Réglages (opt-in, code exigé pour changer) #}
+  <form method="post" action="/transparence/stats" class="pile" id="form-stats">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if erreur_stats %}<p class="message erreur" role="alert">{{ _('stats.e.' + erreur_stats) }}</p>{% endif %}
+    <label class="option"><input type="checkbox" name="stats" value="oui"{% if stats_actif %} checked{% endif %}><span>{{ _('stats.case') }}</span></label>
+    {% include "stats_detail.html" %}
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+  <h3>{{ _('tr.champs') }}</h3>
+  <table>
+    {% for ch in champs %}<tr><td><code>{{ ch }}</code></td><td>{{ _('tr.champ.' + ch) }}</td></tr>{% endfor %}
+  </table>
+  <p class="doux">{{ _('tr.jamais') }}</p>
+  <h3>{{ _('tr.exemple') }}</h3>
+  <pre>{{ exemple }}</pre>
+  <h3>{{ _('tr.derniers') }}</h3>
+  {% for e in envois_stats %}<details><summary>{{ e.t|date }} — {{ e.resultat }}</summary><p class="doux">{{ e.adresse }}</p><pre>{{ e.corps }}</pre></details>
+  {% else %}<p class="doux">{{ _('tr.aucun') }}</p>{% endfor %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('tr.portail_titre') }}</h2>
+  <p>{% if portail_actif %}{{ _('tr.portail_relie') }}{% else %}{{ _('tr.portail_non') }}{% endif %} <a href="/portail">{{ _('nav.portail') }}</a></p>
+  <p class="doux">{{ _('portail.env_quand') }}</p>
+  <p><b>{{ _('portail.jamais_envoye') }}</b></p>
+  <p class="doux">{{ _('portail.rgpd') }}</p>
+  <p><b>{{ _('abo.tr_titre') }}</b> — {{ _('abo.tr_texte') }} <a href="/abonnement">{{ _('abo.menu') }}</a></p>
+  <details class="repli">
+    <summary>{{ _('tr.detail_technique') }}</summary>
+    <ul class="liste-technique">
+      {% for k in ('liaison', 'rapport', 'alerte', 'sauvegarde', 'restauration', 'deliaison', 'entetes') %}<li>{{ _('portail.env_' + k) }}</li>
+      {% endfor %}
+    </ul>
+    <p class="doux">{{ _('portail.env_journal') }}</p>
+  </details>
+  <h3>{{ _('tr.derniers') }}</h3>
+  {% for e in envois_portail %}<details><summary>{{ e.t|date }} — {{ e.resultat }}</summary><p class="doux">{{ e.adresse }}</p><pre>{{ e.corps }}</pre></details>
+  {% else %}<p class="doux">{{ _('tr.aucun') }}</p>{% endfor %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('tr.ia_titre') }}</h2>
+  <p>{{ _('tr.ia_texte') }} <a href="/ia">{{ _('nav.ia') }}</a></p>
+  {% for e in envois_ia %}<details><summary>{{ e.t|date }}</summary><p class="doux">{{ e.adresse }}</p><pre>{{ e.corps }}</pre></details>
+  {% else %}<p class="doux">{{ _('tr.aucun') }}</p>{% endfor %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('tr.autres_titre') }}</h2>
+  <p class="doux">{{ _('tr.autres_intro') }}</p>
+  {% for cle, lien in (('sys', '/systeme#envoye'), ('courrier', '/courrier/envoye'), ('pays', '/pays'), ('web', '/web'), ('listes', '/systeme'), ('antivirus', '/courrier#courrier-antivirus-maj'), ('capi', '/reglages#crowdsec-capi'), ('console', '/systeme/securite#console-crowdsec')) %}
+  <h3>{{ _('tr.' + cle + '_titre') }}</h3>
+  <p>{{ _('tr.' + cle + '_texte') }} <a href="{{ lien }}">{{ _('tr.voir_detail') }}</a></p>
+  {% endfor %}
+</section>
+{% endblock %}

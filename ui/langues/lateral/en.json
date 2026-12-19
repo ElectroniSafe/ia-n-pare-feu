@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Local network sweep: {n} addresses queried in one minute",
+ "msg.indice_balayage_interne": "Local network sweep: {n} addresses queried in one minute — single clue, no isolation for now"
+}

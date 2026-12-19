@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.onglet.journaux') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{% set v = saisie or c.syslog %}
+<div class="colonne">
+{{ chapeau(_('sys.syslog.intro')) }}
+<form method="post" action="/systeme/journaux" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="actif" value="oui" {% if v.actif %}checked{% endif %}><span><b>{{ _('sys.syslog.activer') }}</b></span></label>
+    <label>{{ _('sys.syslog.hote') }}<input name="hote" value="{{ v.hote or '' }}" maxlength="253" autocomplete="off" spellcheck="false" placeholder="syslog.example.com"><small>{{ _('sys.syslog.hote_aide') }}</small></label>
+    <fieldset class="choix"><legend>{{ _('sys.syslog.transport') }}</legend>
+      {% for t in ['tls', 'tcp', 'udp'] %}
+      <label class="option"><input type="radio" name="transport" value="{{ t }}" {% if (v.transport or 'tls') == t %}checked{% endif %}><span>{{ _('sys.syslog.tr.' + t) }}</span></label>
+      {% endfor %}
+      <p class="doux petit-texte">{{ _('sys.syslog.clair_aide') }}</p>
+    </fieldset>
+    <label>{{ _('sys.syslog.port') }}<input type="number" class="etroit" name="port" min="1" max="65535" value="{{ v.port or 6514 }}"><small>{{ _('sys.syslog.port_aide') }}</small></label>
+  </section>
+  <details class="carte" {% if v.transport == 'tls' or not v.transport %}open{% endif %}>
+    <summary>{{ _('sys.syslog.tls_titre') }}</summary>
+    <label>{{ _('sys.syslog.nom_tls') }}<input name="nom_tls" value="{{ v.nom_tls or '' }}" maxlength="253" autocomplete="off" spellcheck="false"><small>{{ _('sys.syslog.nom_tls_aide') }}</small></label>
+    <label>{{ _('sys.syslog.ca') }}<textarea name="ca" rows="5" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea><small>{{ _('sys.syslog.ca_aide') }}</small></label>
+    {% if c.secrets.ca_syslog %}<label class="option"><input type="checkbox" name="ca_systeme" value="oui"><span>{{ _('sys.syslog.ca_systeme') }}</span></label>{% endif %}
+  </details>
+  <section class="carte">
+    <h2>{{ _('sys.syslog.quoi') }}</h2>
+    <p class="doux">{{ _('sys.syslog.quoi_aide') }}</p>
+    {% for x in categories %}
+    <label class="option"><input type="checkbox" name="cat_{{ x }}" value="oui" {% if x in (v.categories or []) %}checked{% endif %}><span><b>{{ _('sys.cat.' + x) }}</b> — {{ _('sys.cat.' + x + '.aide') }}</span></label>
+    {% endfor %}
+    <label class="option"><input type="checkbox" name="suricata" value="oui" {% if v.suricata %}checked{% endif %}><span><b>{{ _('sys.cat.suricata') }}</b> — {{ _('sys.cat.suricata.aide') }}</span></label>
+    <label class="option"><input type="checkbox" name="pseudonymiser" value="oui" {% if v.pseudonymiser != false %}checked{% endif %}><span><b>{{ _('sys.syslog.pseudo') }}</b> — {{ _('sys.syslog.pseudo_aide') }}</span></label>
+    <fieldset class="choix" id="pseudo-rotation"><legend>{{ _('sys.syslog.rotation') }}</legend>
+      <label class="option"><input type="radio" name="pseudo_rotation" value="jour" {% if v.pseudo_rotation != 'aucune' %}checked{% endif %}><span>{{ _('sys.syslog.rotation_jour') }}</span></label>
+      <label class="option"><input type="radio" name="pseudo_rotation" value="aucune" {% if v.pseudo_rotation == 'aucune' %}checked{% endif %}><span>{{ _('sys.syslog.rotation_aucune') }}</span></label>
+    </fieldset>
+    <div id="journaux-clair">
+      <p class="message attention">{{ _('sys.syslog.clair_mention') }}</p>
+      <label class="option"><input type="checkbox" name="clair_accord" value="oui"><span>{{ _('sys.syslog.clair_accord') }}</span></label>
+    </div>
+    <p class="doux">{{ _('sys.syslog.champs') }}</p>
+    <p class="doux">{{ _('sys.syslog.rgpd') }}</p>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+{% if c.syslog.actif %}
+<form method="post" action="/systeme/journaux/test" class="ligne barre-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="bouton">{{ _('sys.syslog.test') }}</button>
+  <span class="doux petit-texte">{{ _('sys.syslog.test_aide') }}</span>
+</form>
+{% endif %}
+</div>
+{% endblock %}

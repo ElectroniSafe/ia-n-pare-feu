@@ -1,0 +1,273 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Notice d'installation et d'utilisation</title>
+<style>/* IA-N Pare-feu — gabarit d'impression de la notice (CSS paged media, rendu Chrome sans tête).
+   Couleurs reprises de ui/statique/style.css (thème clair) : neutres + vert émeraude modéré.
+   Règles de coupure : voir LISEZMOI.md (§ Règles). Licence : GPL-3.0-or-later */
+
+:root{
+  --texte:#15181c;--texte-2:#4b535d;--texte-3:#636b75;
+  --surface-2:#f0f2f4;--bord:#e1e4e8;--separateur:#eaedf0;
+  --accent:#047857;--accent-fort:#03684b;--accent-doux:#e8f5ef;--accent-texte:#035e44;
+  --att:#a14a07;--att-fond:#fdf1e2;--att-bord:#f0c48a;
+  --police:"Segoe UI",system-ui,"Noto Sans","Liberation Sans",Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+
+/* ------------------------------------------------------------------ pages */
+@page{
+  size:A4;
+  margin:20mm 18mm 20mm 20mm;
+  @bottom-left{font:7.5pt var(--police);color:#636b75;}  /* texte du pied : injecté par construire.py */
+  @bottom-right{content:counter(page);font:600 8pt var(--police);color:#035e44;}
+}
+@page couverture{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
+@page sommaire{@top-left{content:none}}
+/* les pages nommées de chaque chapitre (en-tête courant) sont ajoutées par construire.py :
+   @page c3{@top-left{content:"3 · Titre du chapitre";…}} */
+
+html{font:10pt/1.5 var(--police);color:var(--texte);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0}
+
+/* ------------------------------------------------------------------ couverture */
+.couverture{page:couverture;height:297mm;position:relative;break-after:page;overflow:hidden;
+  background:linear-gradient(180deg,#ffffff 0,#ffffff 62%,var(--accent-doux) 62%)}
+.couverture .bandeau{position:absolute;left:0;top:0;width:12mm;height:297mm;background:var(--accent)}
+.couverture .logo{position:absolute;left:30mm;top:34mm;width:22mm;height:22mm}
+.couverture .marque{position:absolute;left:56mm;top:37mm;font:600 13pt var(--police);color:var(--accent-texte);letter-spacing:.02em}
+.couverture .marque small{display:block;font:400 9pt var(--police);color:var(--texte-3);letter-spacing:0}
+.couverture h1.titre-couv{text-wrap:balance;position:absolute;left:30mm;right:22mm;top:92mm;margin:0;font:650 30pt/1.15 var(--police);letter-spacing:-.01em;color:var(--texte)}
+.couverture .sous-titre{position:absolute;left:30mm;right:26mm;top:140mm;font:400 13pt/1.45 var(--police);color:var(--texte-2)}
+.couverture .schema-couv{position:absolute;left:30mm;right:22mm;top:192mm;height:44mm}
+.couverture .pied-couv{position:absolute;left:30mm;right:22mm;bottom:20mm;font:9pt/1.5 var(--police);color:var(--texte-2);
+  display:flex;justify-content:space-between;align-items:flex-end}
+.couverture .pied-couv b{color:var(--texte)}
+
+/* ------------------------------------------------------------------ sommaire */
+nav.sommaire{page:sommaire;break-after:page}
+nav.sommaire h2{font:650 18pt/1.2 var(--police);color:var(--texte);margin:0 0 8mm;padding-bottom:3mm;border-bottom:1.5pt solid var(--accent)}
+nav.sommaire ol{list-style:none;margin:0;padding:0}
+nav.sommaire li{break-inside:avoid}
+nav.sommaire a{color:inherit;text-decoration:none;display:flex;align-items:baseline;gap:2mm}
+nav.sommaire a .tx{flex:none;max-width:85%}
+nav.sommaire a .points{flex:1;border-bottom:1.1pt dotted #6b737d;transform:translateY(-.25em)}
+nav.sommaire a .pg{flex:none;font-variant-numeric:tabular-nums;min-width:7mm;text-align:right}
+nav.sommaire li.n1{margin-top:3.2mm;font-weight:620;font-size:10.5pt;break-after:avoid}
+nav.sommaire li.n1 .num{color:var(--accent-texte);display:inline-block;min-width:7mm}
+nav.sommaire li.n2{font-size:9.5pt;color:var(--texte-2);padding-left:7mm;margin-top:.6mm}
+nav.sommaire li.n2 .num{display:inline-block;min-width:9mm;color:var(--texte-3)}
+
+/* ------------------------------------------------------------------ titres */
+section.chapitre{break-before:page}
+h1,h2,h3{break-after:avoid;break-inside:avoid;color:var(--texte);text-wrap:balance}
+h1{font:650 20pt/1.2 var(--police);letter-spacing:-.01em;margin:0 0 6mm;padding-bottom:3mm;border-bottom:1.5pt solid var(--accent)}
+h1 .num{display:block;font:600 10pt var(--police);color:var(--accent-texte);letter-spacing:.06em;text-transform:uppercase;margin-bottom:1.5mm}
+h2{font:620 13pt/1.3 var(--police);margin:7mm 0 2.5mm}
+h2 .num{color:var(--accent-texte);margin-right:2.5mm}
+h3{font:650 9.5pt/1.35 var(--police);margin:5mm 0 1.5mm;color:var(--texte-2);letter-spacing:.01em}  /* ### = sous-section NON numérotée (choix de charte) */
+/* « garder avec le suivant » par construction : titre + premier bloc dans un même conteneur insécable */
+.garde{break-inside:avoid}
+.garde > h2:first-child,.garde > h3:first-child{margin-top:0}
+.garde{margin-top:7mm}
+.garde.g3{margin-top:5mm}
+
+/* ------------------------------------------------------------------ texte */
+p,li{orphans:3;widows:3}
+/* composition en drapeau (fer à gauche) : pas de césure automatique, pas de text-wrap:pretty (raccourcit la 1re ligne des paragraphes courts) */
+p,li{hyphens:manual}
+p{margin:0 0 2.6mm}
+ul,ol{margin:0 0 2.6mm;padding-left:6mm}
+ul.suite,ol.suite{margin-top:-1.6mm}  /* liste coupée après son 1er élément (gardé avec le titre) : même écart que entre deux éléments */
+li{margin:0 0 1mm;padding-left:.5mm}
+li::marker{color:var(--accent)}
+ol > li::marker{font-weight:620}
+strong{font-weight:640}
+a{color:var(--accent-texte);text-decoration:none}
+code{font:.9em var(--mono);background:var(--surface-2);border-radius:2px;padding:0 .3em}
+pre{font:8.6pt/1.45 var(--mono);background:var(--surface-2);border-left:2pt solid var(--accent);border-radius:2px;
+  padding:2.6mm 3.5mm;margin:0 0 3mm;white-space:pre-wrap;word-break:break-word;break-inside:avoid}
+pre code{background:none;padding:0;font-size:inherit}
+.etapes > li{margin-bottom:1.8mm}
+
+/* ------------------------------------------------------------------ figures (capture + légende insécables) */
+figure{margin:3mm 0 4mm;break-inside:avoid;text-align:center}
+figure img{box-sizing:border-box;display:block;margin:0 auto;max-width:100%;height:auto;object-fit:contain;
+  border:.6pt solid #c9ced4;border-radius:3px}  /* pas d'ombre : Chrome la rendrait en image */
+/* largeur des captures : calculée par construire.py (échelle commune) ; ces classes ne servent plus que de plafond */
+figure.moyenne img{max-width:80%}
+figure.petite img{max-width:58%}
+figure svg.schema{display:block;width:100%;height:auto}
+figcaption{margin-top:2mm;font:8.6pt/1.4 var(--police);color:var(--texte-2);text-align:center;hyphens:none}
+figcaption b{color:var(--accent-texte);font-weight:620}
+/* texte d'introduction + capture : liés sur la même page */
+.lie{break-inside:avoid}
+.lie > p:first-child{margin-bottom:1mm}
+
+/* ------------------------------------------------------------------ encadrés */
+aside.encadre{break-inside:avoid;margin:3mm 0 4mm;padding:2.6mm 3.6mm 1mm 3.6mm;border-radius:3px;border:.7pt solid;border-left-width:2.4pt}
+aside.encadre .tete{display:flex;align-items:center;gap:2mm;font:650 9pt var(--police);letter-spacing:.04em;text-transform:uppercase;margin-bottom:1.2mm}
+aside.encadre svg{width:4.2mm;height:4.2mm;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+aside.encadre p{margin-bottom:1.8mm}
+aside.attention{background:var(--att-fond);border-color:var(--att-bord);border-left-color:var(--att)}
+aside.attention .tete{color:var(--att)}
+aside.astuce{background:var(--accent-doux);border-color:#b7e0cc;border-left-color:var(--accent)}
+aside.astuce .tete{color:var(--accent-texte)}
+
+/* ------------------------------------------------------------------ tableaux */
+table{width:100%;border-collapse:collapse;margin:2mm 0 4mm;font-size:9pt;break-inside:auto}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+th{text-align:left;font-weight:620;color:var(--accent-texte);border-bottom:1.2pt solid var(--accent);padding:1.4mm 2mm}
+td{border-bottom:.5pt solid var(--separateur);padding:1.4mm 2mm;vertical-align:top}
+table.court{break-inside:avoid}
+
+@page{@bottom-left{content:"IA-N Pare-feu · Notice (essai de mise en page)"}}
+@page c1{@top-left{content:"1 · Ce qu’il faut acheter";font:7.5pt "Segoe UI",sans-serif;color:#636b75}@top-right{content:"IA-N Pare-feu";font:600 7.5pt "Segoe UI",sans-serif;color:#047857}}
+@page c2{@top-left{content:"2 · Brancher le pare-feu";font:7.5pt "Segoe UI",sans-serif;color:#636b75}@top-right{content:"IA-N Pare-feu";font:600 7.5pt "Segoe UI",sans-serif;color:#047857}}
+@page c3{@top-left{content:"3 · Premier démarrage";font:7.5pt "Segoe UI",sans-serif;color:#636b75}@top-right{content:"IA-N Pare-feu";font:600 7.5pt "Segoe UI",sans-serif;color:#047857}}
+@page c4{@top-left{content:"4 · Sauvegardes et restauration";font:7.5pt "Segoe UI",sans-serif;color:#636b75}@top-right{content:"IA-N Pare-feu";font:600 7.5pt "Segoe UI",sans-serif;color:#047857}}</style></head><body><div class="couverture"><div class="bandeau"></div>
+<div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 2.5 5 6.6v7.9c0 7.1 4.7 12.4 11 14.4 6.3-2 11-7.3 11-14.4V6.6z" fill="#0b7d57"/><path d="m11 15.6 3.6 3.7 6.9-7.3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+<div class="marque">IA-N Pare-feu<small>ElectroniSafe</small></div>
+<h1 class="titre-couv">Notice d’installation et d’utilisation</h1>
+<div class="sous-titre">Essai de mise en page — texte bouche-trou, ne pas diffuser. Pour le gérant d’une petite entreprise ou l’installateur, sans connaissance en réseau.</div><div class="schema-couv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 230" class="schema" font-family="Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#4b535d"/></marker>
+  </defs>
+  <!-- AVANT -->
+  <text x="20" y="22" font-weight="650" fill="#636b75" font-size="12" letter-spacing="1.5">AVANT</text>
+  <rect x="20" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="76" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="132" y1="65" x2="220" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="222" y="40" width="110" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="277" y="70" text-anchor="middle" fill="#15181c">Switch</text>
+  <line x1="277" y1="90" x2="277" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="207" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="277" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="20" y="194" fill="#a14a07" font-size="12">Rien n’est filtré entre Internet</text><text x="20" y="210" fill="#a14a07" font-size="12">et le réseau.</text>
+  <!-- séparation -->
+  <line x1="370" y1="20" x2="370" y2="210" stroke="#e1e4e8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <!-- APRÈS -->
+  <text x="395" y="22" font-weight="650" fill="#047857" font-size="12" letter-spacing="1.5">APRÈS</text>
+  <rect x="380" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="436" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="492" y1="65" x2="546" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="548" y="34" width="120" height="62" rx="9" fill="#e8f5ef" stroke="#047857" stroke-width="2"/>
+  <text x="608" y="61" text-anchor="middle" fill="#035e44" font-weight="650">Pare-feu</text>
+  <text x="608" y="79" text-anchor="middle" fill="#035e44" font-size="11.5">IA-N Pare-feu</text>
+  <line x1="608" y1="96" x2="608" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="538" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="608" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="395" y="194" fill="#035e44" font-size="12">Tout passe par le pare-feu.<tspan x="395" dy="16">Aucune adresse ne change.</tspan></text>
+</svg>
+</div>
+<div class="pied-couv"><span><b>Essai de gabarit (version 0.4.0)</b><br>8 décembre 2026</span>
+<span>electronisafe.cloud<br>GPL-3.0-or-later</span></div></div><nav class="sommaire"><h2>Sommaire</h2><ol><li class="n1"><a href="#c1"><span class="tx"><span class="num">1</span>Ce qu’il faut acheter</span><span class="points"></span><span class="pg">3</span></a></li><li class="n2"><a href="#c1-1"><span class="tx"><span class="num">1.1</span>Le pare-feu</span><span class="points"></span><span class="pg">3</span></a></li><li class="n2"><a href="#c1-2"><span class="tx"><span class="num">1.2</span>Le disque de sauvegarde</span><span class="points"></span><span class="pg">3</span></a></li><li class="n2"><a href="#c1-3"><span class="tx"><span class="num">1.3</span>À prévoir aussi</span><span class="points"></span><span class="pg">3</span></a></li><li class="n1"><a href="#c2"><span class="tx"><span class="num">2</span>Brancher le pare-feu</span><span class="points"></span><span class="pg">4</span></a></li><li class="n2"><a href="#c2-1"><span class="tx"><span class="num">2.1</span>Le mode pont, conseillé</span><span class="points"></span><span class="pg">4</span></a></li><li class="n2"><a href="#c2-2"><span class="tx"><span class="num">2.2</span>Le mode routeur</span><span class="points"></span><span class="pg">4</span></a></li><li class="n1"><a href="#c3"><span class="tx"><span class="num">3</span>Premier démarrage</span><span class="points"></span><span class="pg">5</span></a></li><li class="n2"><a href="#c3-1"><span class="tx"><span class="num">3.1</span>Ouvrir l’interface</span><span class="points"></span><span class="pg">5</span></a></li><li class="n2"><a href="#c3-2"><span class="tx"><span class="num">3.2</span>Saisir le code de mise en service</span><span class="points"></span><span class="pg">5</span></a></li><li class="n2"><a href="#c3-3"><span class="tx"><span class="num">3.3</span>Lire le tableau de bord</span><span class="points"></span><span class="pg">6</span></a></li><li class="n1"><a href="#c4"><span class="tx"><span class="num">4</span>Sauvegardes et restauration</span><span class="points"></span><span class="pg">7</span></a></li><li class="n2"><a href="#c4-1"><span class="tx"><span class="num">4.1</span>Préparer le disque</span><span class="points"></span><span class="pg">7</span></a></li><li class="n2"><a href="#c4-2"><span class="tx"><span class="num">4.2</span>Suivre les sauvegardes</span><span class="points"></span><span class="pg">7</span></a></li><li class="n2"><a href="#c4-3"><span class="tx"><span class="num">4.3</span>Restaurer un fichier</span><span class="points"></span><span class="pg">7</span></a></li></ol></nav><section class="chapitre" id="c1" style="page:c1"><h1><span class="num">Chapitre 1</span>Ce qu’il faut acheter</h1>
+<p>Ce chapitre est un texte bouche-trou. Il sert à vérifier les coupures de page, les titres, les tableaux, les encadrés et les captures. Le contenu réel sera écrit après l’audit, d’après le produit validé.</p>
+<div class="garde"><h2 id="c1-1"><span class="num">1.1</span>Le pare-feu</h2>
+<p>N’importe quel PC x86-64 qui tourne sans ramer convient. Le texte qui suit occupe la place d’une vraie explication : il décrit le processeur, la mémoire et les ports réseau, puis donne trois exemples de machines. Chaque phrase est assez longue pour former des paragraphes de plusieurs lignes, ce qui permet de voir si les lignes veuves et orphelines sont bien évitées en bas et en haut des pages.</p>
+</div><p>Un deuxième paragraphe bouche-trou suit. Il parle d’un mini-PC à deux ports, d’un PC de bureau recyclé avec une carte quatre ports, et d’un serveur à huit ports. Il rappelle que seuls comptent les cœurs, la mémoire et les ports, et qu’aucun modèle n’est imposé. Il se termine par une phrase de transition vers le tableau.</p>
+<table>
+<thead>
+<tr>
+<th>Profil</th>
+<th>Ports</th>
+<th>Débit Internet</th>
+<th>Exemple de machine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Petit bureau</td>
+<td>2</td>
+<td>100 à 300 Mb/s</td>
+<td>mini-PC Core i3 ou i5 à 2 ports 2,5 G</td>
+</tr>
+<tr>
+<td>PME</td>
+<td>4</td>
+<td>1 Gb/s</td>
+<td>PC de bureau recyclé + carte réseau 4 ports</td>
+</tr>
+<tr>
+<td>Plus gros</td>
+<td>8</td>
+<td>2,5 à 10 Gb/s</td>
+<td>serveur 1U à 8 ports</td>
+</tr>
+</tbody>
+</table>
+<aside class="encadre astuce"><div class="tete"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><span>Astuce</span></div><p>Un vieux PC de bureau fait très bien l’affaire : ajoutez-lui une carte réseau à quatre ports. Ce texte bouche-trou vérifie qu’un encadré « Astuce » reste entier sur une page.</p>
+</aside><div class="garde"><h2 id="c1-2"><span class="num">1.2</span>Le disque de sauvegarde</h2>
+<p>Texte bouche-trou sur le disque dédié aux sauvegardes intouchables. Il explique qu’un disque séparé est conseillé, qu’il sera effacé à la préparation, et qu’il doit être assez grand pour plusieurs semaines d’instantanés. La phrase est volontairement longue pour remplir la ligne et la suivante.</p>
+</div><ul>
+<li>Un disque interne SATA ou NVMe, ou un disque USB 3 branché en permanence.</li>
+<li>Une taille au moins égale à deux fois les données à protéger.</li>
+<li>Aucune donnée à garder dessus : il sera entièrement effacé.</li>
+<li>Une étiquette collée sur le disque, avec la date de mise en service.</li>
+</ul>
+<div class="garde"><h2 id="c1-3"><span class="num">1.3</span>À prévoir aussi</h2>
+<p>Texte bouche-trou : un câble réseau par port utilisé, un écran et un clavier pour l’installation, une clé USB de 8 Go pour Ubuntu Server, et une demi-heure sans coupure du réseau le jour du branchement. Ce paragraphe sert à remplir la fin du chapitre.</p>
+</div></section><section class="chapitre" id="c2" style="page:c2"><h1><span class="num">Chapitre 2</span>Brancher le pare-feu</h1>
+<div class="garde"><h2 id="c2-1"><span class="num">2.1</span>Le mode pont, conseillé</h2>
+<div class="lie"><p>Le pare-feu se place entre la box Internet et le réseau, comme un câble intelligent. Le schéma ci-dessous montre le réseau avant et après la pose :</p>
+<figure class="pleine schema"><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 230" class="schema" font-family="Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#4b535d"/></marker>
+  </defs>
+  <!-- AVANT -->
+  <text x="20" y="22" font-weight="650" fill="#636b75" font-size="12" letter-spacing="1.5">AVANT</text>
+  <rect x="20" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="76" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="132" y1="65" x2="220" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="222" y="40" width="110" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="277" y="70" text-anchor="middle" fill="#15181c">Switch</text>
+  <line x1="277" y1="90" x2="277" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="207" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="277" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="20" y="194" fill="#a14a07" font-size="12">Rien n’est filtré entre Internet</text><text x="20" y="210" fill="#a14a07" font-size="12">et le réseau.</text>
+  <!-- séparation -->
+  <line x1="370" y1="20" x2="370" y2="210" stroke="#e1e4e8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <!-- APRÈS -->
+  <text x="395" y="22" font-weight="650" fill="#047857" font-size="12" letter-spacing="1.5">APRÈS</text>
+  <rect x="380" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="436" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="492" y1="65" x2="546" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="548" y="34" width="120" height="62" rx="9" fill="#e8f5ef" stroke="#047857" stroke-width="2"/>
+  <text x="608" y="61" text-anchor="middle" fill="#035e44" font-weight="650">Pare-feu</text>
+  <text x="608" y="79" text-anchor="middle" fill="#035e44" font-size="11.5">IA-N Pare-feu</text>
+  <line x1="608" y1="96" x2="608" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="538" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="608" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="395" y="194" fill="#035e44" font-size="12">Tout passe par le pare-feu.<tspan x="395" dy="16">Aucune adresse ne change.</tspan></text>
+</svg>
+</div><figcaption><b>Figure 2.1</b> — Avant et après la pose : tout le trafic passe par le pare-feu, sans changer aucune adresse.</figcaption></figure></div></div><p>Texte bouche-trou après le schéma. Il décrit les quatre ports du pare-feu : Internet, PC, caméras et serveurs. Il précise que les ports trois et quatre sont facultatifs, et que sans eux tout reste sur le port deux. Il précise aussi que rien n’est à régler sur les PC ni sur les caméras.</p>
+<aside class="encadre attention"><div class="tete"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span>Attention</span></div><p>Ne reliez jamais entre eux deux switchs branchés sur deux ports différents du pare-feu : cela ferait une boucle et le réseau serait saturé. Ce texte vérifie l’encadré « Attention ».</p>
+</aside><div class="garde"><h2 id="c2-2"><span class="num">2.2</span>Le mode routeur</h2>
+<p>Texte bouche-trou sur le mode routeur. En mode routeur, chaque port porte un réseau séparé, avec ses propres adresses. C’est plus complet, mais plus délicat à poser. Le texte continue sur plusieurs lignes pour tester la justification, la césure et l’espacement entre les paragraphes de la page.</p>
+</div><p>Un deuxième paragraphe bouche-trou explique quand choisir ce mode : réseau neuf, plusieurs zones, ou remplacement d’un ancien routeur. Il renvoie au chapitre des interfaces et zones, et rappelle que le retour automatique protège contre une erreur de réglage.</p>
+</section><section class="chapitre" id="c3" style="page:c3"><h1><span class="num">Chapitre 3</span>Premier démarrage</h1>
+<div class="garde"><h2 id="c3-1"><span class="num">3.1</span>Ouvrir l’interface</h2>
+<p>Depuis un PC du réseau local, ouvrez l’adresse du pare-feu dans le navigateur. Le navigateur prévient que le certificat est inconnu : c’est normal. Comparez l’empreinte affichée par le navigateur avec celle affichée par l’écran de la machine du pare-feu.</p>
+</div><div class="garde"><h2 id="c3-2"><span class="num">3.2</span>Saisir le code de mise en service</h2>
+<div class="lie"><p>La première page demande la langue et le code de mise en service à usage unique. Le code s’affiche à la fin de l’installation et sur l’écran de la machine du pare-feu :</p>
+<figure class="moyenne"><img alt="Étape 1 de l'assistant : langue et code de mise en service." data-k="0" style="width:272.8pt" src="file:///C:/IA-N-Parefeu/docs/notice-finale/essai/captures-1024/fr/01-mise-en-service-code.png" /><figcaption><b>Figure 3.1</b> — Étape 1 de l’assistant : langue et code de mise en service.</figcaption></figure></div></div><p>Texte bouche-trou après la capture. Il explique que le code compte douze caractères, qu’il est effacé après la mise en service, et qu’en cas d’erreur il suffit de le retaper. Il annonce l’étape suivante : le choix du mot de passe, puis la double authentification.</p>
+<aside class="encadre astuce"><div class="tete"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></span><span>Astuce</span></div><p>Notez le code sur papier avant de quitter l’écran de l’installation. Ce texte vérifie un encadré placé après une capture.</p>
+</aside><div class="garde"><h2 id="c3-3"><span class="num">3.3</span>Lire le tableau de bord</h2>
+<div class="lie"><p>Le tableau de bord résume l’état du réseau par un feu tricolore. Il montre les dernières alertes, les machines isolées et l’état des sauvegardes :</p>
+<figure class="pleine"><img alt="Tableau de bord : actions automatiques, compteurs des dernières 24 heures et machine isolée." data-k="1" style="width:487.6pt" src="file:///C:/IA-N-Parefeu/docs/notice-finale/essai/captures-1024/fr/06-tableau-de-bord.png" /><figcaption><b>Figure 3.2</b> — Tableau de bord : actions automatiques, compteurs des dernières 24 heures et machine isolée.</figcaption></figure></div></div><p>Texte bouche-trou après le tableau de bord. Vert : rien à faire. Orange : des choses inhabituelles ont été vues, sans rien couper. Rouge : quelque chose a été bloqué ou isolé dans les dernières vingt-quatre heures. Ce paragraphe vérifie la reprise du texte après une grande capture.</p>
+<div class="garde g3"><h3>Le feu en détail</h3>
+<p>Texte bouche-trou de sous-section. Le feu passe à l’orange dès qu’une alerte importante arrive, et au rouge pour un isolement ou un blocage critique. Il revient au vert tout seul après vingt-quatre heures sans nouvel événement, ou dès que l’administrateur a lu les événements.</p>
+</div></section><section class="chapitre" id="c4" style="page:c4"><h1><span class="num">Chapitre 4</span>Sauvegardes et restauration</h1>
+<div class="garde"><h2 id="c4-1"><span class="num">4.1</span>Préparer le disque</h2>
+<p>Texte bouche-trou : le disque est préparé une seule fois, avec une commande qui demande confirmation avant d’effacer.</p>
+</div><pre><code>sudo /opt/ianpf/bin/ianpf-sauvegardes preparer /dev/disk/by-id/ata-EXEMPLE
+</code></pre>
+<div class="garde"><h2 id="c4-2"><span class="num">4.2</span>Suivre les sauvegardes</h2>
+<div class="lie"><p>La page Sauvegardes montre l’adresse du partage, la place utilisée et le dernier instantané :</p>
+<figure class="pleine"><img alt="Page Sauvegardes : adresse du partage, place utilisée, nombre d’instantanés et dernier instantané." data-k="2" style="width:487.6pt" src="file:///C:/IA-N-Parefeu/docs/notice-finale/essai/captures-1024/fr/20-sauvegardes.png" /><figcaption><b>Figure 4.1</b> — Page Sauvegardes : adresse du partage, place utilisée, nombre d’instantanés et dernier instantané.</figcaption></figure></div></div><p>Texte bouche-trou : restauration par les « Versions précédentes » de Windows, ou d’un dossier entier depuis l’interface.</p>
+<div class="garde"><h2 id="c4-3"><span class="num">4.3</span>Restaurer un fichier</h2>
+<ol><li>Ouvrez le partage de sauvegarde depuis l’Explorateur Windows.</li>
+</ol></div><ol class="suite" start="2"><li>Faites un clic droit sur le dossier, puis choisissez « Restaurer les versions précédentes ».</li>
+<li>Choisissez la date voulue dans la liste des instantanés.</li>
+<li>Copiez le fichier vers son emplacement d’origine, puis vérifiez qu’il s’ouvre.</li>
+</ol><aside class="encadre attention"><div class="tete"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span>Attention</span></div><p>Une restauration complète remplace le contenu actuel du dossier. Faites-la hors des heures de travail.</p>
+</aside></section></body></html>

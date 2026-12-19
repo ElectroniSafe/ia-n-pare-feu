@@ -1,0 +1,40 @@
+<div class="carte"><h2>Anti-ransomware guide — what really protects you (07/12/2026)</h2>
+<p>The IA-N firewall <b>limits the damage</b> (it cuts off a machine that is encrypting files, blocks known command servers, rejects booby-trapped attachments). But what <b>saves the business</b> are the 3 points below. If only one thing gets done, make it point 1.</p>
+<h3>1. Backups that an attacker can neither delete nor encrypt</h3>
+<p><b>3-2-1-1</b> rule: 3 copies, on 2 different media, 1 of them away from the office, and <b>1 offline or unchangeable</b>.</p>
+<ul>
+<li><b>Unplugged USB drive</b>: one backup a week onto a drive that you then <b>unplug and put away</b>. Two drives used in turn is even better.</li>
+<li><b>Or “unchangeable” storage</b> (immutability): a NAS or online storage with locked snapshots (e.g. read-only snapshots on a Synology/QNAP NAS, or European object storage with 30-day “object lock”). Even with the administrator password, nobody can delete them before the date.</li>
+<li><b>The account that runs the backups must not be a domain/PC account</b>: otherwise the ransomware uses it to delete the backups.</li>
+<li><b>Test a restore every quarter</b>: a backup that is never checked is not a backup.</li>
+</ul>
+<h3>2. Defender properly configured on every Windows PC</h3>
+<p>In <b>Windows Security</b> (Start menu → “Windows Security”):</p>
+<ol>
+<li><b>Virus &amp; threat protection → Manage settings</b>:</li>
+<li><b>Real-time protection: On</b></li>
+<li><b>Cloud-delivered protection: On</b></li>
+<li><b>Automatic sample submission: On</b></li>
+<li><b>Tamper Protection: On</b> (stops an attacker from turning Defender off)</li>
+<li><b>Virus &amp; threat protection → Ransomware protection → Manage ransomware protection</b>:</li>
+<li><b>Controlled folder access: On</b>. Only trusted programs can then change Documents, Pictures, Desktop… If a legitimate business application is blocked, allow it via “Allow an app through Controlled folder access”.</li>
+<li><b>Ransomware data recovery</b>: link OneDrive if you use it (previous versions of files).</li>
+<li><b>App &amp; browser control → Reputation-based protection</b>: turn everything on (SmartScreen).</li>
+</ol>
+<p>For a fleet with a Windows server, the same settings can be pushed by <b>Group Policy</b> (Computer Configuration → Administrative Templates → Windows Components → Microsoft Defender Antivirus), plus the <b>attack surface reduction rules</b> (ASR): block Office macros that launch programs, block executables downloaded from emails, block credential theft (LSASS).</p>
+<h3>3. Habits that close the doors</h3>
+<ul>
+<li><b>Updates</b> for Windows, browsers, NAS, cameras, internet router: automatic.</li>
+<li><b>Accounts</b>: nobody works day to day with an administrator account; <b>two-factor authentication</b> on email and remote access.</li>
+<li><b>Remote Desktop (RDP) never open to the Internet</b>: go through a VPN (the firewall's WireGuard).</li>
+<li><b>Office macros blocked</b> for files coming from the Internet (Microsoft&#x27;s recent default setting: keep it).</li>
+<li><b>Network shares</b>: everyone only has access to the folders they need.</li>
+</ul>
+<h3>4. If a machine is isolated by the firewall</h3>
+<ol>
+<li><b>Do not switch it off abruptly</b> if possible; <b>unplug it from the network</b> (cable and Wi-Fi).</li>
+<li>Inform the person in charge of IT; note the time and the firewall's message.</li>
+<li>Do <b>not</b> pay a ransom; report the incident (to the police, and to the ICO (UK) or your national data protection authority within 72 hours if personal data is affected).</li>
+<li>Have the machine cleaned or reinstalled, and restore the files from the offline backup.</li>
+<li>In the IA-N Pare-feu interface: <b>Release</b> the machine.</li>
+</ol></div>

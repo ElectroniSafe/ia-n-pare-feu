@@ -1,0 +1,40 @@
+<div class="carte"><h2>Poradnik antyransomware — co naprawdę chroni (07.12.2026)</h2>
+<p>Zapora IA-N Pare-feu <b>ogranicza szkody</b> (odcina komputer, który szyfruje pliki, blokuje znane serwery dowodzenia, odrzuca złośliwe załączniki). Ale to, co <b>ratuje firmę</b>, to 3 poniższe punkty. Jeśli można zrobić tylko jedną rzecz, niech to będzie punkt 1.</p>
+<h3>1. Kopie zapasowe, których włamywacz nie może ani usunąć, ani zaszyfrować</h3>
+<p>Zasada <b>3-2-1-1</b>: 3 kopie, na 2 różnych nośnikach, w tym 1 poza biurem i <b>1 offline lub niemodyfikowalna</b>.</p>
+<ul>
+<li><b>Odłączany dysk USB</b>: jedna kopia tygodniowo na dysk, który następnie się <b>odłącza i chowa</b>. Lepiej używać na zmianę dwóch dysków.</li>
+<li><b>Albo pamięć „niemodyfikowalna”</b> (niezmienność): serwer NAS lub magazyn w chmurze z zablokowanymi migawkami (np. migawki tylko do odczytu na serwerze NAS Synology/QNAP albo europejski magazyn obiektowy z 30-dniową „blokadą obiektów”). Nawet z hasłem administratora nikt nie może ich usunąć przed upływem terminu.</li>
+<li><b>Konto wykonujące kopie nie może być kontem domeny ani komputera</b>: w przeciwnym razie ransomware użyje go do usunięcia kopii zapasowych.</li>
+<li><b>Testuj przywracanie co kwartał</b>: kopia, której nigdy nie sprawdzono, nie jest kopią zapasową.</li>
+</ul>
+<h3>2. Prawidłowo ustawiony Defender na każdym komputerze z Windows</h3>
+<p>W aplikacji <b>Zabezpieczenia Windows</b> (menu Start → „Zabezpieczenia Windows”):</p>
+<ol>
+<li><b>Ochrona przed wirusami i zagrożeniami → Zarządzaj ustawieniami</b>:</li>
+<li><b>Ochrona w czasie rzeczywistym: Wł.</b></li>
+<li><b>Ochrona dostarczana z chmury: Wł.</b></li>
+<li><b>Automatyczne przesyłanie próbek: Wł.</b></li>
+<li><b>Ochrona przed naruszeniami: Wł.</b> (uniemożliwia włamywaczowi wyłączenie Defendera)</li>
+<li><b>Ochrona przed wirusami i zagrożeniami → Ochrona przed oprogramowaniem wymuszającym okup → Zarządzaj ochroną przed oprogramowaniem wymuszającym okup</b>:</li>
+<li><b>Kontrolowany dostęp do folderów: Wł.</b> Wtedy tylko zaufane programy mogą zmieniać foldery Dokumenty, Obrazy, Pulpit… Jeśli zablokowany zostanie uczciwy program używany w firmie, zezwól na niego przez „Zezwalaj aplikacji na dostęp przez kontrolowany dostęp do folderów”.</li>
+<li><b>Odzyskiwanie danych po ataku oprogramowania wymuszającego okup</b>: połącz z OneDrive, jeśli go używasz (poprzednie wersje plików).</li>
+<li><b>Kontrolka aplikacji i przeglądarki → Ochrona oparta na reputacji</b>: włącz wszystko (SmartScreen).</li>
+</ol>
+<p>W sieci z serwerem Windows te same ustawienia wdraża się przez <b>zasady grupy</b> (Konfiguracja komputera → Szablony administracyjne → Składniki systemu Windows → Program antywirusowy Microsoft Defender), a do tego <b>reguły zmniejszania obszaru podatnego na ataki</b> (ASR): blokowanie makr Office uruchamiających programy, blokowanie plików wykonywalnych pobranych z poczty, blokowanie kradzieży poświadczeń (LSASS).</p>
+<h3>3. Działania, które zamykają drzwi</h3>
+<ul>
+<li><b>Aktualizacje</b> Windows, przeglądarek, serwerów NAS, kamer, routera internetowego: automatyczne.</li>
+<li><b>Konta</b>: nikt nie pracuje na co dzień na koncie administratora; <b>uwierzytelnianie dwuskładnikowe</b> do poczty i dostępu zdalnego.</li>
+<li><b>Pulpit zdalny (RDP) nigdy nie jest otwarty do internetu</b>: korzystaj z VPN (WireGuard w zaporze).</li>
+<li><b>Makra Office zablokowane</b> dla plików pochodzących z internetu (nowe ustawienie domyślne Microsoftu: zachowaj je).</li>
+<li><b>Udziały sieciowe</b>: każdy ma dostęp tylko do folderów, których potrzebuje.</li>
+</ul>
+<h3>4. Jeśli zapora izoluje komputer</h3>
+<ol>
+<li><b>Nie wyłączaj go gwałtownie</b>, jeśli to możliwe; <b>odłącz go od sieci</b> (kabel i Wi-Fi).</li>
+<li>Powiadom osobę odpowiedzialną za informatykę; zapisz godzinę i komunikat zapory.</li>
+<li><b>Nie</b> płać okupu; zgłoś incydent (zawiadomienie na policję oraz zgłoszenie do UODO w ciągu 72 h, jeśli dotyczy to danych osobowych).</li>
+<li>Zleć wyczyszczenie lub ponowną instalację komputera, przywróć pliki z kopii zapasowej offline.</li>
+<li>W interfejsie IA-N Pare-feu: <b>Odblokuj</b> komputer.</li>
+</ol></div>

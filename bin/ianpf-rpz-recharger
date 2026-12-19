@@ -1,0 +1,137 @@
+#!/bin/bash
+# IA-N Pare-feu — pose une zone des menaces DÉJÀ VALIDÉE et la fait prendre par l'Unbound EN SERVICE, À CHAUD
+# (« unbound-control auth_zone_reload menaces.ianpf ») : ni redémarrage, ni coupure de l'interception, cache gardé.
+# P8 suite (10/12/2026) : chaque mise à jour des listes redémarrait Unbound -> ~20 s sans DNS (contrôle + chargement).
+#   ianpf-rpz-recharger <zone-candidate>
+# Codes : 0 = nouvelle zone en service (à chaud, ou posée pour le prochain démarrage si Unbound est arrêté) ;
+#         2 = rechargement à chaud refusé : ANCIENNE zone remise et rechargée à chaud, DNS jamais coupé, évènement
+#             « important » msg.dns_zone_rechargement_echec ;
+#         4 = candidate refusée par le validateur (> 1 % de lignes écartées) : rien posé, alerte avec le compte ;
+#         3 = l'ancienne zone ne se recharge pas non plus : dernier recours, redémarrage d'Unbound (comme avant) —
+#             l'appelant écrit l'évènement « critique ».
+# Preuve d'effet : Unbound répond NXDOMAIN au nom d'essai de la zone (essai-maj.c2-test.banc-ianpf.example, sinon la
+# première règle de la zone posée ; zone sans règle : « ok » du rechargement seul) ET, si
+# IANPF_RPZ_NOM_TEMOIN est donné, à ce nom (mesure du banc : un nom AJOUTÉ par la nouvelle zone).
+# Variables (essais hors ligne) : IANPF_LISTES_DIR, UNBOUND_CONTROLE, IANPF_RPZ_ESSAI (commande d'essai DNS),
+# IANPF_RPZ_DELAI (attente de la preuve, s), IANPF_AGENT_DIR, IANPF_UNBOUND_CONF.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+CAND=${1:?zone candidate}
+D=${IANPF_LISTES_DIR:-/var/lib/ianpf}
+Z=$D/rpz-menaces.zone
+CTL=${UNBOUND_CONTROLE:-/usr/sbin/unbound-control}
+UCONF=${IANPF_UNBOUND_CONF:-/etc/ianpf/unbound.conf}
+AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
+DELAI=${IANPF_RPZ_DELAI:-30}
+DECOUPER=${IANPF_RPZ_DECOUPER:-$(dirname "$0")/ianpf-rpz-decouper}
+[ -s "$CAND" ] || { echo "zone candidate absente : $CAND" >&2; exit 1; }
+
+essai_nom() {   # essai_nom <nom> : 0 = NXDOMAIN reçu de l'Unbound de la box (127.0.0.1, dans l'espace de la box)
+  if [ -n "${IANPF_RPZ_ESSAI:-}" ]; then $IANPF_RPZ_ESSAI "$1"; return; fi
+  local ns=()
+  [ -r /opt/ianpf/bin/ianpf-conf.sh ] && . /opt/ianpf/bin/ianpf-conf.sh && ianpf_charger_conf 2>/dev/null
+  [ -n "${NETNS:-}" ] && ns=(ip netns exec "$NETNS")
+  "${ns[@]}" python3 -I - "$1" <<'PY' 2>/dev/null
+import random, socket, struct, sys
+q = struct.pack(">HHHHHH", random.randrange(65536), 0x0100, 1, 0, 0, 0)
+q += b"".join(bytes([len(e)]) + e.encode() for e in sys.argv[1].split(".")) + b"\0\0\1\0\1"
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2)
+try:
+    s.sendto(q, ("127.0.0.1", 53)); r = s.recv(512)
+except OSError:
+    sys.exit(1)
+sys.exit(0 if r[:2] == q[:2] and r[3] & 0x0f == 3 else 1)
+PY
+}
+# RPZ-À-CHAUD (passage 13 bis, 10/12/2026) : la preuve exigeait TOUJOURS « essai-maj.c2-test… » ; une zone qui ne le
+# contient pas (zone vide posée faute de zone valide, zone d'essai bâtie sur elle par mesure-dns-maj-listes) ne pouvait
+# JAMAIS être prouvée : rechargement réussi jugé raté, ancienne zone (vide elle aussi) jugée ratée, redémarrage d'Unbound
+# (code 3, 8,8 s de coupure). Le nom de preuve est désormais tiré de la zone posée : c2-test s'il y est, sinon sa
+# première règle ; une zone SANS règle n'a rien à prouver (« ok » d'auth_zone_reload seul) et ne devient JAMAIS .ok.
+nom_preuve() {   # nom_preuve <zone> : nom qui DOIT être NXDOMAIN une fois la zone en service ; vide = aucune règle
+  if grep -q '^\*\.c2-test\.banc-ianpf\.example CNAME \.$' "$1"; then echo essai-maj.c2-test.banc-ianpf.example; return; fi
+  grep -m1 -E '^[a-z0-9][a-z0-9.-]* CNAME \.$' "$1" | cut -d' ' -f1
+}
+nb_regles() { grep -cE '^(\*\.)?[a-z0-9][a-z0-9.-]* CNAME \.$' "$1"; }
+en_service() {   # en_service <nom de preuve> : la zone en place est appliquée (+ témoin éventuel), attente bornée
+  local i
+  for i in $(seq 1 "$DELAI"); do
+    { [ -z "$1" ] || essai_nom "$1"; } && { [ -z "${IANPF_RPZ_NOM_TEMOIN:-}" ] || essai_nom "$IANPF_RPZ_NOM_TEMOIN"; } && return 0
+    sleep 1
+  done
+  return 1
+}
+# P17R : la zone posée est découpée en parts (rpz-menaces-NN.zone) ; SEULES les parts changées sont rechargées, une
+# à une (chacune ne bloque les questions que le temps de sa relecture). Les autres parts restent en service.
+recharger() {
+  local n parts
+  parts=$(python3 -I "$DECOUPER" "$Z" "$D") || return 1
+  for n in $parts; do
+    "$CTL" -c "$UCONF" auth_zone_reload "$n" 2>&1 | tail -1 | grep -qx ok || return 1
+  done
+  return 0
+}
+poser_zone() { install -m 644 "$1" "$Z.pose" && mv -f "$Z.pose" "$Z"; }
+# LISTES-MÉMOIRE (10/12/2026) : chaque fichier gardé (.avant, .ok, .refusee) est écrit À CÔTÉ puis renommé : un arrêt
+# brutal (manque de mémoire, SIGKILL) ne laisse jamais un fichier à moitié écrit ; .avant n'existe qu'entier, et
+# bin/ianpf-listes-echec le remet en service si la mise à jour est tuée avant la fin.
+copier() { cp -f "$1" "$2.tmp" 2>/dev/null && mv -f "$2.tmp" "$2"; }
+evenement() {   # evenement <gravité> <clé>
+  IANPF_AGENT_DIR=$AGENT python3 -I -B - "$1" "$2" <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+C.evenement(sys.argv[1], "dns", "box", sys.argv[2], auteur="listes")
+PY
+}
+
+# ZONE-CIBLES-RÉSEAU (10/12/2026) : la candidate est nettoyée (commentaires, lignes invalides écartées et comptées)
+# AVANT d'être posée ; plus de 1 % de lignes écartées = refusée : zone en service GARDÉE, alerte avec le compte (code 4)
+VAL=${IANPF_RPZ_VALIDER:-$(dirname "$0")/ianpf-rpz-valider}
+RV=$("$VAL" --nettoyer "$CAND" 2>&1 >/dev/null); rv=$?
+ec=$(sed -n 's/^écartées : \([0-9]*\) sur \([0-9]*\)$/\1 \2/p' <<<"$RV" | tail -1)
+if [ $rv != 0 ]; then
+  IANPF_AGENT_DIR=$AGENT python3 -I -B - ${ec:-x x} <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+e, t = sys.argv[1], sys.argv[2]
+if e.isdigit() and t.isdigit():
+    C.evenement("critique", "dns", "box", "msg.dns_zone_refusee_compte", auteur="listes", ecartees=e, total=t)
+else:
+    C.evenement("critique", "dns", "box", "msg.dns_zone_refusee", auteur="listes")
+PY
+  echo "zone candidate refusée (${ec:-illisible ou en-tête manquant}) : zone en service gardée" >&2; exit 4
+fi
+[ -n "$ec" ] && echo "zone candidate : ${ec% *} ligne(s) écartée(s) sur ${ec#* }" >&2
+ec=${ec:-0 0}
+printf '{"ts": %s, "source": "mise-a-jour", "ecartees": %s, "total": %s, "acceptee": true}\n' "$(date +%s)" "${ec%% *}" "${ec##* }" \
+  > "$D/rpz-ecartees.json.tmp" 2>/dev/null && mv -f "$D/rpz-ecartees.json.tmp" "$D/rpz-ecartees.json"
+if ! systemctl -q is-active ianpf-unbound 2>/dev/null; then
+  poser_zone "$CAND"; python3 -I "$DECOUPER" "$Z" "$D" >/dev/null; echo "Unbound arrêté : zone posée (et ses parts), lue au prochain démarrage"; exit 0
+fi
+# zone en service gardée de côté : c'est elle qu'on remet si la nouvelle ne se charge pas
+copier "$Z" "$Z.avant" || : > "$Z.avant"
+poser_zone "$CAND"
+if recharger && IANPF_RPZ_NOM_TEMOIN=${IANPF_RPZ_NOM_TEMOIN:-} en_service "$(nom_preuve "$Z")"; then
+  [ "$(nb_regles "$Z")" -ge 1 ] && copier "$Z" "$Z.ok"; rm -f "$Z.avant"   # jamais une zone vide en .ok
+  [ -x "$(dirname "$0")/ianpf-dns-menaces-etat" ] && IANPF_LISTES_DIR=$D IANPF_AGENT_DIR=$AGENT IANPF_BIN="$(dirname "$0")" "$(dirname "$0")/ianpf-dns-menaces-etat" "$Z" >/dev/null 2>&1
+  echo "zone des menaces rechargée à chaud (sans redémarrage)"; exit 0
+fi
+# échec à chaud : l'ancienne zone revient, à chaud elle aussi ; le DNS n'est jamais coupé
+copier "$Z" "$Z.refusee"   # copie (plus « mv ») : la zone n'est JAMAIS absente, même un instant
+if [ -s "$Z.avant" ]; then poser_zone "$Z.avant"; else poser_zone "$Z.ok"; fi
+rm -f "$Z.avant"
+if recharger && IANPF_RPZ_NOM_TEMOIN="" en_service "$(nom_preuve "$Z")"; then
+  [ -x "$(dirname "$0")/ianpf-dns-menaces-etat" ] && IANPF_LISTES_DIR=$D IANPF_AGENT_DIR=$AGENT IANPF_BIN="$(dirname "$0")" "$(dirname "$0")/ianpf-dns-menaces-etat" "$Z" >/dev/null 2>&1
+  evenement important msg.dns_zone_rechargement_echec
+  echo "nouvelle zone NON chargée à chaud : ancienne zone remise et rechargée, DNS non coupé" >&2; exit 2
+fi
+echo "ancienne zone non rechargée non plus : redémarrage d'Unbound (dernier recours)" >&2
+systemctl reset-failed ianpf-unbound 2>/dev/null; systemctl restart ianpf-unbound
+exit 3

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('co.envoye_titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('co.envoye_titre') }}</h1>
+{{ chapeau(_('co.envoye_intro')) }}
+
+<section class="carte">
+  <h2>{{ _('co.envoye_rien') }}</h2>
+  <ul class="liste-faits">
+    <li>{{ _('co.envoye_local') }}</li>
+    <li>{{ _('co.envoye_fournisseur') }}</li>
+    <li>{{ _('co.envoye_resume') }}</li>
+    <li>{{ _('co.envoye_rspamd') }}</li>
+    <li>{{ _('co.envoye_defi') }}</li>
+  </ul>
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.envoye_journal') }}</h2>
+  <p class="doux">{{ _('co.envoye_journal_aide') }}</p>
+  {% if not branche %}<p class="bandeau alerte">{{ _('co.non_branche') }}</p>
+  {% elif envois %}
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('co.col.quand') }}</th><th>{{ _('co.envoye_col.methode') }}</th><th>{{ _('co.envoye_col.hote') }}</th><th>{{ _('co.envoye_col.chemin') }}</th><th>{{ _('co.envoye_col.statut') }}</th><th>{{ _('co.envoye_col.octets') }}</th></tr></thead>
+    <tbody>
+    {% for e in envois %}<tr><td class="nowrap">{{ e.t|date }}</td><td><code>{{ e.methode }}</code></td><td><code>{{ e.hote }}</code></td><td><code>{{ e.chemin }}</code></td><td>{{ e.statut }}</td><td>{{ e.octets_envoyes|nombre }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="doux">{{ _('tr.aucun') }}</p>{% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.registre_titre') }}</h2>
+  <table class="cle-valeur"><tbody>
+    {% for k in ('finalite', 'base', 'donnees', 'personnes', 'destinataires', 'duree', 'securite', 'transferts', 'droits', 'defi') %}
+    <tr><th scope="row">{{ _('co.registre.' + k) }}</th><td>{{ _('co.registre.' + k + '_v') }}</td></tr>
+    {% endfor %}
+  </tbody></table>
+</section>
+<p><a class="lien-fleche" href="/courrier">{{ _('co.retour') }}</a></p>
+{% endblock %}

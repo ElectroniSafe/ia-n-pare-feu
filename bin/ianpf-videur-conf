@@ -1,0 +1,161 @@
+#!/usr/bin/python3 -I
+# IA-N Pare-feu — configuration du videur CrowdSec (crowdsec-firewall-bouncer-nftables 0.0.3x) : « mode: nftables » et
+# « supported_decisions_types: [ban] » (D12-bis : « ssh-local » est traité par ianpf-ssh-local), réécrits PAR LIGNE.
+# Passage 6 (09/12/2026) : le fichier de l'éditeur finit sans saut de ligne ; l'ancien « printf >> » de install.sh collait
+# la clé à « listen_port: 60601 » -> « listen_port: 60601supported_decisions_types: » -> videur 0.0.38 refusé
+# (« [51:16] mapping value is not allowed in this context »). Ce fichier RÉPARE aussi ce collage (box déjà touchée).
+# Contrôle : yaml (si python3-yaml) puis « crowdsec-firewall-bouncer -c <fichier> -t » ; refus = fichier d'avant remis.
+#   ianpf-videur-conf <fichier.yaml> [--sans-test] [--origine installation|maj-paquet|...]
+#       code 0 = posé et accepté ; 1 = refusé (fichier d'avant remis)
+# Règle produit (10/12/2026) : un refus ne revient JAMAIS à l'ancien réglage en silence. Évènement « important » au journal
+# d'activité (msg.videur_refuse : origine, raison exacte nettoyée) et état lisible par l'interface
+# (/var/lib/ianpf/videur-etat.json, lecture « videur-etat » : {"refus", "quand", "origine", "raison"}) ; une
+# configuration acceptée remet l'état à « refus: false » et n'écrit aucun message de refus.
+# Contexte de « -t » (VIDEUR -t, 10/12) : « -t » ouvre netlink (nftables) -> il exige root (CAP_NET_ADMIN). Le produit
+# l'appelle en root (install.sh étape 6, ianpf-apres-paquets via dpkg) ; sans droits, « -t » échoue TOUJOURS
+# (« netlink receive: operation not permitted ») : il n'est alors pas lancé, et le refus le dit.
+# Licence : GPL-3.0-or-later
+import json, os, re, shutil, subprocess, sys, time
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
+import ianpf_variables  # noqa: E402,F401
+del sys.path[:2]
+
+ETAT = os.environ.get("IANPF_VIDEUR_ETAT", "/var/lib/ianpf/videur-etat.json")
+AGENT = os.environ.get("IANPF_AGENT", "/opt/ianpf/agent")
+
+
+def nettoyer(texte):
+    """Raison lisible : message « fatal »/« error » du videur s'il y en a un, sinon la dernière ligne ; sans contrôle."""
+    t = re.sub(r"\x1b\[[0-9;]*m", "", str(texte or ""))
+    m = re.findall(r'level=(?:fatal|error) msg="((?:[^"\\]|\\.)*)"', t)
+    t = m[-1] if m else (t.strip().splitlines()[-1] if t.strip() else "inconnue")
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", t).strip()[:200]
+
+
+def noter(refus, origine, raison=""):
+    """État pour l'interface + (refus seulement) évènement « important » au journal. Jamais bloquant."""
+    e = {"refus": bool(refus), "quand": time.strftime("%Y-%m-%dT%H:%M:%S"), "origine": origine, "raison": raison}
+    try:
+        os.makedirs(os.path.dirname(ETAT), exist_ok=True)
+        with open(ETAT + ".tmp", "w", encoding="utf-8") as h:
+            json.dump(e, h, ensure_ascii=False)
+        os.chmod(ETAT + ".tmp", 0o644)
+        os.replace(ETAT + ".tmp", ETAT)
+    except OSError:
+        pass
+    if refus:
+        print(f"videur : réglage refusé, ancien réglage conservé : {raison}", file=sys.stderr)
+        try:
+            sys.path.insert(0, AGENT)
+            import ianpf_commun as C
+            C.evenement("important", "systeme", "box", "msg.videur_refuse", auteur=origine, _regrouper=0,
+                        origine=origine, raison=raison)
+        except Exception as x:   # noqa: BLE001 (journal indisponible : signalé, jamais masqué)
+            print(f"videur : refus NON inscrit au journal ({type(x).__name__})", file=sys.stderr)
+
+CLE = "supported_decisions_types"
+BLOC = CLE + ":\n  - ban\n"
+
+
+def reecrire(texte):
+    lignes = texte.replace("\r\n", "\n").split("\n")
+    if lignes and lignes[-1] == "":
+        lignes.pop()
+    out, i, mode_vu = [], 0, False
+    while i < len(lignes):
+        l = lignes[i]
+        m = re.match(r"^(.*\S)" + CLE + r":.*$", l)
+        if m and not l.startswith(CLE) and not l.lstrip().startswith("#"):
+            # clé collée à la ligne d'avant (ancien « printf >> ») : ligne d'avant rendue, éléments « - x » qui suivent retirés
+            out.append(m.group(1)); i += 1
+            while i < len(lignes) and re.match(r"^\s*- ", lignes[i]):
+                i += 1
+            continue
+        if re.match(r"^" + CLE + r"\s*:", l):
+            # bloc existant (au milieu du fichier en 0.0.38) : la clé et ses éléments retirés, reposés à la fin
+            i += 1
+            while i < len(lignes) and (re.match(r"^\s*- ", lignes[i]) or re.match(r"^\s+\S", lignes[i]) and not lignes[i].lstrip().startswith("#")):
+                i += 1
+            continue
+        if re.match(r"^mode\s*:", l):
+            if mode_vu:
+                i += 1; continue
+            l, mode_vu = "mode: nftables", True
+        out.append(l); i += 1
+    if not mode_vu:
+        out.insert(0, "mode: nftables")
+    return "\n".join(out) + "\n" + BLOC
+
+
+def controle_yaml(texte):
+    try:
+        import yaml
+    except ImportError:
+        return None
+    try:
+        d = yaml.safe_load(texte)
+    except yaml.YAMLError as e:
+        return f"yaml illisible : {e}".replace("\n", " ")
+    if not isinstance(d, dict):
+        return "yaml : pas un dictionnaire"
+    if d.get("mode") != "nftables" or d.get(CLE) != ["ban"]:
+        return f"yaml : mode={d.get('mode')!r} {CLE}={d.get(CLE)!r}"
+    for k, v in d.items():
+        if CLE in str(k) and k != CLE or isinstance(v, str) and CLE in v:
+            return f"yaml : clé {CLE} collée à {k!r}"
+    return None
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage : ianpf-videur-conf <fichier.yaml> [--sans-test]", file=sys.stderr); return 2
+    f, sans_test = sys.argv[1], "--sans-test" in sys.argv[2:]
+    origine = "manuel"
+    if "--origine" in sys.argv[2:]:
+        i = sys.argv.index("--origine")
+        origine = (re.sub(r"[^a-z0-9-]", "", sys.argv[i + 1].lower())[:32] or "manuel") if i + 1 < len(sys.argv) else "manuel"
+    with open(f, encoding="utf-8") as h:
+        avant = h.read()
+    nouveau = reecrire(avant)
+    err = controle_yaml(nouveau)
+    if err:
+        print(f"videur : configuration produite refusée ({err}) ; fichier inchangé", file=sys.stderr)
+        noter(True, origine, nettoyer(err))
+        return 1
+    if nouveau == avant:
+        pass
+    else:
+        tmp = f + ".ianpf-tmp"
+        with open(tmp, "w", encoding="utf-8") as h:
+            h.write(nouveau)
+        shutil.copymode(f, tmp)
+        st = os.stat(f)
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)
+        except PermissionError:
+            pass
+        os.replace(tmp, f)
+    binaire = os.environ.get("IANPF_VIDEUR_BIN") or shutil.which("crowdsec-firewall-bouncer")
+    if sans_test or not binaire:
+        noter(False, origine)
+        return 0
+    if os.geteuid() != 0 and not os.environ.get("IANPF_VIDEUR_BIN"):
+        r = subprocess.CompletedProcess([], 1, "", 'level=fatal msg="-t exige root (netlink, CAP_NET_ADMIN) : lancé sans droits"')
+    else:
+        r = subprocess.run([binaire, "-c", f, "-t"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        with open(f, "w", encoding="utf-8") as h:
+            h.write(avant)
+        print("videur : « -t » refuse la configuration, fichier d'avant remis : " +
+              (r.stderr or r.stdout).strip().replace("\n", " ")[-300:], file=sys.stderr)
+        noter(True, origine, nettoyer(r.stderr or r.stdout))
+        return 1
+    noter(False, origine)
+    return 0
+
+
+if __name__ == "__main__":
+    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    ianpf_variables.exiger_root("ianpf-videur-conf")
+    sys.exit(main())

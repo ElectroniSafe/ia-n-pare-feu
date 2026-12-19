@@ -1,0 +1,37 @@
+#!/bin/bash
+# IA-N Pare-feu — QoS (anti-engorgement CAKE + priorités) : pose et retrait.
+#   ianpf-qos appliquer   applique /etc/ianpf/qos.json (retire tout si « actif » est faux)
+#   ianpf-qos retirer     retire tout : filtres tc, interfaces ifbqN, CAKE, table nft inet ianpf_qos
+#   ianpf-qos etat        état et statistiques (JSON)
+#   ianpf-qos verifier    valide qos.json et montre les règles générées (aucun effet)
+#   ianpf-qos mesurer     latence au repos / sous charge (+ débit si une cible est réglée)
+# Idempotent (relancer ne change rien), sans coupure (remplacements atomiques), avec retour arrière
+# automatique vers la dernière configuration qui marchait (détails : agent/ianpf_qos.py, docs/QOS.md).
+# Lancé par l'unité ianpf-qos (ExecStart / ExecReload = appliquer, ExecStop = retirer) ; l'interface
+# passe par le service d'actions (action « qos »), jamais directement.
+# Licence : GPL-3.0-or-later
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+[ "$(id -u)" = 0 ] || { echo "ianpf-qos : root requis" >&2; exit 1; }
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+. /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
+AGENT=/opt/ianpf/agent/ianpf_qos.py
+op=${1:-}
+case "$op" in
+  appliquer|retirer|etat|verifier|mesurer) ;;
+  *) echo "usage : $0 appliquer|retirer|etat|verifier|mesurer" >&2; exit 64 ;;
+esac
+
+case "$op" in
+  appliquer|retirer)
+    # modules du noyau (globaux, même sur le banc) : CAKE, ifb (sans ifb0/ifb1 créées d'office),
+    # renvoi mirred, copie de la marque de connexion (ctinfo), filtre matchall, file clsact.
+    # Absents = l'application échoue proprement plus loin (rien n'est laissé à moitié posé).
+    modprobe -q ifb numifbs=0 2>/dev/null || true
+    for m in sch_cake act_mirred act_ctinfo cls_matchall sch_ingress; do modprobe -q "$m" 2>/dev/null || true; done
+    # une seule pose / un seul retrait à la fois
+    exec 9>/run/ianpf-qos.verrou
+    flock -w 120 9 || { echo "ianpf-qos : une autre opération QoS est en cours" >&2; exit 75; }
+    ;;
+esac
+exec python3 -I -B "$AGENT" "$op"

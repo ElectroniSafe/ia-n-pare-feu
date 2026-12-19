@@ -1,0 +1,26 @@
+# IA-N Agent - teachtaireachtaí (Gaeilge). Formáid: eochair=téacs; {0}, {1} = paraiméadair.
+service.demarre=Tosaíodh IA-N Agent {0} (ríomhaire {1}).
+service.arrete=Stopadh IA-N Agent. Cuireadh an ríomhaire balla dóiteáin ar an eolas: má fhanann an ríomhaire seo ceangailte gan an gníomhaire, leithlisfidh an ríomhaire balla dóiteáin é.
+appairage.ok=Ríomhaire péireáilte leis an ríomhaire balla dóiteáin (aitheantas {0}).
+appairage.preuve_fausse=Diúltaíodh don phéireáil: níor chruthaigh an ríomhaire balla dóiteáin go bhfuil an cód aige (cód mícheart nó idirghabhálaí bréige). Níor seoladh an cód.
+empreinte.refusee=Diúltaíodh don nasc: ní mheaitseálann deimhniú an ríomhaire balla dóiteáin an ceann a taifeadadh tráth na péireála.
+jeton.refuse=Ní aithníonn an ríomhaire balla dóiteáin an ríomhaire seo a thuilleadh (bainte nó athshuiteáilte). Déan an phéireáil arís le cód nua.
+defender.tiers=Tá frithvíreas eile gníomhach: ní athraítear Microsoft Defender (léamh amháin).
+defender.strategie=Tá Microsoft Defender á bhainistiú ag Polasaí Grúpa nó ag Intune: ní athraíonn an gníomhaire faic, ní thuairiscíonn sé ach an staid.
+defender.falsification_off=Tá cosaint Defender ar chur isteach díchumasaithe. Ní cheadaíonn Windows í a chumasú le script: cumasaigh í in Slándáil Windows > Cosaint ar víris agus ar bhagairtí > Socruithe.
+defender.applique=Microsoft Defender ceartaithe: {0}.
+parefeu.applique=Leithlisiú ó ríomhairí comharsanacha gníomhach: diúltaítear do SMB, RPC, WinRM agus Deasc Chianda ach amháin ó {0} seoladh ceadaithe.
+parefeu.echec=Níor cuireadh rialacha Bhalla Dóiteáin Windows i bhfeidhm: {0}
+parefeu.doublon=Tá rialacha “IA-N isolement” (script outils/isolement-postes.ps1) i láthair freisin: bíonn an lámh in uachtar ag bac ó cheachtar acu.
+incident.titre=IA-N: stopadh ionsaí earraí fuascailte
+incident.texte=D'athraigh ríomhchlár ({0}) comhad gaiste ar an ríomhaire seo: sin mar a iompraíonn earraí fuascailte iad féin. {1} Tá an ríomhaire scoite ón líonra ag an ríomhaire balla dóiteáin. Ná múch an ríomhaire agus cuir glao ar do theicneoir TF.
+incident.non_identifie=gan aithint
+incident.arret_fait=Stopadh an ríomhchlár.
+incident.arret_echec=Níorbh fhéidir an ríomhchlár a stopadh.
+incident.arret_systeme=Is ríomhchlár córais é: níor stopadh é.
+incident.arret_liste_blanche=Is bogearraí cianrochtana iad: níor stopadh iad.
+incident.arret_inconnu=Níorbh fhéidir an ríomhchlár a aithint.
+incident.arret_non_tente=Níor rinneadh iarracht stop a chur leis (mód tástála).
+incident.acquitte=Láimhseáil an riarthóir an teagmhas: meastar go bhfuil an ríomhaire slán arís.
+dossier.refuse=Diúltaíodh don fhillteán sonraí: {0} ({1}). Ní thosaíonn an gníomhaire. Ní mór do riarthóir an fillteán a scriosadh agus an gníomhaire a athshuiteáil.
+config.refusee=Diúltaíodh do chumraíocht an ghníomhaire (seoladh, port nó méarlorg neamhbhailí an ríomhaire balla dóiteáin): ní mór an ríomhaire a phéireáil arís.

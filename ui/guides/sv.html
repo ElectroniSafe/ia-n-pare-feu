@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guide mot utpressningsprogram — det som verkligen skyddar (2026-12-07)</h2>
+<p>Brandväggen med IA-N Pare-feu <b>begränsar skadorna</b> (den kopplar bort en enhet som krypterar filer, blockerar kända styrservrar och avvisar riggade bilagor). Men det som <b>räddar företaget</b> är de 3 punkterna nedan. Om bara en sak blir gjord, låt det vara punkt 1.</p>
+<h3>1. Säkerhetskopior som en angripare varken kan radera eller kryptera</h3>
+<p><b>3-2-1-1</b>-regeln: 3 kopior, på 2 olika medier, varav 1 utanför kontoret och <b>1 offline eller oföränderlig</b>.</p>
+<ul>
+<li><b>Frånkopplad USB-disk</b>: en säkerhetskopia i veckan till en disk som du sedan <b>kopplar ur och lägger undan</b>. Två diskar som växlas är ännu bättre.</li>
+<li><b>Eller ”oföränderlig” lagring</b> (immutabilitet): en NAS eller molnlagring med låsta ögonblicksbilder (t.ex. skrivskyddade ögonblicksbilder på en Synology/QNAP-NAS, eller europeisk objektlagring med 30 dagars ”objektlås”). Inte ens med administratörslösenordet kan någon radera dem före datumet.</li>
+<li><b>Kontot som gör säkerhetskopiorna får inte vara ett domän- eller datorkonto</b>: annars använder utpressningsprogrammet det för att radera säkerhetskopiorna.</li>
+<li><b>Testa en återställning varje kvartal</b>: en säkerhetskopia som aldrig kontrolleras är ingen säkerhetskopia.</li>
+</ul>
+<h3>2. Defender rätt inställt på varje Windows-dator</h3>
+<p>I <b>Windows-säkerhet</b> (Start-menyn → ”Windows-säkerhet”):</p>
+<ol>
+<li><b>Skydd mot virus och hot → Hantera inställningar</b>:</li>
+<li><b>Realtidsskydd: På</b></li>
+<li><b>Molnbaserat skydd: På</b></li>
+<li><b>Automatisk inskickning av exempel: På</b></li>
+<li><b>Manipuleringsskydd: På</b> (hindrar en angripare från att stänga av Defender)</li>
+<li><b>Skydd mot virus och hot → Skydd mot utpressningstrojaner → Hantera skydd mot utpressningstrojaner</b>:</li>
+<li><b>Kontrollerad mappåtkomst: På</b>. Då kan bara betrodda program ändra Dokument, Bilder, Skrivbord… Om ett legitimt verksamhetsprogram blockeras, tillåt det via ”Tillåt en app genom kontrollerad mappåtkomst”.</li>
+<li><b>Dataåterställning för utpressningstrojaner</b>: koppla OneDrive om det används (tidigare versioner av filer).</li>
+<li><b>Kontroll av appar och webbläsare → Anseendebaserat skydd</b>: aktivera allt (SmartScreen).</li>
+</ol>
+<p>I en miljö med en Windows-server kan samma inställningar distribueras via <b>grupprinciper</b> (Datorkonfiguration → Administrativa mallar → Windows-komponenter → Microsoft Defender Antivirus), plus <b>reglerna för minskning av attackytan</b> (ASR): blockera Office-makron som startar program, blockera körbara filer som laddats ned från e-post, blockera stöld av inloggningsuppgifter (LSASS).</p>
+<h3>3. Vanor som stänger dörrarna</h3>
+<ul>
+<li><b>Uppdateringar</b> av Windows, webbläsare, NAS, kameror, internetrouter: automatiska.</li>
+<li><b>Konton</b>: ingen arbetar till vardags med ett administratörskonto; <b>tvåfaktorsautentisering</b> för e-post och fjärråtkomst.</li>
+<li><b>Fjärrskrivbord (RDP) aldrig öppet mot internet</b>: gå via ett VPN (brandväggens WireGuard).</li>
+<li><b>Office-makron blockerade</b> för filer från internet (Microsofts nya standardinställning: behåll den).</li>
+<li><b>Delade nätverksmappar</b>: var och en har bara åtkomst till de mappar den behöver.</li>
+</ul>
+<h3>4. Om brandväggen har isolerat en enhet</h3>
+<ol>
+<li><b>Stäng inte av den abrupt</b> om möjligt; <b>koppla bort den från nätverket</b> (kabel och wifi).</li>
+<li>Meddela den person som ansvarar för IT; anteckna tiden och brandväggens meddelande.</li>
+<li>Betala <b>inte</b> någon lösensumma; anmäl händelsen (polisanmälan, och anmälan till IMY inom 72 timmar om personuppgifter berörs).</li>
+<li>Låt rensa eller installera om enheten och återställ filerna från den frånkopplade säkerhetskopian.</li>
+<li>I gränssnittet för IA-N Pare-feu: <b>släpp</b> enheten.</li>
+</ol></div>

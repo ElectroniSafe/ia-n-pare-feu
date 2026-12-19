@@ -1,0 +1,87 @@
+#!/bin/bash
+# IA-N Pare-feu — partage avec la communauté CrowdSec (CAPI, CrowdSec SAS, France) : DÉSACTIVÉ par défaut (D-CAPI-1,
+# décision RGPD du 09/12/2026 : nous sommes le fabricant, le choix revient à l'exploitant, case non cochée).
+#   ianpf-crowdsec-capi etat                  choix enregistré (oui|non) + identifiants présents ou non
+#   ianpf-crowdsec-capi appliquer             pose le choix enregistré (défaut non) ; n'enregistre JAMAIS (install.sh)
+#   ianpf-crowdsec-capi oui [--sans-relance]  enregistre si nécessaire (cscli capi register), puis active
+#   ianpf-crowdsec-capi non [--sans-relance]  désactive ; les identifiants restent (réversible)
+# Désactivation réversible : /etc/crowdsec/config.yaml.local (surcouche officielle de CrowdSec) fixe
+# api.server.online_client.credentials_path à "" -> l'API locale démarre sans client en ligne (aucun envoi, aucune
+# liste reçue). online_api_credentials.yaml n'est JAMAIS supprimé. Activer = retirer la surcouche (+ enregistrement
+# si les identifiants manquent : seul cas de connexion à api.crowdsec.net, sur demande explicite de l'administrateur).
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+CS=${IANPF_CROWDSEC_DIR:-/etc/crowdsec}
+CHOIX=${IANPF_CAPI_CHOIX:-/etc/ianpf/crowdsec-capi}
+CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}; CSCLI=${IANPF_CSCLI:-cscli}
+if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
+  CS=/etc/crowdsec; CHOIX=/etc/ianpf/crowdsec-capi      # sous root hors banc : jamais de chemins d'essai
+  CONF=/etc/ianpf/ianpf.conf; CSCLI=cscli
+fi
+# Passage 10 (09/12) : l'API locale de CrowdSec écoute dans l'espace réseau de la box (NETNS, banc : rp-box). « cscli
+# decisions delete » lancé dans l'espace de l'hôte échouait (connection refused, jusqu'à 300 s par origine) : les
+# décisions de la liste communautaire (CAPI) n'étaient JAMAIS purgées quand le partage est « non » (D-CAPI-1, RGPD).
+# NETNS lu sans rien exécuter (motif strict) ; vide (production) : cscli lancé tel quel, comme avant.
+NS_CS=$(sed -n 's/^[[:space:]]*NETNS=["]\{0,1\}\([A-Za-z0-9_.-]\{1,32\}\)["]\{0,1\}[[:space:]]*$/\1/p' "$CONF" 2>/dev/null | tail -1)
+CSX=("$CSCLI"); [ -n "$NS_CS" ] && CSX=(ip netns exec "$NS_CS" "$CSCLI")
+LOCAL=$CS/config.yaml.local
+CRED=$CS/online_api_credentials.yaml
+MARQUE="# IA-N Pare-feu (D-CAPI-1) : CAPI désactivée"
+
+choix() { local c; c=$(head -c 8 "$CHOIX" 2>/dev/null | tr -cd 'a-z'); [ "$c" = oui ] && echo oui || echo non; }
+# Passage 8 (09/12) : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
+# (install -d impose le mode d'un dossier existant) : le dossier parent n'est créé que s'il manque, jamais retouché.
+ecrire_choix() { [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"; printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }
+identifiants() { [ -s "$CRED" ] && grep -q '^[[:space:]]*login:' "$CRED" 2>/dev/null; }
+relancer() { [ "${SANS_RELANCE:-0}" = 1 ] && return 0; systemctl is-active --quiet crowdsec 2>/dev/null || return 0
+             systemctl restart crowdsec >/dev/null 2>&1; }
+
+desactiver() {   # surcouche posée ; une surcouche étrangère (pas la nôtre) est gardée de côté une fois
+  if [ -e "$LOCAL" ] && ! grep -qF "$MARQUE" "$LOCAL"; then
+    [ -e "$LOCAL.avant-ianpf" ] || cp -p "$LOCAL" "$LOCAL.avant-ianpf"
+  fi
+  printf '%s\n%s\napi:\n  server:\n    online_client:\n      credentials_path: ""\n' "$MARQUE" \
+    "# activer : ianpf-crowdsec-capi oui (interface : Réglages, code exigé). Identifiants gardés : $CRED" > "$LOCAL.tmp" \
+    && chmod 644 "$LOCAL.tmp" && mv -f "$LOCAL.tmp" "$LOCAL"
+}
+# Passage 6 (09/12/2026) : CAPI coupée, mais 22 040 décisions « CAPI (community blocklist) » de l'ancien enregistrement
+# restaient appliquées par le videur. Décision : « non » veut dire non -> elles sont PURGÉES quand le partage est coupé
+# (origines CAPI et lists : listes reçues de la CAPI ; opération locale sur la base de CrowdSec, aucun réseau). Les
+# décisions locales (crowdsec : alertes Suricata / SSH ; cscli : administrateur) ne sont jamais touchées.
+purger() {
+  command -v "$CSCLI" >/dev/null 2>&1 || return 0
+  local o
+  for o in CAPI lists; do timeout 300 "${CSX[@]}" decisions delete --origin "$o" >/dev/null 2>&1 || true; done
+}
+activer() {   # retire NOTRE surcouche seulement (remet celle d'avant s'il y en avait une)
+  if [ -e "$LOCAL" ] && grep -qF "$MARQUE" "$LOCAL"; then
+    if [ -e "$LOCAL.avant-ianpf" ]; then mv -f "$LOCAL.avant-ianpf" "$LOCAL"; else rm -f "$LOCAL"; fi
+  fi
+}
+
+SANS_RELANCE=0; [ "${2:-}" = --sans-relance ] && SANS_RELANCE=1
+case "${1:-}" in
+  etat)
+    printf '{"choix": "%s", "identifiants": %s, "surcouche": %s}\n' "$(choix)" \
+      "$(identifiants && echo true || echo false)" "$(grep -qF "$MARQUE" "$LOCAL" 2>/dev/null && echo true || echo false)" ;;
+  appliquer)
+    if [ "$(choix)" = oui ] && identifiants; then activer; else desactiver; purger; fi ;;   # jamais d'enregistrement ici
+  oui)
+    activer
+    if ! identifiants; then
+      # seul envoi vers api.crowdsec.net : demandé par l'administrateur (case cochée, code)
+      if ! timeout 60 cscli capi register >/dev/null 2>&1 || ! identifiants; then
+        desactiver; relancer; echo "enregistrement CrowdSec impossible (réseau ?) : partage laissé désactivé" >&2; exit 3
+      fi
+    fi
+    ecrire_choix oui; relancer ;;
+  non)
+    desactiver; ecrire_choix non; relancer; purger ;;
+  *) echo "usage : ianpf-crowdsec-capi etat|appliquer|oui|non [--sans-relance]" >&2; exit 2 ;;
+esac
+exit 0

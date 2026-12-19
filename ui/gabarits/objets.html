@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{#- Objets réutilisables des règles : machines, groupes de machines, réseaux, services, plages horaires.
+    Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('rg.obj.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<link rel="stylesheet" href="/statique/regles.css">
+<script src="/statique/regles.js" defer></script>
+<div class="tete-page">
+  <div><h1>{{ _('rg.obj.titre') }}</h1></div>
+  <nav class="segment segment-liens" aria-label="{{ _('rg.onglets') }}">
+    <a class="segment-btn" href="/regles">{{ _('rg.nav') }}</a>
+    <a class="segment-btn" href="/objets" aria-current="page">{{ _('rg.nav_objets') }}</a>
+    <a class="segment-btn" href="/nat">{{ _('rg.nav_nat') }}</a>
+  </nav>
+</div>
+{{ chapeau(_('rg.obj.intro')) }}
+
+{% if message_ok %}<p class="message ok">{{ icone('ok') }}<span>{{ _('rg.ok.' + message_ok) }}</span></p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ icone('triangle') }}<span>{{ _('rg.e.' + message_erreur) }}{% if detail %} <code>{{ detail }}</code>{% endif %}</span></p>{% endif %}
+{% if attente %}
+<form method="post" action="/regles/confirmer" class="message attention rg-attente" data-confirmer-auto>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="jeton" value="{{ attente.jeton }}">
+  <input type="hidden" name="retour" value="/objets">
+  <span>{{ _('rg.attente', s=attente.reste) }} <b class="rg-decompte" data-reste="{{ attente.reste }}"></b></span>
+  <button class="bouton principal petit">{{ _('rg.bouton.garder') }}</button>
+</form>
+{% endif %}
+
+{% if etat %}
+<datalist id="rg-macs">{% for mac, nom in connus %}<option value="{{ mac }}">{{ nom }}</option>{% endfor %}</datalist>
+
+{#- un formulaire d'objet ; o = objet existant (ou {} pour un nouvel objet) -#}
+{% macro formulaire(t, ident, o) %}
+<form method="post" action="/objets/enregistrer" class="pile rg-objet-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}">
+  <input type="hidden" name="type" value="{{ t }}"><input type="hidden" name="ancien_id" value="{{ ident }}">
+  <div class="ligne">
+    <label>{{ _('rg.obj.id') }}<input name="id" value="{{ ident }}" required pattern="[a-z][a-z0-9_]{0,15}" maxlength="16" autocomplete="off"></label>
+    <label>{{ _('rg.obj.libelle') }}<input name="libelle" value="{{ o.libelle or '' }}" maxlength="60"></label>
+  </div>
+  {% if t == 'machines' %}
+  <div class="ligne">
+    <label>{{ _('rg.obj.ip') }}<input list="machines-connues" name="ip" value="{{ o.ip or '' }}" inputmode="decimal" maxlength="15" placeholder="192.168.1.20"></label>
+    <label>{{ _('rg.obj.mac') }}<input name="mac" value="{{ o.mac or '' }}" list="rg-macs" maxlength="17" placeholder="aa:bb:cc:dd:ee:ff"></label>
+  </div>
+  <small class="doux">{{ _('rg.obj.machine_aide') }}</small>
+  {% elif t == 'groupes' %}
+  <fieldset class="rg-choix"><legend>{{ _('rg.obj.membres') }}</legend>
+    {% for k, m in ob.machines|dictsort %}
+    <label class="rg-case"><input type="checkbox" name="m:{{ k }}" value="1" {% if o.membres and k in o.membres %}checked{% endif %}> <span>{{ m.libelle or k }} <small class="doux mono">{{ m.ip or m.mac }}</small></span></label>
+    {% else %}<p class="doux">{{ _('rg.obj.aucune_machine') }}</p>{% endfor %}
+  </fieldset>
+  {% elif t == 'reseaux' %}
+  <label>{{ _('rg.obj.cidr') }}<input name="cidr" value="{{ o.cidr or '' }}" maxlength="18" placeholder="192.168.10.0/24" required></label>
+  {% elif t == 'services' %}
+  <label>{{ _('rg.obj.ports') }}<input name="ports" value="{{ (o.ports or [])|join(', ') }}" maxlength="900" placeholder="tcp/443, udp/5000-5010, icmp" required>
+    <small>{{ _('rg.obj.ports_aide') }}</small></label>
+  {% else %}
+  <fieldset class="rg-jours"><legend>{{ _('rg.obj.jours') }}</legend>
+    {% for j in jours %}<label class="rg-case"><input type="checkbox" name="j:{{ j }}" value="1" {% if o.jours and j in o.jours %}checked{% endif %}> <span>{{ _('rg.jour.' + j) }}</span></label>{% endfor %}
+  </fieldset>
+  <div class="ligne">
+    <label>{{ _('rg.obj.debut') }}<input type="time" name="debut" value="{{ o.debut or '08:00' }}" step="60" required></label>
+    <label>{{ _('rg.obj.fin') }}<input type="time" name="fin" value="{{ o.fin or '18:00' }}" step="60" required></label>
+  </div>
+  <small class="doux">{{ _('rg.obj.horaire_aide') }}</small>
+  {% endif %}
+  <div class="form-actions"><button class="bouton principal petit">{{ _('rg.bouton.appliquer') }}</button></div>
+</form>
+{% endmacro %}
+
+{% for t, genre in [('machines', 'machine'), ('groupes', 'groupe'), ('reseaux', 'reseau'), ('services', 'service'), ('horaires', 'horaire')] %}
+<section class="carte" id="{{ t }}">
+  <h2>{{ _('rg.obj.' + t) }}</h2>
+  <p class="petit-texte doux">{{ _('rg.obj.' + t + '_intro') }}</p>
+  {% if ob[t] %}
+  <div class="defilant"><table class="rg-objets">
+    <thead><tr><th>{{ _('rg.obj.id') }}</th><th>{{ _('rg.obj.libelle') }}</th><th>{{ _('rg.obj.valeur') }}</th><th><span class="invisible">{{ _('rg.col.actions') }}</span></th></tr></thead>
+    <tbody>
+    {% for k, v in ob[t]|dictsort %}
+      <tr>
+        <td class="mono nowrap">{{ k }}</td>
+        <td>{{ v.libelle }}</td>
+        <td class="mono">
+          {% if t == 'machines' %}{{ v.ip }}{% if v.ip and v.mac %} · {% endif %}{{ v.mac }}
+          {% elif t == 'groupes' %}{{ v.membres|join(', ') }}
+          {% elif t == 'reseaux' %}{{ v.cidr }}
+          {% elif t == 'services' %}{% if mode == 'avance' %}{{ v.ports|join(', ') }}{% endif %}
+          {% else %}{% for j in v.jours %}{{ _('rg.jour.' + j) }}{% if not loop.last %}, {% endif %}{% endfor %} {{ v.debut }}–{{ v.fin }}{% endif %}
+          {% if (genre + ':' + k) in utilises %} <span class="etiquette">{{ _('rg.obj.utilise') }}</span>{% endif %}
+        </td>
+        <td class="nowrap">
+          {% if t != 'services' or mode == 'avance' %}<details class="rg-modifier"><summary class="bouton discret petit">{{ _('rg.bouton.modifier') }}</summary>{{ formulaire(t, k, v) }}</details>{% endif %}
+          {% if (genre + ':' + k) not in utilises %}
+          <form method="post" action="/objets/supprimer" class="rg-inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}">
+            <input type="hidden" name="type" value="{{ t }}"><input type="hidden" name="id" value="{{ k }}">
+            <button class="bouton discret petit rg-danger">{{ _('rg.bouton.supprimer') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  {# services : ports et protocoles (tcp/443…) à écrire = mode avancé seulement #}
+  {% if t != 'services' or mode == 'avance' %}<details class="rg-ajouter"><summary class="bouton petit">{{ _('rg.obj.ajouter_' + genre) }}</summary>{{ formulaire(t, '', {}) }}</details>{% endif %}
+</section>
+{% endfor %}
+
+<section class="carte">
+  <h2>{{ _('rg.obj.communs') }}</h2>
+  <p class="petit-texte doux">{{ _('rg.obj.communs_intro') }}</p>
+  <div class="defilant"><table class="rg-objets">
+    <tbody>{% for k, v in communs %}<tr><td class="mono nowrap">{{ k }}</td>{% if mode == 'avance' %}<td class="mono">{{ v|join(', ') }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+<datalist id="machines-connues">{% for mc in machines_connues() %}<option value="{{ mc.ip }}">{{ mc.nom }}</option>{% endfor %}</datalist>
+{% endblock %}

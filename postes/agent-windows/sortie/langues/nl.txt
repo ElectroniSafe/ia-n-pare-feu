@@ -1,0 +1,26 @@
+# IA-N Agent - berichten (Nederlands). Formaat: sleutel=tekst; {0}, {1} = parameters.
+service.demarre=IA-N Agent {0} gestart (werkplek {1}).
+service.arrete=IA-N Agent gestopt. De firewall-pc is gewaarschuwd: als de werkplek zonder agent aangesloten blijft, wordt hij door de firewall-pc geïsoleerd.
+appairage.ok=Werkplek gekoppeld aan de firewall-pc (identificatie {0}).
+appairage.preuve_fausse=Koppeling geweigerd: de firewall-pc heeft niet bewezen dat hij de code kent (verkeerde code of valse tussenpersoon). De code is niet verzonden.
+empreinte.refusee=Verbinding geweigerd: het certificaat van de firewall-pc komt niet overeen met het certificaat dat bij de koppeling is vastgelegd.
+jeton.refuse=De firewall-pc herkent deze werkplek niet meer (verwijderd of opnieuw geïnstalleerd). Koppel opnieuw met een nieuwe code.
+defender.tiers=Er is een ander antivirusprogramma actief: Microsoft Defender wordt niet gewijzigd (alleen lezen).
+defender.strategie=Microsoft Defender wordt beheerd via groepsbeleid of Intune: de agent wijzigt niets en meldt alleen de status.
+defender.falsification_off=De manipulatiebeveiliging van Defender is uitgeschakeld. Windows staat niet toe dit via een script in te schakelen: schakel het in via Windows-beveiliging > Virus- en bedreigingsbeveiliging > Instellingen.
+defender.applique=Microsoft Defender gecorrigeerd: {0}.
+parefeu.applique=Isolatie van naburige werkplekken actief: SMB, RPC, WinRM en Extern bureaublad geweigerd, behalve vanaf {0} toegestane adres(sen).
+parefeu.echec=Regels van Windows Firewall niet ingesteld: {0}
+parefeu.doublon=Regels „IA-N isolement” (script outils/isolement-postes.ps1) zijn ook aanwezig: een blokkering door de ene of de andere gaat voor.
+incident.titre=IA-N: ransomware-aanval gestopt
+incident.texte=Een programma ({0}) heeft een lokbestand op deze werkplek gewijzigd: dit is het gedrag van ransomware. {1} De firewall-pc heeft de werkplek van het netwerk losgekoppeld. Zet de computer niet uit en waarschuw uw IT-beheerder.
+incident.non_identifie=niet herkend
+incident.arret_fait=Het programma is gestopt.
+incident.arret_echec=Het programma kon niet worden gestopt.
+incident.arret_systeme=Het is een systeemprogramma: het is niet gestopt.
+incident.arret_liste_blanche=Het is software voor overname op afstand: het is niet gestopt.
+incident.arret_inconnu=Het programma kon niet worden herkend.
+incident.arret_non_tente=Geen stoppoging gedaan (testmodus).
+incident.acquitte=Incident afgehandeld door de beheerder: de werkplek wordt weer als gezond beschouwd.
+dossier.refuse=Gegevensmap geweigerd: {0} ({1}). De agent start niet. Een beheerder moet deze map verwijderen en de agent opnieuw installeren.
+config.refusee=Agentconfiguratie geweigerd (ongeldig adres, poort of vingerafdruk van de firewall-pc): de computer moet opnieuw gekoppeld worden.

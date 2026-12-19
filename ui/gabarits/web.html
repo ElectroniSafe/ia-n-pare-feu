@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{#- Filtrage web par catégories (module ui/modules/web.py). Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('web.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('web.titre') }}</h1>
+{{ chapeau(_('web.intro')) }}
+{% if ok %}<p class="message ok">{{ _('web.ok.' ~ ok) }}</p>{% endif %}
+{% if erreur %}<p class="message erreur">{{ _('web.erreur.' ~ erreur) }}</p>{% endif %}
+{% if indisponible %}<p class="bandeau alerte">{{ _('web.indisponible') }}</p>{% endif %}
+
+{% if not indisponible %}
+{% if etat.integre == false %}<p class="bandeau alerte">{{ _('web.non_integre') }}</p>{% endif %}
+{% if etat.erreur == 'checkconf' %}<p class="bandeau alerte">{{ _('web.erreur_unbound') }}</p>{% endif %}
+{% if etat.refusees_memoire %}<p class="message attention">{{ _('web.memoire', budget=etat.budget|nombre) }} {% for c in etat.refusees_memoire %}<b>{{ _('web.cat.' ~ c) }}</b>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if etat.absentes %}<p class="message attention">{{ _('web.absentes', n=etat.absentes|length) }}</p>{% endif %}
+
+{# ---------------------------------------------------------------- test d'un domaine #}
+<section class="carte" id="tester">
+  <h2>{{ _('web.test.titre') }}</h2>
+  <form method="post" action="/web/tester" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('web.test.politique') }}
+      <select name="politique">{% for p in politiques %}<option value="{{ p.id }}" {% if test and test.politique == p.id %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></label>
+    <label>{{ _('web.test.domaine') }}<input name="domaine" maxlength="253" required placeholder="example.com" value="{{ test.domaine if test else '' }}" autocomplete="off" spellcheck="false"></label>
+    <button class="bouton principal">{{ _('web.test.bouton') }}</button>
+  </form>
+  {% if erreur_test %}<p class="message erreur">{{ _('web.erreur.' ~ erreur_test) }}</p>{% endif %}
+  {% if test %}
+  <p class="message {{ 'erreur' if test.verdict == 'bloque' else 'ok' }}">
+    <b>{{ _('web.test.' ~ test.verdict, domaine=test.domaine) }}</b> —
+    {{ _('web.raison.' ~ test.raison, categorie=_('web.cat.' ~ test.categorie) if test.categorie else '') }}</p>
+  {% if test.categories_du_domaine %}<p class="doux">{{ _('web.test.dans') }} {% for c in test.categories_du_domaine %}{{ _('web.cat.' ~ c) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <p class="doux petit-texte">{{ _('web.test.aide') }}</p>
+  {% endif %}
+</section>
+
+{# ---------------------------------------------------------------- statistiques agrégées #}
+<section class="carte">
+  <h2>{{ _('web.stats.titre') }}</h2>
+  <p class="doux">{{ _('web.stats.aide') }}</p>
+  {% if stats30 %}
+  <div class="defilant"><table>
+    <thead><tr><th>{{ _('web.stats.politique') }}</th><th>{{ _('web.stats.categorie') }}</th><th>{{ _('web.stats.j7') }}</th><th>{{ _('web.stats.j30') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for pid, cats in stats30|dictsort %}
+      {% for c, n in cats|dictsort(by='value', reverse=true) %}
+      <tr><td>{% if loop.first %}<b>{{ (politiques|selectattr('id', 'equalto', pid)|map(attribute='nom')|first) or pid }}</b>{% endif %}</td>
+        <td>{{ _('web.cat.' ~ c) }}</td><td class="mono">{{ (stats7.get(pid, {})).get(c, 0) }}</td><td class="mono">{{ n }}</td>
+        {#- barre sans attribut style : la CSP (style-src 'self') bloque les styles en ligne, la barre était invisible -#}
+        <td><progress class="jauge" max="100" value="{{ (100 * n / maxi)|round(0, 'ceil')|int }}" aria-hidden="true"></progress></td></tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="etat-vide">{{ _('web.stats.vide') }}</p>{% endif %}
+</section>
+
+{# ---------------------------------------------------------------- politiques #}
+<h2>{{ _('web.politiques') }}</h2>
+<p class="doux">{{ _('web.politiques.aide') }}</p>
+{% if mode_pont %}<p class="doux petit-texte">{{ _('web.pont') }}</p>{% endif %}
+{% set nouvelle = {'id': '', 'nom': '', 'zones': [], 'reseaux': [], 'categories': {}, 'horaires': [], 'blanche': [], 'noire': [], 'nouvelle': true} %}
+{% for p in politiques + [nouvelle] %}
+<details class="carte" {% if p.id == 'defaut' %}open{% endif %}>
+  <summary><b>{% if p.nouvelle %}{{ _('web.nouvelle') }}{% else %}{{ p.nom }}{% endif %}</b>
+    {% if not p.nouvelle %}<small class="doux"> · {{ _('web.resume', n=p.categories|length) }}
+    {% if p.horaires %} · {{ _('web.horaire_actif') if p.horaire_actif else _('web.horaire_inactif') }}{% endif %}</small>{% endif %}</summary>
+  <form method="post" action="/web/politique" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if p.nouvelle %}
+    <label>{{ _('web.champ.id') }}<small class="doux">{{ _('web.champ.id_aide') }}</small>
+      <input name="id" required maxlength="16" pattern="[a-z][a-z0-9_]{0,15}" autocomplete="off"></label>
+    {% else %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+    <label>{{ _('web.champ.nom') }}<input name="nom" value="{{ p.nom }}" maxlength="40" required></label>
+
+    {% if p.id == 'defaut' %}
+    <p class="doux">{{ _('web.defaut.aide') }}</p>
+    {% else %}
+    <fieldset class="choix"><legend>{{ _('web.champ.zones') }}</legend>
+      {% for z in zones %}<label class="option"><input type="checkbox" name="zone_{{ z.id }}" value="1" {% if z.id in p.zones %}checked{% endif %}><span>{{ z.nom }}{% if z.reseau %} <small class="doux mono">{{ z.reseau }}</small>{% endif %}</span></label>
+      {% else %}<p class="doux">{{ _('web.zones.aucune') }}</p>{% endfor %}
+    </fieldset>
+    <label>{{ _('web.champ.reseaux') }}<small class="doux">{{ _('web.champ.reseaux_aide') }}</small>
+      <textarea name="reseaux" rows="2" spellcheck="false" class="mono">{{ p.reseaux|join(' ') }}</textarea></label>
+    {% endif %}
+
+    <fieldset class="choix"><legend>{{ _('web.champ.categories') }}</legend>
+      <p class="doux petit-texte">{{ _('web.champ.categories_aide') }}</p>
+      <div class="defilant"><table>
+        <thead><tr><th>{{ _('web.stats.categorie') }}</th><th>{{ _('web.choix.non') }}</th><th>{{ _('web.choix.toujours') }}</th><th>{{ _('web.choix.horaire') }}</th></tr></thead>
+        <tbody>
+        {% for c in catalogue %}{% set v = p.categories.get(c.id, 'non') %}
+        <tr><td>{{ _('web.cat.' ~ c.id) }}<br><small class="doux">{{ _('web.cat.' ~ c.id ~ '.aide') }} · {{ _('web.taille', n=c.taille|nombre) }}{% if not c.mesuree %} ({{ _('web.estime') }}){% endif %}{% if c.lourde %} · <b>{{ _('web.lourde') }}</b>{% endif %}</small></td>
+          {% for choix in ('non', 'toujours', 'horaire') %}
+          <td><input type="radio" name="cat_{{ c.id }}" value="{{ choix }}" aria-label="{{ _('web.cat.' ~ c.id) }} : {{ _('web.choix.' ~ choix) }}" {% if v == choix %}checked{% endif %}></td>
+          {% endfor %}</tr>
+        {% endfor %}
+        </tbody></table></div>
+    </fieldset>
+
+    <fieldset class="choix"><legend>{{ _('web.champ.horaires') }}</legend>
+      <p class="doux petit-texte">{{ _('web.champ.horaires_aide') }}</p>
+      {% set m = modele_de(p.horaires) %}
+      {% for k in ('bureau', 'journee', 'ecole', 'perso') %}
+      <label class="option"><input type="radio" name="modele" value="{{ k }}" {% if m == k %}checked{% endif %}><span>{{ _('web.modele.' ~ k) }}</span></label>
+      {% endfor %}
+      <label>{{ _('web.champ.perso') }}<small class="doux">{{ _('web.champ.perso_aide') }}</small>
+        <textarea name="horaires" rows="2" spellcheck="false" class="mono" placeholder="1-5 09:00-12:00 14:00-18:00">{{ plages_texte(p.horaires) if m == 'perso' else '' }}</textarea></label>
+      {% if p.zones_horaires %}<p class="doux petit-texte">{{ _('web.horaire_maintenant') }}
+        {% for c, actif in p.zones_horaires|dictsort %}{{ _('web.cat.' ~ c) }} : {{ _('web.horaire_actif') if actif else _('web.horaire_inactif') }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    </fieldset>
+
+    <div class="grille-deux">
+      <label>{{ _('web.champ.blanche') }}<small class="doux">{{ _('web.champ.blanche_aide') }}</small>
+        <textarea name="blanche" rows="3" spellcheck="false" class="mono">{{ p.blanche|join('\n') }}</textarea></label>
+      <label>{{ _('web.champ.noire') }}<small class="doux">{{ _('web.champ.noire_aide') }}</small>
+        <textarea name="noire" rows="3" spellcheck="false" class="mono">{{ p.noire|join('\n') }}</textarea></label>
+    </div>
+    <div class="form-actions"><button class="bouton principal">{{ _('web.bouton.enregistrer') }}</button></div>
+  </form>
+  {% if not p.nouvelle and p.id != 'defaut' %}
+  <form method="post" action="/web/supprimer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ p.id }}">
+    <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('web.confirmer_suppression') }}</label>
+    <button class="bouton danger">{{ _('web.bouton.supprimer') }}</button>
+  </form>
+  {% endif %}
+</details>
+{% endfor %}
+
+{# ---------------------------------------------------------------- réglages #}
+<section class="carte">
+  <h2>{{ _('web.reglages') }}</h2>
+  <form method="post" action="/web/reglages" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="choix"><legend>{{ _('web.reponse') }}</legend>
+      <label class="option"><input type="radio" name="reponse" value="nxdomain" {% if reponse != 'page' %}checked{% endif %}><span>{{ _('web.reponse.nxdomain') }}</span></label>
+      <label class="option"><input type="radio" name="reponse" value="page" {% if reponse == 'page' %}checked{% endif %}><span>{{ _('web.reponse.page') }}</span></label>
+      <p class="doux petit-texte">{{ _('web.reponse.aide') }}</p>
+    </fieldset>
+    <fieldset class="choix"><legend>{{ _('web.journal') }}</legend>
+      <p class="doux">{{ _('web.journal.aide') }}</p>
+      <label class="option"><input type="checkbox" name="journal_actif" value="1" {% if journal.actif %}checked{% endif %}><span>{{ _('web.journal.activer') }}</span></label>
+      <label>{{ _('web.journal.jours') }}<span class="champ-unite"><input type="number" class="etroit" name="journal_jours" min="1" max="30" value="{{ journal.jours }}"><span>{{ _('web.jours') }}</span></span></label>
+      <label class="option"><input type="checkbox" name="journal_base" value="oui"><span>{{ _('web.journal.base') }}</span></label>
+      {% if journal.actif %}<p class="doux petit-texte">{{ _('web.journal.lignes', n=journal_lignes) }}</p>{% endif %}
+    </fieldset>
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+</section>
+
+{# ---------------------------------------------------------------- listes et attribution #}
+<section class="carte">
+  <h2>{{ _('web.listes') }}</h2>
+  <p>{{ _('web.listes.etat', quand=(etat.compile|date) if etat.compile else '—', charge=etat.charge|default(0)|nombre, budget=etat.budget|default(0)|nombre) }}</p>
+  {% if etat.maj %}<ul class="liste-faits">
+    {% for nom, m in etat.maj|dictsort %}<li><code>{{ nom }}</code> : {% if m.ok %}{{ m.message }}{% else %}<b>{{ _('web.liste_refusee') }}</b> <small class="doux">{{ m.message }}</small>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+  <form method="post" action="/web/maj" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton">{{ _('web.bouton.maj') }}</button>
+  </form>
+  <p class="doux petit-texte">{{ _('web.attribution', source=attribution.source, auteur=attribution.auteur, licence=attribution.licence) }}
+    <a href="{{ attribution.url }}" rel="noopener noreferrer">{{ attribution.url }}</a> ·
+    <a href="{{ attribution.licence_url }}" rel="noopener noreferrer license">{{ attribution.licence }}</a> ·
+    {{ _('web.attribution.modifs') }}</p>
+  <p class="doux petit-texte">{{ _('web.limites') }}</p>
+</section>
+{% endif %}
+{% endblock %}

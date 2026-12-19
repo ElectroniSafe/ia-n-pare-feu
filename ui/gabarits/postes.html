@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('postes.titre') }}{% endblock %}
+{% block contenu %}
+<h1>{{ _('postes.titre') }}</h1>
+<p class="doux">{{ _('postes.intro') }}</p>
+{% if ok == 'code' %}<p class="message ok">{{ _('postes.ok.code') }}</p>{% endif %}
+{% if ok == 'enregistre' %}<p class="message ok">{{ _('postes.ok.enregistre') }}</p>{% endif %}
+{% if ok == 'libere' %}<p class="message ok">{{ _('postes.ok.libere') }}</p>{% endif %}
+{% if ok == 'retire' %}<p class="message ok">{{ _('postes.ok.retire') }}</p>{% endif %}
+{% if erreur == 'echec' %}<p class="message erreur">{{ _('postes.erreur') }}</p>{% endif %}
+{% if erreur == 'adresse' %}<p class="message erreur">{{ _('postes.erreur.adresse') }}</p>{% endif %}
+{% if erreur == 'confirmer' %}<p class="message erreur">{{ _('postes.erreur.confirmer') }}</p>{% endif %}
+{% if indisponible %}<p class="bandeau alerte">{{ _('postes.erreur') }}</p>{% endif %}
+
+{% if nouveau %}
+<section class="carte">
+  <p class="message ok">{{ _('postes.code.nouveau', code=nouveau.code, expire=nouveau.expire, max=nouveau.max) }}</p>
+  <p>{{ _('postes.code.empreinte') }}<br><code>{{ empreinte }}</code></p>
+  <p>{{ _('postes.code.commande') }}</p>
+  <pre><code>powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box {{ box_ip }} -Code {{ nouveau.code }} -Empreinte {{ empreinte }}{% if sha_agent %} -Sha256Agent {{ sha_agent }}{% endif %}</code></pre>
+  <pre><code>msiexec /i IA-N-Agent.msi BOX={{ box_ip }} CODE={{ nouveau.code }} EMPREINTE={{ empreinte }} /qn</code></pre>
+</section>
+{% endif %}
+
+<section class="carte">
+  {% if postes %}
+  <div class="defilant">
+  <table class="tableau-postes">
+    <thead><tr>
+      <th>{{ _('postes.col.nom') }}</th><th>{{ _('postes.col.ip') }}</th><th>{{ _('postes.col.etat') }}</th>
+      <th>{{ _('postes.col.vu') }}</th><th>{{ _('postes.col.defender') }}</th><th>{{ _('postes.col.parefeu') }}</th>
+      <th>{{ _('postes.col.actions') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for p in postes %}
+    {% set d = p.defender %}{% set pf = p.pare_feu %}
+    <tr class="{% if p.etat in ('isole', 'compromis') %}g-critique{% elif p.etat == 'muet' %}g-important{% endif %}">
+      <td><b>{{ p.nom }}</b>{% if p.approuve == false %} <span class="etiquette g-important">{{ _('postes.a_approuver') }}</span>{% endif %}<br><small class="doux"><code>{{ p.id }}</code> · {{ p.agent }} · Windows {{ p.systeme }}</small>
+        {% if p.appats.poses %}<br><small class="doux">{{ _('postes.appats', n=p.appats.poses) }}</small>{% endif %}
+        {% if p.outils_vus %}<br><small class="doux">{{ _('postes.pem.vus', liste=p.outils_vus|join(', ')) }}</small>{% endif %}</td>
+      <td>{{ p.ip or '—' }}</td>
+      <td>
+        {% if p.etat in ('isole', 'compromis') %}<span class="etiquette g-critique"><span class="pastille rouge"></span> {{ _('postes.etat.' ~ p.etat) }}</span>
+        {% elif p.etat == 'sain' %}<span class="etiquette"><span class="pastille vert"></span> {{ _('postes.etat.sain') }}</span>
+        {% else %}<span class="etiquette g-important">{{ _('postes.etat.' ~ p.etat) }}</span>{% endif %}
+        {% for i in p.incidents %}
+        <br><small>{{ _('postes.incident', quand=i.quand, type=_('postes.type.' ~ i.type), lieu=_('postes.lieu.' ~ i.lieu),
+              processus=i.processus or '?', arret=_('postes.arret.' ~ i.arret)) }}</small>
+        {% endfor %}
+      </td>
+      <td class="doux">{{ p.vu }}</td>
+      <td><small>
+        {% if d.mode == 'tiers' or d.mode == 'passif' %}{{ _('postes.def.tiers') }}<br>{% endif %}
+        {% if d.strategie %}{{ _('postes.def.strategie') }}<br>{% endif %}
+        {% if d.temps_reel == false %}<b>{{ _('postes.def.temps_reel_non') }}</b>{% elif d.temps_reel %}{{ _('postes.def.temps_reel') }}{% endif %}
+        {% if d.cloud %} · {{ _('postes.def.cloud') }}{% endif %}<br>
+        {{ _('postes.def.cfa.' ~ (d.cfa or 'inconnu')) }}<br>
+        {% if d.asr %}{{ _('postes.def.asr', bloque=d.asr.bloque, audit=d.asr.audit, arret=d.asr.arret) }}<br>{% endif %}
+        {% if d.signatures_jours and d.signatures_jours > 2 %}{{ _('postes.def.signatures', jours=d.signatures_jours) }}<br>{% endif %}
+        {% if d.falsification == false %}<span class="etiquette g-important">{{ _('postes.def.falsification_non') }}</span>{% endif %}
+      </small></td>
+      <td><small>
+        {% if p.apprentissage %}{{ _('postes.pf.apprentissage', date=p.apprentissage_fin) }}
+        {% else %}{{ _('postes.pf.' ~ (pf.regles or 'arret')) }}{% endif %}
+        {% if pf.profils_actifs is not none %}<br>{{ _('postes.pf.profils', n=pf.profils_actifs) }}{% endif %}
+        {% if pf.doublon_script %}<br>{{ _('postes.pf.doublon') }}{% endif %}
+      </small></td>
+      <td class="actions">
+        {% if p.isolee %}
+        <form method="post" action="/postes/liberer" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ p.ip }}">
+          <button class="bouton principal">{{ _('postes.bouton.liberer') }}</button>
+        </form>
+        {% endif %}
+        {% if p.approuve == false %}
+        <form method="post" action="/postes/poste" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+          <input type="hidden" name="quoi" value="approuver">
+          <button class="bouton principal">{{ _('postes.bouton.approuver') }}</button>
+          <small class="doux">{{ _('postes.approuver_aide') }}</small>
+        </form>
+        {% endif %}
+        <form method="post" action="/postes/poste" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+          <input type="hidden" name="quoi" value="renommer">
+          <input name="nom" value="{{ p.nom }}" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]{0,39}" required>
+          <button class="bouton">{{ _('postes.bouton.renommer') }}</button>
+        </form>
+        <form method="post" action="/postes/poste" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+          {% if p.apprentissage %}
+          <input type="hidden" name="quoi" value="terminer_apprentissage"><button class="bouton">{{ _('postes.bouton.terminer') }}</button>
+          {% else %}
+          <input type="hidden" name="quoi" value="prolonger_apprentissage"><button class="bouton">{{ _('postes.bouton.prolonger') }}</button>
+          {% endif %}
+        </form>
+        <form method="post" action="/postes/poste" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+          <input type="hidden" name="quoi" value="retirer">
+          <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('postes.confirmer') }}</label>
+          <button class="bouton danger">{{ _('postes.bouton.retirer') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% if p.propositions or p.asr_audit or p.blocages %}
+    <tr><td colspan="7">
+      {% if p.propositions or p.asr_audit %}
+      <b>{{ _('postes.prop.titre') }}</b> <small class="doux">{{ _('postes.prop.aide') }}</small>
+      <ul>
+      {% for e in p.propositions %}
+        <li>{{ _('postes.prop.entrant', ip=e.ip, service=_('postes.svc.' ~ e.service), n=e.n) }}
+          <form method="post" action="/postes/poste" class="ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+            <input type="hidden" name="quoi" value="autoriser_ip"><input type="hidden" name="ip" value="{{ e.ip }}">
+            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form></li>
+      {% endfor %}
+      {% for e in p.asr_audit %}
+        <li>{{ _('postes.prop.asr', exe=e.exe) }} <small class="doux"><code>{{ e.regle }}</code></small>
+          <form method="post" action="/postes/poste" class="ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+            <input type="hidden" name="quoi" value="autoriser_asr"><input type="hidden" name="h" value="{{ e.h }}">
+            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form></li>
+      {% endfor %}
+      </ul>
+      {% endif %}
+      {% if p.blocages %}
+      <b>{{ _('postes.bloc.titre') }}</b> <small class="doux">{{ _('postes.bloc.aide') }}</small>
+      <ul>
+      {% for e in p.blocages %}
+        <li>{{ _('postes.bloc.ligne', ip=e.ip, service=_('postes.svc.' ~ e.service), n=e.n) }}
+          <form method="post" action="/postes/poste" class="ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+            <input type="hidden" name="quoi" value="autoriser_ip"><input type="hidden" name="ip" value="{{ e.ip }}">
+            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form></li>
+      {% endfor %}
+      </ul>
+      {% endif %}
+    </td></tr>
+    {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="doux">{{ _('postes.aucun') }}</p>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('postes.code.titre') }}</h2>
+  <p class="doux">{{ _('postes.code.aide') }}</p>
+  <form method="post" action="/postes/code" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="radio" name="type" value="unique" checked> {{ _('postes.code.unique') }}</label>
+    <label><input type="radio" name="type" value="deploiement"> {{ _('postes.code.deploiement') }}</label>
+    <label>{{ _('postes.code.max') }} <input type="number" name="max" min="1" max="500" value="1"></label>
+    <label>{{ _('postes.code.heures') }} <input type="number" name="heures" min="1" max="72" value="24"></label>
+    <button class="bouton principal">{{ _('postes.code.creer') }}</button>
+  </form>
+  {% if codes %}
+  <p><b>{{ _('postes.code.actifs') }}</b></p>
+  <ul>
+  {% for c in codes %}
+    <li>{{ _('postes.code.ligne', id=c.id, type=_('postes.code.' ~ c.type), utilises=c.utilises, max=c.max, expire=c.expire) }}
+      <form method="post" action="/postes/code/annuler" class="ligne">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ c.id }}">
+        <button class="bouton">{{ _('postes.code.revoquer') }}</button></form></li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="doux">{{ _('postes.code.empreinte') }} <code>{{ empreinte }}</code></p>
+</section>
+
+<form method="post" action="/postes/reglages" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <h2>{{ _('postes.pem.titre') }}</h2>
+    <p class="doux">{{ _('postes.pem.aide') }}</p>
+    <fieldset class="choix">
+    {% for t in outils %}
+      <label class="option"><input type="checkbox" name="outil_{{ t.id }}" value="1" {% if t.id in reglages.outils %}checked{% endif %}><span>{{ t.nom }}</span></label>
+    {% endfor %}
+    </fieldset>
+  </section>
+  <section class="carte">
+    <h2>{{ _('postes.adr.titre') }}</h2>
+    {% if mode == 'avance' %}
+    <p class="doux">{{ _('postes.adr.aide') }}</p>
+    <label>{{ _('postes.adr.admins') }}<input name="admins" value="{{ (reglages.admins or [])|join(' ') }}" maxlength="4000"></label>
+    <label>{{ _('postes.adr.serveurs') }}<input name="serveurs" value="{{ (reglages.serveurs or [])|join(' ') }}" maxlength="4000"></label>
+    <label>{{ _('postes.adr.exceptions') }}<input name="exceptions" value="{{ (reglages.exceptions or [])|join(' ') }}" maxlength="4000"></label>
+    {% else %}{# mode simple : rien à taper, on coche les machines connues (les adresses déjà choisies restent cochées) #}
+    <p class="doux">{{ _('postes.adr.aide')|sans_derniere_parenthese }}</p>
+    {% set connues = machines_connues() %}
+    {% for champ in ('admins', 'serveurs', 'exceptions') %}
+    {% set choisies = reglages[champ] or [] %}
+    <fieldset class="choix"><legend>{{ _('postes.adr.' ~ champ) }}</legend>
+    {% for mc in connues %}
+      <label class="option"><input type="checkbox" name="{{ champ }}" value="{{ mc.ip }}" {% if mc.ip in choisies %}checked{% endif %}><span>{{ mc.nom }}{% if mc.nom != mc.ip %} ({{ mc.ip }}){% endif %}</span></label>
+    {% endfor %}
+    {% for ip in choisies if ip not in connues|map(attribute='ip')|list %}
+      <label class="option"><input type="checkbox" name="{{ champ }}" value="{{ ip }}" checked><span>{{ ip }}</span></label>
+    {% endfor %}
+    </fieldset>
+    {% endfor %}
+    {% endif %}
+  </section>
+  <section class="carte">
+    <h2>{{ _('postes.reg.titre') }}</h2>
+    <label>{{ _('postes.reg.delai') }}<input type="number" name="delai" min="2" max="1440" value="{{ delai_min }}"></label>
+    <label>{{ _('postes.reg.heures') }}
+      <input type="number" name="heure_debut" min="0" max="23" value="{{ (reglages.heures or [7, 20])[0] }}">
+      <input type="number" name="heure_fin" min="1" max="24" value="{{ (reglages.heures or [7, 20])[1] }}"></label>
+    <fieldset class="choix"><legend>{{ _('postes.reg.jours').split(' (1')[0] }}</legend>
+    {% for n, j in [(1, 'lun'), (2, 'mar'), (3, 'mer'), (4, 'jeu'), (5, 'ven'), (6, 'sam'), (7, 'dim')] %}
+      <label class="option"><input type="checkbox" name="jours" value="{{ n }}" {% if n in (reglages.jours or [1, 2, 3, 4, 5]) %}checked{% endif %}><span>{{ _('rg.jour.' ~ j) }}</span></label>
+    {% endfor %}
+    </fieldset>
+    <label>{{ _('postes.reg.apprentissage') }}<input type="number" name="apprentissage" min="0" max="60" value="{{ reglages.apprentissage_jours if reglages.apprentissage_jours is defined else 7 }}"></label>
+    <label class="option"><input type="checkbox" name="isoler_compromis" value="1" {% if reglages.isoler_compromis != false %}checked{% endif %}><span>{{ _('postes.reg.isoler_compromis') }}</span></label>
+    <label class="option"><input type="checkbox" name="isoler_muet" value="1" {% if reglages.isoler_muet != false %}checked{% endif %}><span>{{ _('postes.reg.isoler_muet') }}</span></label>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('postes.bouton.enregistrer') }}</button></div>
+</form>
+
+<section class="carte">
+  <h2>{{ _('postes.env.titre') }}</h2>
+  <p>{{ _('postes.env.aide') }}</p>
+  <details><summary>{{ _('postes.env.champs') }}</summary>
+    <table><tbody>
+    {% for c, desc in champs %}{% set k = 'postes.champ.' ~ c %}<tr><td><code>{{ c }}</code></td><td>{{ _(k) if _(k) != k else desc }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  {% if recus %}
+  <details><summary>{{ _('postes.env.derniers') }}</summary>
+    {% for m in recus %}<pre><code>{{ m.t }} {{ m.chemin }} → {{ m.resultat }}
+{{ m.corps|tojson(indent=1) }}</code></pre>{% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

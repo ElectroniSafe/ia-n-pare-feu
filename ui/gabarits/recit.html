@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('recit.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone %}
+<div class="tete-page">
+  <div>
+    <h1>{{ _('recit.titre') }}</h1>
+    <p class="sous-titre">{% if jours == 7 %}{{ _('recit.periode_7') }}{% else %}{{ _('recit.periode_24') }}{% endif %}</p>
+  </div>
+  <nav class="segment segment-liens" aria-label="{{ _('filtre.periode') }}">
+    <a class="segment-btn" href="/recit" {% if jours != 7 %}aria-current="page"{% endif %}>{{ _('filtre.24h') }}</a>
+    <a class="segment-btn" href="/recit?p=7" {% if jours == 7 %}aria-current="page"{% endif %}>{{ _('filtre.7j') }}</a>
+  </nav>
+</div>
+
+<article class="recit">
+  {% if calme %}
+  <p class="message ok">{{ icone('ok') }}<span>{{ _('recit.calme') }}</span></p>
+  {% endif %}
+
+  <div class="grille-recit">
+    <section class="carte">
+      <h2>{{ _('recit.a_faire') }}</h2>
+      {% if a_faire %}<ul class="liste-faits attention">{% for a in a_faire %}<li>{{ a }}</li>{% endfor %}</ul>{% else %}<p class="doux">{{ _('recit.rien_a_faire') }}</p>{% endif %}
+    </section>
+
+    {% if faits %}
+    <section class="carte">
+      <h2>{{ _('recit.actions_box') }}</h2>
+      <ul class="liste-faits">{% for f in faits %}<li>{{ f }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    {% if resume %}
+    <section class="carte">
+      <h2>{{ _('recit.bloque') }}</h2>
+      <ul class="liste-faits">{% for r in resume %}<li>{{ r }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    {% if ia_analyse %}
+    <section class="carte">
+      <h2>{{ _('recit.avis_ia') }}</h2>
+      <p class="doux">{{ _('recit.avis_ia_aide', date=ia_date) }}</p>
+      <p>{{ ia_analyse }}</p>
+    </section>
+    {% endif %}
+  </div>
+  <p><a class="lien-fleche" href="/alertes?p={{ 7 if jours == 7 else 1 }}">{{ _('tab.tous') }}{{ icone('chevron-droite', 'ic petite') }}</a></p>
+</article>
+{% endblock %}

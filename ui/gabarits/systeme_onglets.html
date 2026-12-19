@@ -1,0 +1,18 @@
+{#- En-tête commun des pages « Système » : titre, onglets, messages. Licence : GPL-3.0-or-later -#}
+<link rel="stylesheet" href="/statique/systeme.css">
+<div class="tete-page">
+  <div>
+    <h1>{{ _('sys.titre') }}</h1>
+    <p class="sous-titre">{{ _('sys.sous_titre') }}</p>
+  </div>
+</div>
+<nav class="segment segment-liens sys-onglets" aria-label="{{ _('sys.onglets') }}">
+  {% for o_, cle in onglets %}<a class="segment-btn" href="/systeme{% if o_ %}/{{ o_ }}{% endif %}" {% if o_ == onglet %}aria-current="page"{% endif %}>{{ _(cle) }}</a>
+  {% endfor %}
+</nav>
+{% if e.indisponible %}<p class="message attention">{{ _('sys.indisponible') }}</p>{% endif %}
+{% if ok == '1' %}<p class="message ok">{{ _('sys.enregistre') }}</p>{% endif %}
+{% if ok == 'test' %}<p class="message ok">{{ _('sys.syslog.test_ok') }}</p>{% endif %}
+{% if ok == 'maintenant' %}<p class="message ok">{{ _('sys.lance') }}</p>{% endif %}
+{% if ok == 'secrets' %}<p class="message ok">{{ _('sys.snmp.secrets_changes') }}</p>{% endif %}
+{% if erreur %}<p class="message erreur" role="alert">{{ _('sys.err.' + erreur) }}</p>{% endif %}

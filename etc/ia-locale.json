@@ -1,0 +1,239 @@
+{
+ "_lisez_moi": "Empreintes ÉPINGLÉES de l'IA locale (livrées avec la version signée ; jamais modifiables depuis l'interface). Moteur : fichiers officiels de la version GitHub ollama/ollama v0.40.17 (publiée le 2026-11-10), empreintes relevées le 2026-12-08 dans sha256sum.txt de cette version ET dans le champ « digest » de l'API GitHub (api.github.com/repos/ollama/ollama/releases/tags/v0.40.17) : les deux concordent. Modèles : manifestes officiels lus le 2026-12-08 sur registry.ollama.ai/v2/library/qwen3/manifests/<étiquette> (Accept: application/vnd.docker.distribution.manifest.v2+json), recopiés ici OCTET POUR OCTET (manifeste_b64) ; chaque couche est adressée par son empreinte sha256 (registre de contenu). Aucun binaire ni modèle n'a été téléchargé pour établir ce fichier.",
+ "version_fichier": 1,
+ "releve_le": "2026-12-08",
+ "moteur": {
+  "nom": "Ollama",
+  "version": "0.40.17",
+  "licence": "MIT",
+  "source_empreintes": [
+   "https://github.com/ollama/ollama/releases/download/v0.40.17/sha256sum.txt",
+   "https://api.github.com/repos/ollama/ollama/releases/tags/v0.40.17"
+  ],
+  "sha256_de_sha256sum_txt": "dc2f480e48d4f8dfd37d127e6a54347cf7f3fd80a52beb1e1ca611d47bdf4dcd",
+  "fichiers": {
+   "amd64": {
+    "url": "https://github.com/ollama/ollama/releases/download/v0.40.17/ollama-linux-amd64.tar.zst",
+    "sha256": "1df9d6228bac5a22e420b242708c0d10e5b886db97bab99d446a41760f4e79af",
+    "taille": 1545470208
+   },
+   "amd64-rocm": {
+    "url": "https://github.com/ollama/ollama/releases/download/v0.40.17/ollama-linux-amd64-rocm.tar.zst",
+    "sha256": "830e7068a16a3946edb1ee23f3ba455c9f966f9155be9934ca87f62004e20fe7",
+    "taille": 1054011284
+   },
+   "arm64": {
+    "url": "https://github.com/ollama/ollama/releases/download/v0.40.17/ollama-linux-arm64.tar.zst",
+    "sha256": "0ec632480057cef6300459d1fa7dbbb3fc188b9a7d56cd0b0a72d05927d90ecc",
+    "taille": 1601174092
+   }
+  },
+  "installe_mo_estime": {
+   "amd64": 5000,
+   "amd64-rocm": 4000,
+   "arm64": 4500
+  },
+  "exclure_sans_carte": [
+   "cuda_v*",
+   "rocm*",
+   "vulkan*",
+   "mlx*"
+  ]
+ },
+ "modeles": {
+  "qwen3:0.6b": {
+   "nom_affiche": "Qwen3 0.6 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/0.6b",
+   "manifeste_sha256": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6YjA4MzBmNGZmNmEwMjIwY2ZkOTk1NDU1MjA2MzUzYjBlZDIzYzBhZWU4NjUyMThiMTU0YjdhNzUwODdiNGU1NSIsInNpemUiOjQ5MH0sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1Njo3ZjQwMzAxNDNjMWM0NzcyMjRjNTQzNGY4MjcyYzY2MmE4YjA0MjA3OWEwYTU4NGYwYTI3YTE2ODRmZTJlMWZhIiwic2l6ZSI6NTIyNjQwMDk2fSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UudGVtcGxhdGUiLCJkaWdlc3QiOiJzaGEyNTY6YWUzNzBkODg0ZjEwOGQxNmU3Y2M4ZmQ1MjU5ZWJjNTc3M2EwYWZhNmUwNzhiMTFmNGVkN2UzOWEyN2UwZGZjNCIsInNpemUiOjE3MjN9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5saWNlbnNlIiwiZGlnZXN0Ijoic2hhMjU2OmQxOGE1Y2M3MWI4NGJjNGFmMzk0YTMxMTE2YmQzOTMyYjQyMjQxZGU3MGM3N2QyYjc2ZDY5YTMxNGVjOGFhMTIiLCJzaXplIjoxMTMzOH0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLnBhcmFtcyIsImRpZ2VzdCI6InNoYTI1NjpjZmYzZjM5NWVmMzc1NmFiNjNlNThiMGFkMWIzMmJiNmY4MDI5MDVjYWUxNDcyZTZhMTIwMzRlNDI0NmZiYmRiIiwic2l6ZSI6MTIwfV19",
+   "couches": [
+    {
+     "digest": "sha256:b0830f4ff6a0220cfd995455206353b0ed23c0aee865218b154b7a75087b4e55",
+     "taille": 490
+    },
+    {
+     "digest": "sha256:7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+     "taille": 522640096
+    },
+    {
+     "digest": "sha256:ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+     "taille": 1723
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 522653767
+  },
+  "qwen3:1.7b": {
+   "nom_affiche": "Qwen3 1.7 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/1.7b",
+   "manifeste_sha256": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6NTE3Y2NhZmYwMmZlOWY5OTcxOGFiMmY0NzhlNjExYWEyODEzYzM2MjYzZWVlZDg2YzI0MjdiYzEyMmQxNGFkOCIsInNpemUiOjQ4N30sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1NjozZDBiNzkwNTM0ZmU0Yjc5NTI1ZmMzNjkyOTUwNDA4ZGNhNDExNzE2NzZlZDdlMjFkYjU3YWY1YzY1ZWY2YWI2Iiwic2l6ZSI6MTM1OTI3OTc3Nn0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLnRlbXBsYXRlIiwiZGlnZXN0Ijoic2hhMjU2OmFlMzcwZDg4NGYxMDhkMTZlN2NjOGZkNTI1OWViYzU3NzNhMGFmYTZlMDc4YjExZjRlZDdlMzlhMjdlMGRmYzQiLCJzaXplIjoxNzIzfSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UubGljZW5zZSIsImRpZ2VzdCI6InNoYTI1NjpkMThhNWNjNzFiODRiYzRhZjM5NGEzMTExNmJkMzkzMmI0MjI0MWRlNzBjNzdkMmI3NmQ2OWEzMTRlYzhhYTEyIiwic2l6ZSI6MTEzMzh9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5wYXJhbXMiLCJkaWdlc3QiOiJzaGEyNTY6Y2ZmM2YzOTVlZjM3NTZhYjYzZTU4YjBhZDFiMzJiYjZmODAyOTA1Y2FlMTQ3MmU2YTEyMDM0ZTQyNDZmYmJkYiIsInNpemUiOjEyMH1dfQ==",
+   "couches": [
+    {
+     "digest": "sha256:517ccaff02fe9f99718ab2f478e611aa2813c36263eeed86c2427bc122d14ad8",
+     "taille": 487
+    },
+    {
+     "digest": "sha256:3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6",
+     "taille": 1359279776
+    },
+    {
+     "digest": "sha256:ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+     "taille": 1723
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 1359293444
+  },
+  "qwen3:4b": {
+   "nom_affiche": "Qwen3 4 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/4b",
+   "manifeste_sha256": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6ZTE4YTc4M2FhZTU1MjVmZDI4NTJmYzk0Yzk4NTU0MWE3N2U3OTFlMDM0YWJjMmQzMDU2NDc0ZDU5ZGUzMzZmYyIsInNpemUiOjQ4N30sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1NjozZTRjYjE0MTc0NDYwNDA0ZTdhMjMzZTUzMTY3NTMwM2IyZmJmNzc0OWMwMmY5MTg2NGZlMzExYWI2MzQ0ZTRmIiwic2l6ZSI6MjQ5NzI4MDQ4MH0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLnRlbXBsYXRlIiwiZGlnZXN0Ijoic2hhMjU2OjJkNTRkYjJiOWJiMjljZTdkYjU0ZmVhNjNhODkxZjU4NTk2MDM4MTNjNTU1YjFmODhiNWUwOTk0NjUyODk3ZjkiLCJzaXplIjoxNTA2fSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UubGljZW5zZSIsImRpZ2VzdCI6InNoYTI1NjpkMThhNWNjNzFiODRiYzRhZjM5NGEzMTExNmJkMzkzMmI0MjI0MWRlNzBjNzdkMmI3NmQ2OWEzMTRlYzhhYTEyIiwic2l6ZSI6MTEzMzh9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5wYXJhbXMiLCJkaWdlc3QiOiJzaGEyNTY6Y2ZmM2YzOTVlZjM3NTZhYjYzZTU4YjBhZDFiMzJiYjZmODAyOTA1Y2FlMTQ3MmU2YTEyMDM0ZTQyNDZmYmJkYiIsInNpemUiOjEyMH1dfQ==",
+   "couches": [
+    {
+     "digest": "sha256:e18a783aae5525fd2852fc94c985541a77e791e034abc2d3056474d59de336fc",
+     "taille": 487
+    },
+    {
+     "digest": "sha256:3e4cb14174460404e7a233e531675303b2fbf7749c02f91864fe311ab6344e4f",
+     "taille": 2497280480
+    },
+    {
+     "digest": "sha256:2d54db2b9bb29ce7db54fea63a891f5859603813c555b1f88b5e0994652897f9",
+     "taille": 1506
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 2497293931
+  },
+  "qwen3:8b": {
+   "nom_affiche": "Qwen3 8 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/8b",
+   "manifeste_sha256": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6MDVhNjFkMzdiMDg0NTNlNTkyOTBhZGQ0NjhlM2JiMmY2ODhlMjNhMDFlOTY3ZmVjYjBlMmZhNDEyMThjZWE3NiIsInNpemUiOjQ4N30sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1NjphM2RlODZjZDFjMTMyYzgyMjQ4N2VkZWRkNDdhMzI0YzUwNDkxMzkzZTY1NjVjZDE0YmFmYTQwZDBiOGU2ODZmIiwic2l6ZSI6NTIyNTM3NDQ5Nn0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLnRlbXBsYXRlIiwiZGlnZXN0Ijoic2hhMjU2OmFlMzcwZDg4NGYxMDhkMTZlN2NjOGZkNTI1OWViYzU3NzNhMGFmYTZlMDc4YjExZjRlZDdlMzlhMjdlMGRmYzQiLCJzaXplIjoxNzIzfSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UubGljZW5zZSIsImRpZ2VzdCI6InNoYTI1NjpkMThhNWNjNzFiODRiYzRhZjM5NGEzMTExNmJkMzkzMmI0MjI0MWRlNzBjNzdkMmI3NmQ2OWEzMTRlYzhhYTEyIiwic2l6ZSI6MTEzMzh9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5wYXJhbXMiLCJkaWdlc3QiOiJzaGEyNTY6Y2ZmM2YzOTVlZjM3NTZhYjYzZTU4YjBhZDFiMzJiYjZmODAyOTA1Y2FlMTQ3MmU2YTEyMDM0ZTQyNDZmYmJkYiIsInNpemUiOjEyMH1dfQ==",
+   "couches": [
+    {
+     "digest": "sha256:05a61d37b08453e59290add468e3bb2f688e23a01e967fecb0e2fa41218cea76",
+     "taille": 487
+    },
+    {
+     "digest": "sha256:a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+     "taille": 5225374496
+    },
+    {
+     "digest": "sha256:ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+     "taille": 1723
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 5225388164
+  },
+  "qwen3:14b": {
+   "nom_affiche": "Qwen3 14 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/14b",
+   "manifeste_sha256": "bdbd181c33f2ed1b31c972991882db3cf4d192569092138a7d29e973cd9debe8",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6NzhiM2I4MjIwODdkNTE5OTc4M2M4MjAzNTUzYTVhOTJjZTVlYjdiNjgzYTVhODEwMDNmOGVmZWE5YjM5OWQ3NCIsInNpemUiOjQ4OH0sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1NjphOGNjMTM2MWYzMTQ1ZGMwMWY2ZDc3YzZjODJjOTExNmI5ZmZlM2M5N2IzNDcxNmZlMjA0MTg0NTU4NzZjNDBlIiwic2l6ZSI6OTI3NjE4NDg5Nn0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLnRlbXBsYXRlIiwiZGlnZXN0Ijoic2hhMjU2OmFlMzcwZDg4NGYxMDhkMTZlN2NjOGZkNTI1OWViYzU3NzNhMGFmYTZlMDc4YjExZjRlZDdlMzlhMjdlMGRmYzQiLCJzaXplIjoxNzIzfSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UubGljZW5zZSIsImRpZ2VzdCI6InNoYTI1NjpkMThhNWNjNzFiODRiYzRhZjM5NGEzMTExNmJkMzkzMmI0MjI0MWRlNzBjNzdkMmI3NmQ2OWEzMTRlYzhhYTEyIiwic2l6ZSI6MTEzMzh9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5wYXJhbXMiLCJkaWdlc3QiOiJzaGEyNTY6Y2ZmM2YzOTVlZjM3NTZhYjYzZTU4YjBhZDFiMzJiYjZmODAyOTA1Y2FlMTQ3MmU2YTEyMDM0ZTQyNDZmYmJkYiIsInNpemUiOjEyMH1dfQ==",
+   "couches": [
+    {
+     "digest": "sha256:78b3b822087d5199783c8203553a5a92ce5eb7b683a5a81003f8efea9b399d74",
+     "taille": 488
+    },
+    {
+     "digest": "sha256:a8cc1361f3145dc01f6d77c6c82c9116b9ffe3c97b34716fe20418455876c40e",
+     "taille": 9276184896
+    },
+    {
+     "digest": "sha256:ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+     "taille": 1723
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 9276198565
+  },
+  "qwen3:30b": {
+   "nom_affiche": "Qwen3 30 B",
+   "licence": "Apache-2.0",
+   "registre": "https://registry.ollama.ai/v2/library/qwen3",
+   "chemin_manifeste": "manifests/registry.ollama.ai/library/qwen3/30b",
+   "manifeste_sha256": "ad815644918f0eaab341c12b67837cc6dd4562342cdaf118f83d5d554cb37226",
+   "manifeste_b64": "eyJzY2hlbWFWZXJzaW9uIjoyLCJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZG9ja2VyLmRpc3RyaWJ1dGlvbi5tYW5pZmVzdC52Mitqc29uIiwiY29uZmlnIjp7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5kb2NrZXIuY29udGFpbmVyLmltYWdlLnYxK2pzb24iLCJkaWdlc3QiOiJzaGEyNTY6M2NkYzY0YzJiMzcxYWY4OGFlMThiNGNkYWM2M2QxMDk3Zjc2YThmNmZkMjNkNzg1YWFhYWEwMmM1OTQ1MGQ2MSIsInNpemUiOjQ5NH0sImxheWVycyI6W3sibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS5tb2RlbCIsImRpZ2VzdCI6InNoYTI1Njo1ODU3NGYyZTk0Yjk5ZmI5ZTQzOTE0MDhiNTdlNWFlYWFhZWMxMGY2Mzg0ZTlhNjk5ZmMyY2I0M2E1YzhlYWJmIiwic2l6ZSI6MTg1NTY2ODU4NTZ9LHsibWVkaWFUeXBlIjoiYXBwbGljYXRpb24vdm5kLm9sbGFtYS5pbWFnZS50ZW1wbGF0ZSIsImRpZ2VzdCI6InNoYTI1NjoyZDU0ZGIyYjliYjI5Y2U3ZGI1NGZlYTYzYTg5MWY1ODU5NjAzODEzYzU1NWIxZjg4YjVlMDk5NDY1Mjg5N2Y5Iiwic2l6ZSI6MTUwNn0seyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQub2xsYW1hLmltYWdlLmxpY2Vuc2UiLCJkaWdlc3QiOiJzaGEyNTY6ZDE4YTVjYzcxYjg0YmM0YWYzOTRhMzExMTZiZDM5MzJiNDIyNDFkZTcwYzc3ZDJiNzZkNjlhMzE0ZWM4YWExMiIsInNpemUiOjExMzM4fSx7Im1lZGlhVHlwZSI6ImFwcGxpY2F0aW9uL3ZuZC5vbGxhbWEuaW1hZ2UucGFyYW1zIiwiZGlnZXN0Ijoic2hhMjU2OmNmZjNmMzk1ZWYzNzU2YWI2M2U1OGIwYWQxYjMyYmI2ZjgwMjkwNWNhZTE0NzJlNmExMjAzNGU0MjQ2ZmJiZGIiLCJzaXplIjoxMjB9XX0=",
+   "couches": [
+    {
+     "digest": "sha256:3cdc64c2b371af88ae18b4cdac63d1097f76a8f6fd23d785aaaaa02c59450d61",
+     "taille": 494
+    },
+    {
+     "digest": "sha256:58574f2e94b99fb9e4391408b57e5aeaaaec10f6384e9a699fc2cb43a5c8eabf",
+     "taille": 18556685856
+    },
+    {
+     "digest": "sha256:2d54db2b9bb29ce7db54fea63a891f5859603813c555b1f88b5e0994652897f9",
+     "taille": 1506
+    },
+    {
+     "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+     "taille": 11338
+    },
+    {
+     "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+     "taille": 120
+    }
+   ],
+   "taille_totale": 18556699314
+  }
+ },
+ "hotes_permis": [
+  "github.com",
+  "release-assets.githubusercontent.com",
+  "objects.githubusercontent.com",
+  "registry.ollama.ai",
+  "dd20bb891979d25aebc8bec07b2b3bbc.r2.cloudflarestorage.com"
+ ],
+ "marge_disque_mo": 2048
+}

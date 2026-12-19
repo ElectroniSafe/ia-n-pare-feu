@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.u.mdp_initial.titre') }}{% endblock %}
+{% block contenu %}
+{% from "vpn_macros.html" import onglets_vpn with context %}
+<h1>{{ _('vpn.u.mdp_initial.titre') }}</h1>
+{{ onglets_vpn() }}
+<section class="carte etroite">
+  <p class="message attention">{{ _('vpn.u.mdp_initial.texte', utilisateur=utilisateur, jours=jours, port=etat.reglages.portail_port if etat.reglages else 8445) }}</p>
+  <p class="mono vpn-secret">{{ mdp }}</p>
+  <p><a class="lien-fleche" href="/vpn/utilisateur/{{ utilisateur }}">{{ _('vpn.u.vers_fiche') }}</a></p>
+</section>
+{% endblock %}

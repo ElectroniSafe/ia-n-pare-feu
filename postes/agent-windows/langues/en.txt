@@ -1,0 +1,26 @@
+# IA-N Agent - messages (English). Format: key=text; {0}, {1} = parameters.
+service.demarre=IA-N Agent {0} started (workstation {1}).
+service.arrete=IA-N Agent stopped. The firewall has been told: if this workstation stays connected without the agent, it will be isolated.
+appairage.ok=Workstation paired with the firewall (ID {0}).
+appairage.preuve_fausse=Pairing refused: the firewall did not prove it knows the code (wrong code or fake intermediary). The code was not sent.
+empreinte.refusee=Connection refused: the firewall certificate does not match the one recorded at pairing.
+jeton.refuse=The firewall no longer recognises this workstation (removed or reinstalled). Pair again with a new code.
+defender.tiers=Another antivirus is active: Microsoft Defender is left unchanged (read-only).
+defender.strategie=Microsoft Defender is managed by Group Policy or Intune: the agent changes nothing and only reports its state.
+defender.falsification_off=Defender tamper protection is off. Windows does not allow scripts to turn it on: enable it in Windows Security > Virus & threat protection > Settings.
+defender.applique=Microsoft Defender corrected: {0}.
+parefeu.applique=Neighbour isolation active: SMB, RPC, WinRM and Remote Desktop refused except from {0} allowed address(es).
+parefeu.echec=Windows Firewall rules not set: {0}
+parefeu.doublon=“IA-N isolement” rules (outils/isolement-postes.ps1 script) are also present: a block from either one wins.
+incident.titre=IA-N: ransomware attack stopped
+incident.texte=A program ({0}) changed a trap file on this computer: this is how ransomware behaves. {1} The firewall has cut this computer off the network. Do not switch it off and call your IT support.
+incident.non_identifie=not identified
+incident.arret_fait=The program was stopped.
+incident.arret_echec=The program could not be stopped.
+incident.arret_systeme=It is a system program: it was not stopped.
+incident.arret_liste_blanche=It is a remote access tool: it was not stopped.
+incident.arret_inconnu=The program could not be identified.
+incident.arret_non_tente=No stop attempted (test mode).
+incident.acquitte=Incident handled by the administrator: the workstation is considered healthy again.
+dossier.refuse=Data folder refused: {0} ({1}). The agent does not start. An administrator must delete this folder, then reinstall the agent.
+config.refusee=Agent configuration refused (invalid firewall address, port or fingerprint): the computer must be paired again.

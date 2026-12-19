@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 230" class="schema" font-family="Segoe UI, sans-serif" font-size="13">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#4b535d"/></marker>
+  </defs>
+  <!-- AVANT -->
+  <text x="20" y="22" font-weight="650" fill="#636b75" font-size="12" letter-spacing="1.5">AVANT</text>
+  <rect x="20" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="76" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="132" y1="65" x2="220" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="222" y="40" width="110" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="277" y="70" text-anchor="middle" fill="#15181c">Switch</text>
+  <line x1="277" y1="90" x2="277" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="207" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="277" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="20" y="194" fill="#a14a07" font-size="12">Rien n’est filtré entre Internet</text><text x="20" y="210" fill="#a14a07" font-size="12">et le réseau.</text>
+  <!-- séparation -->
+  <line x1="370" y1="20" x2="370" y2="210" stroke="#e1e4e8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <!-- APRÈS -->
+  <text x="395" y="22" font-weight="650" fill="#047857" font-size="12" letter-spacing="1.5">APRÈS</text>
+  <rect x="380" y="40" width="112" height="50" rx="8" fill="#fff" stroke="#8b949e"/>
+  <text x="436" y="70" text-anchor="middle" fill="#15181c">Box Internet</text>
+  <line x1="492" y1="65" x2="546" y2="65" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="548" y="34" width="120" height="62" rx="9" fill="#e8f5ef" stroke="#047857" stroke-width="2"/>
+  <text x="608" y="61" text-anchor="middle" fill="#035e44" font-weight="650">Pare-feu</text>
+  <text x="608" y="79" text-anchor="middle" fill="#035e44" font-size="11.5">IA-N Pare-feu</text>
+  <line x1="608" y1="96" x2="608" y2="118" stroke="#4b535d" stroke-width="2" marker-end="url(#fl)"/>
+  <rect x="538" y="120" width="140" height="40" rx="8" fill="#f0f2f4" stroke="#e1e4e8"/>
+  <text x="608" y="145" text-anchor="middle" fill="#4b535d">PC, caméras, NAS</text>
+  <text x="395" y="194" fill="#035e44" font-size="12">Tout passe par le pare-feu.<tspan x="395" dy="16">Aucune adresse ne change.</tspan></text>
+</svg>

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.s.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import chapeau with context %}
+{% from "vpn_macros.html" import onglets_vpn, messages, liste_droits, ajout_droit with context %}
+<h1>{{ _('vpn.s.titre') }}</h1>
+{{ chapeau(_('vpn.s.intro')) }}
+{{ onglets_vpn() }}
+{{ messages() }}
+{% if etat.mode == 'pont' %}<p class="message attention">{{ _('vpn.s.pont') }}</p>{% endif %}
+
+{% if resultat and resultat.op in ('offre', 'accepter') %}
+<section class="carte">
+  <h2>{{ _('vpn.s.jeton.titre') }}</h2>
+  <p>{{ _('vpn.s.jeton.aide') }}</p>
+  <textarea class="mono vpn-jeton" rows="6" readonly>{{ resultat.jeton }}</textarea>
+  <h3>{{ _('vpn.s.empreinte') }}</h3>
+  <p class="mono vpn-empreinte">{{ resultat.empreinte }}</p>
+  <p class="petit-texte">{{ _('vpn.s.empreinte.aide') }}</p>
+</section>
+{% endif %}
+
+{% for x in etat.sites %}
+<section class="carte">
+  <h2>{{ x.nom }} <small class="doux mono">{{ x.id }}</small></h2>
+  <ul class="liste-faits">
+    <li>{{ _('vpn.s.etat.' + x.etat) }}{% if x.actif %} · <span class="vert">{{ _('vpn.a.connecte') }}</span>{% elif x.dernier %} · {{ date(x.dernier) }}{% endif %}</li>
+    {% if mode == 'avance' %}<li>{{ _('vpn.s.port', port=x.port) }}{% if x.point_distant %} · {{ _('vpn.s.point_distant', point=x.point_distant) }}{% endif %}</li>
+    {% elif x.point_distant %}<li>{{ _('vpn.s.point_distant', point=x.point_distant) }}</li>{% endif %}
+    <li>{{ _('vpn.s.reseaux_locaux') }} : <span class="mono">{{ x.reseaux_locaux|join(', ') }}</span></li>
+    {% if x.reseaux_distants %}<li>{{ _('vpn.s.reseaux_distants') }} : <span class="mono">{{ x.reseaux_distants|join(', ') }}</span></li>{% endif %}
+    <li>{{ _('vpn.s.empreinte') }} : <span class="mono">{{ x.empreinte }}</span></li>
+  </ul>
+  {% if x.etat == 'offre' %}
+  <h3>{{ _('vpn.s.etape3.titre') }}</h3>
+  <form method="post" action="/vpn/site/finaliser" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ x.id }}">
+    <label>{{ _('vpn.s.champ.jeton_reponse') }}<textarea name="jeton" rows="4" required class="mono"></textarea></label>
+    <label class="option"><input type="checkbox" name="empreinte_confirmee" value="oui" required> <span>{{ _('vpn.s.confirmer') }}</span></label>
+    <button class="bouton principal">{{ _('vpn.s.bouton.finaliser') }}</button>
+  </form>
+  {% else %}
+  <h3>{{ _('vpn.s.droits_entrants') }}</h3>
+  {{ liste_droits(x.droits_entrants, '/vpn/site/droit_retirer', {'id': x.id, 'sens': 'entrant'}) }}
+  <details><summary>{{ _('vpn.droits.ajouter') }}</summary>{{ ajout_droit('/vpn/site/droit_ajouter', {'id': x.id, 'sens': 'entrant'}) }}</details>
+  <h3>{{ _('vpn.s.droits_sortants') }}</h3>
+  {{ liste_droits(x.droits_sortants, '/vpn/site/droit_retirer', {'id': x.id, 'sens': 'sortant'}, 'sortant') }}
+  <details><summary>{{ _('vpn.droits.ajouter') }}</summary>{{ ajout_droit('/vpn/site/droit_ajouter', {'id': x.id, 'sens': 'sortant'}, 'sortant') }}</details>
+  {% endif %}
+  <form method="post" action="/vpn/site/supprimer" class="en-ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ x.id }}"><button class="bouton petit">{{ _('vpn.s.supprimer') }}</button></form>
+</section>
+{% else %}
+<p class="doux">{{ _('vpn.s.aucun') }}</p>
+{% endfor %}
+
+<div class="grille-deux">
+<section class="carte">
+  <h2>{{ _('vpn.s.etape1.titre') }}</h2>
+  <form method="post" action="/vpn/site/offre" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.s.champ.id') }}<input name="id" required pattern="[a-z][a-z0-9]{0,9}" maxlength="10"></label>
+    <label>{{ _('vpn.s.champ.nom') }}<input name="nom" maxlength="60"></label>
+    <label>{{ _('vpn.s.champ.point') }}<input name="point" maxlength="260" placeholder="{{ etat.reglages.point_acces }}"></label>
+    <label>{{ _('vpn.s.champ.reseaux') }}<input name="reseaux_locaux" class="mono" maxlength="600"></label>
+    <button class="bouton principal">{{ _('vpn.s.bouton.offre') }}</button>
+  </form>
+</section>
+<section class="carte">
+  <h2>{{ _('vpn.s.etape2.titre') }}</h2>
+  {% if resultat and resultat.op == 'lire' %}
+  <p class="message ok">{{ _('vpn.s.lu', nom=resultat.charge.nom, reseaux=resultat.charge.reseaux|join(', ')) }}</p>
+  <p>{{ _('vpn.s.empreinte') }} : <b class="mono vpn-empreinte">{{ resultat.empreinte }}</b></p>
+  <form method="post" action="/vpn/site/accepter" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="jeton" value="{{ jeton_recu }}">
+    <label>{{ _('vpn.s.champ.id') }}<input name="id" required pattern="[a-z][a-z0-9]{0,9}" maxlength="10"></label>
+    <label>{{ _('vpn.s.champ.nom') }}<input name="nom" maxlength="60" value="{{ resultat.charge.nom }}"></label>
+    <label>{{ _('vpn.s.champ.point') }}<input name="point" maxlength="260"></label>
+    <label>{{ _('vpn.s.champ.reseaux') }}<input name="reseaux_locaux" class="mono" maxlength="600"></label>
+    <label class="option"><input type="checkbox" name="empreinte_confirmee" value="oui" required> <span>{{ _('vpn.s.confirmer') }}</span></label>
+    <button class="bouton principal">{{ _('vpn.s.bouton.accepter') }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/vpn/site/lire" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.s.champ.jeton') }}<textarea name="jeton" rows="5" required class="mono"></textarea></label>
+    <button class="bouton">{{ _('vpn.s.bouton.lire') }}</button>
+  </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

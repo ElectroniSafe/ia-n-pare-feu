@@ -1,0 +1,26 @@
+# IA-N Agent - mesaje (română). Format: cheie=text; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} pornit (calculator {1}).
+service.arrete=IA-N Agent oprit. Firewallul a fost anunțat: dacă acest calculator rămâne conectat fără agent, îl va izola.
+appairage.ok=Calculator asociat cu firewallul (identificator {0}).
+appairage.preuve_fausse=Asociere refuzată: firewallul nu a dovedit că știe codul (cod greșit sau intermediar fals). Codul nu a fost trimis.
+empreinte.refusee=Conexiune refuzată: certificatul firewallului nu corespunde celui înregistrat la asociere.
+jeton.refuse=Firewallul nu mai recunoaște acest calculator (eliminat sau reinstalat). Refaceți asocierea cu un cod nou.
+defender.tiers=Este activ alt antivirus: Microsoft Defender nu este modificat (doar citire).
+defender.strategie=Microsoft Defender este gestionat prin Politică de grup sau Intune: agentul nu schimbă nimic, doar raportează starea.
+defender.falsification_off=Protecția împotriva falsificării din Defender este dezactivată. Windows nu permite activarea ei printr-un script: activați-o în Securitate Windows > Protecție împotriva virușilor și amenințărilor > Setări.
+defender.applique=Microsoft Defender corectat: {0}.
+parefeu.applique=Izolarea față de calculatoarele vecine este activă: SMB, RPC, WinRM și Desktop la distanță refuzate, cu excepția celor {0} adrese permise.
+parefeu.echec=Regulile Paravanului de protecție Windows nu au fost aplicate: {0}
+parefeu.doublon=Sunt prezente și reguli „IA-N isolement” (scriptul outils/isolement-postes.ps1): blocarea uneia sau alteia are prioritate.
+incident.titre=IA-N: atac ransomware oprit
+incident.texte=Un program ({0}) a modificat un fișier capcană pe acest calculator: așa se comportă un ransomware. {1} firewallul a deconectat acest calculator de la rețea. Nu opriți calculatorul și anunțați-vă informaticianul.
+incident.non_identifie=neidentificat
+incident.arret_fait=Programul a fost oprit.
+incident.arret_echec=Programul nu a putut fi oprit.
+incident.arret_systeme=Este un program de sistem: nu a fost oprit.
+incident.arret_liste_blanche=Este un program de control de la distanță: nu a fost oprit.
+incident.arret_inconnu=Programul nu a putut fi identificat.
+incident.arret_non_tente=Nu s-a încercat nicio oprire (mod de test).
+incident.acquitte=Incident tratat de administrator: calculatorul este din nou considerat sănătos.
+dossier.refuse=Dosarul de date a fost refuzat: {0} ({1}). Agentul nu pornește. Un administrator trebuie să șteargă dosarul și să reinstaleze agentul.
+config.refusee=Configurația agentului a fost refuzată (adresă, port sau amprentă nevalide ale firewallului): computerul trebuie asociat din nou.

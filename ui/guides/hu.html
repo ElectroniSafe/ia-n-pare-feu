@@ -1,0 +1,40 @@
+<div class="carte"><h2>Zsarolóvírus elleni útmutató — ami valóban véd (2026. 12. 07.)</h2>
+<p>Az IA-N Pare-feu tűzfal <b>korlátozza a kárt</b> (lekapcsolja a titkosítást végző gépet, blokkolja az ismert vezérlőszervereket, elutasítja a kártékony mellékleteket). Ami azonban <b>megmenti a vállalkozást</b>, az az alábbi 3 pont. Ha csak egyetlen dolgot lehet megtenni, az az 1. pont legyen.</p>
+<h3>1. Biztonsági mentések, amelyeket a támadó sem törölni, sem titkosítani nem tud</h3>
+<p>A <b>3-2-1-1</b> szabály: 3 másolat, 2 különböző adathordozón, ebből 1 az irodán kívül, és <b>1 offline vagy módosíthatatlan</b>.</p>
+<ul>
+<li><b>Lecsatlakoztatott USB-lemez</b>: hetente egy mentés egy olyan lemezre, amelyet utána <b>lecsatlakoztatnak és elraknak</b>. Még jobb két, felváltva használt lemez.</li>
+<li><b>Vagy „módosíthatatlan” tárhely</b> (megváltoztathatatlanság): NAS vagy online tárhely zárolt pillanatképekkel (pl. csak olvasható pillanatképek egy Synology/QNAP NAS-on, vagy európai objektumtárhely 30 napos „objektumzárolással”). Még a rendszergazdai jelszóval sem tudja senki törölni őket a megadott dátum előtt.</li>
+<li><b>A mentést végző fiók ne a tartomány/a számítógép fiókja legyen</b>: különben a zsarolóvírus ezt használja a mentések törlésére.</li>
+<li><b>Negyedévente próbáljon ki egy visszaállítást</b>: az a mentés, amelyet soha nem ellenőriztek, nem mentés.</li>
+</ul>
+<h3>2. Jól beállított Defender minden windowsos számítógépen</h3>
+<p>A <b>Windows biztonság</b> alkalmazásban (Start menü → „Windows biztonság”):</p>
+<ol>
+<li><b>Vírus- és veszélyforrás-védelem → Beállítások kezelése</b>:</li>
+<li><b>Valós idejű védelem: Be</b></li>
+<li><b>Felhőalapú védelem: Be</b></li>
+<li><b>Automatikus mintabeküldés: Be</b></li>
+<li><b>Illetéktelen módosítás elleni védelem: Be</b> (megakadályozza, hogy a támadó kikapcsolja a Defendert)</li>
+<li><b>Vírus- és veszélyforrás-védelem → Zsarolóvírus elleni védelem → Zsarolóvírus elleni védelem kezelése</b>:</li>
+<li><b>Mappahozzáférés szabályozása: Be</b>. Ekkor csak a megbízható programok módosíthatják a Dokumentumok, Képek, Asztal… mappát. Ha egy jogszerű üzleti programot letilt, engedélyezze az „Alkalmazás engedélyezése” lehetőséggel.</li>
+<li><b>Adat-helyreállítás zsarolóvírus-támadás után</b>: kapcsolja össze a OneDrive-ot, ha használja (a fájlok korábbi verziói).</li>
+<li><b>Alkalmazás- és böngészővezérlés → Hírnévalapú védelem</b>: kapcsoljon be mindent (SmartScreen).</li>
+</ol>
+<p>Windows-kiszolgálóval rendelkező hálózatban ugyanezek a beállítások <b>csoportházirenddel</b> terjeszthetők (Számítógép konfigurációja → Felügyeleti sablonok → Windows-összetevők → Microsoft Defender víruskereső), a <b>támadási felület csökkentésére vonatkozó szabályokkal</b> (ASR) együtt: programokat indító Office-makrók letiltása, e-mailből letöltött végrehajtható fájlok letiltása, hitelesítő adatok ellopásának letiltása (LSASS).</p>
+<h3>3. A lépések, amelyek bezárják az ajtókat</h3>
+<ul>
+<li><b>Frissítések</b> (Windows, böngészők, NAS, kamerák, internetes router): automatikusan.</li>
+<li><b>Fiókok</b>: senki ne dolgozzon nap mint nap rendszergazdai fiókkal; <b>kétlépcsős hitelesítés</b> a levelezéshez és a távoli hozzáférésekhez.</li>
+<li><b>Távoli asztal (RDP) soha ne legyen nyitva az internet felé</b>: használjon VPN-t (a tűzfal WireGuard szolgáltatását).</li>
+<li><b>Letiltott Office-makrók</b> az internetről érkező fájlokhoz (a Microsoft újabb alapértelmezett beállítása: tartsa meg).</li>
+<li><b>Hálózati megosztások</b>: mindenki csak azokhoz a mappákhoz férjen hozzá, amelyekre szüksége van.</li>
+</ul>
+<h3>4. Ha a tűzfal elkülönít egy gépet</h3>
+<ol>
+<li>Lehetőleg <b>ne kapcsolja ki hirtelen</b>; <b>válassza le a hálózatról</b> (kábel és Wi-Fi).</li>
+<li>Értesítse az informatikáért felelős személyt; jegyezze fel az időpontot és a tűzfal üzenetét.</li>
+<li><b>Ne</b> fizessen váltságdíjat; jelentse az incidenst (feljelentés, valamint 72 órán belüli bejelentés a NAIH-nak, ha személyes adatok is érintettek).</li>
+<li>Tisztíttassa meg vagy telepíttesse újra a gépet, és állítsa vissza a fájlokat az offline mentésből.</li>
+<li>Az IA-N Pare-feu felületén: <b>Oldja fel</b> a gépet.</li>
+</ol></div>

@@ -1,0 +1,13 @@
+{# champs communs ajout / modification d'un switch (v = switch existant ou {}) ; jamais de mot de passe réaffiché #}
+<label>{{ _('sw.utilisateur') }}<input name="utilisateur" value="{{ v.utilisateur or 'ianpf' }}" maxlength="32" pattern="[A-Za-z0-9._\-]{1,32}" autocomplete="off" spellcheck="false" required></label>
+<label>{{ _('sw.auth') }}<select name="auth">{% for a in auths %}<option value="{{ a }}" {% if (v.auth or 'SHA-256') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+<label>{{ _('sw.priv') }}<select name="priv">{% for a in privs %}<option value="{{ a }}" {% if (v.priv or 'AES') == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+<label>{{ _('sw.mdp_auth') }}<input type="password" name="mdp_auth" minlength="8" maxlength="128" autocomplete="new-password" {% if nouveau %}required{% endif %}>
+  <small class="doux">{{ _('sw.mdp_aide_nouveau') if nouveau else _('sw.mdp_aide') }}</small></label>
+<label>{{ _('sw.mdp_priv') }}<input type="password" name="mdp_priv" minlength="8" maxlength="128" autocomplete="new-password" {% if nouveau %}required{% endif %}></label>
+<label>{{ _('sw.proteges') }}<input name="proteges" value="{{ v.proteges or '' }}" maxlength="1100" spellcheck="false" placeholder="24,25">
+  <small class="doux">{{ _('switchs.aide.proteges') }}</small></label>
+<label>{{ _('sw.max_mac') }}<input type="number" class="etroit" name="max_mac" min="1" max="64" value="{{ v.max_mac or 3 }}">
+  <small class="doux">{{ _('sw.max_mac_aide') }}</small></label>
+<label>{{ _('sw.mac') }}<input name="mac" value="{{ v.mac or macs.get(v.adresse or '', '') }}" maxlength="17" spellcheck="false" placeholder="aa:bb:cc:dd:ee:ff">
+  <small class="doux">{{ _('sw.mac_aide') }}</small></label>

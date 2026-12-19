@@ -1,0 +1,26 @@
+# IA-N Agent - pranešimai (lietuvių). Formatas: raktas=tekstas; {0}, {1} = parametrai.
+service.demarre=IA-N Agent {0} paleistas (kompiuteris {1}).
+service.arrete=IA-N Agent sustabdytas. IA-N ugniasienė apie tai informuota: jei šis kompiuteris liks prijungtas be agento, ji jį izoliuos.
+appairage.ok=Kompiuteris susietas su IA-N ugniasiene (identifikatorius {0}).
+appairage.preuve_fausse=Susiejimas atmestas: IA-N ugniasienė neįrodė, kad žino kodą (neteisingas kodas arba netikras tarpininkas). Kodas nebuvo išsiųstas.
+empreinte.refusee=Ryšys atmestas: IA-N ugniasienės sertifikatas nesutampa su užregistruotu susiejimo metu.
+jeton.refuse=IA-N ugniasienė nebeatpažįsta šio kompiuterio (pašalintas arba įdiegtas iš naujo). Susiekite iš naujo su nauju kodu.
+defender.tiers=Veikia kita antivirusinė programa: Microsoft Defender nekeičiamas (tik skaitymas).
+defender.strategie=Microsoft Defender valdomas grupės strategija arba Intune: agentas nieko nekeičia, tik praneša būseną.
+defender.falsification_off=Defender apsauga nuo klastojimo išjungta. Windows neleidžia jos įjungti scenarijumi: įjunkite ją skiltyje Windows sauga > Apsauga nuo virusų ir grėsmių > Parametrai.
+defender.applique=Microsoft Defender pataisytas: {0}.
+parefeu.applique=Kaimyninių kompiuterių izoliavimas aktyvus: SMB, RPC, WinRM ir Nuotolinis darbalaukis atmetami, išskyrus iš leidžiamų adresų (jų: {0}).
+parefeu.echec=Windows ugniasienės taisyklės neįdiegtos: {0}
+parefeu.doublon=Taip pat yra „IA-N isolement“ taisyklių (scenarijus outils/isolement-postes.ps1): bet kurios iš jų blokavimas turi pirmenybę.
+incident.titre=IA-N: išpirkos reikalaujančios programos ataka sustabdyta
+incident.texte=Programa ({0}) pakeitė šio kompiuterio spąstų failą: taip elgiasi išpirkos reikalaujanti programa. {1} IA-N ugniasienė atjungė šį kompiuterį nuo tinklo. Neišjunkite kompiuterio ir praneškite savo IT specialistui.
+incident.non_identifie=neatpažinta
+incident.arret_fait=Programa sustabdyta.
+incident.arret_echec=Programos nepavyko sustabdyti.
+incident.arret_systeme=Tai sistemos programa: ji nebuvo sustabdyta.
+incident.arret_liste_blanche=Tai nuotolinės prieigos programa: ji nebuvo sustabdyta.
+incident.arret_inconnu=Programos nepavyko atpažinti.
+incident.arret_non_tente=Sustabdyti nebandyta (bandomasis režimas).
+incident.acquitte=Incidentą sutvarkė administratorius: kompiuteris vėl laikomas sveiku.
+dossier.refuse=Duomenų aplankas atmestas: {0} ({1}). Agentas nepasileidžia. Administratorius turi ištrinti aplanką ir iš naujo įdiegti agentą.
+config.refusee=Agento konfigūracija atmesta (neteisingas IA-N ugniasienės adresas, prievadas ar kontrolinis kodas): kompiuterį reikia susieti iš naujo.

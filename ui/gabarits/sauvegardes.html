@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sauv.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('sauv.titre') }}</h1>
+{{ chapeau(_('sauv.intro')) }}
+{% if ok == 'restaure' %}<p class="message ok">{{ _('sauv.restaure_ok', avant=avant) }}</p>{% endif %}
+{% if ok == 'instantane' %}<p class="message ok">{{ _('sauv.instantane_ok') }}</p>{% endif %}
+{% if ok == 'mdp' %}<p class="message ok">{{ _('sauv.mdp_ok') }}</p>{% endif %}
+{% if ok == 'degel' %}<p class="message ok">{{ _('sauv.degel_ok') }}</p>{% endif %}
+{% if erreur == 'trop_tot' %}<p class="message attention">{{ _('sauv.instantane_trop_tot') }}</p>{% endif %}
+{% if erreur == 'echec' %}<p class="message erreur">{{ _('sauv.erreur') }}</p>{% endif %}
+{% if erreur == 'confirmer' %}<p class="message erreur">{{ _('sauv.erreur_confirmer') }}</p>{% endif %}
+{% if erreur == 'mdp' %}<p class="message erreur">{{ _('sauv.mdp_refuse') }}</p>{% endif %}
+
+{% if not pret %}
+<p class="bandeau alerte">{{ _('sauv.non_pret') }}</p>
+{% else %}
+{% if gel %}
+<section class="bandeau alerte">
+  <p>{{ _('sauv.gel_titre') }}</p>
+  <p>{% if gel == 'rancon' %}{{ _('sauv.gel_motif_rancon', n=gel_n, total=gel_total, quand=gel_quand) }}{% elif gel == 'recul' %}{{ _('sauv.gel_motif_recul', minutes=gel_minutes, quand=gel_quand) }}{% else %}{{ _('sauv.gel_motif_saut', minutes=gel_minutes, quand=gel_quand) }}{% endif %}</p>
+  <p class="doux">{{ _('sauv.gel_aide') }}</p>
+  <form method="post" action="/sauvegardes/degeler" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('sauv.confirmer') }}</label>
+    <button class="bouton danger">{{ _('sauv.degeler') }}</button>
+  </form>
+</section>
+{% endif %}
+{% if plein %}<p class="message attention">{{ _('sauv.plein') }}</p>{% endif %}
+<section class="grille">
+  <div class="carte chiffre"><span>{{ _('sauv.partage') }}</span><b class="petit"><code>{{ partage }}</code></b>
+    <small class="doux">{{ _('sauv.utilisateur') }} : <code>{{ utilisateur }}</code></small></div>
+  <div class="carte chiffre"><span>{{ _('sauv.espace') }}</span><b class="petit">{{ _('sauv.espace_val', utilise=utilise|nombre(1), total=total|nombre(1), pct=pct) }}</b>
+    <progress class="jauge{% if plein %} pleine{% endif %}" max="100" value="{{ pct }}" aria-label="{{ _('sauv.espace') }}">{{ pct }} %</progress></div>
+  <div class="carte chiffre"><span>{{ _('sauv.nb') }}</span><b>{{ liste|length }}</b></div>
+  <div class="carte chiffre"><span>{{ _('sauv.dernier') }}</span><b class="petit">{{ (liste[0].quand|date) if liste else '—' }}</b></div>
+</section>
+
+<form method="post" action="/sauvegardes/instantane" class="ligne barre-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="bouton">{{ _('sauv.instantane_maintenant') }}</button>
+</form>
+
+<section class="carte">
+  <h2>{{ _('sauv.restaurer_titre') }}</h2>
+  <p>{{ _('sauv.restaurer_aide') }}</p>
+  {% if liste %}
+  {% macro ligne(i) %}
+    <tr>
+      <td class="chiffres nowrap">{{ i.quand|date }}{% if i.avant %} <span class="gravite g-important">{{ _('sauv.avant_restauration') }}</span>{% endif %}</td>
+      <td class="col-restaurer">
+        <details class="restaurer">
+          <summary>{{ _('sauv.restaurer_lien') }}</summary>
+          <form method="post" action="/sauvegardes/restaurer" class="ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="nom" value="{{ i.nom }}">
+            <input type="hidden" name="confirmer" value="oui">
+            <button class="bouton danger petit">{{ _('sauv.restaurer_confirmer') }}</button>
+          </form>
+        </details>
+      </td>
+    </tr>
+  {% endmacro %}
+  <table class="instantanes">
+    <thead><tr><th>{{ _('sauv.col_date') }}</th><th><span class="invisible">{{ _('sauv.col_action') }}</span></th></tr></thead>
+    <tbody>{% for i in liste[:8] %}{{ ligne(i) }}{% endfor %}</tbody>
+  </table>
+  {% if liste|length > 8 %}
+  <details class="repli plus-anciens">
+    <summary>{{ _('sauv.autres', n=liste|length - 8) }}</summary>
+    <table class="instantanes"><tbody>{% for i in liste[8:] %}{{ ligne(i) }}{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="doux">{{ _('sauv.aucun') }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('sauv.fichier_titre') }}</h2>
+  <p>{{ _('sauv.fichier_aide') }}</p>
+</section>
+
+<section class="carte">
+  <h2>{{ _('sauv.conservation') }}</h2>
+  <ol class="paliers">
+    <li>{{ _('sauv.palier_tout', tout=e.tout_h or 24) }}</li>
+    <li>{{ _('sauv.palier_heure', heure=e.heure_j or 7) }}</li>
+    <li>{{ _('sauv.palier_jour', jour=e.jour_j or 30) }}</li>
+  </ol>
+  {% if mois > 0 %}<p>{{ _('sauv.conservation_mois', mois=mois) }}</p>{% endif %}
+  <p>{{ _('sauv.conservation_min', n=min_jours) }}</p>
+  <p class="doux">{{ _('sauv.reserve', go=reserve_go) }}</p>
+  <p class="doux">{{ _('sauv.rgpd') }}</p>
+</section>
+
+<details class="carte">
+  <summary>{{ _('sauv.mdp_titre') }}</summary>
+  <p class="doux">{{ _('sauv.mdp_aide') }}</p>
+  <form method="post" action="/sauvegardes/mdp" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('sauv.mdp_nouveau') }}<input type="password" name="mdp" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+    <label>{{ _('sauv.mdp_repeter') }}<input type="password" name="mdp2" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+    <button class="bouton principal">{{ _('bouton.appliquer') }}</button>
+  </form>
+</details>
+{% endblock %}

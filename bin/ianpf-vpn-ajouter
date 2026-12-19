@@ -1,0 +1,35 @@
+#!/bin/bash
+# IA-N Pare-feu — ajoute un accès VPN WireGuard (téléphone, portable) et affiche sa
+# configuration (et un QR code si « qrencode » est installé).
+#   sudo ianpf-vpn-ajouter <nom> [adresse publique ou nom DNS de la box]
+#   sudo ianpf-vpn-ajouter --demarrer          (re)applique tout le VPN (unité ianpf-vpn, banc)
+# Le jour J : rediriger le port UDP 51820 de la Freebox vers l'adresse de la box.
+#
+# Depuis le VPN complet (comptes, groupes, droits, portail, sites, IPsec), ce script n'est plus
+# qu'une entrée de compatibilité vers agent/ianpf_vpn.py :
+#   - l'accès créé ici est un APPAREIL du compte technique « historique » (sans mot de passe, jamais
+#     de connexion au portail), avec le droit qu'avaient les anciens accès : tout le réseau local ;
+#   - les accès créés par l'ancienne version (/etc/ianpf/vpn/clients/*.pub) sont repris tels quels
+#     dans ce même compte au premier passage : aucun appareil existant n'est coupé ;
+#   - la clé privée de l'appareil n'est jamais écrite sur le disque (montrée une seule fois) ;
+#   - la garde de routage du pare-feu reste exigée en mode pont (sans elle, le routage n'est pas activé).
+# Pour un vrai compte nominatif (mot de passe + code à 6 chiffres, droits par zone) : interface,
+# page « VPN », ou portail utilisateur.
+# Licence : GPL-3.0-or-later
+set -eu
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+[ "$(id -u)" = 0 ] || case " $(compgen -e | tr '\n' ' ')" in *" IANPF_"*) ;; *) echo "$(basename "$0") : à lancer en root (aucune écriture faite)" >&2; exit 77 ;; esac
+NOM=${1:?usage: ianpf-vpn-ajouter <nom>|--demarrer [adresse publique]}
+PUB=${2:-}
+[[ $NOM == --demarrer || $NOM =~ ^[a-z0-9_-]{1,32}$ ]] || { echo "nom refusé (a-z, 0-9, - et _ seulement)"; exit 1; }
+[[ -z $PUB || $PUB =~ ^[A-Za-z0-9.:-]{1,253}$ ]] || { echo "adresse publique refusée"; exit 1; }
+VPN=/opt/ianpf/agent/ianpf_vpn.py
+if [ "$NOM" = --demarrer ]; then
+  if python3 -I -B "$VPN" --appliquer; then echo "VPN démarré."; exit 0; fi
+  echo "VPN appliqué en partie (voir « journalctl -u ianpf-vpn » et le journal de la box)." >&2
+  exit 1
+fi
+if [ -n "$PUB" ]; then
+  exec python3 -I -B "$VPN" --historique "$NOM" "$PUB"
+fi
+exec python3 -I -B "$VPN" --historique "$NOM"

@@ -1,0 +1,89 @@
+<!doctype html>
+{#- Rapport hebdomadaire / mensuel : page AUTONOME (pas de base.html), imprimable, sans script.
+    Rendu par l'interface (feuille /statique/rapport.css, CSP sans style en ligne) et par l'agent root
+    pour le courriel et le PDF (css en ligne). Aucune adresse IP seule : chaque machine porte son nom
+    lisible (nom_machine) ; une machine sans nom est signalée comme telle. Licence : GPL-3.0-or-later -#}
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ _('sys.rap.titre_' + r.type) }} — {{ r.box }}</title>
+{% if css %}<style>{{ css|safe }}</style>{% else %}<link rel="stylesheet" href="/statique/rapport.css">{% endif %}
+</head>
+<body class="rapport">
+{% if not en_ligne %}
+<nav class="rap-outils">
+  <a href="/systeme/rapports">← {{ _('sys.onglet.rapports') }}</a>
+  {% if autre_lang and autre_lang != lang %}<a href="/systeme/rapports/voir/{{ r.id }}?lang={{ autre_lang }}">{{ _('sys.rap.autre_langue') }} ({{ autre_lang }})</a>{% endif %}
+  <span>{{ _('sys.rap.imprimer') }}</span>
+</nav>
+{% endif %}
+<header class="rap-tete">
+  <p class="rap-marque">IA-N Pare-feu · {{ r.box }}</p>
+  <h1>{{ _('sys.rap.titre_' + r.type) }}</h1>
+  <p class="rap-periode">{{ _('sys.rap.periode', debut=r.debut, fin=r.fin) }}</p>
+</header>
+
+<section class="rap-bloc rap-feu rap-{{ r.feu }}">
+  <h2>{{ _('sys.rap.feu') }}</h2>
+  <p class="rap-feu-etat"><span class="rap-pastille" aria-hidden="true"></span>{{ _('sys.rap.feu_' + r.feu) }}</p>
+  <p>{{ _('sys.rap.feu_jours', vert=r.feu_jours.vert, orange=r.feu_jours.orange, rouge=r.feu_jours.rouge) }}</p>
+</section>
+
+<section class="rap-bloc">
+  <h2>{{ _('sys.rap.synthese') }}</h2>
+  <table class="rap-chiffres">
+    <tr><th>{{ _('sys.rap.menaces') }}</th><td>{{ r.menaces }}</td></tr>
+    <tr><th>{{ _('sys.rap.critiques') }}</th><td>{{ r.critiques }}</td></tr>
+    <tr><th>{{ _('sys.rap.importants') }}</th><td>{{ r.importants }}</td></tr>
+    <tr><th>{{ _('sys.rap.isolements_n') }}</th><td>{{ r.isolements|length }}</td></tr>
+  </table>
+</section>
+
+<section class="rap-bloc">
+  <h2>{{ _('sys.rap.isolements') }}</h2>
+  {% if r.isolements %}
+  <table>
+    <thead><tr><th>{{ _('sys.rap.col_machine') }}</th><th>{{ _('sys.rap.col_quand') }}</th><th>{{ _('sys.rap.col_motif') }}</th><th>{{ _('sys.rap.col_etat') }}</th></tr></thead>
+    <tbody>{% for i in r.isolements %}<tr><td>{% if i.nomme %}{{ i.nom }}{% else %}{{ _('sys.rap.sans_nom', adresse=i.nom) }}{% endif %}</td><td class="rap-nowrap">{{ i.quand }}</td><td>{{ i.motif }}</td><td>{% if i.libere %}{{ _('sys.rap.liberee') }}{% else %}{{ _('sys.rap.encore_isolee') }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p>{{ _('sys.rap.aucun_isolement') }}</p>{% endif %}
+  {% if r.isolees_maintenant %}<p class="rap-attention">{{ _('sys.rap.isolees_maintenant') }} :
+    {% for m in r.isolees_maintenant %}{% if m.nomme %}{{ m.nom }}{% else %}{{ _('sys.rap.sans_nom', adresse=m.nom) }}{% endif %}{% if not loop.last %} ; {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+<section class="rap-bloc rap-deux">
+  <div>
+    <h2>{{ _('sys.rap.top_domaines') }}</h2>
+    {% if r.top_domaines %}<table>{% for d in r.top_domaines %}<tr><td class="rap-mono">{{ d.nom }}</td><td class="rap-n">{{ d.n }}</td></tr>{% endfor %}</table>
+    {% else %}<p>{{ _('sys.rap.aucun_domaine') }}</p>{% endif %}
+  </div>
+  <div>
+    <h2>{{ _('sys.rap.top_machines') }}</h2>
+    {% if r.top_machines %}<table>{% for m in r.top_machines %}<tr><td>{% if m.nomme %}{{ m.nom }}{% else %}{{ _('sys.rap.sans_nom', adresse=m.nom) }}{% endif %}</td><td class="rap-n">{{ m.n }}</td></tr>{% endfor %}</table>
+    {% else %}<p>{{ _('sys.rap.aucune_machine') }}</p>{% endif %}
+  </div>
+</section>
+
+<section class="rap-bloc rap-deux">
+  <div>
+    <h2>{{ _('sys.rap.sauvegardes') }}</h2>
+    {% set sv = r.sauvegardes or {} %}
+    {% if sv.pret %}
+    <p>{{ _('sys.rap.sauv_ok', nb=sv.nb, pct=sv.pct) }}</p>
+    {% if sv.gel %}<p class="rap-attention">{{ _('sys.rap.sauv_gel') }}</p>{% endif %}
+    {% else %}<p class="rap-attention">{{ _('sys.rap.sauv_non') }}</p>{% endif %}
+  </div>
+  <div>
+    <h2>{{ _('sys.rap.maj') }}</h2>
+    {% set mj = r.maj or {} %}
+    <p>{{ _('sys.rap.maj_version', version=mj.courante or '—') }}{% if mj.date %} — {{ _('sys.rap.maj_date', date=mj.date) }}{% endif %}</p>
+  </div>
+</section>
+
+<footer class="rap-pied">
+  <p>{{ _('sys.rap.pied', cree=r.cree) }}</p>
+  <p>{{ _('sys.rap.pied_rgpd') }}</p>
+</footer>
+</body>
+</html>

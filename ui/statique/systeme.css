@@ -1,0 +1,13 @@
+/* IA-N Pare-feu — compléments de style des pages « Système » (onglets, lignes envoyées, tableaux).
+   Variables de thème de style.css ; aucun style en ligne (CSP). Licence : GPL-3.0-or-later */
+.sys-onglets{height:auto;flex-wrap:wrap;margin:0 0 16px;max-width:100%}
+.sys-onglets .segment-btn{min-height:26px}
+.sys-cartes{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.sys-cartes .carte{display:flex;flex-direction:column;gap:6px}
+.sys-cartes .carte .lien-fleche{margin-top:auto}
+.sys-lignes{max-height:320px;overflow:auto;font-family:var(--mono);font-size:.75rem;white-space:pre;word-break:normal}
+.sys-envois td,.sys-rapports td{vertical-align:top}
+.sys-envois .mono{word-break:break-all}
+.sys-empreinte{word-break:break-all}
+.sys-secrets td.mono{word-break:break-all;user-select:all}
+@media (max-width:600px){.sys-onglets .segment-btn{padding:0 8px;font-size:.75rem}}

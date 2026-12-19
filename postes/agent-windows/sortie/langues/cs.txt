@@ -1,0 +1,26 @@
+# IA-N Agent - zprávy (čeština). Formát: klíč=text; {0}, {1} = parametry.
+service.demarre=IA-N Agent {0} spuštěn (počítač {1}).
+service.arrete=IA-N Agent zastaven. Firewallové PC o tom ví: pokud počítač zůstane připojený bez agenta, izoluje ho.
+appairage.ok=Počítač spárován s firewallovým PC (identifikátor {0}).
+appairage.preuve_fausse=Párování odmítnuto: firewallové PC neprokázalo, že kód zná (špatný kód nebo falešný prostředník). Kód nebyl odeslán.
+empreinte.refusee=Spojení odmítnuto: certifikát firewallového PC neodpovídá certifikátu uloženému při párování.
+jeton.refuse=Firewallové PC tento počítač už nezná (odebrán nebo přeinstalován). Spárujte ho znovu s novým kódem.
+defender.tiers=Je aktivní jiný antivirus: Microsoft Defender se nemění (jen čtení).
+defender.strategie=Microsoft Defender je řízen zásadami skupiny nebo Intune: agent nic nemění, jen hlásí stav.
+defender.falsification_off=Ochrana před falšováním v Defenderu je vypnutá. Windows ji nedovoluje zapnout skriptem: zapněte ji v Zabezpečení Windows > Ochrana před viry a hrozbami > Nastavení.
+defender.applique=Microsoft Defender opraven: {0}.
+parefeu.applique=Izolace od sousedních počítačů aktivní: SMB, RPC, WinRM a Vzdálená plocha odmítnuty, kromě {0} povolených adres.
+parefeu.echec=Pravidla brány Windows Firewall nenastavena: {0}
+parefeu.doublon=Jsou přítomna i pravidla „IA-N isolement“ (skript outils/isolement-postes.ps1): blokace jednoho nebo druhého má přednost.
+incident.titre=IA-N: útok ransomwaru zastaven
+incident.texte=Program ({0}) změnil soubor-past na tomto počítači: tak se chová ransomware. {1} Firewallové PC odpojilo počítač od sítě. Počítač nevypínejte a informujte svého správce IT.
+incident.non_identifie=nerozpoznán
+incident.arret_fait=Program byl zastaven.
+incident.arret_echec=Program se nepodařilo zastavit.
+incident.arret_systeme=Je to systémový program: nebyl zastaven.
+incident.arret_liste_blanche=Je to program pro vzdálenou správu: nebyl zastaven.
+incident.arret_inconnu=Program se nepodařilo rozpoznat.
+incident.arret_non_tente=O zastavení se nepokusilo (zkušební režim).
+incident.acquitte=Incident vyřešen správcem: počítač je znovu považován za bezpečný.
+dossier.refuse=Datová složka odmítnuta: {0} ({1}). Agent se nespustí. Správce musí tuto složku smazat a agenta přeinstalovat.
+config.refusee=Konfigurace agenta odmítnuta (neplatná adresa, port nebo otisk počítače s bránou firewall): počítač je nutné znovu spárovat.

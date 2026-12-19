@@ -1,0 +1,65 @@
+#!/bin/bash
+# IA-N Pare-feu — listes DNS de réputation de TIERS pour l'analyse du courrier (Rspamd) : DÉSACTIVÉES par défaut
+# (D-RSPAMD-SURBL, décision RGPD du 09/12/2026 : même règle que la CAPI ; nous sommes le fabricant, le choix revient à
+# l'exploitant, case non cochée, code exigé).
+#   ianpf-courrier-tiers etat                  {"choix": oui|non, "surcouche": true|false}
+#   ianpf-courrier-tiers appliquer             pose le choix enregistré (défaut non) ; install.sh
+#   ianpf-courrier-tiers oui|non [--sans-relance]
+# Case cochée = module « rbl » de Rspamd réactivé (override.d/rbl.conf, priorité 10 > local.d) avec ses listes
+# d'origine. Ce qui part, par DNS (via Unbound de la box), vers chaque tiers :
+#   adresse IP du serveur d'envoi (et des relais Received) : Spamhaus ZEN (Spamhaus Technology, Andorre/Royaume-Uni),
+#     Mailspike, SpamEatingMonkey, DNSWL.org, Virusfree.cz, blocklist.de ;
+#   domaines tirés du CONTENU (liens, adresses) : SURBL (multi.surbl.org, États-Unis), URIBL (multi.uribl.com, États-Unis),
+#     Spamhaus DBL, SpamEatingMonkey URIBL ; domaine de signature DKIM : DNSWL (dwl).
+# Toujours coupés, même case cochée (local.d/rbl.conf) : RSPAMD_EMAILBL, RSPAMD_URIBL, MSBL_EBL, SURBL_HASHBL (adresses de
+# courriel et URL complètes) ; fuzzy, ASN, PhishTank/OpenPhish, url_redirector (local.d) ; et Rspamd ne joint que
+# localhost (IPAddressDeny). SPF, DKIM, DMARC, ARC : toujours actifs (contrôles de l'expéditeur).
+# Spamhaus refuse les requêtes passées par des résolveurs publics et exige une clé (DQS) pour un usage commercial :
+# à l'administrateur de décider (texte de la case).
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+OV=${IANPF_RSPAMD_OVERRIDE:-/etc/rspamd/override.d}
+CHOIX=${IANPF_COURRIER_TIERS:-/etc/ianpf/courrier-tiers}
+if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
+  OV=/etc/rspamd/override.d; CHOIX=/etc/ianpf/courrier-tiers   # sous root hors banc : jamais de chemins d'essai
+fi
+F=$OV/rbl.conf
+MARQUE="# IA-N Pare-feu (D-RSPAMD-SURBL) : listes de réputation de tiers ACTIVÉES par l'administrateur"
+
+choix() { local c; c=$(head -c 8 "$CHOIX" 2>/dev/null | tr -cd 'a-z'); [ "$c" = oui ] && echo oui || echo non; }
+# Passage 8 (09/12) : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
+# (install -d impose le mode d'un dossier existant) : le dossier parent n'est créé que s'il manque, jamais retouché.
+ecrire_choix() { [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"; printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }
+relancer() {
+  [ "${SANS_RELANCE:-0}" = 1 ] && return 0
+  command -v rspamadm >/dev/null && ! rspamadm configtest >/dev/null 2>&1 && return 1
+  systemctl is-active --quiet rspamd 2>/dev/null || return 0
+  systemctl reload rspamd >/dev/null 2>&1 || systemctl restart rspamd >/dev/null 2>&1
+}
+activer() {   # surcouche override.d ; une surcouche étrangère est gardée de côté une fois
+  install -d -m 755 "$OV"
+  if [ -e "$F" ] && ! grep -qF "$MARQUE" "$F"; then [ -e "$F.avant-ianpf" ] || cp -p "$F" "$F.avant-ianpf"; fi
+  printf '%s\n# désactiver : ianpf-courrier-tiers non (interface : Courrier, code exigé)\nenabled = true;\n' "$MARQUE" > "$F.tmp" \
+    && chmod 644 "$F.tmp" && mv -f "$F.tmp" "$F"
+}
+desactiver() {   # retire NOTRE surcouche seulement (remet celle d'avant s'il y en avait une)
+  if [ -e "$F" ] && grep -qF "$MARQUE" "$F"; then
+    if [ -e "$F.avant-ianpf" ]; then mv -f "$F.avant-ianpf" "$F"; else rm -f "$F"; fi
+  fi
+}
+
+SANS_RELANCE=0; [ "${2:-}" = --sans-relance ] && SANS_RELANCE=1
+case "${1:-}" in
+  etat) printf '{"choix": "%s", "surcouche": %s}\n' "$(choix)" "$(grep -qF "$MARQUE" "$F" 2>/dev/null && echo true || echo false)" ;;
+  appliquer) if [ "$(choix)" = oui ]; then activer; else desactiver; fi ;;   # install.sh : relance faite par lui
+  oui) activer; if ! relancer; then desactiver; relancer; echo "configuration Rspamd refusée : listes laissées coupées" >&2; exit 3; fi
+       ecrire_choix oui ;;
+  non) desactiver; ecrire_choix non; relancer || { echo "rspamadm configtest en échec" >&2; exit 3; } ;;
+  *) echo "usage : ianpf-courrier-tiers etat|appliquer|oui|non [--sans-relance]" >&2; exit 2 ;;
+esac
+exit 0

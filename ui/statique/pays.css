@@ -1,0 +1,24 @@
+/* IA-N Pare-feu — page « Blocage par pays » (complète style.css, mêmes variables). Licence : GPL-3.0-or-later */
+.pays-attribution{font-size:.8125rem;color:var(--texte-2)}
+.pays-recherche{display:flex;gap:8px;align-items:center;margin:0 0 16px}
+.pays-recherche input[type=search]{flex:1 1 auto;max-width:28rem}
+.pays-pre{border:1px solid var(--bord);border-radius:var(--rayon-petit);padding:12px 14px;background:var(--surface)}
+.pays-pre p{margin:0 0 8px}
+.pays-sous-titre{font-size:.8125rem;font-weight:620;margin:14px 0 4px}
+.pays-champ{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.8125rem}
+.pays-champ input{flex:1 1 16rem}
+.pays-zones{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.pays-zones legend{font-size:.8125rem;color:var(--texte-2);margin-bottom:6px;padding:0}
+#pays-blanche{width:100%;font-family:var(--mono);font-size:.8125rem}
+.pays-continent{border-top:1px solid var(--separateur);margin:0}
+.pays-continent>summary{padding:12px 18px;cursor:pointer;font-size:.875rem}
+.pays-outils{flex-wrap:wrap;gap:4px;padding:0 18px 8px}
+.pays-outils[hidden]{display:none}
+.pays-outils:not([hidden]){display:flex}
+.pays-table th[scope=row]{font-weight:500}
+.pays-table .case{text-align:center;width:7.5rem}
+.pays-table .nombre{text-align:right;white-space:nowrap;width:7rem}
+.pays-table tr.pays-choisi th[scope=row]{color:var(--texte)}
+.pays-table tr.pays-choisi{background:var(--accent-doux)}
+.pays-vide{padding:0 18px 12px}
+@media (max-width:640px){.pays-table .case{width:auto}.pays-table .nombre{width:auto}}

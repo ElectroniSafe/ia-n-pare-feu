@@ -1,0 +1,26 @@
+# IA-N Agent - poruke (hrvatski). Format: ključ=tekst; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} pokrenut (računalo {1}).
+service.arrete=IA-N Agent zaustavljen. Vatrozidno računalo je obaviješteno: ako ovo računalo ostane spojeno bez agenta, izolirat će ga.
+appairage.ok=Računalo upareno s vatrozidnim računalom (identifikator {0}).
+appairage.preuve_fausse=Uparivanje odbijeno: vatrozidno računalo nije dokazalo da zna kod (pogrešan kod ili lažni posrednik). Kod nije poslan.
+empreinte.refusee=Veza odbijena: certifikat vatrozidnog računala ne odgovara onome zabilježenom pri uparivanju.
+jeton.refuse=Vatrozidno računalo više ne prepoznaje ovo računalo (uklonjeno ili ponovno instalirano). Ponovite uparivanje s novim kodom.
+defender.tiers=Aktivan je drugi antivirusni program: Microsoft Defender se ne mijenja (samo čitanje).
+defender.strategie=Microsoft Defenderom upravljaju pravila grupe ili Intune: agent ništa ne mijenja, samo javlja stanje.
+defender.falsification_off=Defenderova zaštita od neovlaštenih promjena je isključena. Windows ne dopušta da se uključi skriptom: uključite je u Sigurnost sustava Windows > Zaštita od virusa i prijetnji > Postavke.
+defender.applique=Microsoft Defender ispravljen: {0}.
+parefeu.applique=Izolacija od susjednih računala aktivna: SMB, RPC, WinRM i Udaljena radna površina odbijeni, osim s {0} dopuštenih adresa.
+parefeu.echec=Pravila Vatrozida za Windows nisu postavljena: {0}
+parefeu.doublon=Prisutna su i pravila „IA-N isolement“ (skripta outils/isolement-postes.ps1): blokada jednih ili drugih ima prednost.
+incident.titre=IA-N: napad ucjenjivačkog softvera zaustavljen
+incident.texte=Program ({0}) izmijenio je datoteku-zamku na ovom računalu: tako se ponaša ucjenjivački softver. {1} Vatrozidno računalo isključilo je ovo računalo iz mreže. Ne gasite računalo i obavijestite svog informatičara.
+incident.non_identifie=nije prepoznat
+incident.arret_fait=Program je zaustavljen.
+incident.arret_echec=Program nije bilo moguće zaustaviti.
+incident.arret_systeme=To je program sustava: nije zaustavljen.
+incident.arret_liste_blanche=To je program za daljinsko upravljanje: nije zaustavljen.
+incident.arret_inconnu=Program nije bilo moguće prepoznati.
+incident.arret_non_tente=Zaustavljanje nije pokušano (probni način).
+incident.acquitte=Incident je riješio administrator: računalo se ponovno smatra ispravnim.
+dossier.refuse=Mapa s podacima odbijena: {0} ({1}). Agent se ne pokreće. Administrator mora izbrisati mapu i ponovno instalirati agenta.
+config.refusee=Konfiguracija agenta odbijena (neispravna adresa, priključak ili otisak računala vatrozida): računalo treba ponovno upariti.

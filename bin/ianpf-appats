@@ -1,0 +1,53 @@
+#!/bin/bash
+# IA-N Pare-feu — dépose des fichiers « appâts » dans un partage Samba (Linux / NAS).
+# Renommer un appât (ce que fait un rançongiciel) fait isoler aussitôt la machine.
+# Le préfixe des noms est tiré au hasard à l'installation de la box (APPAT_PREFIXE) :
+# un rançongiciel ne peut pas l'exclure d'avance.
+#   sudo ianpf-appats /srv/partages/commun [profondeur] [préfixe]
+# Licence : GPL-3.0-or-later
+set -eu
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+[ "$(id -u)" = 0 ] || case " $(compgen -e | tr '\n' ' ')" in *" IANPF_"*) ;; *) echo "$(basename "$0") : à lancer en root (aucune écriture faite)" >&2; exit 77 ;; esac
+P=${1:?usage: ianpf-appats <dossier du partage> [profondeur] [préfixe]}
+PROF=${2:-2}
+PREF=${3:-}
+if [ -z "$PREF" ] && [ -r /opt/ianpf/bin/ianpf-conf.sh ]; then
+  . /opt/ianpf/bin/ianpf-conf.sh; ianpf_charger_conf; PREF=${APPAT_PREFIXE:-}
+fi
+[[ $PREF =~ ^[A-Za-z0-9_-]{6,30}$ ]] || { echo "préfixe absent ou invalide (voir Réglages > Mode avancé de la box)"; exit 1; }
+[[ $PROF =~ ^[1-5]$ ]] || { echo "profondeur 1 à 5"; exit 1; }
+[ -d "$P" ] || { echo "dossier introuvable : $P"; exit 1; }
+# Dépôt SANS suivre aucun lien symbolique : les dossiers d'un partage appartiennent à ses
+# utilisateurs, qui pourraient y glisser un lien (vers /etc/shadow, un disque…) pour faire
+# écrire root ailleurs. Parcours par descripteurs de dossier (os.fwalk, pas de lien suivi),
+# création exclusive O_CREAT|O_EXCL|O_NOFOLLOW (un nom déjà pris, même par un lien mort, est
+# laissé tel quel), propriétaire et droits posés sur le descripteur du fichier créé (fchown).
+n=$(python3 - "$P" "$PROF" "$PREF" <<'PY'
+import os, sys
+racine, prof, pref = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+noms = [pref + "0000-Comptabilite.xlsx", pref + "0000-Contrats.docx", pref + "0000-Scan.pdf"]
+n = 0
+for dossier, sous, fichiers, dfd in os.fwalk(racine, follow_symlinks=False):
+    rel = os.path.relpath(dossier, racine)
+    if (0 if rel == "." else rel.count(os.sep) + 1) >= prof - 1:
+        sous[:] = []          # profondeur atteinte : on ne descend pas plus bas
+    st = os.fstat(dfd)
+    for nom in noms:
+        try:
+            fd = os.open(nom, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
+        except OSError:
+            continue          # existe déjà (fichier, dossier ou lien) : on n'y touche pas
+        try:
+            os.write(fd, os.urandom(4096))
+            # mêmes droits qu'un document ordinaire : un rançongiciel ignore souvent les fichiers en lecture seule
+            os.fchown(fd, st.st_uid, st.st_gid)
+            os.fchmod(fd, 0o664)
+            n += 1
+        finally:
+            os.close(fd)
+print(n)
+PY
+) || { echo "dépôt des appâts impossible"; exit 1; }
+echo "$n fichier(s) appât(s) déposé(s) sous $P."
+echo "Pour les cacher aux utilisateurs Windows, ajoutez au partage Samba : hide files = /${PREF}*/"
+echo "Attention : la box ne voit l'écriture d'un appât SANS renommage que si le journal d'audit du serveur lui est transmis."

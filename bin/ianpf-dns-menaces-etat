@@ -1,0 +1,63 @@
+#!/bin/bash
+# IA-N Pare-feu — état du FILTRAGE DNS DES MENACES (LISTES-RÉFÉRENCE, passage 13 bis, 10/12/2026). Appelé par
+# ianpf-unbound-conf (chaque démarrage d'Unbound) et ianpf-rpz-recharger (chaque rechargement réussi).
+# Zone en service valide ET au moins UN domaine bloqué (hors nom d'essai « c2-test.banc-ianpf.example ») : « ok ».
+# Sinon (zone minimale posée faute de zone valide de secours, zone vide) : « inactif » -> feu ROUGE dans l'interface
+# (pp.dns_menaces) et alerte critique msg.dns_menaces_inactif, au plus une fois par heure ; jamais en silence.
+#   ianpf-dns-menaces-etat [zone]      écrit /var/lib/ianpf/dns-menaces.json {"etat", "domaines", "depuis", "t"}
+# Variables (essais) : IANPF_LISTES_DIR, IANPF_BIN, IANPF_AGENT_DIR, IANPF_DNS_MENACES_ALERTE (commande d'alerte).
+# Aucune donnée personnelle : un nombre de domaines et des heures.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+D=${IANPF_LISTES_DIR:-/var/lib/ianpf}
+BIN=${IANPF_BIN:-/opt/ianpf/bin}
+AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
+if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
+  D=/var/lib/ianpf; BIN=/opt/ianpf/bin; AGENT=/opt/ianpf/agent; unset IANPF_DNS_MENACES_ALERTE
+fi
+Z=${1:-$D/rpz-menaces.zone}; E=$D/dns-menaces.json
+n=0
+if "$BIN"/ianpf-rpz-valider "$Z" >/dev/null 2>&1; then
+  n=$(grep -E '^[a-z0-9][a-z0-9.-]* CNAME \.$' "$Z" 2>/dev/null | grep -vc '^c2-test\.banc-ianpf\.example ')
+fi
+avant=$(sed -n 's/.*"etat": *"\([a-z]*\)".*/\1/p' "$E" 2>/dev/null | head -1)
+depuis=$(sed -n 's/.*"depuis": *"\([0-9T:-]*\)".*/\1/p' "$E" 2>/dev/null | head -1)
+dernier=$(sed -n 's/.*"alerte": *\([0-9]*\).*/\1/p' "$E" 2>/dev/null | head -1)
+maintenant=$(date +%s)
+# PREMIERE-LISTES (19/12/2026) : box neuve, AUCUNE liste encore téléchargée (listes-maj absent) et premier
+# téléchargement DEMANDÉ il y a moins de 2 h (listes-premiere : posé par install.sh et ianpf-activer-pont juste avant
+# de le lancer, retiré par ianpf-listes-echec s'il échoue) : « attente », ni feu rouge ni alerte critique pendant les
+# quelques minutes du téléchargement. Au-delà de 2 h (« jusqu »), ou téléchargement en échec : « inactif » comme avant.
+# Au banc rien n'est jamais demandé (jeu de référence) : comportement inchangé.
+premiere=$(head -c 20 "$D/listes-premiere" 2>/dev/null | tr -cd 0-9)
+if [ "${n:-0}" -ge 1 ]; then etat=ok; depuis=""; alerte=${dernier:-0}
+elif [ ! -s "$D/listes-maj" ] && [[ ${premiere:-} =~ ^[0-9]+$ ]] && [ $((maintenant - premiere)) -ge 0 ] \
+     && [ $((maintenant - premiere)) -lt 7200 ]; then
+  etat=attente; depuis=""; alerte=${dernier:-0}
+else
+  etat=inactif; [ "$avant" = inactif ] && [ -n "$depuis" ] || depuis=$(date +%Y-%m-%dT%H:%M:%S)
+  alerte=${dernier:-0}
+  if ! [[ $alerte =~ ^[0-9]+$ ]] || [ $((maintenant - alerte)) -ge 3600 ]; then
+    alerte=$maintenant
+    if [ -n "${IANPF_DNS_MENACES_ALERTE:-}" ]; then $IANPF_DNS_MENACES_ALERTE "$depuis"
+    else IANPF_AGENT_DIR=$AGENT python3 -I -B - "$depuis" <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+C.evenement("critique", "dns", "box", "msg.dns_menaces_inactif", auteur="box", _regrouper=3600,
+            _cle_regroupement="dns_menaces_inactif", depuis=sys.argv[1])
+C.prevenir("filtrage DNS des menaces inactif", "La liste des domaines malveillants est vide ou refusée et aucune liste valide de secours n'existe : plus aucun domaine malveillant n'est bloqué. Que faire : lancer la mise à jour des listes ; si l'alerte revient, appeler votre installateur.")
+PY
+    fi
+  fi
+fi
+jusqu=0; [ "$etat" = attente ] && jusqu=$((premiere + 7200))
+printf '{"etat": "%s", "domaines": %s, "depuis": "%s", "alerte": %s, "t": %s, "jusqu": %s}\n' "$etat" "${n:-0}" "$depuis" "${alerte:-0}" "$maintenant" "$jusqu" > "$E.tmp" \
+  && chmod 644 "$E.tmp" && mv -f "$E.tmp" "$E"
+echo "filtrage DNS des menaces : $etat (${n:-0} domaines)"
+[ "$etat" = ok ]

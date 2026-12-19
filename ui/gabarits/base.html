@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="{{ lang }}"{% if theme != 'auto' %} data-theme="{{ theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="{% if theme == 'clair' %}light{% elif theme == 'sombre' %}dark{% else %}light dark{% endif %}">
+<title>{% block titre %}{{ _('app.nom') }}{% endblock %} — {{ _('app.nom') }}</title>
+<link rel="stylesheet" href="/statique/style.css">
+<link rel="icon" href="/statique/logo.svg" type="image/svg+xml">
+<script src="/statique/interface.js"></script>
+</head>
+{%- from "_macros.html" import icone -%}
+{%- macro form_mode(classe) -%}
+  <form method="post" action="/mode" class="segment bascule {{ classe }}" aria-label="{{ _('mode.libelle') }}">
+    <input type="hidden" name="retour" value="{{ retour_page }}">
+    <button class="segment-btn" name="mode" value="simple" {% if mode == 'simple' %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>{{ _('mode.simple') }}</button>
+    <button class="segment-btn" name="mode" value="avance" {% if mode == 'avance' %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>{{ _('mode.avance') }}</button>
+  </form>
+{%- endmacro -%}
+{%- macro preferences(suffixe) -%}
+  <div class="pref-ligne">
+    <span class="pref-libelle">{{ _('theme.libelle') }}</span>
+    <form method="post" action="/theme" class="segment" aria-label="{{ _('theme.libelle') }}">
+      <input type="hidden" name="retour" value="{{ retour_page }}">
+      {% for t, ic in [('auto', 'ecran'), ('clair', 'soleil'), ('sombre', 'lune')] %}
+      <button class="segment-btn icone-seule" name="theme" value="{{ t }}" aria-pressed="{{ 'true' if theme == t else 'false' }}" title="{{ _('theme.' + t) }}">{{ icone(ic) }}<span class="invisible">{{ _('theme.libelle') }} : {{ _('theme.' + t) }}</span></button>
+      {% endfor %}
+    </form>
+  </div>
+  <div class="pref-ligne">
+    <label class="pref-libelle" for="choix-langue-{{ suffixe }}">{{ _('nav.langue') }}</label>
+    <form method="post" action="/langue" class="langue">
+      <select id="choix-langue-{{ suffixe }}" name="lang" data-envoi-auto>
+        {% for code, nom in langues %}<option value="{{ code }}" {% if code == lang %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+      </select>
+      <input type="hidden" name="retour" value="{{ retour_page }}">
+      <button class="bouton petit sans-js">{{ _('bouton.appliquer') }}</button>
+    </form>
+  </div>
+{%- endmacro %}
+<body class="{% if connecte %}avec-menu{% else %}public{% endif %}">
+<a class="evitement" href="#contenu">{{ _('menu.contenu') }}</a>
+{% if connecte %}
+<input type="checkbox" id="tiroir" class="tiroir-etat" tabindex="-1" aria-hidden="true">
+<aside class="lateral" aria-label="{{ _('menu.principal') }}">
+ <div class="lateral-interieur">
+  <div class="lateral-tete">
+    <a class="marque" href="/"><img src="/statique/logo.svg" alt="" width="24" height="24"><span class="marque-nom">{{ _('app.nom') }}</span></a>
+    <label for="tiroir" class="bouton-icone fermer-tiroir" title="{{ _('menu.fermer') }}">{{ icone('fermer') }}<span class="invisible">{{ _('menu.fermer') }}</span></label>
+  </div>
+  <nav class="menu">
+    {% for groupe, entrees in menu_groupes %}
+    <div class="menu-groupe">
+      <p class="menu-titre">{{ _('groupe.' + groupe) }}</p>
+      <ul>
+        {% for lien, cle, ic, cle_longue in entrees %}<li><a href="{{ lien }}" title="{{ _(cle_longue) }}" {% if page_active(chemin, lien) %}aria-current="page"{% endif %}>{{ icone(ic) }}<span>{{ _(cle) }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </nav>
+  <div class="lateral-pied">
+    <button type="button" id="bouton-replier" class="replier" hidden title="{{ _('menu.replier') }}">{{ icone('replier') }}<span>{{ _('menu.replier') }}</span></button>
+  </div>
+ </div>
+</aside>
+<label for="tiroir" class="voile" aria-hidden="true"></label>
+<div class="zone-principale">
+  <header class="entete">
+    <label for="tiroir" class="bouton-icone ouvrir-tiroir" title="{{ _('menu.ouvrir') }}">{{ icone('menu') }}<span class="invisible">{{ _('menu.ouvrir') }}</span></label>
+    <a class="marque marque-mobile" href="/"><img src="/statique/logo.svg" alt="" width="22" height="22"></a>
+    <div class="entete-box">
+      <span class="box-nom" title="{{ _('app.nom') }}">{{ nom_box or _('app.nom') }}</span>
+      {% set eg, nb_iso = etat_global %}
+      <a class="etat-pastille etat-{{ eg }}" href="{% if nb_iso %}/#isolees{% elif eg == 'orange' %}/alertes?p=1{% else %}/{% endif %}" title="{{ _('global.libelle') }}"><span class="pt" aria-hidden="true"></span><span class="invisible">{{ _('global.libelle') }} : </span>{% if nb_iso %}{{ _('global.isolees', n=nb_iso) }}{% else %}{{ _('global.' + eg) }}{% endif %}</a>
+    </div>
+    <div class="entete-outils">
+      {{ form_mode('mode-entete') }}
+      <details class="deroulant compte">
+        <summary class="bouton-icone" title="{{ _('compte.libelle') }}">{{ icone('utilisateur') }}<span class="compte-nom">admin</span>{{ icone('chevron-bas', 'ic petite') }}</summary>
+        <div class="deroulant-panneau">
+          <p class="deroulant-tete"><b>{{ _('compte.admin') }}</b><small>{{ _('compte.session') }}</small></p>
+          <div class="pref-ligne mode-compte"><span class="pref-libelle">{{ _('mode.libelle') }}</span>{{ form_mode('') }}</div>
+          {{ preferences('c') }}
+          <form method="post" action="/deconnexion" class="deroulant-pied"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="menu-item">{{ icone('sortie') }}<span>{{ _('nav.deconnexion') }}</span></button></form>
+        </div>
+      </details>
+    </div>
+  </header>
+  {% if banc %}<p class="bandeau-banc">{{ _('banc.mention') }}</p>{% endif %}
+  <main class="page" id="contenu">
+  {% if pannes %}<section class="message erreur" id="protection-panne" role="alert"><b>{{ _('pp.titre') }}</b>
+    <ul>{% for k, p in pannes %}<li>{{ _(k, **p) }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if protegee %}<section class="carte" id="cible-protegee">
+    <p class="message attention">{{ _('protegee.message') }}{% if protegee.cible %} <span class="mono">{{ protegee.cible }}</span>{% endif %}</p>
+    <form method="post" action="{{ protegee.chemin }}" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for k, v in protegee.f.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="forcer" value="oui">
+      <button class="bouton danger">{{ _('protegee.forcer') }}</button>
+      <small class="doux">{{ _('protegee.aide') }}</small>
+    </form>
+  </section>{% endif %}
+{% else %}
+<div class="acces">
+  <header class="acces-tete">
+    <a class="marque" href="/"><img src="/statique/logo.svg" alt="" width="30" height="30"><span><b>{{ _('app.nom') }}</b><small>{{ _('app.sous_titre') }}</small></span></a>
+  </header>
+  <main class="acces-corps{% if page == 'politique_securite' %} large{% endif %}" id="contenu">
+{% endif %}
+{% block contenu %}{% endblock %}
+{% if connecte %}
+  </main>
+  <footer class="pied">{{ _('app.nom') }} · GPL-3.0-or-later</footer>
+</div>
+{% else %}
+  </main>
+  <footer class="acces-pied">
+    <div class="acces-prefs">{{ preferences('p') }}</div>
+    <p>{{ _('app.nom') }} · GPL-3.0-or-later</p>
+  </footer>
+</div>
+{% endif %}
+</body>
+</html>

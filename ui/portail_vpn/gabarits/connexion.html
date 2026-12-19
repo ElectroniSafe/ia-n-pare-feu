@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpnp.connexion.titre') }}{% endblock %}
+{% block contenu %}
+<section class="carte etroite">
+  <h1>{{ _('vpnp.connexion.titre') }}</h1>
+  {% if erreur %}<p class="message erreur" role="alert">{{ _('vpnp.e.' + erreur) }}</p>{% endif %}
+  <form method="post" action="/connexion" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpnp.identifiant') }}<input name="utilisateur" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label>{{ _('vpnp.mdp') }}<input type="password" name="mdp" required maxlength="256" autocomplete="current-password"></label>
+    <label>{{ _('vpnp.code') }}<input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" class="code"></label>
+    <p class="petit-texte doux">{{ _('vpnp.code_aide') }}</p>
+    <button class="bouton principal large">{{ _('vpnp.bouton.connexion') }}</button>
+  </form>
+</section>
+{% endblock %}

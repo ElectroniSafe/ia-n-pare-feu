@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# IA-N Pare-feu — liaison à la Console CrowdSec (app.crowdsec.net) avec la clé d'enrôlement de l'ADMINISTRATEUR
+# (travail CS, 12/12/2026). Ses listes à lui, y compris ses listes de blocage payantes chez CrowdSec, arrivent ensuite
+# d'elles-mêmes par l'API locale de CrowdSec. Aucune facturation chez nous : nous ne vendons ni ne redistribuons aucune
+# liste de CrowdSec.
+#   ianpf-crowdsec-console etat       état LOCAL seulement (fichiers) : liée ou non, partage CAPI ; AUCUNE commande cscli
+#   ianpf-crowdsec-console verifier   « Vérifier l'état » (clic) : cscli console status + décisions actives comptées
+#                                     (API locale de CrowdSec, dans l'espace réseau de la box ; rien n'est envoyé)
+#   ianpf-crowdsec-console lier       clé lue sur l'ENTRÉE STANDARD (jamais en argument de ce script), puis
+#                                     « cscli console enroll <clé> » ; exige la CAPI active (D-CAPI-1, consentement)
+#   ianpf-crowdsec-console delier     « cscli console disable --all » (cscli 1.8.3 : coupe tous les envois à la Console)
+# Codes : 0 = fait (JSON sur la sortie standard), 2 = paramètre / clé mal formée, 3 = échec de cscli,
+#         4 = partage CAPI coupé (consentement exigé avant), 5 = cscli absent.
+# CLÉ : jamais écrite sur disque, jamais dans un journal (sorties de cscli recopiées clé masquée), jamais dans la ligne
+# de commande de CE script ni du service d'actions (entrée standard). cscli 1.8.3 n'accepte la clé QU'EN ARGUMENT
+# (« cscli console enroll [enroll-key] », aucune option d'entrée standard ni de variable) : elle est visible dans
+# /proc/<pid>/cmdline de cscli le temps de l'enrôlement (1 à 2 s, 30 s au plus). Le service de l'interface (ianpf-ui)
+# tourne avec ProtectProc=invisible : il ne voit aucun processus root. Voir docs/notice (§ CrowdSec) et CORRECTIFS.
+# Licence : GPL-3.0-or-later
+import json, os, re, shutil, subprocess, sys, time
+
+
+# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
+# programme n'importe rien du produit) : hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
+def exiger_root(programme):
+    if not hasattr(os, "geteuid") or os.geteuid() == 0 or any(k.startswith("IANPF_") for k in os.environ):
+        return
+    print(json.dumps({"ok": False, "erreur": "root_exige"}))
+    print("%s : à lancer en root (aucune écriture faite)" % programme, file=sys.stderr)
+    sys.exit(77)
+
+
+def banc():
+    try:
+        return bool(re.search(r'^\s*MODE="?banc', open("/etc/ianpf/ianpf.conf", encoding="utf-8").read(), re.M))
+    except OSError:
+        return False
+
+
+ESSAI_PERMIS = os.geteuid() != 0 or banc()   # sous root hors banc : jamais de chemins d'essai
+E = os.environ if ESSAI_PERMIS else {}
+CSCLI = E.get("IANPF_CSCLI", "cscli")
+FICHIER = E.get("IANPF_CONSOLE_ETAT", "/etc/ianpf/crowdsec-console")
+CAPI_BIN = E.get("IANPF_CAPI_BIN", "/opt/ianpf/bin/ianpf-crowdsec-capi")
+CONF = E.get("IANPF_CONF", "/etc/ianpf/ianpf.conf")
+SANS_RELANCE = E.get("IANPF_SANS_RELANCE") == "1"
+RE_CLE = re.compile(r"[A-Za-z0-9]{10,64}")          # clé d'enrôlement : alphanumérique, longueur bornée
+ORIGINES_LISTES = ("CAPI", "lists")                  # listes reçues (communauté, abonnements de la Console)
+
+
+def sortir(code, objet=None, message=""):
+    if objet is not None:
+        print(json.dumps(objet, ensure_ascii=False))
+    if message:
+        print(message, file=sys.stderr)
+    sys.exit(code)
+
+
+def netns():
+    """Espace réseau de l'API locale (banc : rp-box), lu sans rien exécuter (même motif que ianpf-crowdsec-capi)."""
+    try:
+        # PF-B1 (revue du 17/12, restauration) : « \n » seul, comme systemd et ianpf-conf.sh (le découpage Unicode coupait
+        # aussi sur U+2028, U+0085… : une ligne de commentaire pouvait devenir un réglage jamais validé)
+        for l in reversed(open(CONF, encoding="utf-8").read().split("\n")):
+            m = re.fullmatch(r'\s*NETNS="?([A-Za-z0-9_.-]{1,32})"?\s*', l)
+            if m:
+                return m.group(1)
+    except OSError:
+        pass
+    return ""
+
+
+def cscli_present():
+    return bool(shutil.which(CSCLI) or os.path.isfile(CSCLI))
+
+
+def capi():
+    """Choix CAPI enregistré (fichiers seulement : ianpf-crowdsec-capi etat ne lance pas cscli)."""
+    try:
+        r = subprocess.run(["bash", CAPI_BIN, "etat"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        d = json.loads(r.stdout)
+        return {"capi": "oui" if d.get("choix") == "oui" else "non", "identifiants": d.get("identifiants") is True}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"capi": "non", "identifiants": False}
+
+
+def lire_fichier():
+    try:
+        mots = open(FICHIER, encoding="ascii").read(64).split()
+        if mots and mots[0] == "lie":
+            return {"lie": True, "depuis": int(mots[1]) if len(mots) > 1 and mots[1].isdigit() else None}
+    except (OSError, ValueError):
+        pass
+    return {"lie": False, "depuis": None}
+
+
+def ecrire_fichier():
+    d = os.path.dirname(FICHIER)
+    if d and not os.path.isdir(d):
+        os.makedirs(d, mode=0o750)
+    tmp = FICHIER + ".tmp"
+    with open(tmp, "w", encoding="ascii") as f:   # AUCUNE clé : « lie <horodatage> » seulement
+        f.write(f"lie {int(time.time())}\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, FICHIER)
+
+
+def relancer():
+    if SANS_RELANCE or not shutil.which("systemctl"):
+        return
+    if subprocess.run(["systemctl", "is-active", "--quiet", "crowdsec"], stdin=subprocess.DEVNULL).returncode == 0:
+        subprocess.run(["systemctl", "restart", "crowdsec"], stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+
+
+def masquer(texte, cle):
+    return texte.replace(cle, "***") if cle else texte
+
+
+def lancer(args, cle="", delai=30, dans_espace=False):
+    cmd = (["ip", "netns", "exec", netns()] if dans_espace and netns() else []) + [CSCLI] + args
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=delai, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return 124, "", "délai dépassé"
+    except OSError as e:
+        return 127, "", type(e).__name__
+    return r.returncode, masquer(r.stdout, cle), masquer(r.stderr, cle)
+
+
+def compter(alertes):
+    n = {"locales": 0, "listes": 0, "total": 0}
+    for a in alertes if isinstance(alertes, list) else []:
+        for d in (a.get("decisions") or []) if isinstance(a, dict) else []:
+            o = str(d.get("origin", "")) if isinstance(d, dict) else ""
+            n["listes" if o in ORIGINES_LISTES or o.startswith("lists:") else "locales"] += 1
+            n["total"] += 1
+    return n
+
+
+def options(sortie):
+    try:
+        d = json.loads(sortie)
+    except ValueError:
+        return {}
+    if isinstance(d, dict):
+        return {str(k)[:40]: bool(v) for k, v in list(d.items())[:20]}
+    if isinstance(d, list):   # [{"name"|"option": …, "enabled"|"activated": …}]
+        o = {}
+        for x in d[:20]:
+            if isinstance(x, dict):
+                k = x.get("name") or x.get("option")
+                if k:
+                    o[str(k)[:40]] = bool(x.get("enabled", x.get("activated")))
+        return o
+    return {}
+
+
+op = sys.argv[1] if len(sys.argv) == 2 else ""
+if op in ("lier", "delier"):   # écrivent /etc/ianpf/crowdsec-console (« etat » et « verifier » ne font que lire)
+    exiger_root("ianpf-crowdsec-console")
+if op == "etat":
+    sortir(0, {**lire_fichier(), **capi(), "cscli": cscli_present()})
+if op not in ("verifier", "lier", "delier"):
+    sortir(2, message="usage : ianpf-crowdsec-console etat|verifier|lier|delier (clé sur l'entrée standard pour lier)")
+if not cscli_present():
+    sortir(5, message="cscli absent")
+if op == "verifier":
+    rc, so, se = lancer(["console", "status", "-o", "json"], delai=20)
+    opt = options(so) if rc == 0 else {}
+    rc2, so2, se2 = lancer(["decisions", "list", "-a", "-l", "0", "-o", "json"], delai=90, dans_espace=True)
+    try:
+        dec = compter(json.loads(so2 or "null")) if rc2 == 0 else None
+    except ValueError:
+        dec = None
+    sortir(0, {**lire_fichier(), **capi(), "options": opt, "options_lues": rc == 0, "decisions": dec})
+if op == "lier":
+    cle = sys.stdin.read(200).strip()
+    if not RE_CLE.fullmatch(cle):
+        sortir(2, message="clé d'enrôlement mal formée (alphanumérique, 10 à 64 caractères)")
+    c = capi()
+    if c["capi"] != "oui" or not c["identifiants"]:
+        sortir(4, message="partage CAPI coupé : l'enrôlement à la Console l'exige (consentement de l'administrateur)")
+    rc, so, se = lancer(["console", "enroll", cle], cle=cle, delai=30)
+    if rc != 0:
+        sortir(3, message="cscli console enroll : échec (" + str(rc) + ") " + (se or so).strip()[-300:])
+    ecrire_fichier()
+    relancer()
+    sortir(0, {"lie": True})
+# delier
+rc, so, se = lancer(["console", "disable", "--all"], delai=30)
+if rc != 0:
+    sortir(3, message="cscli console disable --all : échec (" + str(rc) + ") " + (se or so).strip()[-300:])
+try:
+    os.remove(FICHIER)
+except FileNotFoundError:
+    pass
+relancer()
+sortir(0, {"lie": False})

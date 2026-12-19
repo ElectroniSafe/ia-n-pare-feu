@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.g.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import chapeau with context %}
+{% from "vpn_macros.html" import onglets_vpn, messages, liste_droits, ajout_droit with context %}
+<h1>{{ _('vpn.g.titre') }}</h1>
+{{ chapeau(_('vpn.g.intro')) }}
+{{ onglets_vpn() }}
+{{ messages() }}
+{% for g in etat.groupes %}
+<section class="carte">
+  <h2>{{ g.nom }} <small class="doux mono">{{ g.id }}</small></h2>
+  <p class="doux">{{ _('vpn.g.membres') }} : {{ membres[g.id]|join(', ') or '—' }}</p>
+  {{ liste_droits(g.droits, '/vpn/groupe/droit_retirer', {'id': g.id}) }}
+  <details><summary>{{ _('vpn.droits.ajouter') }}</summary>{{ ajout_droit('/vpn/groupe/droit_ajouter', {'id': g.id}) }}</details>
+  <form method="post" action="/vpn/groupe/supprimer" class="en-ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ g.id }}"><button class="bouton petit">{{ _('vpn.g.supprimer') }}</button></form>
+</section>
+{% else %}
+<p class="doux">{{ _('vpn.g.aucun') }}</p>
+{% endfor %}
+<section class="carte">
+  <h2>{{ _('vpn.g.creer') }}</h2>
+  <form method="post" action="/vpn/groupe/creer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.g.champ.id') }}<input name="id" required pattern="[a-z][a-z0-9_]{0,15}" maxlength="16"></label>
+    <label>{{ _('vpn.g.champ.nom') }}<input name="nom" maxlength="60"></label>
+    <button class="bouton principal">{{ _('vpn.g.creer') }}</button>
+  </form>
+</section>
+
+<h2 class="sous-titre">{{ _('vpn.o.titre') }}</h2>
+{{ chapeau(_('vpn.o.intro')) }}
+<section class="carte sans-marge">
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('vpn.o.champ.id') }}</th><th>{{ _('vpn.o.champ.nom') }}</th><th>{{ _('vpn.o.champ.adresses') }}</th><th><span class="invisible">{{ _('vpn.o.supprimer') }}</span></th></tr></thead>
+    <tbody>
+    {% for x in etat.objets %}
+      <tr><td class="mono">{{ x.id }}</td><td>{{ x.nom }}{% if x.commun %}<br><small class="doux">{{ _('vpn.o.commun') }}</small>{% endif %}</td><td class="mono">{{ x.adresses|join(', ') }}</td>
+        <td>{% if not x.commun %}<form method="post" action="/vpn/objet/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ x.id }}"><button class="bouton petit">{{ _('vpn.o.supprimer') }}</button></form>{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="vide">{{ _('vpn.o.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="carte">
+  <h2>{{ _('vpn.o.enregistrer') }}</h2>
+  <form method="post" action="/vpn/objet/enregistrer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.o.champ.id') }}<input name="id" required pattern="[a-z][a-z0-9_]{0,15}" maxlength="16"></label>
+    <label>{{ _('vpn.o.champ.nom') }}<input name="nom" maxlength="60"></label>
+    <label>{{ _('vpn.o.champ.adresses') }}<input name="adresses" required class="mono" maxlength="600" placeholder="10.99.0.30 10.99.0.40/32"></label>
+    <button class="bouton principal">{{ _('vpn.o.enregistrer') }}</button>
+  </form>
+</section>
+{% endblock %}

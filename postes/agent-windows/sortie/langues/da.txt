@@ -1,0 +1,26 @@
+# IA-N Agent - meddelelser (dansk). Format: nøgle=tekst; {0}, {1} = parametre.
+service.demarre=IA-N Agent {0} startet (computer {1}).
+service.arrete=IA-N Agent stoppet. Firewall-pc'en har fået besked: hvis computeren forbliver tilsluttet uden agent, isolerer den computeren.
+appairage.ok=Computeren er parret med firewall-pc'en (id {0}).
+appairage.preuve_fausse=Parring afvist: firewall-pc'en beviste ikke, at den kender koden (forkert kode eller falsk mellemled). Koden blev ikke sendt.
+empreinte.refusee=Forbindelse afvist: firewall-pc'ens certifikat svarer ikke til det, der blev gemt ved parringen.
+jeton.refuse=Firewall-pc'en genkender ikke længere denne computer (fjernet eller geninstalleret). Par igen med en ny kode.
+defender.tiers=Et andet antivirusprogram er aktivt: Microsoft Defender ændres ikke (kun læsning).
+defender.strategie=Microsoft Defender styres af Gruppepolitik eller Intune: agenten ændrer intet og rapporterer kun status.
+defender.falsification_off=Beskyttelse mod manipulation i Defender er slået fra. Windows tillader ikke, at den slås til med et script: slå den til i Windows Sikkerhed > Virus- og trusselsbeskyttelse > Indstillinger.
+defender.applique=Microsoft Defender rettet: {0}.
+parefeu.applique=Isolering fra nabocomputere aktiv: SMB, RPC, WinRM og Fjernskrivebord afvises undtagen fra {0} tilladt(e) adresse(r).
+parefeu.echec=Regler i Windows Firewall ikke oprettet: {0}
+parefeu.doublon=Regler fra »IA-N isolement« (scriptet outils/isolement-postes.ps1) findes også: en blokering fra den ene eller den anden vinder.
+incident.titre=IA-N: ransomwareangreb stoppet
+incident.texte=Et program ({0}) har ændret en lokkefil på denne computer: sådan opfører ransomware sig. {1} Firewall-pc'en har afbrudt computeren fra netværket. Sluk ikke computeren, og kontakt din it-ansvarlige.
+incident.non_identifie=ikke identificeret
+incident.arret_fait=Programmet er stoppet.
+incident.arret_echec=Programmet kunne ikke stoppes.
+incident.arret_systeme=Det er et systemprogram: det blev ikke stoppet.
+incident.arret_liste_blanche=Det er et program til fjernhjælp: det blev ikke stoppet.
+incident.arret_inconnu=Programmet kunne ikke identificeres.
+incident.arret_non_tente=Intet forsøg på at stoppe (testtilstand).
+incident.acquitte=Hændelsen er håndteret af administratoren: computeren betragtes igen som sund.
+dossier.refuse=Datamappe afvist: {0} ({1}). Agenten starter ikke. En administrator skal slette mappen og geninstallere agenten.
+config.refusee=Agentens konfiguration afvist (ugyldig adresse, port eller fingeraftryk for firewall-pc'en): computeren skal parres igen.

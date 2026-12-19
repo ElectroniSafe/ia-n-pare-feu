@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.j.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import chapeau with context %}
+{% from "vpn_macros.html" import onglets_vpn, messages with context %}
+<h1>{{ _('vpn.j.titre') }}{% if qui %} — {{ qui }}{% endif %}</h1>
+{{ chapeau(_('vpn.j.intro', jours=jours)) }}
+{{ onglets_vpn() }}
+<section class="carte sans-marge">
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('vpn.j.col.date') }}</th><th>{{ _('vpn.j.col.evenement') }}</th><th>{{ _('vpn.j.col.qui') }}</th>
+      <th>{{ _('vpn.j.col.ip_vpn') }}</th><th>{{ _('vpn.j.col.publique') }}</th><th>{{ _('vpn.j.col.trafic') }}</th></tr></thead>
+    <tbody>
+    {% for l in lignes %}
+      <tr>
+        <td class="nowrap chiffres">{{ date(l.ts) }}</td>
+        <td>{{ _('vpn.j.' + l.evt) }}</td>
+        <td>{% if l.genre == 'site' %}{{ _('vpn.vers.site', nom=l.utilisateur) }}{% else %}<a href="/vpn/utilisateur/{{ l.utilisateur }}">{{ l.utilisateur }}</a>{% endif %}</td>
+        <td class="mono">{{ l.ip_vpn }}</td>
+        <td class="mono doux">{{ l.publique or '—' }}</td>
+        <td class="chiffres doux nowrap">{{ (l.rx or 0)|taille }} / {{ (l.tx or 0)|taille }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vide">{{ _('vpn.j.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

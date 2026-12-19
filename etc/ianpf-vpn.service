@@ -1,0 +1,33 @@
+# IA-N Pare-feu — modèle d'unité (copié par install.sh vers /etc/systemd/system/ianpf-vpn.service).
+# Remplace l'ancienne unité « oneshot » (ianpf-vpn-ajouter --demarrer) : même nom, rien à désactiver.
+# Licence : GPL-3.0-or-later
+[Unit]
+Description=IA-N Pare-feu - VPN (comptes, droits, sites, IPsec ; journal des connexions ; socket du portail)
+After=ianpf-pare-feu.service ianpf-unbound.service
+Wants=ianpf-pare-feu.service
+[Service]
+ExecStart=/usr/bin/python3 -I -B /opt/ianpf/agent/ianpf_vpn.py --service
+Restart=always
+RestartSec=3
+MemoryMax=192M
+TasksMax=64
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/ianpf /var/lib/ianpf /run
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=~@clock @cpu-emulation @debug @obsolete @raw-io @reboot @swap
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+CapabilityBoundingSet=~CAP_SYS_RAWIO CAP_SYS_BOOT CAP_SYS_TIME CAP_SYS_PTRACE CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_SYSLOG CAP_WAKE_ALARM CAP_BLOCK_SUSPEND CAP_AUDIT_CONTROL CAP_AUDIT_READ CAP_BPF CAP_PERFMON CAP_SYS_PACCT CAP_SYS_TTY_CONFIG CAP_LEASE
+[Install]
+WantedBy=multi-user.target

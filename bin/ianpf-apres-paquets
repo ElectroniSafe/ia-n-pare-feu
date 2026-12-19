@@ -1,0 +1,111 @@
+#!/bin/bash
+# IA-N Pare-feu — remise en ordre APRÈS CHAQUE passage de dpkg (DPkg::Post-Invoke, /etc/apt/apt.conf.d/99ianpf-apres-paquets).
+# Passage 10 (09/12/2026, 16:59) : la mise à jour automatique (unattended-upgrades) du paquet suricata du PPA a refermé
+# /var/lib/suricata (2770 suricata:suricata) et /etc/suricata (750) : Suricata, sous ianpf-suricata, n'a plus chargé que
+# 5 règles, sans erreur. Une mise à jour de CrowdSec peut de même relancer « cscli setup unattended » (hub, acquisitions)
+# ou remettre la configuration du videur de l'éditeur. Ici, à chaque fois, sans réseau, idempotent :
+#   1. Suricata : notre dossier de règles (ianpf-signatures socle : jamais vide ni réduit, droits 750/640) ; le service
+#      suricata.service DE L'ÉDITEUR, s'il a été réactivé, est arrêté (un seul Suricata : ianpf-suricata) ;
+#   2. CrowdSec : notre acquisition (acquis.d/ianpf.yaml) reposée à l'identique, acquisitions « setup.*.yaml » de
+#      « cscli setup » retirées, configuration du videur (ianpf-videur-conf), hub limité à ianpf/base (nettoyer, local),
+#      identifiants en 0600 ;
+#   3. services relancés seulement si quelque chose a changé (paquet suivi mis à jour, ou réparation) ; une ligne au
+#      journal d'activité dit quoi.
+# Jamais d'échec qui bloquerait apt (code 0 toujours). Sauté pendant install.sh (IANPF_INSTALLATION=1).
+#   ianpf-apres-paquets [--forcer]
+# Variables (essais hors ligne seulement) : IANPF_BIN, IANPF_SYSTEMCTL, IANPF_CROWDSEC_ETC, IANPF_APRES_ETAT,
+# IANPF_APRES_JOURNAL, IANPF_AGENT, IANPF_DPKG_QUERY.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+[ "${IANPF_INSTALLATION:-0}" = 1 ] && exit 0
+B=${IANPF_BIN:-/opt/ianpf/bin}
+SC=${IANPF_SYSTEMCTL:-systemctl}
+CS=${IANPF_CROWDSEC_ETC:-/etc/crowdsec}
+ETAT=${IANPF_APRES_ETAT:-/var/lib/ianpf/apres-paquets.empreinte}
+JOURNAL=${IANPF_APRES_JOURNAL:-/var/log/ianpf/apres-paquets.log}
+AGENT=${IANPF_AGENT:-/opt/ianpf/agent}
+DQ=${IANPF_DPKG_QUERY:-dpkg-query}
+[ -x "$B/ianpf-signatures" ] || exit 0          # IA-N pas (encore) installé
+PAQUETS_SURI="suricata suricata-update"
+PAQUETS_CS="crowdsec crowdsec-firewall-bouncer-nftables crowdsec-firewall-bouncer"
+emp() { $DQ -W -f '${Package}=${Version};' "$@" 2>/dev/null; }
+es=$(emp $PAQUETS_SURI); ec=$(emp $PAQUETS_CS)
+read -r as ac < <(cat "$ETAT" 2>/dev/null | tr '\n' ' '; echo)
+fait=""; suri=0; cs=0
+[ "${1:-}" = --forcer ] && { suri=1; cs=1; }
+[ "$es" != "${as:-}" ] && { suri=1; fait="$fait paquet-suricata"; }
+[ "$ec" != "${ac:-}" ] && { cs=1; fait="$fait paquet-crowdsec"; }
+mkdir -p "$(dirname "$JOURNAL")" 2>/dev/null
+note() { echo "$(date '+%F %T') $*" >> "$JOURNAL" 2>/dev/null; }
+
+# ---- 1. Suricata
+DIR=$(dirname "${IANPF_SURICATA_REGLES:-/var/lib/ianpf/suricata-regles/suricata.rules}")
+h0=$(cat "$DIR/suricata.rules" 2>/dev/null | md5sum); d0=$(stat -c '%a %G' "$DIR" "$DIR"/* 2>/dev/null | md5sum)
+timeout 120 "$B/ianpf-signatures" socle >/dev/null 2>&1
+h1=$(cat "$DIR/suricata.rules" 2>/dev/null | md5sum); d1=$(stat -c '%a %G' "$DIR" "$DIR"/* 2>/dev/null | md5sum)
+[ "$h0" != "$h1" ] && { suri=1; fait="$fait regles-reposees"; }
+[ "$d0" != "$d1" ] && { suri=1; fait="$fait droits-regles"; }
+if [ "$($SC is-enabled suricata.service 2>/dev/null)" = enabled ] || $SC is-active -q suricata.service 2>/dev/null; then
+  $SC disable --now suricata.service >/dev/null 2>&1; fait="$fait suricata-editeur-arrete"
+fi
+
+# ---- 2. CrowdSec (seulement s'il est installé)
+if [ -d "$CS" ]; then
+  ACQ="$CS/acquis.d/ianpf.yaml"
+  ATTENDU=$'filenames:\n  - /var/log/ianpf/suricata/eve.json\nlabels:\n  type: suricata-evelogs'
+  if [ "$(cat "$ACQ" 2>/dev/null)" != "$ATTENDU" ]; then
+    mkdir -p "$CS/acquis.d"; printf '%s\n' "$ATTENDU" > "$ACQ.nouveau" && mv -f "$ACQ.nouveau" "$ACQ"
+    cs=1; fait="$fait acquisition-ianpf"
+  fi
+  for f in "$CS"/acquis.d/setup.*.yaml; do
+    [ -e "$f" ] || continue
+    rm -f "$f"; cs=1; fait="$fait acquisition-setup-retiree:$(basename "$f")"
+  done
+  V="$CS/bouncers/crowdsec-firewall-bouncer.yaml"
+  if [ -f "$V" ]; then
+    v0=$(md5sum < "$V"); timeout 60 "$B/ianpf-videur-conf" "$V" --origine maj-paquet >/dev/null 2>&1; v1=$(md5sum < "$V")
+    [ "$v0" != "$v1" ] && { cs=1; fait="$fait videur-conf"; }
+  fi
+  if [ -x "$B/ianpf-crowdsec-hub" ] && ! timeout 60 "$B/ianpf-crowdsec-hub" verifier >/dev/null 2>&1; then
+    timeout 120 "$B/ianpf-crowdsec-hub" nettoyer >/dev/null 2>&1; cs=1; fait="$fait hub-nettoye"
+  fi
+  # MINUTERIES-BANC (10/12/2026) : le postinst de crowdsec réactive crowdsec-hubupdate.timer à chaque configuration ; au
+  # banc (MODE=banc), il est recoupé (il tourne dans l'espace de l'hôte, hors de toute garde)
+  if grep -qE '^[[:space:]]*MODE=["]?banc' "${IANPF_CONF:-/etc/ianpf/ianpf.conf}" 2>/dev/null      && [ "$($SC is-enabled crowdsec-hubupdate.timer 2>/dev/null)" = enabled ]; then
+    $SC disable --now crowdsec-hubupdate.timer >/dev/null 2>&1; fait="$fait hubupdate-banc-coupe"
+  fi
+  for f in "$CS/local_api_credentials.yaml" "$CS/online_api_credentials.yaml" "$CS/bouncers/crowdsec-firewall-bouncer.yaml.local"; do
+    [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %a "$f")" != 600 ] && { chmod 600 "$f"; fait="$fait droits-identifiants"; }
+  done
+fi
+
+# ---- 3. relances (seulement si nécessaire) et journal
+[ "$suri" = 1 ] && $SC try-restart ianpf-suricata.service >/dev/null 2>&1
+if [ "$cs" = 1 ]; then
+  $SC try-restart crowdsec.service >/dev/null 2>&1
+  $SC try-restart crowdsec-firewall-bouncer.service >/dev/null 2>&1
+fi
+printf '%s\n%s\n' "$es" "$ec" > "$ETAT.nouveau" 2>/dev/null && mv -f "$ETAT.nouveau" "$ETAT"
+# ---- 4. FENÊTRE ET REDÉMARRAGES (10/12/2026) : services qui gardent en mémoire un programme ou une bibliothèque
+# supprimés par ce passage de dpkg : relevé, relance un par un avec contrôle, DNS par relève sans coupure ou à 3 h
+# (bin/ianpf-relance-paquets) ; dans une unité passagère, pour ne pas faire attendre apt
+# essais hors ligne (IANPF_BIN détourné) : jamais de vrai systemd-run sans IANPF_SYSTEMD_RUN explicite
+if [ -x "$B/ianpf-relance-paquets" ] && { [ -z "${IANPF_BIN:-}" ] || [ -n "${IANPF_SYSTEMD_RUN:-}" ]; }; then
+  ${IANPF_SYSTEMD_RUN:-systemd-run} --unit=ianpf-relance-paquets --collect --no-block "$B/ianpf-relance-paquets" >/dev/null 2>&1 \
+    || note "relance après paquets déjà en cours ou refusée par systemd"
+fi
+if [ -n "$fait" ]; then
+  note "remis en ordre :$fait"
+  python3 -I -B - "$AGENT" "${fait# }" <<'PY' >/dev/null 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import ianpf_commun as C
+C.evenement("important", "systeme", "box", "msg.apres_paquets", auteur="systeme", quoi=sys.argv[2])
+PY
+fi
+exit 0

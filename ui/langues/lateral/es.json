@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Barrido de la red local: {n} direcciones consultadas en un minuto",
+ "msg.indice_balayage_interne": "Barrido de la red local: {n} direcciones consultadas en un minuto — indicio único, sin aislamiento por ahora"
+}

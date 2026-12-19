@@ -1,0 +1,264 @@
+#!/bin/bash
+# IA-N Pare-feu — contrôle des droits attendus sur /etc/ianpf, /var/lib/ianpf et /run/ianpf (lecture seule).
+# Passage 8 (09/12) : /etc/ianpf retrouvé en 0755 SANS setgid (install -d -m 755 sur le dossier parent dans
+# ianpf-courrier-tiers et ianpf-crowdsec-capi) et mail-domaine-interne.map en root:root (restauration du portail).
+# Ce contrôle est lancé à la fin de l'installation et en fin de batterie : TOUTE dérive = code 1.
+# Ne modifie rien. Racine remplaçable pour l'essai hors ligne : IANPF_DROITS_RACINE (vide = /).
+# Sortie : une ligne par contrôle (« OK » / « DERIVE ») ; code 0 = tout conforme, 1 = au moins une dérive, 2 = erreur.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# AB-B2 (vérification de c7475cb) / AC-M1 (vérification de a68fa54) : « --evenement » (unité ianpf-verif-droits.service,
+# lancée chaque jour par ianpf-verif-droits.timer) : même contrôle, et une dérive est versée au journal des évènements
+# (« important », chemins seuls, jamais de contenu) ; évènement impossible à écrire = code 2 (jamais avalé)
+EVENEMENT=non; [ "${1:-}" = --evenement ] && EVENEMENT=oui
+R=${IANPF_DROITS_RACINE:-}
+E=$R/etc/ianpf
+derive=0
+SORTIE=""
+ok()  { echo "OK      $*"; }
+ko()  { echo "DERIVE  $*"; derive=1; SORTIE="$SORTIE
+DERIVE  $*"; }
+
+# essai hors ligne seulement (racine remplacée) : noms de groupes et uid de root simulés, ex.
+#   IANPF_DROITS_GROUPES="root=1000 ianpf-ui=1000 _rspamd=1000" IANPF_DROITS_UID_ROOT=1000
+groupe_gid() {
+  local x
+  if [ -n "$R" ] && [ -n "${IANPF_DROITS_GROUPES:-}" ]; then
+    for x in $IANPF_DROITS_GROUPES; do [ "${x%%=*}" = "$1" ] && { echo "${x#*=}"; return; }; done; return
+  fi
+  [ "$1" = root ] && { echo 0; return; }
+  getent group "$1" 2>/dev/null | cut -d: -f3
+}
+UID_ROOT=0; [ -n "$R" ] && UID_ROOT=${IANPF_DROITS_UID_ROOT:-0}
+# comptes des services : uid résolus UNE fois (AC-B5 : avant, un getent par fichier)
+utilisateur_uid() {
+  local x
+  if [ -n "$R" ] && [ -n "${IANPF_DROITS_UTILISATEURS:-}" ]; then
+    for x in $IANPF_DROITS_UTILISATEURS; do [ "${x%%=*}" = "$1" ] && { echo "${x#*=}"; return; }; done; return
+  fi
+  getent passwd "$1" 2>/dev/null | cut -d: -f3
+}
+# AB-B2 / AC-M2 (vérification de a68fa54) : LISTE FERMÉE des dossiers de /var/lib/ianpf à un compte de service
+# (dossier=compte:groupe:mode exigé:interdit). Comparée au CODE par la porte (essai-verification-a68fa54 : tout
+# « install -d -o », « chown », dossier()/_ajuster() à un compte sous /var/lib/ianpf doit y être, et réciproquement)
+DOSSIERS_COMPTES="ia=ianpf-ia:ianpf-ia:0700:0077 postes=ianpf-postes:ianpf-postes:0700:0027 maj/depot=ianpf-ui:ianpf-ui:0700:0027 maj/recu=ianpf-ui:ianpf-ui:0700:0077 snmp=Debian-snmp:Debian-snmp:0700:0077"
+declare -A UID_DE=()
+for x in $DOSSIERS_COMPTES; do c=${x#*=}; c=${c%%:*}; [ -n "${UID_DE[$c]+x}" ] || UID_DE[$c]=$(utilisateur_uid "$c"); done
+# nom de groupe → gid ; un nom absent du système ne correspond à rien (dérive si le fichier existe)
+attendu() {   # attendu <chemin> <type f|d> <propriétaire uid> <groupe (nom)> <mode octal exact | masque:interdit> [obligatoire]
+  local p=$1 ty=$2 u=$3 g=$4 m=$5 obl=${6:-non} st su sg sm gid
+  if [ ! -e "$p" ] && [ ! -L "$p" ]; then
+    [ "$obl" = oui ] && ko "$p absent" || true; return
+  fi
+  if [ -L "$p" ]; then ko "$p est un lien (attendu : ${ty/f/fichier}${ty/d/dossier})"; return; fi
+  if [ "$ty" = d ] && [ ! -d "$p" ]; then ko "$p n'est pas un dossier"; return; fi
+  if [ "$ty" = f ] && [ ! -f "$p" ]; then ko "$p n'est pas un fichier"; return; fi
+  st=$(stat -c '%u %g %a' "$p") || { ko "$p illisible"; return; }
+  read -r su sg sm <<< "$st"
+  gid=$(groupe_gid "$g"); [ "$u" = 0 ] && u=$UID_ROOT
+  local d=""
+  [ "$su" = "$u" ] || d="$d propriétaire uid=$su (attendu $u)"
+  [ -n "$gid" ] && [ "$sg" = "$gid" ] || d="$d groupe gid=$sg (attendu $g${gid:+=$gid})"
+  case "$m" in
+    *:*)   # exigé:interdit — bits exigés présents, bits interdits absents
+      local exige=$((8#${m%%:*})) interdit=$((8#${m##*:})) v=$((8#$sm))
+      (( (v & exige) == exige )) || d="$d mode $sm (bits $(printf '%o' "$exige") exigés)"
+      (( (v & interdit) == 0 )) || d="$d mode $sm (bits $(printf '%o' "$interdit") interdits)" ;;
+    *) [ "$((8#$sm))" = "$((8#$m))" ] || d="$d mode $sm (attendu $m)" ;;
+  esac
+  if [ -n "$d" ]; then ko "$p :$d"; else ok "$p ($su:$sg $sm)"; fi
+}
+
+[ -d "$E" ] || { echo "ERREUR  $E absent"; exit 2; }
+
+# dossier de configuration : root:ianpf-ui, setgid (les fichiers récrits gardent le groupe), groupe r-x sans
+# écriture, autres au plus traversée (Suricata relit ses règles) : 2750 ou 2751
+attendu "$E" d 0 ianpf-ui 2050:0026 oui
+# réglages lus par l'interface (groupe ianpf-ui), jamais écrits par le groupe, rien pour les autres
+attendu "$E/ianpf.conf" f 0 ianpf-ui 0440:0037 oui
+# comptes, IA, code d'installation : root seul
+attendu "$E/admin.json" f 0 root 600
+attendu "$E/ia.json" f 0 root 600
+attendu "$E/code-installation" f 0 root 600
+# clés publiques des versions : root seul en écriture
+attendu "$E/cle-versions.pem" f 0 root 0400:0022
+attendu "$E/cle-versions-secours.pem" f 0 root 0400:0022
+# certificat de l'interface
+attendu "$E/tls" d 0 ianpf-ui 0050:0027 oui
+attendu "$E/tls/cle.pem" f 0 ianpf-ui 640
+attendu "$E/tls/cert.pem" f 0 ianpf-ui 0440:0022
+# paires TLS des autres services, secrets, VPN, coffre du courrier, interrupteur de l'IA : root seul
+for d in tls-postes tls-vpn secrets vpn courrier autodefense tls-mail; do attendu "$E/$d" d 0 root 700; done
+attendu "$E/tls-postes/cle.pem" f 0 root 600
+attendu "$E/tls-vpn/cle.pem" f 0 root 600
+attendu "$E/secrets/ia-cle" f 0 root 600
+attendu "$E/courrier/cle" f 0 root 600
+# domaine interne du courrier : lu par Rspamd seul
+attendu "$E/mail-domaine-interne.map" f 0 _rspamd 640
+# postes Windows : lus par le seul récepteur
+attendu "$E/postes" d 0 ianpf-postes 750
+
+# aucune entrée de /etc/ianpf modifiable par les autres comptes, aucun fichier setuid
+n=0
+# AE-B4 (vérification de a1168d0) : noms lus par octet nul et cités, comme sous /var/lib/ianpf
+while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") modifiable par tous"; n=$((n+1)); done < <(find "$E" -xdev -perm -0002 ! -type l -print0 2>/dev/null)
+while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") setuid"; n=$((n+1)); done < <(find "$E" -xdev -type f -perm -4000 -print0 2>/dev/null)
+[ "$n" = 0 ] && ok "$E : aucune entrée modifiable par tous, aucun setuid"
+
+# P32F / AA-M1 (vérification de 9646e3b, 17/12/2026) : la vraie barrière contre un programme du produit lancé hors
+# root, ce sont les droits Unix. /var/lib/ianpf et /run/ianpf (s'ils existent) : à root, jamais inscriptibles par le
+# groupe ni par les autres ; sous les trois dossiers : rien d'inscriptible par les autres, et aucun dossier de root
+# inscriptible par son groupe (seuls les dossiers À un compte de service lui sont ouverts en écriture : maj/depot,
+# maj/recu à ianpf-ui, ia/ à ianpf-ia, postes/ à ianpf-postes…)
+for d in "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  if [ -L "$d" ]; then ko "$d est un lien"; continue; fi
+  read -r su sm <<< "$(stat -c '%u %a' "$d")"
+  if [ "$su" != "$UID_ROOT" ] || (( (8#$sm & 8#022) != 0 )); then ko "$d : propriétaire uid=$su mode $sm (attendu root, ni groupe ni autres en écriture)"
+  else ok "$d ($su $sm)"; fi
+done
+# AB-M1 (vérification de c7475cb, 17/12/2026) : le SEUL dossier élagué est celui des prises de messagerie que smbd
+# crée ouvertes à tous (srwxrwxrwx) dans l'état privé du partage des sauvegardes (dossier 0700 à root) ; toute autre
+# prise ouverte à tous (une action.sock en 0777…) reste une dérive
+ELAGUE="$R/var/lib/ianpf/smb-sauvegardes/private/msg.sock"
+n=0
+for d in "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  # AD-B5 (vérification de 5f42abc) : noms séparés par un octet nul et cités (un nom à saut de ligne fabriqué par un
+  # compte de service ne compose plus une fausse ligne DERIVE)
+  while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") modifiable par tous"; n=$((n+1)); done \
+    < <(find "$d" -xdev -path "$ELAGUE" -prune -o -perm -0002 ! -type l -print0 2>/dev/null)
+done
+for d in "$E" "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") : dossier de root inscriptible par son groupe"; n=$((n+1)); done \
+    < <(find "$d" -xdev -path "$ELAGUE" -prune -o -type d -uid "$UID_ROOT" -perm -0020 -print0 2>/dev/null)
+  # AB-B2 : FICHIER de root ouvert en écriture à son groupe (un etat.json en 0660 root:ianpf-ui…)
+  while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") : fichier de root inscriptible par son groupe"; n=$((n+1)); done \
+    < <(find "$d" -xdev -path "$ELAGUE" -prune -o -type f -uid "$UID_ROOT" -perm -0020 -print0 2>/dev/null)
+done
+[ "$n" = 0 ] && ok "/etc/ianpf, /var/lib/ianpf, /run/ianpf : rien de modifiable par tous ; aucun dossier ni fichier de root ouvert à son groupe"
+
+# AB-B2 : PROPRIÉTAIRES sous /etc/ianpf, /var/lib/ianpf et /run/ianpf : root partout, SAUF la liste fermée des
+# dossiers d'un compte de service (et leur contenu, au même compte) ; tout autre propriétaire = dérive.
+# AC-B5 : /etc/ianpf compris (liste vide) ; noms lus séparés par un octet nul (un nom à saut de ligne n'est plus coupé)
+n=0
+for d in "$E" "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' l; do
+    u=${l%% *}; p=${l#* }; rel=${p#"$R/var/lib/ianpf/"}; bon=non
+    if [ "$rel" != "$p" ]; then
+      for x in $DOSSIERS_COMPTES; do
+        c=${x#*=}; c=${c%%:*}
+        case "$rel" in "${x%%=*}"|"${x%%=*}"/*) [ -n "${UID_DE[$c]}" ] && [ "$u" = "${UID_DE[$c]}" ] && bon=oui ;; esac
+      done
+    fi
+    [ $bon = oui ] || { ko "$(printf '%q' "$p") : propriétaire uid=$u (attendu root, hors des dossiers des comptes de service)"; n=$((n+1)); }
+  done < <(find "$d" -xdev -path "$ELAGUE" -prune -o ! -uid "$UID_ROOT" -printf '%U %p\0' 2>/dev/null)
+done
+[ "$n" = 0 ] && ok "/etc/ianpf, /var/lib/ianpf, /run/ianpf : tout à root, sauf les dossiers des comptes de service ($(for x in $DOSSIERS_COMPTES; do printf '%s ' "${x%%=*}"; done))"
+# AC-B5 : liste dans les DEUX sens : un dossier de service rendu à root (chown -R root, restauration) = dérive
+for x in $DOSSIERS_COMPTES; do
+  IFS=: read -r c g m1 m2 <<< "${x#*=}"
+  # AD-B4 / AE-B5 (vérifications de 5f42abc et a1168d0) : compte retiré (paquet purgé) : un dossier VIDE et non ouvert
+  # aux autres est un reste légitime, pas une dérive ; non vide ou ouvert : dérive
+  if [ -z "${UID_DE[$c]}" ]; then
+    dc="$R/var/lib/ianpf/${x%%=*}"
+    if [ -d "$dc" ] && [ ! -L "$dc" ] && [ -z "$(find "$dc" -mindepth 1 -print -quit 2>/dev/null)" ] \
+       && [ -z "$(find "$dc" -maxdepth 0 -perm /0077 2>/dev/null)" ]; then
+      ok "$dc : compte $c absent, dossier vide et fermé (reste de la supervision retirée)"
+    elif [ -e "$dc" ] || [ -L "$dc" ]; then ko "$dc : compte $c absent du système"; fi
+    continue
+  fi
+  attendu "$R/var/lib/ianpf/${x%%=*}" d "${UID_DE[$c]}" "$g" "$m1:$m2"
+done
+# AC-B5 : état privé de Samba élagué ci-dessus : le dossier des prises lui-même reste jugé (root, 0700)
+attendu "$ELAGUE" d 0 root 0700:0077
+# AC-B5 : journal et état de la box : root seul, groupe root (un etat.json root:autre 0640 passait)
+attendu "$R/var/lib/ianpf/etat.json" f 0 root 0600:0077
+attendu "$R/var/lib/ianpf/evenements.jsonl" f 0 root 0600:0077
+# AC-B5 : fichier de root lisible par un groupe ÉTRANGER au produit (ni root, ni ianpf-*, ni compte de service connu)
+GROUPES_PRODUIT=" root _rspamd Debian-snmp adm unbound "
+n=0
+for d in "$E" "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' l; do
+    gid=${l%% *}; l=${l#* }; gn=${l%% *}; p=${l#* }
+    case "$gn" in ianpf-*) continue ;; esac
+    [[ $GROUPES_PRODUIT == *" $gn "* ]] && continue
+    if [ -n "$R" ]; then x=" ${IANPF_DROITS_GROUPES:-} "; [[ $x == *"=$gid "* ]] && continue; fi
+    ko "$(printf '%q' "$p") : fichier de root ouvert au groupe $gn (gid=$gid), étranger au produit"; n=$((n+1))
+  done < <(find "$d" -xdev -path "$ELAGUE" -prune -o -type f -uid "$UID_ROOT" -perm /0060 -printf '%G %g %p\0' 2>/dev/null)
+done
+[ "$n" = 0 ] && ok "aucun fichier de root ouvert à un groupe étranger au produit"
+# AC-B5 : setuid/setgid sous /var/lib/ianpf et /run/ianpf (/etc/ianpf : plus haut) ; listes de contrôle d'accès (ACL)
+n=0
+for d in "$R/var/lib/ianpf" "$R/run/ianpf"; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' p; do ko "$(printf '%q' "$p") setuid ou setgid"; n=$((n+1)); done \
+    < <(find "$d" -xdev -type f -perm /6000 -print0 2>/dev/null)
+done
+# AD-B5 (vérification de 5f42abc) : parcours interrompu (dossier disparu, python3 absent) = DÉRIVE dite, jamais
+# « aucune ACL » sur un parcours incomplet : la dernière ligne témoin doit arriver
+acl_fin=non
+# AE-B4 (vérification de a1168d0) : lignes marquées (ACL / ERR / témoin) ; toute autre ligne (sortie d'erreur de python3)
+# est la CAUSE, gardée dans le message ; une lecture d'attributs refusée est une dérive (jamais « aucune ACL »)
+acl_cause=""
+while IFS= read -r p; do
+  case "$p" in
+    "__FIN_ACL__") acl_fin=oui ;;
+    ACL$'\t'*) ko "${p#ACL$'\t'} : liste de contrôle d'accès (ACL)"; n=$((n+1)) ;;
+    ERR$'\t'*) ko "${p#ERR$'\t'} : attributs illisibles, ACL non jugée"; n=$((n+1)) ;;
+    ?*) acl_cause=$p ;;
+  esac
+done < <(python3 -I - "$E" "$R/var/lib/ianpf" "$R/run/ianpf" <<'PYACL' 2>&1
+import errno, os, sys
+
+
+def meme_dev(p, dev):
+    try:
+        return os.lstat(p).st_dev == dev
+    except OSError:
+        return False      # disparu pendant la marche : rien à juger
+for racine in sys.argv[1:]:
+    if not os.path.isdir(racine) or os.path.islink(racine):
+        continue
+    dev = os.lstat(racine).st_dev
+    for d, ds, fs in os.walk(racine):
+        ds[:] = [x for x in ds if meme_dev(os.path.join(d, x), dev)]
+        for n in [""] + ds + fs:
+            p = os.path.join(d, n) if n else d
+            try:
+                a = os.listxattr(p, follow_symlinks=False)
+            except FileNotFoundError:
+                continue                    # disparu pendant la marche
+            except OSError as e:            # AE-B4 : lecture refusée, attributs absents… : comptée, jamais « aucune ACL »
+                print("ERR\t%s (%s)" % (repr(p)[1:-1], e.strerror or type(e).__name__))
+                continue
+            if "system.posix_acl_access" in a or "system.posix_acl_default" in a:
+                print("ACL\t" + repr(p)[1:-1])
+print("__FIN_ACL__")
+PYACL
+)
+[ $acl_fin = oui ] || { ko "ACL : parcours des trois racines INCOMPLET (python3 en échec${acl_cause:+ : $(printf '%q' "$acl_cause")}) : non jugé"; n=$((n+1)); }
+[ "$n" = 0 ] && ok "/var/lib/ianpf, /run/ianpf : aucun setuid ni setgid ; aucune ACL sous les trois racines"
+
+[ "$derive" = 0 ] && echo "== droits de /etc/ianpf, /var/lib/ianpf, /run/ianpf : conformes" \
+  || echo "== droits de /etc/ianpf, /var/lib/ianpf, /run/ianpf : DÉRIVE (voir lignes DERIVE)"
+if [ "$EVENEMENT" = oui ] && [ "$derive" != 0 ]; then
+  # AC-B6 : nombre RÉEL de dérives (avant : 20 au plus) ; échec d'écriture de l'évènement = code 2, dit, jamais avalé
+  if ! DROITS_N="$(grep -ac '^DERIVE' <<<"$SORTIE")" DROITS_LIGNES="$(grep -a '^DERIVE' <<<"$SORTIE" | cut -c9- | head -n 20)" python3 -I -c '
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import ianpf_commun as C
+C._taille_max_journal = lambda: float("inf")   # dans l unité, le journal est un fichier monté : la rotation reste à l agent
+l = [x for x in os.environ.get("DROITS_LIGNES", "").splitlines() if x.strip()]
+C.evenement("important", "systeme", "box", "msg.droits_derive", auteur="box", n=int(os.environ["DROITS_N"]), detail="; ".join(l)[:250])' \
+    "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")/../agent" >&2; then
+    echo "ERREUR  dérive constatée mais évènement NON écrit au journal" >&2; exit 2
+  fi
+fi
+exit "$derive"

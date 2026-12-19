@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "prochain": 1,
+ "objets": {"machines": {}, "groupes": {}, "reseaux": {}, "services": {}, "horaires": {}},
+ "regles": [],
+ "nat": []
+}

@@ -1,0 +1,40 @@
+<div class="carte"><h2>Průvodce ochranou proti ransomwaru — co skutečně chrání (7. 12. 2026)</h2>
+<p>Firewall s IA-N Pare-feu <b>omezuje škody</b> (odpojí počítač, který šifruje soubory, blokuje známé řídicí servery, odmítá nebezpečné přílohy). Co ale <b>zachrání firmu</b>, jsou 3 níže uvedené body. Pokud lze udělat jen jednu věc, ať je to bod 1.</p>
+<h3>1. Zálohy, které útočník nemůže smazat ani zašifrovat</h3>
+<p>Pravidlo <b>3-2-1-1</b>: 3 kopie na 2 různých médiích, z toho 1 mimo kancelář a <b>1 offline nebo neměnná</b>.</p>
+<ul>
+<li><b>Odpojený disk USB</b>: jedna záloha týdně na disk, který se poté <b>odpojí a uschová</b>. Ještě lepší je střídat dva disky.</li>
+<li><b>Nebo „neměnné“ úložiště</b> (immutabilita): NAS nebo online úložiště se zamčenými snímky (např. snímky jen pro čtení na NAS Synology/QNAP nebo evropské objektové úložiště s 30denním „zámkem objektů“). Ani s heslem správce je nikdo nemůže smazat před stanoveným datem.</li>
+<li><b>Účet, který zálohuje, nesmí být účtem domény ani počítače</b>: jinak ho ransomware použije ke smazání záloh.</li>
+<li><b>Každé čtvrtletí vyzkoušejte obnovu</b>: záloha, která nebyla nikdy ověřena, není záloha.</li>
+</ul>
+<h3>2. Správně nastavený Defender na každém počítači s Windows</h3>
+<p>V aplikaci <b>Zabezpečení Windows</b> (nabídka Start → „Zabezpečení Windows“):</p>
+<ol>
+<li><b>Ochrana před viry a hrozbami → Spravovat nastavení</b>:</li>
+<li><b>Ochrana v reálném čase: Zapnuto</b></li>
+<li><b>Ochrana pomocí cloudu: Zapnuto</b></li>
+<li><b>Automatické odesílání vzorků: Zapnuto</b></li>
+<li><b>Ochrana před falšováním: Zapnuto</b> (zabrání útočníkovi Defender vypnout)</li>
+<li><b>Ochrana před viry a hrozbami → Ochrana před ransomwarem → Spravovat ochranu před ransomwarem</b>:</li>
+<li><b>Řízený přístup ke složkám: Zapnuto</b>. Složky Dokumenty, Obrázky, Plocha… pak mohou měnit jen důvěryhodné programy. Pokud je zablokován legitimní firemní program, povolte ho přes „Povolit aplikaci prostřednictvím řízeného přístupu ke složkám“.</li>
+<li><b>Obnovení dat po útoku ransomwaru</b>: pokud používáte OneDrive, propojte ho (předchozí verze souborů).</li>
+<li><b>Řízení aplikací a prohlížeče → Ochrana založená na pověsti</b>: zapněte vše (SmartScreen).</li>
+</ol>
+<p>V síti se serverem Windows se stejná nastavení zavádějí pomocí <b>zásad skupiny</b> (Konfigurace počítače → Šablony pro správu → Součásti systému Windows → Antivirová ochrana Microsoft Defender), navíc <b>pravidla pro omezení možností útoku</b> (ASR): blokovat makra Office, která spouštějí programy, blokovat spustitelné soubory stažené z e-mailů, blokovat krádež přihlašovacích údajů (LSASS).</p>
+<h3>3. Kroky, které zavírají dveře</h3>
+<ul>
+<li><b>Aktualizace</b> Windows, prohlížečů, NAS, kamer, internetového routeru: automatické.</li>
+<li><b>Účty</b>: nikdo nepracuje běžně pod účtem správce; <b>dvoufázové ověření</b> pro e-mail a vzdálený přístup.</li>
+<li><b>Vzdálená plocha (RDP) nikdy otevřená do internetu</b>: používejte VPN (WireGuard ve firewallu).</li>
+<li><b>Makra Office blokovaná</b> u souborů z internetu (nové výchozí nastavení Microsoftu: ponechte ho).</li>
+<li><b>Sdílené složky</b>: každý má přístup jen ke složkám, které potřebuje.</li>
+</ul>
+<h3>4. Pokud firewall izoluje počítač</h3>
+<ol>
+<li><b>Nevypínejte ho natvrdo</b>, pokud to jde; <b>odpojte ho od sítě</b> (kabel i Wi-Fi).</li>
+<li>Upozorněte osobu odpovědnou za IT; zapište si čas a zprávu firewallu.</li>
+<li><b>Ne</b>plaťte výkupné; incident nahlaste (trestní oznámení a do 72 h ohlášení ÚOOÚ, pokud jsou dotčeny osobní údaje).</li>
+<li>Nechte počítač vyčistit nebo přeinstalovat, obnovte soubory ze zálohy offline.</li>
+<li>V rozhraní IA-N Pare-feu: <b>Uvolnit</b> počítač.</li>
+</ol></div>

@@ -1,0 +1,26 @@
+# IA-N Agent - mensajes (español). Formato: clave=texto; {0}, {1} = parámetros.
+service.demarre=IA-N Agent {0} iniciado (equipo {1}).
+service.arrete=IA-N Agent detenido. El cortafuegos ha sido avisado: si el equipo sigue conectado sin agente, lo aislará.
+appairage.ok=Equipo emparejado con el cortafuegos (identificador {0}).
+appairage.preuve_fausse=Emparejamiento rechazado: el cortafuegos no ha demostrado que conoce el código (código incorrecto o intermediario falso). El código no se ha enviado.
+empreinte.refusee=Conexión rechazada: el certificado del cortafuegos no coincide con el registrado durante el emparejamiento.
+jeton.refuse=El cortafuegos ya no reconoce este equipo (quitado o reinstalado). Vuelva a emparejarlo con un código nuevo.
+defender.tiers=Hay otro antivirus activo: Microsoft Defender no se modifica (solo lectura).
+defender.strategie=Microsoft Defender está gestionado por una directiva de grupo o Intune: el agente no cambia nada, solo informa del estado.
+defender.falsification_off=La protección contra alteraciones de Defender está desactivada. Windows no permite activarla por script: actívela en Seguridad de Windows > Protección antivirus y contra amenazas > Configuración.
+defender.applique=Microsoft Defender corregido: {0}.
+parefeu.applique=Aislamiento de los equipos vecinos activo: SMB, RPC, WinRM y Escritorio remoto rechazados salvo desde {0} dirección(es) permitida(s).
+parefeu.echec=Reglas del Firewall de Windows no aplicadas: {0}
+parefeu.doublon=También hay reglas «IA-N isolement» (script outils/isolement-postes.ps1): un bloqueo de una u otra prevalece.
+incident.titre=IA-N: ataque de ransomware detenido
+incident.texte=Un programa ({0}) ha modificado un archivo trampa de este equipo: es el comportamiento de un ransomware. {1} El cortafuegos ha desconectado el equipo de la red. No apague el ordenador y avise a su informático.
+incident.non_identifie=no identificado
+incident.arret_fait=El programa se ha detenido.
+incident.arret_echec=No se ha podido detener el programa.
+incident.arret_systeme=Es un programa del sistema: no se ha detenido.
+incident.arret_liste_blanche=Es un programa de control remoto: no se ha detenido.
+incident.arret_inconnu=No se ha podido identificar el programa.
+incident.arret_non_tente=No se ha intentado detenerlo (modo de prueba).
+incident.acquitte=Incidente resuelto por el administrador: el equipo vuelve a considerarse sano.
+dossier.refuse=Carpeta de datos rechazada: {0} ({1}). El agente no se inicia. Un administrador debe eliminar esta carpeta y reinstalar el agente.
+config.refusee=Configuración del agente rechazada (dirección, puerto o huella del cortafuegos no válidos): hay que volver a emparejar el equipo.

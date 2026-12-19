@@ -1,0 +1,44 @@
+#!/bin/bash
+# IA-N Pare-feu — option « inspection stricte » (GEL-SURICATA, décision de l'éditeur du 10/12/2026).
+# DÉSACTIVÉE par défaut : si Suricata est arrêté, figé ou saturé, Internet CONTINUE sans inspection (règle nft
+# « queue … bypass », Suricata « nfq.fail-open: yes ») ; le filtrage nft, le DNS des menaces, CrowdSec et l'isolement
+# restent actifs, et la garde (agent/ianpf_inspection_gel.py) alerte en rouge « Inspection en panne ».
+# ACTIVÉE (choix de l'administrateur, avertissement dans l'interface) : rien ne passe sans inspection — règle sans
+# « bypass », « fail-open: no » : Suricata arrêté, figé ou en redémarrage = trafic inspecté COUPÉ.
+#   ianpf-inspection-strict etat          {"strict": "oui"|"non"}
+#   ianpf-inspection-strict oui|non       enregistre, régénère la configuration de Suricata, le relance, recharge le
+#                                         pare-feu (le choix est écrit dans le journal par l'action root)
+# Réglage : /etc/ianpf/inspection-strict (oui|non). Action root : « inspection_strict ».
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+CHOIX=${IANPF_INSPECTION_STRICT:-/etc/ianpf/inspection-strict}
+SC=${IANPF_SYSTEMCTL:-systemctl}
+PF=${IANPF_PARE_FEU:-/opt/ianpf/bin/ianpf-pare-feu}
+SCONF=${IANPF_SURICATA_CONF:-/opt/ianpf/bin/ianpf-suricata-conf}
+if [ "$(id -u)" = 0 ] && [ -z "${IANPF_ESSAI:-}" ]; then
+  CHOIX=/etc/ianpf/inspection-strict; SC=systemctl; PF=/opt/ianpf/bin/ianpf-pare-feu; SCONF=/opt/ianpf/bin/ianpf-suricata-conf
+fi
+choix() { local c; c=$(head -c 8 "$CHOIX" 2>/dev/null | tr -cd 'a-z'); [ "$c" = oui ] && echo oui || echo non; }
+appliquer() {
+  "$SCONF" >/dev/null 2>&1 || return 1
+  "$PF" >/dev/null 2>&1 || return 1
+  if $SC -q is-enabled ianpf-suricata 2>/dev/null; then $SC restart ianpf-suricata >/dev/null 2>&1 || return 1; fi
+}
+case "${1:-}" in
+  etat) printf '{"strict": "%s"}\n' "$(choix)" ;;
+  oui|non)
+    [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"
+    # revue de sécurité n° 7 : échec de l'application = choix PRÉCÉDENT remis et réappliqué, code d'erreur (avant : le
+    # fichier restait au nouveau choix alors que l'interface annonçait l'échec)
+    ancien=$(choix)
+    ecrire() { printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }
+    if ecrire "$1" && appliquer; then exit 0; fi
+    ecrire "$ancien"; appliquer; exit 1 ;;
+  appliquer) appliquer ;;
+  *) echo "usage : ianpf-inspection-strict etat|oui|non|appliquer" >&2; exit 2 ;;
+esac

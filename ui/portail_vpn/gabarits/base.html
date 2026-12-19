@@ -1,0 +1,47 @@
+<!doctype html>
+{#- Portail VPN des utilisateurs : même apparence que l'interface (style.css partagée, lecture seule). Licence : GPL-3.0-or-later -#}
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block titre %}{{ _('vpnp.titre') }}{% endblock %} — {{ _('vpnp.titre') }}</title>
+<link rel="stylesheet" href="/statique/style.css">
+<link rel="stylesheet" href="/statique/portail.css">
+<link rel="icon" href="/statique/logo.svg" type="image/svg+xml">
+</head>
+<body class="public">
+<a class="evitement" href="#contenu">{{ _('vpnp.evitement') }}</a>
+<div class="acces">
+  <header class="acces-tete portail-tete">
+    <a class="marque" href="/"><img src="/statique/logo.svg" alt="" width="30" height="30"><span><b>{{ _('vpnp.titre') }}</b><small>{{ _('vpnp.sous_titre') }}</small></span></a>
+    {% if session and session.etat == 'ok' %}
+    <nav class="portail-nav" aria-label="{{ _('vpnp.nav.libelle') }}">
+      <a href="/appareils" {% if chemin == '/appareils' %}aria-current="page"{% endif %}>{{ _('vpnp.nav.appareils') }}</a>
+      <a href="/guide" {% if chemin == '/guide' %}aria-current="page"{% endif %}>{{ _('vpnp.nav.guide') }}</a>
+      <a href="/mot-de-passe" {% if chemin == '/mot-de-passe' %}aria-current="page"{% endif %}>{{ _('vpnp.nav.mdp') }}</a>
+      <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton petit">{{ _('vpnp.nav.deconnexion') }}</button></form>
+    </nav>
+    {% endif %}
+  </header>
+  {% if reglages.banc %}<p class="bandeau-banc">{{ _('vpnp.banc') }}</p>{% endif %}
+  <main class="acces-corps{% block large %}{% endblock %}" id="contenu">
+  {% if session %}<p class="doux petit-texte portail-compte">{{ _('vpnp.compte', utilisateur=session.utilisateur) }}</p>{% endif %}
+{% block contenu %}{% endblock %}
+  </main>
+  <footer class="acces-pied">
+    <form method="post" action="/langue" class="langue portail-langue">
+      <label for="choix-langue">{{ _('vpnp.langue') }}</label>
+      <select id="choix-langue" name="lang">
+        {% for code, nom in langues %}<option value="{{ code }}" {% if code == lang %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+      </select>
+      <input type="hidden" name="retour" value="{{ chemin }}">
+      <button class="bouton petit">{{ _('vpnp.appliquer') }}</button>
+    </form>
+    <p class="petit-texte doux">{{ _('vpnp.rgpd', jours=reglages.journal_jours) }}</p>
+    <p>{{ _('vpnp.pied') }}</p>
+  </footer>
+</div>
+</body>
+</html>

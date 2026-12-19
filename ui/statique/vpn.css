@@ -1,0 +1,19 @@
+/* IA-N Pare-feu — compléments des pages VPN de l'administration (style.css reste la feuille principale).
+   Aucun style en ligne (CSP style-src 'self'). Licence : GPL-3.0-or-later */
+.vpn-onglets{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+.vpn-onglets a{padding:5px 12px;border:1px solid var(--bord);border-radius:999px;background:var(--surface);color:var(--texte-2)}
+.vpn-onglets a[aria-current="page"]{background:var(--accent-doux);border-color:var(--accent);color:var(--accent-texte);font-weight:600}
+.vpn-secret,.vpn-empreinte{font-size:1.125rem;letter-spacing:.04em;word-break:break-all;user-select:all;background:var(--surface-2);border:1px solid var(--bord);border-radius:var(--rayon-petit);padding:8px 12px}
+.vpn-jeton{width:100%;font-size:.8125rem;word-break:break-all}
+.vpn-conf{white-space:pre-wrap;word-break:break-all;background:var(--surface-2);border:1px solid var(--bord);border-radius:var(--rayon-petit);padding:10px 12px;font-size:.8125rem;overflow:auto}
+.vpn-qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:var(--rayon)}
+.vpn-qr img{max-width:100%;height:auto}
+.vpn-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.vpn-actions form{margin:0}
+.vpn-danger{margin-top:12px}
+.vpn-danger summary{color:var(--al);cursor:pointer}
+.vpn-droits li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.vpn-services{display:flex;flex-wrap:wrap;gap:4px 16px;border:0;padding:0;margin:0}
+.vpn-services legend{font-weight:600;margin-bottom:4px;width:100%}
+.en-ligne{display:inline-block;margin:0 6px 0 0}
+.gravite.g-ok{color:var(--ok);background:var(--ok-fond)}

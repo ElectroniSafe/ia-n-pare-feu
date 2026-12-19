@@ -1,0 +1,26 @@
+# IA-N Agent - messaggi (italiano). Formato: chiave=testo; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} avviato (postazione {1}).
+service.arrete=IA-N Agent fermato. Il PC firewall è stato avvisato: se la postazione resta collegata senza agente, la isolerà.
+appairage.ok=Postazione associata al PC firewall (identificativo {0}).
+appairage.preuve_fausse=Associazione rifiutata: il PC firewall non ha dimostrato di conoscere il codice (codice errato o falso intermediario). Il codice non è stato inviato.
+empreinte.refusee=Connessione rifiutata: il certificato del PC firewall non corrisponde a quello registrato durante l'associazione.
+jeton.refuse=Il PC firewall non riconosce più questa postazione (rimossa o reinstallata). Rifare l'associazione con un nuovo codice.
+defender.tiers=È attivo un altro antivirus: Microsoft Defender non viene modificato (sola lettura).
+defender.strategie=Microsoft Defender è gestito da Criteri di gruppo o Intune: l'agente non cambia nulla, si limita a riportare lo stato.
+defender.falsification_off=La protezione antimanomissione di Defender è disattivata. Windows non permette di attivarla tramite script: attivarla in Sicurezza di Windows > Protezione da virus e minacce > Impostazioni.
+defender.applique=Microsoft Defender corretto: {0}.
+parefeu.applique=Isolamento dalle postazioni vicine attivo: SMB, RPC, WinRM e Desktop remoto rifiutati tranne che da {0} indirizzo/i consentito/i.
+parefeu.echec=Regole di Windows Firewall non applicate: {0}
+parefeu.doublon=Sono presenti anche regole «IA-N isolement» (script outils/isolement-postes.ps1): prevale il blocco dell'una o dell'altra.
+incident.titre=IA-N: attacco ransomware fermato
+incident.texte=Un programma ({0}) ha modificato un file trappola di questa postazione: è il comportamento di un ransomware. {1} La postazione è stata scollegata dalla rete dal PC firewall. Non spegnere il computer e avvisa il tuo tecnico informatico.
+incident.non_identifie=non identificato
+incident.arret_fait=Il programma è stato fermato.
+incident.arret_echec=Non è stato possibile fermare il programma.
+incident.arret_systeme=È un programma di sistema: non è stato fermato.
+incident.arret_liste_blanche=È un programma di controllo remoto: non è stato fermato.
+incident.arret_inconnu=Non è stato possibile identificare il programma.
+incident.arret_non_tente=Nessun tentativo di arresto (modalità di prova).
+incident.acquitte=Incidente gestito dall'amministratore: la postazione è di nuovo considerata sana.
+dossier.refuse=Cartella dati rifiutata: {0} ({1}). L'agente non si avvia. Un amministratore deve eliminare questa cartella e reinstallare l'agente.
+config.refusee=Configurazione dell'agente rifiutata (indirizzo, porta o impronta del PC firewall non validi): il computer va associato di nuovo.

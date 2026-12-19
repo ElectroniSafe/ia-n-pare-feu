@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guide mod ransomware — det, der virkelig beskytter (07.12.2026)</h2>
+<p>Firewallen med IA-N Pare-feu <b>begrænser skaderne</b> (den afbryder en maskine, der krypterer, blokerer kendte kommandoservere og afviser skadelige vedhæftede filer). Men det, der <b>redder virksomheden</b>, er de 3 punkter nedenfor. Hvis der kun skal gøres én ting, er det punkt 1.</p>
+<h3>1. Sikkerhedskopier, som en hacker hverken kan slette eller kryptere</h3>
+<p>Reglen <b>3-2-1-1</b>: 3 kopier på 2 forskellige medier, heraf 1 uden for kontoret og <b>1 offline eller uforanderlig</b>.</p>
+<ul>
+<li><b>Frakoblet USB-disk</b>: én sikkerhedskopi om ugen på en disk, som man derefter <b>kobler fra og lægger væk</b>. To disker, der skiftes mellem, er endnu bedre.</li>
+<li><b>Eller »uforanderlig« lagring</b> (immutabilitet): en NAS eller onlinelagring med låste snapshots (f.eks. skrivebeskyttede snapshots på en Synology/QNAP-NAS eller europæisk objektlagring med »objektlås« i 30 dage). Selv med administratoradgangskoden kan ingen slette dem før datoen.</li>
+<li><b>Den konto, der tager sikkerhedskopien, må ikke være en domæne- eller pc-konto</b>: ellers bruger ransomwaren den til at slette sikkerhedskopierne.</li>
+<li><b>Test en gendannelse hvert kvartal</b>: en sikkerhedskopi, der aldrig er blevet kontrolleret, er ikke en sikkerhedskopi.</li>
+</ul>
+<h3>2. Defender korrekt indstillet på hver Windows-pc</h3>
+<p>I <b>Windows-sikkerhed</b> (menuen Start → »Windows-sikkerhed«):</p>
+<ol>
+<li><b>Virus- og trusselsbeskyttelse → Administrer indstillinger</b>:</li>
+<li><b>Beskyttelse i realtid: Til</b></li>
+<li><b>Cloudbaseret beskyttelse: Til</b></li>
+<li><b>Automatisk indsendelse af eksempler: Til</b></li>
+<li><b>Beskyttelse mod manipulation: Til</b> (forhindrer en hacker i at slå Defender fra)</li>
+<li><b>Virus- og trusselsbeskyttelse → Beskyttelse mod ransomware → Administrer beskyttelse mod ransomware</b>:</li>
+<li><b>Kontrolleret mappeadgang: Til</b>. Så kan kun programmer, der er tillid til, ændre Dokumenter, Billeder, Skrivebord… Hvis et legitimt forretningsprogram bliver blokeret, kan du tillade det via »Tillad en app«.</li>
+<li><b>Datagendannelse efter ransomware</b>: tilknyt OneDrive, hvis det bruges (tidligere versioner af filerne).</li>
+<li><b>App- og browserkontrol → Omdømmebaseret beskyttelse</b>: slå alt til (SmartScreen).</li>
+</ol>
+<p>I et netværk med en Windows-server kan de samme indstillinger udrulles via <b>gruppepolitik</b> (Computerkonfiguration → Administrative skabeloner → Windows-komponenter → Microsoft Defender Antivirus), sammen med <b>regler for reduktion af angrebsfladen</b> (ASR): bloker Office-makroer, der starter programmer, bloker eksekverbare filer hentet fra e-mails, og bloker tyveri af legitimationsoplysninger (LSASS).</p>
+<h3>3. De tiltag, der lukker dørene</h3>
+<ul>
+<li><b>Opdateringer</b> af Windows, browsere, NAS, kameraer og internetrouter: automatiske.</li>
+<li><b>Konti</b>: ingen arbejder til daglig med en administratorkonto; <b>totrinsgodkendelse</b> på e-mail og fjernadgang.</li>
+<li><b>Fjernskrivebord (RDP) aldrig åbent mod internettet</b>: brug en VPN (firewallens WireGuard).</li>
+<li><b>Office-makroer blokeret</b> for filer fra internettet (Microsofts nyere standardindstilling: behold den).</li>
+<li><b>Netværksdrev</b>: hver person har kun adgang til de mapper, vedkommende har brug for.</li>
+</ul>
+<h3>4. Hvis en maskine bliver isoleret af firewallen</h3>
+<ol>
+<li><b>Sluk den ikke brat</b>, hvis det kan undgås; <b>kobl den fra netværket</b> (kabel og Wi-Fi).</li>
+<li>Giv besked til den person, der er ansvarlig for IT; notér tidspunktet og firewallens meddelelse.</li>
+<li>Betal <b>ikke</b> løsesum; anmeld hændelsen (politianmeldelse og anmeldelse til Datatilsynet inden for 72 timer, hvis personoplysninger er berørt).</li>
+<li>Få maskinen renset eller geninstalleret, og gendan filerne fra den offline sikkerhedskopi.</li>
+<li>I IA-N Pare-feu-brugerfladen: <b>Frigiv</b> maskinen.</li>
+</ol></div>

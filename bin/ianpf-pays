@@ -1,0 +1,51 @@
+#!/bin/bash
+# IA-N Pare-feu — blocage par pays (géo-filtrage) : applique, retire, met à jour la base DB-IP.
+#
+#   ianpf-pays appliquer            charge /etc/ianpf/pays.json dans la table « inet ianpf_pays »
+#                                   (une transaction ; rien de choisi ou inactif = table retirée)
+#   ianpf-pays retirer              retire la table « inet ianpf_pays » (le reste du pare-feu ne change pas)
+#   ianpf-pays maj [--force]        télécharge la base du mois (HTTPS, taille plafonnée, contrôles) ;
+#                                   sans --force, ne fait rien tant qu'aucun pays n'est choisi
+#   ianpf-pays importer <csv[.gz]> [--essai]
+#                                   installe une base locale (--essai : petite base de test, banc seulement)
+#   ianpf-pays etat | compteurs | compiler
+#   ianpf-pays verifier             contrôle lisible : table, crochets, priorités, repères du pont
+#
+# Base : DB-IP « IP to Country Lite », CC BY 4.0 — « IP Geolocation by DB-IP » (https://db-ip.com).
+# La table « inet ianpf » du pare-feu n'est JAMAIS modifiée par ce script.
+# Licence : GPL-3.0-or-later
+set -u
+AGENT=/opt/ianpf/agent/ianpf_pays.py
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+. /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
+X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
+
+case "${1:-}" in
+  appliquer|retirer|maj|importer|etat|compteurs|compiler)
+    exec python3 -I "$AGENT" "$@" ;;
+  verifier)
+    if ! X nft list table inet ianpf_pays >/dev/null 2>&1; then
+      echo "Blocage par pays : aucune règle chargée (rien de choisi, inactif, ou retiré)."
+      exit 0
+    fi
+    echo "Blocage par pays : table inet ianpf_pays chargée."
+    X nft list table inet ianpf_pays | grep -E 'hook (prerouting|forward)' | sed 's/^[[:space:]]*/  crochet : /'
+    n=$(X nft list table inet ianpf_pays | grep -c 'counter name')
+    echo "  règles comptées : $n"
+    if grep -q '"mode"[[:space:]]*:[[:space:]]*"routeur"' /etc/ianpf/reseau.json 2>/dev/null; then
+      echo "  mode routeur : interfaces WAN de /etc/ianpf/reseau.json"
+    elif X nft list chain bridge ianpf entree >/dev/null 2>&1; then
+      echo "  mode pont : repères de port posés par la table bridge ianpf (OK)"
+    else
+      echo "  ATTENTION mode pont : table bridge ianpf absente, aucun repère de port : rien n'est bloqué." >&2
+      exit 1
+    fi
+    if X nft list table inet ianpf_pays | grep -q 'hook output'; then
+      echo "  ANOMALIE : crochet output présent (la box elle-même ne doit jamais être filtrée)." >&2
+      exit 1
+    fi
+    exit 0 ;;
+  *)
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2 ;;
+esac

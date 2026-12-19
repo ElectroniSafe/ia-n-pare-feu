@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.r.titre') }}{% endblock %}
+{% block contenu %}
+{% from "vpn_macros.html" import onglets_vpn, messages with context %}
+<h1>{{ _('vpn.r.titre') }}</h1>
+{{ onglets_vpn() }}
+{{ messages() }}
+{% set r = etat.reglages %}
+<section class="carte">
+  <form method="post" action="/vpn/reglages" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.r.point') }}<input name="point_acces" maxlength="260" value="{{ r.point_acces }}" placeholder="{{ box_ip }}:{{ r.port }}"></label>
+    {% if mode == 'avance' %}<p class="petit-texte doux">{{ _('vpn.r.point_aide', port=r.port) }}</p>{% endif %}
+    {% if mode == 'avance' %}<label>{{ _('vpn.r.port') }}<input name="port" type="number" min="1024" max="65535" value="{{ r.port }}"></label>
+    {% else %}<input type="hidden" name="port" value="{{ r.port }}">{% endif %}
+    <label>{{ _('vpn.r.reseau') }}<input name="reseau" class="mono" maxlength="18" value="{{ r.reseau }}"></label>
+    <p class="petit-texte doux">{{ _('vpn.r.reseau_aide') }}</p>
+    <label>{{ _('vpn.r.journal') }}<input name="journal_jours" type="number" min="30" max="365" value="{{ r.journal_jours }}"></label>
+    <p class="petit-texte doux">{{ _('vpn.r.journal_aide') }}</p>
+    <label class="option"><input type="checkbox" name="portail" value="oui" {% if r.portail %}checked{% endif %}> <span>{{ _('vpn.r.portail') }}</span></label>
+    <label>{{ _('vpn.r.portail_port') }}<input name="portail_port" type="number" min="1024" max="65535" value="{{ r.portail_port }}"></label>
+    <p class="petit-texte doux">{{ _('vpn.r.portail_aide', adresse='https://' + box_ip + ':' + r.portail_port|string) }}</p>
+    <label>{{ _('vpn.r.invitation') }}<input name="invitation_jours" type="number" min="1" max="30" value="{{ r.invitation_jours }}"></label>
+    <label>{{ _('vpn.r.mtu') }}<input name="mtu" type="number" min="1280" max="1500" value="{{ r.mtu }}"></label>
+    <button class="bouton principal">{{ _('vpn.r.bouton') }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('politique.titre') }}{% endblock %}
+{% block contenu %}
+<h1>{{ _('politique.titre') }}</h1>
+<article class="carte guide texte-long carte-pleine">
+  <p>{{ _('politique.intro') }}</p>
+  <h2>{{ _('politique.h_signaler') }}</h2>
+  <p>{{ _('politique.comment') }}</p>
+  <p><a href="mailto:{{ contact }}"><b>{{ contact }}</b></a></p>
+  <p>{{ _('politique.contenu') }}</p>
+  <h2>{{ _('politique.h_delai') }}</h2>
+  <p>{{ _('politique.delai') }}</p>
+  <h2>{{ _('politique.h_bonne_foi') }}</h2>
+  <p>{{ _('politique.bonne_foi') }}</p>
+  <p>{{ _('politique.regles') }}</p>
+  <p class="doux">{{ _('politique.hors_champ') }}</p>
+  <h2>{{ _('politique.h_divulgation') }}</h2>
+  <p>{{ _('politique.divulgation') }}</p>
+  <p class="doux"><a href="{{ security_txt }}">security.txt</a> (RFC 9116)</p>
+</article>
+{% endblock %}

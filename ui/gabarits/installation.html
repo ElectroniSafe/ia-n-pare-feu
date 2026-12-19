@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('assistant.titre') }}{% endblock %}
+{% block contenu %}
+<section class="carte etroite assistant">
+  <p class="etapes" aria-hidden="true">{% for i in range(1, total + 1) %}<span class="{% if i < etape %}faite{% elif i == etape %}courante{% endif %}"></span>{% endfor %}</p>
+  <p class="doux petit-texte">{{ _('assistant.etape', n=etape, total=total) }}</p>
+  <h1>{{ _('assistant.titre') }}</h1>
+  {% if erreur %}<p class="message erreur">{{ _(erreur, min=bloque_min) if bloque_min else _(erreur) }}</p>{% endif %}
+  <form method="post" action="/installation" class="pile">
+  {% if etape == 1 %}
+    <h2>{{ _('assistant.langue_titre') }}</h2>
+    <select name="lang">{% for code, nom in langues %}<option value="{{ code }}" {% if code == lang %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select>
+    <h2>{{ _('assistant.code_titre') }}</h2>
+    <p class="doux">{{ _('assistant.code_aide') }}</p>
+    <input name="code" autocomplete="off" required maxlength="40" class="code">
+  {% elif etape == 2 %}
+    <h2>{{ _('assistant.mdp_titre') }}</h2>
+    <p class="doux">{{ _('assistant.mdp_aide') }}</p>
+    <label>{{ _('connexion.mot_de_passe') }}<input type="password" name="mdp" minlength="12" maxlength="1024" required autocomplete="new-password"></label>
+    <label>{{ _('assistant.mdp_confirmer') }}<input type="password" name="mdp2" minlength="12" maxlength="1024" required autocomplete="new-password"></label>
+  {% elif etape == 3 %}
+    <h2>{{ _('assistant.2fa_titre') }}</h2>
+    <p class="doux">{{ _('assistant.2fa_aide') }}</p>
+    <div class="qr">{{ qr|safe }}</div>
+    <p class="doux">{{ _('assistant.2fa_cle') }}<br><code class="cle">{{ cle }}</code></p>
+    <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" class="code">
+  {% elif etape == 4 %}
+    {% set rs = reseau or {} %}
+    <h2>{{ _('assistant.reseau_titre') }}</h2>
+    {% if rs.banc %}
+    <p class="doux">{{ _('assistant.reseau_banc', wan=rs.actuel.PORT_WAN, lan=rs.actuel.PORT_LAN) }}</p>
+    {% elif rs.cartes and rs.pont_actif %}
+    {% set pa = rs.pont_actif %}
+    <p class="doux">{{ _('assistant.reseau_pont_actif', pont=pa.pont, adresse=pa.adresses|join(', ') or '—', wan=rs.actuel.PORT_WAN or '—', lan=rs.actuel.PORT_LAN or '—') }}</p>
+    <div class="defilant"><table id="assistant-cartes">
+      <thead><tr><th>{{ _('assistant.reseau_carte') }}</th><th>{{ _('assistant.reseau_lien') }}</th><th>{{ _('assistant.reseau_adresse') }}</th><th></th></tr></thead>
+      <tbody>{% for c in rs.cartes %}
+      <tr><td><b class="mono">{{ c.nom }}</b></td>
+        <td>{% if c.lien %}<span class="pastille vert"></span> {{ _('assistant.reseau_branche') }}{% if c.vitesse %} ({{ c.vitesse }} Mb/s){% endif %}{% else %}<span class="pastille"></span> {{ _('assistant.reseau_debranche') }}{% endif %}</td>
+        <td class="mono">{% if c.pont == pa.pont %}{{ _('assistant.reseau_dans_pont', pont=pa.pont) }}{% else %}{{ c.adresses|join(', ') or '—' }}{% endif %}</td>
+        <td>{% if c.admin and c.pont != pa.pont %}<span class="etiquette g-important">{{ _('assistant.reseau_admin') }}</span>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% elif rs.cartes %}
+    <p class="doux">{{ _('assistant.reseau_aide') }}</p>
+    <div class="defilant"><table id="assistant-cartes">
+      <thead><tr><th>{{ _('assistant.reseau_carte') }}</th><th>{{ _('assistant.reseau_lien') }}</th><th>{{ _('assistant.reseau_adresse') }}</th><th></th></tr></thead>
+      <tbody>{% for c in rs.cartes %}
+      <tr><td><b class="mono">{{ c.nom }}</b></td>
+        <td>{% if c.lien %}<span class="pastille vert"></span> {{ _('assistant.reseau_branche') }}{% if c.vitesse %} ({{ c.vitesse }} Mb/s){% endif %}{% else %}<span class="pastille"></span> {{ _('assistant.reseau_debranche') }}{% endif %}</td>
+        <td class="mono">{{ c.adresses|join(', ') or '—' }}</td>
+        <td>{% if c.admin %}<span class="etiquette g-important">{{ _('assistant.reseau_admin') }}</span>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% set pr = rs.proposition or {} %}
+    <label>{{ _('assistant.reseau_internet') }}
+      <select name="port_wan">{% for c in rs.cartes %}<option value="{{ c.nom }}" {% if c.nom == pr.PORT_WAN %}selected{% endif %}>{{ c.nom }}{% if c.admin %} — {{ _('assistant.reseau_admin') }}{% endif %}</option>{% endfor %}</select></label>
+    <label>{{ _('assistant.reseau_pc') }}
+      <select name="port_lan">{% for c in rs.cartes %}<option value="{{ c.nom }}" {% if c.nom == pr.PORT_LAN %}selected{% endif %}>{{ c.nom }}{% if c.admin %} — {{ _('assistant.reseau_admin') }}{% endif %}</option>{% endfor %}</select></label>
+    {% if rs.cartes|selectattr('admin')|list %}
+    <label class="option"><input type="checkbox" name="admin_ok" value="oui"><span>{{ _('assistant.reseau_admin_ok') }}</span></label>
+    {% endif %}
+    <p class="doux petit-texte">{{ _('assistant.reseau_pont') }}</p>
+    {% endif %}
+    <h2>{{ _('assistant.protections_titre') }}</h2>
+    <fieldset class="choix"><legend>{{ _('choix.isolement') }}</legend>
+      <label class="option"><input type="radio" name="isolement" value="oui" checked><span>{{ _('choix.isolement_oui') }}</span></label>
+      <label class="option"><input type="radio" name="isolement" value="non"><span>{{ _('choix.isolement_non') }}</span></label>
+    </fieldset>
+    <fieldset class="choix"><legend>{{ _('choix.zones') }}</legend>
+      <label class="option"><input type="radio" name="zones" value="oui" checked><span>{{ _('choix.zones_oui') }}</span></label>
+      <label class="option"><input type="radio" name="zones" value="non"><span>{{ _('choix.zones_non') }}</span></label>
+    </fieldset>
+    <fieldset class="choix" id="stats-anonymes"><legend>{{ _('choix.stats') }}</legend>
+      <label class="option"><input type="checkbox" name="stats" value="oui"><span>{{ _('stats.case') }}</span></label>
+      {% include "stats_detail.html" %}
+    </fieldset>
+    <fieldset class="choix" id="crowdsec-capi"><legend>{{ _('capi.titre') }}</legend>
+      <label class="option"><input type="checkbox" name="capi" value="oui"><span>{{ _('capi.case') }}</span></label>
+      <details class="petit-texte"><summary>{{ _('capi.detail_lien') }}</summary><p class="doux">{{ _('capi.detail') }}</p></details>
+    </fieldset>
+    <input type="hidden" name="lang" value="{{ lang }}">
+  {% endif %}
+    <button class="bouton principal large">{% if etape == 4 %}{{ _('bouton.terminer') }}{% else %}{{ _('bouton.suivant') }}{% endif %}</button>
+  </form>
+</section>
+{% endblock %}

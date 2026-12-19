@@ -1,0 +1,62 @@
+# IA-N Pare-feu — conservation limitée des journaux (RGPD : minimisation, 30 jours max)
+# Liste EXPLICITE : tout nouveau journal /var/log/ianpf/*.log doit être ajouté ici (unbound.log a sa règle propre).
+# syslog-distant.log (brique Système) n'y est PAS : son relais le fait tourner lui-même à 5 Mo (1 ancien gardé,
+# docs/SYSTEME.md § 5) ; une seconde rotation (copytruncate) le ferait relire et renvoyer par rsyslog.
+# Audit résilience RES-1 (09/12/2026) : rotation par DATE et par TAILLE (« maxsize ») ; logrotate doit tourner CHAQUE
+# HEURE (logrotate.timer : OnCalendar=hourly, posé par install.sh) pour que le plafond de taille joue en cours de
+# journée. Place maximale bornée même sous inondation depuis le réseau interne : fichier actif <= maxsize (+ 1 h de
+# débit), archives compressées (JSON ≈ 10:1). Une inondation raccourcit la durée gardée, jamais la place disque.
+# Pas de « delaycompress » : une archive non compressée doublerait la place prise. Disque à 95 % malgré tout :
+# agent/ianpf_resilience.py efface d'abord ces archives.
+/var/log/ianpf/smb-sauvegardes.log /var/log/ianpf/suricata/*.log /var/log/ianpf/suricata/eve.json /var/log/ianpf/banc-*.log /var/log/ianpf/*-preuve.log {
+  daily
+  maxsize 200M
+  rotate 30
+  maxage 30
+  compress
+  missingok
+  notifempty
+  copytruncate
+  su root root
+}
+# compteurs de Suricata (audit M5 : plafonds mémoire atteints) : aucune donnée personnelle, une ligne par minute
+/var/log/ianpf/suricata/stats.json {
+  daily
+  maxsize 20M
+  rotate 2
+  maxage 3
+  compress
+  missingok
+  notifempty
+  copytruncate
+  su root root
+}
+# journal technique du DNS : tampon lu en temps réel (menaces -> journal d'événements, catégories -> compteurs)
+# conservation 48 h au plus : le filtrage web est « agrégé par défaut » (docs/FILTRAGE-WEB.md § 5)
+/var/log/ianpf/unbound.log {
+  daily
+  maxsize 100M
+  rotate 1
+  maxage 2
+  missingok
+  notifempty
+  copytruncate
+  su root root
+}
+# journal des évènements de la box (/var/lib/ianpf/evenements.jsonl) : PAS ici. Il est plafonné par sa propre
+# rotation par taille (ianpf_commun.evenement : JOURNAL_MAX_MO, défaut 0,5 % du disque entre 16 et 256 Mio, 1 ancien
+# gardé) et purgé à 30 jours en flux (ianpf_commun.purger_evenements) ; un copytruncate ici perdrait des lignes écrites
+# pendant la copie et casserait le verrou global.
+# paquets refusés journalisés par NFLOG (« log group 46 », audit DUR-5) : écrits par l'agent SANS adresse matérielle
+# (agent/ianpf_nflog.py) ; adresses IP et ports = données personnelles -> 30 jours au plus, plafond de taille
+/var/log/ianpf/pare-feu.log {
+  daily
+  maxsize 50M
+  rotate 30
+  maxage 30
+  compress
+  missingok
+  notifempty
+  copytruncate
+  su root root
+}

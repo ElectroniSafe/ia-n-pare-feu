@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sw.titre') }}{% endblock %}
+{% block contenu %}
+<h1>{{ _('sw.titre') }}</h1>
+<p class="doux">{{ _('sw.aide') }}</p>
+{% if ok %}<p class="message ok">{{ _('sw.ok.' + ok) }}</p>{% endif %}
+{% if erreur %}<p class="message erreur" role="alert">{{ _('switchs.erreur.proteges') if erreur == 'proteges' else _('sw.e.' + erreur) }}</p>{% endif %}
+{% if indisponible %}<p class="message attention">{{ _('sw.indisponible') }}</p>{% endif %}
+
+{% if refus %}
+<section class="carte" id="refus-serveur">
+  <h2>{{ _('sw.refus_titre') }}</h2>
+  <p class="doux">{{ _('sw.refus_aide') }}</p>
+  {% for x in refus %}
+  <form method="post" action="/switchs/couper" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ x.ip }}"><input type="hidden" name="alerte" value="{{ x.ref }}">
+    <span>{{ _('switch.refus_serveur', ip=x.ip) }} <small class="doux">{{ date(x.t) }}</small></span>
+    <label class="option"><input type="checkbox" name="confirmer" value="oui" required><span>{{ _('sw.couper_confirmer') }}</span></label>
+    <button class="bouton danger">{{ _('sw.couper') }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="carte" id="switchs">
+  <h2>{{ _('sw.liste') }}</h2>
+  {% if not e.switchs %}<p class="doux">{{ _('sw.aucun') }}</p>{% endif %}
+  {% for sw in e.switchs %}
+  <details class="carte">
+    <summary><b>{{ sw.adresse }}</b> · SNMPv3 {{ sw.auth }} / {{ sw.priv }}{% if sw.proteges %} · {{ _('sw.proteges_court', ports=sw.proteges) }}{% endif %}</summary>
+    <form method="post" action="/switchs/enregistrer" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="adresse" value="{{ sw.adresse }}">
+      {% set v = sw %}{% set nouveau = false %}
+      {% include "switchs_champs.html" %}
+      <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+    </form>
+    <form method="post" action="/switchs/retirer" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="adresse" value="{{ sw.adresse }}">
+      <label class="option"><input type="checkbox" name="confirmer" value="oui" required><span>{{ _('sw.retirer_confirmer') }}</span></label>
+      <button class="bouton danger">{{ _('sw.retirer') }}</button>
+    </form>
+  </details>
+  {% endfor %}
+</section>
+
+<section class="carte" id="switch-ajouter">
+  <h2>{{ _('sw.ajouter') }}</h2>
+  <form method="post" action="/switchs/enregistrer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="nouveau" value="oui">
+    <label>{{ _('sw.adresse') }}<input name="adresse" maxlength="15" inputmode="decimal" placeholder="192.168.1.2" required></label>
+    {% set v = {} %}{% set nouveau = true %}
+    {% include "switchs_champs.html" %}
+    <div class="form-actions"><button class="bouton principal">{{ _('sw.ajouter') }}</button></div>
+  </form>
+</section>
+
+<section class="carte" id="snmp-faible">
+  <h2>{{ _('sw.faible_titre') }}</h2>
+  <p class="message attention">{{ _('sw.faible_alerte') }}</p>
+  <form method="post" action="/switchs/faible" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="choix"><legend>{{ _('sw.faible') }}</legend>
+      <label class="option"><input type="radio" name="faible" value="non" {% if not e.faible %}checked{% endif %}><span>{{ _('sw.faible_non') }}</span></label>
+      <label class="option"><input type="radio" name="faible" value="oui" {% if e.faible %}checked{% endif %}><span>{{ _('sw.faible_oui') }}</span></label>
+    </fieldset>
+    <label class="option"><input type="checkbox" name="accord" value="oui"><span>{{ _('sw.faible_accord') }}</span></label>
+    <div class="form-actions"><button class="bouton">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+</section>
+{% endblock %}

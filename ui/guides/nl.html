@@ -1,0 +1,40 @@
+<div class="carte"><h2>Gids tegen ransomware — wat echt beschermt (07-12-2026)</h2>
+<p>De firewall met IA-N Pare-feu <b>beperkt de schade</b> (hij sluit een apparaat af dat bestanden versleutelt, blokkeert bekende commandoservers en weigert besmette bijlagen). Maar wat <b>het bedrijf redt</b>, zijn de 3 punten hieronder. Als er maar één ding gebeurt, laat het dan punt 1 zijn.</p>
+<h3>1. Back-ups die een aanvaller niet kan wissen of versleutelen</h3>
+<p><b>3-2-1-1</b>-regel: 3 kopieën, op 2 verschillende media, waarvan 1 buiten het kantoor, en <b>1 offline of onwijzigbaar</b>.</p>
+<ul>
+<li><b>Losgekoppelde USB-schijf</b>: één back-up per week op een schijf die u daarna <b>loskoppelt en opbergt</b>. Twee schijven om beurten is nog beter.</li>
+<li><b>Of ‘onwijzigbare’ opslag</b> (onveranderlijkheid): een NAS of online opslag met vergrendelde snapshots (bijv. alleen-lezen snapshots op een Synology/QNAP-NAS, of Europese objectopslag met een ‘objectvergrendeling’ van 30 dagen). Zelfs met het beheerderswachtwoord kan niemand ze vóór de datum wissen.</li>
+<li><b>Het account dat de back-ups maakt mag geen domein- of pc-account zijn</b>: anders gebruikt de ransomware het om de back-ups te wissen.</li>
+<li><b>Test elk kwartaal een herstel</b>: een back-up die nooit wordt gecontroleerd, is geen back-up.</li>
+</ul>
+<h3>2. Defender goed ingesteld op elke Windows-pc</h3>
+<p>In <b>Windows-beveiliging</b> (menu Start → ‘Windows-beveiliging’):</p>
+<ol>
+<li><b>Virus- en bedreigingsbeveiliging → Instellingen beheren</b>:</li>
+<li><b>Realtimebeveiliging: Aan</b></li>
+<li><b>Door de cloud geleverde beveiliging: Aan</b></li>
+<li><b>Automatisch voorbeelden verzenden: Aan</b></li>
+<li><b>Beveiliging tegen manipulatie: Aan</b> (voorkomt dat een aanvaller Defender uitschakelt)</li>
+<li><b>Virus- en bedreigingsbeveiliging → Ransomware-beveiliging → Ransomware-beveiliging beheren</b>:</li>
+<li><b>Beheerde maptoegang: Aan</b>. Dan kunnen alleen vertrouwde programma&#x27;s Documenten, Afbeeldingen, Bureaublad… wijzigen. Als een legitieme bedrijfstoepassing wordt geblokkeerd, sta die dan toe via ‘Een app toestaan via Beheerde maptoegang’.</li>
+<li><b>Gegevensherstel van ransomware</b>: koppel OneDrive als u het gebruikt (vorige versies van bestanden).</li>
+<li><b>App- en browserbeheer → Beveiliging op basis van reputatie</b>: alles inschakelen (SmartScreen).</li>
+</ol>
+<p>Bij een omgeving met een Windows-server kunnen dezelfde instellingen worden uitgerold via <b>groepsbeleid</b> (Computerconfiguratie → Beheersjablonen → Windows-onderdelen → Microsoft Defender Antivirus), plus de <b>regels voor het verminderen van de kwetsbaarheid voor aanvallen</b> (ASR): Office-macro&#x27;s blokkeren die programma&#x27;s starten, uitvoerbare bestanden uit e-mails blokkeren, diefstal van referenties (LSASS) blokkeren.</p>
+<h3>3. Gewoonten die de deuren sluiten</h3>
+<ul>
+<li><b>Updates</b> van Windows, browsers, NAS, camera&#x27;s, internetrouter: automatisch.</li>
+<li><b>Accounts</b>: niemand werkt dagelijks met een beheerdersaccount; <b>tweestapsverificatie</b> op e-mail en toegang op afstand.</li>
+<li><b>Extern bureaublad (RDP) nooit open naar internet</b>: gebruik een VPN (WireGuard van de firewall).</li>
+<li><b>Office-macro&#x27;s geblokkeerd</b> voor bestanden van internet (recente standaardinstelling van Microsoft: zo laten).</li>
+<li><b>Gedeelde netwerkmappen</b>: iedereen heeft alleen toegang tot de mappen die hij nodig heeft.</li>
+</ul>
+<h3>4. Als de firewall een apparaat heeft geïsoleerd</h3>
+<ol>
+<li><b>Zet het niet bruusk uit</b> als dat kan; <b>koppel het los van het netwerk</b> (kabel en wifi).</li>
+<li>Waarschuw de persoon die verantwoordelijk is voor IT; noteer het tijdstip en de melding van de firewall.</li>
+<li>Betaal <b>geen</b> losgeld; meld het incident (aangifte doen, en melding bij de Autoriteit Persoonsgegevens binnen 72 uur als persoonsgegevens zijn getroffen).</li>
+<li>Laat het apparaat opschonen of opnieuw installeren en zet de bestanden terug vanaf de offline back-up.</li>
+<li>In de interface van IA-N Pare-feu: het apparaat <b>vrijgeven</b>.</li>
+</ol></div>

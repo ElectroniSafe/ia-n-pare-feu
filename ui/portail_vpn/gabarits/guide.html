@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpnp.guide.titre') }}{% endblock %}
+{% block large %} large{% endblock %}
+{% block contenu %}
+<h1>{{ _('vpnp.guide.titre') }}</h1>
+<p>{{ _('vpnp.guide.intro') }}</p>
+<nav class="segment-liens portail-systemes" aria-label="{{ _('vpnp.guide.systemes') }}">
+  {% for os_ in systemes %}<a href="#{{ os_ }}">{{ _('vpnp.guide.' + os_ + '.titre') }}</a>{% endfor %}
+</nav>
+{% for os_ in systemes %}
+<section class="carte" id="{{ os_ }}">
+  <h2>{{ _('vpnp.guide.' + os_ + '.titre') }}</h2>
+  <ol class="etapes">
+    <li>{{ _('vpnp.guide.' + os_ + '.e1') }}</li>
+    {% if os_ == 'linux' %}<li>{{ _('vpnp.guide.linux.e2') }}<pre class="mono portail-conf">sudo apt install wireguard-tools
+sudo install -m 600 ianpf.conf /etc/wireguard/ianpf.conf
+sudo wg-quick up ianpf</pre></li>
+    {% else %}<li>{{ _('vpnp.guide.' + os_ + '.e2') }}</li>{% endif %}
+    <li>{{ _('vpnp.guide.' + os_ + '.e3') }}</li>
+  </ol>
+  <h3>{{ _('vpnp.guide.cle.titre') }}</h3>
+  {% if os_ == 'linux' %}<p>{{ _('vpnp.guide.linux.cle') }}</p><pre class="mono portail-conf">umask 077; wg genkey | tee ianpf.cle | wg pubkey</pre>
+  {% else %}<p>{{ _('vpnp.guide.' + os_ + '.cle') }}</p>{% endif %}
+</section>
+{% endfor %}
+<section class="carte">
+  <h2>{{ _('vpnp.guide.perte.titre') }}</h2>
+  <p>{{ _('vpnp.guide.perte') }}</p>
+</section>
+{% endblock %}

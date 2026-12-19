@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{#- Règles de pare-feu lisibles : liste ordonnée (glisser-déposer, ou boutons monter / descendre sans script),
+    édition en formulaire, compteurs, journal, simulation. Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('rg.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<link rel="stylesheet" href="/statique/regles.css">
+<script src="/statique/regles.js" defer></script>
+<div class="tete-page">
+  <div><h1>{{ _('rg.titre') }}</h1></div>
+  <nav class="segment segment-liens" aria-label="{{ _('rg.onglets') }}">
+    <a class="segment-btn" href="/regles" aria-current="page">{{ _('rg.nav') }}</a>
+    <a class="segment-btn" href="/objets">{{ _('rg.nav_objets') }}</a>
+    <a class="segment-btn" href="/nat">{{ _('rg.nav_nat') }}</a>
+  </nav>
+</div>
+{{ chapeau(_('rg.intro')) }}
+
+{% if message_ok %}<p class="message ok">{{ icone('ok') }}<span>{{ _('rg.ok.' + message_ok) }}</span></p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ icone('triangle') }}<span>{{ _('rg.e.' + message_erreur) }}{% if detail %} <code>{{ detail }}</code>{% endif %}</span></p>{% endif %}
+
+{% if attente %}
+<form method="post" action="/regles/confirmer" class="message attention rg-attente" data-confirmer-auto>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="jeton" value="{{ attente.jeton }}">
+  <input type="hidden" name="retour" value="/regles">
+  <span>{{ _('rg.attente', s=attente.reste) }} <b class="rg-decompte" data-reste="{{ attente.reste }}"></b></span>
+  <button class="bouton principal petit">{{ _('rg.bouton.garder') }}</button>
+</form>
+{% endif %}
+
+{% if etat %}
+{% if etat.erreur_fichier %}<p class="message erreur">{{ _('rg.e.fichier') }} <code>{{ etat.erreur_fichier }}</code></p>{% endif %}
+
+{% if edition %}
+{# ------------------------------------------------------------------ formulaire d'une règle #}
+<form method="post" action="/regles/enregistrer" class="pile rg-edition">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}">
+  <input type="hidden" name="id" value="{{ edition.id }}">
+  <section class="carte pile">
+    <h2>{% if edition.id %}{{ _('rg.modifier_titre', id=edition.id) }}{% else %}{{ _('rg.nouvelle') }}{% endif %}</h2>
+    <label>{{ _('rg.champ.nom') }}<input name="nom" maxlength="80" value="{{ edition.nom }}" required></label>
+    <label class="option"><input type="checkbox" name="actif" value="oui" {% if edition.actif %}checked{% endif %}> <span>{{ _('rg.champ.actif') }}</span></label>
+  </section>
+
+  <div class="grille-deux">
+  {% for cle, prefixe, valeurs in [('source', 's:', edition.source), ('destination', 'd:', edition.destination)] %}
+    <fieldset class="carte rg-choix">
+      <legend>{{ _('rg.champ.' + cle) }}</legend>
+      <p class="petit-texte doux">{{ _('rg.aide.' + cle) }}</p>
+      {% for titre, options in choix %}
+      <p class="rg-groupe-titre">{{ titre }}</p>
+      {% for ref, lib in options %}
+      <label class="rg-case"><input type="checkbox" name="{{ prefixe }}{{ ref }}" value="1" {% if ref in valeurs %}checked{% endif %}> <span>{{ lib }}</span></label>
+      {% endfor %}
+      {% endfor %}
+    </fieldset>
+  {% endfor %}
+  </div>
+
+  <div class="grille-deux">
+    <fieldset class="carte rg-choix">
+      <legend>{{ _('rg.champ.service') }}</legend>
+      <label class="rg-case"><input type="checkbox" name="v:tout" value="1" {% if 'tout' in edition.service %}checked{% endif %}> <span>{{ _('rg.ref.tout') }}</span></label>
+      {% if services %}<p class="rg-groupe-titre">{{ _('rg.choix.services_objets') }}</p>{% endif %}
+      {% for nom, ports, lib in services %}
+      <label class="rg-case"><input type="checkbox" name="v:{{ nom }}" value="1" {% if nom in edition.service %}checked{% endif %}> <span>{{ lib or nom }} <small class="doux mono">{{ ports }}</small></span></label>
+      {% endfor %}
+      <p class="rg-groupe-titre">{{ _('rg.choix.services_communs') }}</p>
+      {% for nom, ports, lib in communs %}
+      <label class="rg-case"><input type="checkbox" name="v:{{ nom }}" value="1" {% if nom in edition.service %}checked{% endif %}> <span>{{ nom }} <small class="doux mono">{{ ports }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+
+    <section class="carte pile">
+      <fieldset class="rg-actions">
+        <legend>{{ _('rg.champ.action') }}</legend>
+        {% for a in actions %}
+        <label class="option"><input type="radio" name="action" value="{{ a }}" {% if edition.action == a %}checked{% endif %} required>
+          <span><b>{{ _('rg.action.' + a) }}</b><br><small class="doux">{{ _('rg.action_aide.' + a) }}</small></span></label>
+        {% endfor %}
+      </fieldset>
+      <label>{{ _('rg.champ.horaire') }}
+        <select name="horaire">
+          <option value="">{{ _('rg.horaire.toujours') }}</option>
+          {% for k, lib, txt in horaires %}<option value="{{ k }}" {% if edition.horaire == k %}selected{% endif %}>{{ lib }} — {{ txt }}</option>{% endfor %}
+        </select>
+        <small>{{ _('rg.aide.horaire') }}</small>
+      </label>
+      <label class="option"><input type="checkbox" name="journaliser" value="oui" {% if edition.journaliser %}checked{% endif %}> <span>{{ _('rg.champ.journaliser') }}<br><small class="doux">{{ _('rg.aide.journaliser') }}</small></span></label>
+      <label>{{ _('rg.champ.position') }}
+        <select name="position">
+          {% if edition.id %}<option value="">{{ _('rg.position.garder') }}</option>{% endif %}
+          <option value="haut">{{ _('rg.position.haut') }}</option>
+          <option value="bas" {% if not edition.id %}selected{% endif %}>{{ _('rg.position.bas') }}</option>
+        </select>
+      </label>
+      <label>{{ _('rg.champ.commentaire') }}<textarea name="commentaire" maxlength="300" rows="3">{{ edition.commentaire }}</textarea></label>
+    </section>
+  </div>
+  <p class="petit-texte doux">{{ _('rg.aide.retour') }}</p>
+  <div class="form-actions">
+    <a class="bouton discret" href="/regles">{{ _('rg.bouton.annuler') }}</a>
+    <button class="bouton principal">{{ _('rg.bouton.appliquer') }}</button>
+  </div>
+</form>
+
+{% else %}
+{# ------------------------------------------------------------------ liste ordonnée #}
+{% if not accroche %}<p class="message attention">{{ icone('triangle') }}<span>{{ _('rg.accroche_absente') }}</span></p>{% endif %}
+<div class="barre-actions ligne">
+  <a class="bouton principal" href="/regles/edition">{{ _('rg.bouton.nouvelle') }}</a>
+</div>
+<p class="petit-texte doux">{{ _('rg.ordre') }}</p>
+<form method="post" action="/regles/deplacer" id="rg-form-deplacer" hidden>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}">
+  <input type="hidden" name="id" value=""><input type="hidden" name="position" value="">
+</form>
+<div class="carte sans-marge">
+  <div class="defilant">
+  <table class="rg-table">
+    <thead><tr>
+      <th class="rg-col-rang">#</th><th>{{ _('rg.col.nom') }}</th><th>{{ _('rg.champ.source') }}</th><th>{{ _('rg.champ.destination') }}</th>
+      <th>{{ _('rg.champ.service') }}</th><th>{{ _('rg.champ.horaire') }}</th><th>{{ _('rg.champ.action') }}</th>
+      <th class="chiffres">{{ _('rg.col.touchee') }}</th><th><span class="invisible">{{ _('rg.col.ordre') }}</span></th><th><span class="invisible">{{ _('rg.col.actions') }}</span></th>
+    </tr></thead>
+    <tbody id="rg-corps">
+    {% for l in lignes %}
+      <tr data-id="{{ l.id }}" data-pos="{{ l.pos }}" class="{% if not l.actif %}rg-inactive{% endif %}">
+        <td class="rg-col-rang"><span class="rg-poignee" aria-hidden="true">⋮⋮</span> {{ l.rang }}</td>
+        <td><b>{{ l.nom }}</b>{% if not l.actif %} <span class="etiquette">{{ _('rg.inactive') }}</span>{% endif %}
+          {% if l.journaliser %} <span class="etiquette" title="{{ _('rg.champ.journaliser') }}">{{ _('rg.journal_court') }}</span>{% endif %}
+          {% if l.commentaire %}<br><small class="doux">{{ l.commentaire }}</small>{% endif %}</td>
+        <td>{{ l.source|join(', ') }}</td>
+        <td>{{ l.destination|join(', ') }}</td>
+        <td class="mono">{{ l.service|join(', ') }}</td>
+        <td>{{ l.horaire or _('rg.horaire.toujours') }}</td>
+        <td><span class="gravite {% if l.action == 'autoriser' %}rg-autoriser{% else %}g-critique{% endif %}">{{ _('rg.action.' + l.action) }}</span></td>
+        <td class="chiffres nowrap">{% if l.touchee is none %}—{% else %}{{ _('rg.touchee', n=l.touchee) }}{% endif %}</td>
+        <td class="nowrap rg-ordre">
+          <form method="post" action="/regles/deplacer" class="rg-inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ l.id }}">
+            <button class="bouton discret petit" name="position" value="{{ [l.pos - 1, 0]|max }}" title="{{ _('rg.bouton.monter') }}" {% if loop.first %}disabled{% endif %}>↑<span class="invisible">{{ _('rg.bouton.monter') }}</span></button>
+            <button class="bouton discret petit" name="position" value="{{ l.pos + 1 }}" title="{{ _('rg.bouton.descendre') }}" {% if loop.last %}disabled{% endif %}>↓<span class="invisible">{{ _('rg.bouton.descendre') }}</span></button>
+          </form>
+        </td>
+        <td class="col-menu">
+          <details class="deroulant menu-actions">
+            <summary class="bouton-icone" title="{{ _('rg.col.actions') }}" aria-label="{{ _('rg.col.actions') }} : {{ l.nom }}">{{ icone('points') }}</summary>
+            <div class="deroulant-panneau">
+              <a class="menu-item" href="/regles/edition?id={{ l.id }}">{{ _('rg.bouton.modifier') }}</a>
+              <form method="post" action="/regles/basculer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ l.id }}">
+                <button class="menu-item">{% if l.actif %}{{ _('rg.bouton.desactiver') }}{% else %}{{ _('rg.bouton.activer') }}{% endif %}</button></form>
+              <form method="post" action="/regles/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ l.id }}">
+                <button class="menu-item rg-danger">{{ _('rg.bouton.supprimer') }}</button></form>
+            </div>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="vide">{{ _('rg.aucune') }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr class="rg-implicite"><td class="rg-col-rang">∞</td><td colspan="9"><b>{{ _('rg.implicite') }}</b> — <span class="doux">{{ _('rg.implicite_aide.' + mode_reseau) }}</span></td></tr></tfoot>
+  </table>
+  </div>
+</div>
+
+<div class="grille-deux">
+  {# ---------------------------------------------------------------- simulation #}
+  <section class="carte">
+    <h2>{{ _('rg.sim.titre') }}</h2>
+    <p class="petit-texte doux">{{ _('rg.sim.aide.' + mode_reseau) }}</p>
+    <form method="post" action="/regles/simuler" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for c in ('src', 'dst') %}
+      <div class="ligne rg-sim-ligne">
+        <label>{{ _('rg.sim.' + c + '_zone') }}
+          <select name="{{ c }}_zone">
+            <option value="">{{ _('rg.sim.auto') }}</option>
+            {% if internet %}<option value="internet" {% if flux[c + '_zone'] == 'internet' %}selected{% endif %}>{{ _('rg.ref.internet') }}</option>{% endif %}
+            {% for z in zones %}<option value="{{ z.id }}" {% if flux[c + '_zone'] == z.id %}selected{% endif %}>{{ z.nom }}</option>{% endfor %}
+          </select></label>
+        <label>{{ _('rg.sim.ip') }}<input list="machines-connues" name="{{ c }}_ip" value="{{ flux[c + '_ip'] }}" inputmode="decimal" maxlength="15" placeholder="192.168.1.10"></label>
+      </div>
+      {% endfor %}
+      <div class="ligne rg-sim-ligne">
+        {% if mode == 'avance' %}<label>{{ _('rg.sim.proto') }}<select name="proto">{% for p in ('tcp', 'udp', 'icmp') %}<option value="{{ p }}" {% if flux.proto == p %}selected{% endif %}>{{ p|upper }}</option>{% endfor %}</select></label>
+        {% else %}<input type="hidden" name="proto" value="{{ flux.proto or 'tcp' }}">{% endif %}
+        <label>{{ _('rg.sim.port') }}<input name="port" value="{{ flux.port }}" inputmode="numeric" maxlength="5" placeholder="443"></label>
+        <label>{{ _('rg.sim.jour') }}<select name="jour"><option value="">{{ _('rg.sim.maintenant') }}</option>{% for j in jours %}<option value="{{ j }}" {% if flux.jour == j %}selected{% endif %}>{{ _('rg.jour.' + j) }}</option>{% endfor %}</select></label>
+        <label>{{ _('rg.sim.heure') }}<input type="time" name="heure" value="{{ flux.heure }}" step="60"></label>
+      </div>
+      <button class="bouton">{{ _('rg.sim.bouton') }}</button>
+    </form>
+    {% if simulation %}
+      {% if simulation.erreur %}
+      <p class="message erreur">{{ _('rg.e.' + simulation.erreur) }}{% if simulation.detail %} <code>{{ simulation.detail }}</code>{% endif %}</p>
+      {% else %}
+      <div class="message {% if simulation.decision == 'autoriser' %}ok{% elif simulation.decision == 'pont' %}attention{% else %}erreur{% endif %} rg-resultat">
+        <span>
+        {% if simulation.par == 'regle' %}{{ _('rg.sim.par_regle', rang=simulation.rang, nom=simulation.nom or simulation.id, action=_('rg.action.' + simulation.decision)) }}
+        {% elif simulation.par == 'nat' %}{{ _('rg.sim.par_nat', nom=simulation.nom or simulation.id, vers=simulation.vers) }}
+        {% elif simulation.decision == 'pont' %}{{ _('rg.sim.par_pont') }}
+        {% else %}{{ _('rg.sim.par_matrice', cle=simulation.cle, action=_('rg.action.' + simulation.decision)) }}{% endif %}
+        {% for e in simulation.etapes %}<br><small class="doux">{{ _('rg.sim.hors_horaire', id=e.id) }}</small>{% endfor %}
+        </span>
+      </div>
+      {% if simulation.avertissement == 'ipv4_seulement' %}<p class="message attention">{{ _('rg.sim.ipv4_seulement') }}</p>{% endif %}
+      {% endif %}
+    {% endif %}
+  </section>
+
+  {# ---------------------------------------------------------------- journal #}
+  <section class="carte">
+    <h2>{{ _('rg.journal.titre') }}</h2>
+    <p class="petit-texte doux">{{ _('rg.journal.aide') }}</p>
+    {% if journal %}
+    <div class="defilant"><table class="rg-journal">
+      <thead><tr><th>{{ _('rg.journal.quand') }}</th><th>{{ _('rg.col.nom') }}</th><th>{{ _('rg.journal.flux') }}</th></tr></thead>
+      <tbody>{% for j in journal %}
+        <tr><td class="chiffres nowrap doux">{{ j.quand[11:19] }}</td><td>{{ j.nom }} <small class="doux">({{ _('rg.action.' + {'A': 'autoriser', 'B': 'bloquer', 'R': 'refuser'}[j.action]) }})</small></td>
+          <td class="mono">{{ j.src }} → {{ j.dst }}{% if j.proto and mode == 'avance' %} {{ j.proto }}{% endif %}{% if j.port %}{{ '/' if mode == 'avance' else ' : ' }}{{ j.port }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="doux">{{ _('rg.journal.vide') }}</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endif %}
+<datalist id="machines-connues">{% for mc in machines_connues() %}<option value="{{ mc.ip }}">{{ mc.nom }}</option>{% endfor %}</datalist>
+{% endblock %}

@@ -1,0 +1,21 @@
+/* IA-N Pare-feu — compléments du portail VPN (la feuille style.css de l'interface est reprise telle quelle).
+   Aucun style en ligne (CSP style-src 'self'). Licence : GPL-3.0-or-later */
+.portail-tete{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.portail-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.portail-nav a{color:var(--texte-2);padding:4px 2px;border-bottom:2px solid transparent}
+.portail-nav a[aria-current="page"]{color:var(--texte);border-bottom-color:var(--accent)}
+.portail-nav form{margin:0}
+.portail-compte{margin:0 0 8px}
+.portail-qr{display:flex;justify-content:center;padding:12px;background:#fff;border-radius:var(--rayon);margin:8px 0}
+.portail-qr img{max-width:100%;height:auto}
+.portail-secret{word-break:break-all;user-select:all}
+.portail-conf{white-space:pre-wrap;word-break:break-all;background:var(--surface-2);border:1px solid var(--bord);border-radius:var(--rayon-petit);padding:10px 12px;font-size:.8125rem;max-width:100%;overflow:auto}
+.portail-systemes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.portail-systemes a{padding:4px 10px;border:1px solid var(--bord);border-radius:999px;background:var(--surface)}
+.portail-langue{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center}
+.portail-supprimer{display:inline-block}
+.en-ligne{display:inline-block;margin:0 6px 0 0}
+.bouton.danger{color:var(--al);border-color:var(--al-bord)}
+.gravite.g-ok{color:var(--ok);background:var(--ok-fond)}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;margin-bottom:4px}

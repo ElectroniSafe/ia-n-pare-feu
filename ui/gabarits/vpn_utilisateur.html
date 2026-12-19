@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.u.fiche', utilisateur=u.id) }}{% endblock %}
+{% block contenu %}
+{% from "vpn_macros.html" import onglets_vpn, messages, liste_droits, ajout_droit with context %}
+<h1>{{ _('vpn.u.fiche', utilisateur=u.id) }}</h1>
+{{ onglets_vpn() }}
+{{ messages() }}
+{% if u.technique %}<p class="message attention">{{ _('vpn.u.technique_aide') }}</p>{% endif %}
+<div class="grille-deux">
+<section class="carte">
+  <h2>{{ _('vpn.u.modifier') }}</h2>
+  <form method="post" action="/vpn/utilisateur/{{ u.id }}/modifier" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.u.champ.nom') }}<input name="nom" maxlength="60" value="{{ u.nom }}"></label>
+    {% if etat.groupes %}<fieldset><legend>{{ _('vpn.u.champ.groupes') }}</legend>
+      {% for g in etat.groupes %}<label class="option"><input type="checkbox" name="g_{{ g.id }}" value="1" {% if g.id in u.groupes %}checked{% endif %}> <span>{{ g.nom }}</span></label>{% endfor %}
+    </fieldset>{% endif %}
+    <label class="option"><input type="checkbox" name="tunnel_complet" value="oui" {% if u.tunnel_complet %}checked{% endif %}> <span>{{ _('vpn.u.champ.tunnel') }}</span></label>
+    <label class="option"><input type="checkbox" name="admin_box" value="oui" {% if u.admin_box %}checked{% endif %}> <span>{{ _('vpn.u.champ.admin_box') }}</span></label>
+    <button class="bouton principal">{{ _('vpn.u.bouton.enregistrer') }}</button>
+  </form>
+</section>
+<section class="carte">
+  <h2>{{ _('vpn.u.securite') }}</h2>
+  <ul class="liste-faits">
+    <li>{{ _('vpn.u.col.deuxieme_facteur') }} : {% if u.totp_actif %}{{ _('vpn.u.totp.actif') }}{% else %}{{ _('vpn.u.totp.attente') }}{% endif %}</li>
+    <li>{{ _('vpn.u.col.etat') }} : {% if not u.actif %}{{ _('vpn.u.desactive') }}{% elif u.bloque %}{{ _('vpn.u.bloque') }}{% else %}{{ _('vpn.u.actif') }}{% endif %}</li>
+  </ul>
+  <div class="barre-actions vpn-actions">
+    {% if u.actif %}
+    <form method="post" action="/vpn/utilisateur/{{ u.id }}/desactiver"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('vpn.u.bouton.desactiver') }}</button></form>
+    {% else %}
+    <form method="post" action="/vpn/utilisateur/{{ u.id }}/activer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('vpn.u.bouton.activer') }}</button></form>
+    {% endif %}
+    {% if u.bloque %}<form method="post" action="/vpn/utilisateur/{{ u.id }}/debloquer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('vpn.u.bouton.debloquer') }}</button></form>{% endif %}
+    {% if not u.technique %}
+    <form method="post" action="/vpn/utilisateur/{{ u.id }}/reinit_mdp" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('vpn.u.bouton.reinit_mdp') }}</button>
+      <label class="option"><input type="checkbox" name="revoquer_appareils" value="oui"><span>{{ _('vpn.u.revoquer_appareils') }}</span></label></form>
+    <form method="post" action="/vpn/utilisateur/{{ u.id }}/reinit_totp" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('vpn.u.bouton.reinit_totp') }}</button>
+      <label class="option"><input type="checkbox" name="revoquer_appareils" value="oui"><span>{{ _('vpn.u.revoquer_appareils') }}</span></label></form>
+    {% endif %}
+  </div>
+  <details class="vpn-danger">
+    <summary>{{ _('vpn.u.bouton.supprimer') }}</summary>
+    <form method="post" action="/vpn/utilisateur/{{ u.id }}/supprimer" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('vpn.u.supprimer.confirmer') }}</span></label>
+      <button class="bouton">{{ _('vpn.u.bouton.supprimer') }}</button>
+    </form>
+  </details>
+</section>
+</div>
+
+<section class="carte">
+  <h2>{{ _('vpn.droits.titre') }}</h2>
+  <h3>{{ _('vpn.droits.propres') }}</h3>
+  {{ liste_droits(u.droits, '/vpn/utilisateur/' + u.id + '/droit_retirer') }}
+  {% if herites %}<h3>{{ _('vpn.droits.groupes') }}</h3>
+  <ul class="liste-faits">{% for g, d in herites %}<li>{{ lv(d.vers) }} — <small class="doux">{{ ls(d.services) }} · {{ g }}</small></li>{% endfor %}</ul>{% endif %}
+  <h3>{{ _('vpn.droits.ajouter') }}</h3>
+  {{ ajout_droit('/vpn/utilisateur/' + u.id + '/droit_ajouter') }}
+</section>
+
+<section class="carte sans-marge">
+  <div class="carte-tete"><h2>{{ _('vpn.a.titre') }}</h2></div>
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('vpn.a.col.nom') }}</th><th>{{ _('vpn.a.col.ip') }}</th><th>{{ _('vpn.a.col.derniere') }}</th>
+      <th>{{ _('vpn.a.col.publique') }}</th><th>{{ _('vpn.a.col.trafic') }}</th><th><span class="invisible">{{ _('vpn.a.revoquer') }}</span></th></tr></thead>
+    <tbody>
+    {% for a in u.appareils %}
+      <tr>
+        <td><b>{{ a.nom }}</b>{% if a.attente %}<br><small class="doux">{{ _('vpn.a.attente') }}</small>{% endif %}<br><small class="doux">{{ _('vpn.a.origine.' + (a.origine or 'appareil')) }}</small></td>
+        <td class="mono nowrap">{{ a.ip }}</td>
+        <td class="nowrap">{% if a.actif %}<span class="gravite g-ok">{{ _('vpn.a.connecte') }}</span>{% elif a.dernier %}{{ date(a.dernier) }}{% else %}<span class="doux">{{ _('vpn.a.jamais') }}</span>{% endif %}</td>
+        <td class="mono doux">{{ a.publique or '—' }}</td>
+        <td class="chiffres doux nowrap">{{ a.rx|taille }} / {{ a.tx|taille }}</td>
+        <td>
+          <form method="post" action="/vpn/utilisateur/{{ u.id }}/appareil/revoquer" title="{{ _('vpn.a.revoquer.aide') }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="appareil" value="{{ a.id }}">
+            <button class="bouton petit">{{ _('vpn.a.revoquer') }}</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vide">{{ _('vpn.a.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="carte">
+  <h2>{{ _('vpn.a.ajouter.titre') }}</h2>
+  <form method="post" action="/vpn/utilisateur/{{ u.id }}/appareil/ajouter" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.a.champ.nom') }}<input name="nom" required maxlength="40"></label>
+    <label>{{ _('vpn.a.champ.pub') }}<input name="pub" maxlength="44" class="mono" spellcheck="false"></label>
+    <button class="bouton principal">{{ _('vpn.a.bouton.ajouter') }}</button>
+  </form>
+  <p class="petit-texte doux"><a href="/vpn/journal?u={{ u.id }}">{{ _('vpn.j.titre') }}</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,170 @@
+#!/bin/bash
+# IA-N Pare-feu — services qui utilisent encore un programme ou une bibliothèque SUPPRIMÉS après une mise à jour de
+# paquets (FENÊTRE ET REDÉMARRAGES, 10/12/2026, décision de l'éditeur). Lancé par ianpf-apres-paquets
+# (crochet DPkg::Post-Invoke) dans une unité passagère, sans faire attendre apt.
+#   1. relevé : /proc/<pid>/maps, lignes « (deleted) » sous /usr ou /lib (programme ou bibliothèque) ; unité de chaque
+#      processus par /proc/<pid>/cgroup ; au journal : unité, fichier, paquet et version (dpkg -S, dpkg-query) ;
+#   2. services SANS coupure visible (Suricata, CrowdSec et son videur, Rspamd, ClamAV, Postfix, SSH, nos services
+#      ianpf-*) : redémarrés tout de suite, UN PAR UN, chacun avec une marque datée (/run/ianpf-maj-marques, même
+#      format que ianpf-maj) et son contrôle de santé : actif en SANTE_MAX s, puis STABLE s sans nouvelle exécution
+#      ni redémarrage automatique (le seul départ excusé est celui qu'on a demandé et marqué). Échec : alerte
+#      critique par le chemin habituel (msg.service_en_boucle : journal, courriel, portail) et on passe au suivant ;
+#   3. DNS filtrant (ianpf-unbound) : relève SANS coupure (bin/ianpf-dns-releve) tout de suite si elle est PROUVÉE
+#      (DNS_RELEVE_PROUVEE=1, après la mesure du banc), sinon redémarrage à 3 h (minuterie passagère : si la box
+#      est éteinte à 3 h, le prochain démarrage charge de toute façon le nouveau programme) et l'interface affiche
+#      « Redémarrage du DNS prévu à 3 h » (/var/lib/ianpf/dns-redemarrage.json) ;
+#   4. autres processus (hors liste : session, noyau, outils) : seulement notés.
+# Jamais pendant la fenêtre de contrôle d'une mise à jour IA-N (dpkg y est verrouillé par ianpf-maj-fenetre).
+#   ianpf-relance-paquets [--releve-seulement]
+# Variables (essais hors ligne) : IANPF_PROC, IANPF_SYSTEMCTL, IANPF_DPKG, IANPF_DPKG_QUERY, IANPF_SYSTEMD_RUN,
+# IANPF_RELANCE_JOURNAL, IANPF_MAJ_MARQUES, IANPF_DNS_RELEVE, IANPF_DNS_RELEVE_PROUVEE, IANPF_DNS_PREVU,
+# IANPF_AGENT, IANPF_SANTE_MAX, IANPF_STABLE, IANPF_ALERTE.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+P=${IANPF_PROC:-/proc}
+SC=${IANPF_SYSTEMCTL:-systemctl}
+DPKG=${IANPF_DPKG:-dpkg}
+DQ=${IANPF_DPKG_QUERY:-dpkg-query}
+SRUN=${IANPF_SYSTEMD_RUN:-systemd-run}
+JOURNAL=${IANPF_RELANCE_JOURNAL:-/var/log/ianpf/apres-paquets.log}
+MARQUES=${IANPF_MAJ_MARQUES:-/run/ianpf-maj-marques}
+RELEVE=${IANPF_DNS_RELEVE:-/opt/ianpf/bin/ianpf-dns-releve}
+PREVU=${IANPF_DNS_PREVU:-/var/lib/ianpf/dns-redemarrage.json}
+AGENT=${IANPF_AGENT:-/opt/ianpf/agent}
+SANTE_MAX=${IANPF_SANTE_MAX:-60}   # s pour redevenir actif (Suricata charge ses règles ~45 s sur petit matériel)
+STABLE=${IANPF_STABLE:-15}         # s sans nouveau départ ni redémarrage automatique
+# Relève du DNS sans coupure : 0 tant que la mesure du banc (banc/mesure-dns-releve.sh, passage 14 : coupure <= 1 s)
+# ne l'a pas prouvée ; l'éditeur passe la valeur à 1 après la preuve.
+DNS_RELEVE_PROUVEE=${IANPF_DNS_RELEVE_PROUVEE:-0}
+DNS_UNITE=ianpf-unbound.service
+# services relancés tout de suite (coupure invisible : reprise en quelques secondes, connexions établies gardées ou
+# rejouées par le client) ; ordre = ordre de relance
+SANS_COUPURE_RE='^(ianpf-[a-z0-9-]+|suricata|crowdsec|crowdsec-firewall-bouncer|rspamd|clamav-daemon|clamav-freshclam|postfix|postfix@[a-z0-9-]*|ssh|sshd)\.service$'
+EXCLUS_RE='^(ianpf-unbound|ianpf-unbound-releve|ianpf-relance-paquets|ianpf-maj[a-z0-9-]*|ianpf-banc[a-z0-9-]*|ianpf-dns-nuit)\.service$'
+mkdir -p "$(dirname "$JOURNAL")" 2>/dev/null
+note() { echo "$(date '+%F %T') $*" >> "$JOURNAL" 2>/dev/null; echo "$*" >&2; }
+
+alerter_panne() {   # <unité> <raison> : chemin d'alerte habituel des services en panne (ianpf_resilience.alerter)
+  if [ -n "${IANPF_ALERTE:-}" ]; then "$IANPF_ALERTE" "$1" "$2"; return; fi
+  python3 -I -B - "$AGENT" "$1" "$2" <<'PY' >/dev/null 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import ianpf_resilience as R
+R.alerter("critique", "msg.service_en_boucle", "service du pare-feu en panne après une mise à jour de paquets",
+          service=sys.argv[2].removesuffix(".service"), n=1, etat=sys.argv[3][:120])
+PY
+}
+
+# ------------------------------------------------------------------ 1. relevé
+declare -A FICHIERS
+releve() {
+  local m pid u f
+  FICHIERS=()
+  for m in "$P"/[0-9]*/maps; do
+    [ -r "$m" ] || continue
+    pid=${m%/maps}; pid=${pid##*/}
+    f=$(awk '$NF == "(deleted)" && $6 ~ /^\/(usr\/)?(s?bin|lib|lib32|lib64|libexec)\// { print $6 }' "$m" 2>/dev/null | sort -u | tr '\n' ' ')
+    [ -n "$f" ] || continue
+    u=$(sed -n 's#^0::##p' "$P/$pid/cgroup" 2>/dev/null | tr '/' '\n' | grep -m1 '\.service$')
+    u=${u:-hors-service:$pid}
+    FICHIERS[$u]="${FICHIERS[$u]:-}$f"
+  done
+}
+paquet_de() {   # <fichier> -> « paquet version » (ou « ? ? »)
+  local p
+  p=$($DPKG -S "$1" 2>/dev/null | head -1 | cut -d: -f1)
+  [ -n "$p" ] || p=$($DPKG -S "${1#/usr}" 2>/dev/null | head -1 | cut -d: -f1)   # /lib <-> /usr/lib (usrmerge)
+  [ -n "$p" ] || { echo "? ?"; return; }
+  echo "$p $($DQ -W -f '${Version}' "$p" 2>/dev/null || echo ?)"
+}
+noter_releve() {
+  local u f pv paquets
+  for u in "${!FICHIERS[@]}"; do
+    paquets=""
+    for f in $(printf '%s\n' ${FICHIERS[$u]} | sort -u); do
+      pv=$(paquet_de "$f"); paquets="$paquets ${pv% *}=${pv#* }"
+    done
+    paquets=$(printf '%s\n' $paquets | sort -u | tr '\n' ' ')
+    note "encore en mémoire après mise à jour : unité $u ; paquet(s) ${paquets% } ; fichier(s) supprimé(s) $(printf '%s\n' ${FICHIERS[$u]} | sort -u | head -5 | tr '\n' ' ')"
+  done
+}
+
+# ------------------------------------------------------------------ 2. relance une par une, marque et santé
+champ() { $SC show -p "$1" --value "$2" 2>/dev/null; }
+relancer() {   # <unité> : 0 = saine
+  local u=$1 inv0 nr0 inv nr t excuse=0 i
+  inv0=$(champ InvocationID "$u"); nr0=$(champ NRestarts "$u"); [[ $nr0 =~ ^[0-9]+$ ]] || nr0=0
+  mkdir -p -m 700 "$MARQUES" 2>/dev/null; date +%s > "$MARQUES/$u" 2>/dev/null
+  timeout 120 $SC restart "$u" >/dev/null 2>&1
+  # marque consommée tout de suite (une seule fois) : elle n'excuse que le départ demandé ci-dessus
+  t=$(head -c 20 "$MARQUES/$u" 2>/dev/null); rm -f -- "$MARQUES/$u"
+  [[ $t =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - t )) -le 180 ] && excuse=1
+  inv=$(champ InvocationID "$u"); nr=$(champ NRestarts "$u"); [[ $nr =~ ^[0-9]+$ ]] || nr=0
+  [ "$inv" != "$inv0" ] && [ "$excuse" = 1 ] && inv0=$inv
+  # R5 (10/12/2026) : un redémarrage DEMANDÉ remet NRestarts à 0 (systemd >= 236) ; un compteur > 0 lu juste après
+  # = le service a déjà planté et été relancé par systemd (Restart=) avant la première lecture : échec, pas une
+  # nouvelle base. Seul cas gardé comme base : compteur inchangé et non nul (systemd ancien qui ne le remet pas à 0).
+  if [ "$nr" -gt 0 ] && [ "$nr" != "$nr0" ]; then
+    RAISON="redémarré automatiquement $nr fois juste après la relance ($(champ Result "$u"), code $(champ ExecMainStatus "$u"))"; return 1
+  fi
+  for i in $(seq 1 "$SANTE_MAX"); do [ "$(champ ActiveState "$u")" = active ] && break; sleep 1; done
+  [ "$(champ ActiveState "$u")" = active ] || { RAISON="pas revenu en service en $SANTE_MAX s ($(champ Result "$u"))"; return 1; }
+  nr0=$(champ NRestarts "$u"); [[ $nr0 =~ ^[0-9]+$ ]] || nr0=0
+  [ "$nr0" -gt "$nr" ] && { RAISON="redémarré automatiquement $((nr0 - nr)) fois après la relance"; return 1; }
+  for i in $(seq 1 "$STABLE"); do
+    sleep 1
+    inv=$(champ InvocationID "$u"); nr=$(champ NRestarts "$u"); [[ $nr =~ ^[0-9]+$ ]] || nr=0
+    [ "$inv" != "$inv0" ] && { RAISON="nouveau départ non demandé pendant le contrôle ($(champ Result "$u"), code $(champ ExecMainStatus "$u"))"; return 1; }
+    [ "$nr" -gt "$nr0" ] && { RAISON="redémarrage automatique pendant le contrôle ($(champ Result "$u"), code $(champ ExecMainStatus "$u"))"; return 1; }
+    [ "$(champ ActiveState "$u")" = active ] || { RAISON="tombé pendant le contrôle ($(champ ActiveState "$u"))"; return 1; }
+  done
+  return 0
+}
+
+# ------------------------------------------------------------------ 3. DNS
+dns() {   # <paquets> : relève tout de suite si prouvée, sinon à 3 h
+  if [ "$DNS_RELEVE_PROUVEE" = 1 ]; then
+    if "$RELEVE"; then note "DNS filtrant : relevé sans coupure (nouveau programme chargé)"; return 0; fi
+    note "DNS filtrant : relève impossible maintenant, redémarrage prévu à 3 h"
+  fi
+  mkdir -p "$(dirname "$PREVU")" 2>/dev/null
+  printf '{"prevu": "03:00", "raison": "securite", "paquets": "%s", "depuis": "%s"}\n' \
+    "$(printf '%s' "$1" | tr -cd 'a-zA-Z0-9.+~:= -' | head -c 300)" "$(date '+%F %T')" > "$PREVU.nouveau" 2>/dev/null \
+    && mv -f "$PREVU.nouveau" "$PREVU"
+  if ! $SC -q is-active ianpf-dns-nuit.timer 2>/dev/null; then
+    $SRUN --unit=ianpf-dns-nuit --collect --on-calendar='*-*-* 03:00:00' --timer-property=AccuracySec=1min \
+      "$RELEVE" --nuit >/dev/null 2>&1 || note "DNS filtrant : minuterie de 3 h refusée par systemd (redémarrage au prochain démarrage)"
+  fi
+  note "DNS filtrant : redémarrage prévu à 3 h (mise à jour de sécurité)"
+}
+
+# ------------------------------------------------------------------ déroulé
+releve
+[ "${#FICHIERS[@]}" = 0 ] && exit 0
+noter_releve
+dns_a_faire=0; dns_paquets=""; RAISON=""
+for u in $(printf '%s\n' "${!FICHIERS[@]}" | sort); do
+  if [ "$u" = "$DNS_UNITE" ]; then
+    dns_a_faire=1
+    for f in ${FICHIERS[$u]}; do dns_paquets="$dns_paquets $(paquet_de "$f" | tr ' ' '=')"; done
+    continue
+  fi
+  if [[ $u =~ $EXCLUS_RE ]] || ! [[ $u =~ $SANS_COUPURE_RE ]]; then
+    note "non relancé (hors liste des services sans coupure) : $u"
+    continue
+  fi
+  [ "${1:-}" = --releve-seulement ] && continue
+  if relancer "$u"; then
+    note "relancé et sain : $u"
+  else
+    note "ÉCHEC après relance : $u — $RAISON"
+    alerter_panne "$u" "$RAISON"
+  fi
+done
+[ "$dns_a_faire" = 1 ] && [ "${1:-}" != --releve-seulement ] && dns "$(printf '%s\n' $dns_paquets | sort -u | tr '\n' ' ')"
+exit 0

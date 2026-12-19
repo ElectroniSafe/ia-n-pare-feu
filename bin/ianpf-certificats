@@ -1,0 +1,132 @@
+#!/bin/bash
+# IA-N Pare-feu — UNE PAIRE CLÉ / CERTIFICAT PAR SERVICE (durcissement 07/12/2026).
+# Avant : une seule clé TLS (/etc/ianpf/tls) lisible par l'interface (groupe ianpf-ui) ET remise au récepteur des
+# postes (8444) et au portail VPN (8445) : la compromission d'un service donnait la clé des deux autres.
+# Maintenant, chaque service a sa propre paire, lisible par lui seul :
+#   /etc/ianpf/tls/         interface d'administration (8443)  root:ianpf-ui, clé 0640 (droits remis par
+#                           ianpf_action.py --droits) ; certificat ACME éventuel posé ici (brique Système)
+#   /etc/ianpf/tls-postes/  récepteur des postes Windows (8444) root 0700, clé 0600 -> LoadCredential (ianpf-postes)
+#   /etc/ianpf/tls-vpn/     portail VPN des utilisateurs (8445) root 0700, clé 0600 -> LoadCredential (ianpf-vpnp)
+# L'empreinte épinglée par les postes Windows est celle de tls-postes (ianpf_postes.py empreinte_cert()).
+#
+#   ianpf-certificats [--adresse IP]            crée les paires absentes (idempotent), remet les droits
+#   ianpf-certificats --adresse IP --refaire    refait admin et VPN, et la paire des postes si AUCUN poste n'est
+#                                               appairé (changement d'adresse de la box, ianpf-activer-pont)
+#   ianpf-certificats --verifier                code 0 si les 3 paires existent, sont distinctes et bien protégées
+#
+# Box déjà en service avec des postes appairés (mise à jour depuis une version à clé unique) : la paire des postes
+# est d'abord une COPIE de l'ancienne (même empreinte : aucun poste ne perd sa liaison, aucun n'est isolé pour
+# « box usurpée »), signalée par /etc/ianpf/tls-postes/HERITEE. Pour la séparer : « --separer-postes », puis
+# ré-appairer les postes (nouvelle empreinte affichée page Postes Windows). La clé de l'interface, elle, ne sort
+# plus jamais vers les autres services.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+ETC=${IANPF_ETC:-/etc/ianpf}
+POSTES_JSON=${IANPF_POSTES_JSON:-/var/lib/ianpf/postes/postes.json}
+ADR=""; REFAIRE=non; VERIF=non; SEPARER=non
+while [ $# -gt 0 ]; do
+  case $1 in
+    --adresse) ADR=${2:-}; shift ;;
+    --refaire) REFAIRE=oui ;;
+    --verifier) VERIF=oui ;;
+    --separer-postes) SEPARER=oui ;;
+    *) echo "usage : ianpf-certificats [--adresse IP] [--refaire] [--verifier] [--separer-postes]" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ -z "$ADR" ]; then
+  # PF-M5 (revue du 17/12, restauration) : guillemet facultatif (BOX_IP="192.0.2.1", forme écrite par l'interface et la restauration)
+  ADR=$(sed -n 's/^[[:space:]]*BOX_IP="\{0,1\}\([0-9.]*\).*/\1/p' "$ETC/ianpf.conf" 2>/dev/null | tail -1)
+fi
+[[ ${ADR:-} =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || ADR=127.0.0.1
+
+empreinte() { openssl x509 -in "$1" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2; }
+cle_pub() { openssl pkey -in "$1" -pubout 2>/dev/null | sha256sum | cut -c1-64; }
+
+postes_appaires() {   # vrai si au moins un poste Windows est appairé (sa liaison épingle l'empreinte)
+  python3 -I - "$POSTES_JSON" <<'PY' 2>/dev/null
+import json, re, sys
+try:
+    p = json.load(open(sys.argv[1], encoding="utf-8"))
+except (OSError, ValueError):
+    sys.exit(1)
+sys.exit(0 if isinstance(p, dict) and any(re.fullmatch(r"p[0-9a-f]{10}", str(k)) for k in p) else 1)
+PY
+}
+
+generer() {   # generer <dossier> <nom commun>
+  local d=$1 cn=$2 t
+  t=$(mktemp -d "$d/.neuf.XXXXXX") || return 1
+  if ! ( umask 077; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+         -subj "/CN=$cn" -addext "subjectAltName=IP:$ADR,IP:127.0.0.1" \
+         -keyout "$t/cle.pem" -out "$t/cert.pem" >/dev/null 2>&1 ); then
+    rm -rf "$t"; echo "ianpf-certificats : génération impossible ($d)" >&2; return 1
+  fi
+  chmod 600 "$t/cle.pem"; chmod 644 "$t/cert.pem"
+  mv -f "$t/cle.pem" "$d/cle.pem"; mv -f "$t/cert.pem" "$d/cert.pem"; rmdir "$t"
+}
+
+dossier_root() {   # dossier root 0700 (le setgid hérité de /etc/ianpf est retiré : groupe root)
+  install -d -m 700 -o root -g root "$1"
+  chown root:root "$1"; chmod 0700 "$1"; chmod g-s "$1"
+}
+
+if [ "$VERIF" = oui ]; then
+  rc=0
+  for d in tls tls-postes tls-vpn; do
+    [ -s "$ETC/$d/cert.pem" ] && [ -s "$ETC/$d/cle.pem" ] || { echo "$d : paire absente"; rc=1; continue; }
+    m=$(stat -c %a "$ETC/$d/cle.pem")
+    case $d in tls) [ "$m" = 640 ] || [ "$m" = 600 ] || { echo "$d : clé $m"; rc=1; } ;;
+               *) [ "$m" = 600 ] && [ "$(stat -c %a "$ETC/$d")" = 700 ] && [ "$(stat -c %G "$ETC/$d")" = root ] || { echo "$d : droits $(stat -c '%a %U:%G' "$ETC/$d")"; rc=1; } ;; esac
+  done
+  a=$(cle_pub "$ETC/tls/cle.pem"); p=$(cle_pub "$ETC/tls-postes/cle.pem"); v=$(cle_pub "$ETC/tls-vpn/cle.pem")
+  [ "$a" != "$v" ] && [ "$p" != "$v" ] || { echo "clé du portail VPN partagée"; rc=1; }
+  if [ "$a" = "$p" ]; then
+    if [ -e "$ETC/tls-postes/HERITEE" ]; then echo "postes : paire héritée de l'interface (postes déjà appairés ; --separer-postes)"
+    else echo "clé des postes = clé de l'interface"; rc=1; fi
+  fi
+  exit $rc
+fi
+
+[ -d "$ETC/tls" ] || install -d -m 750 "$ETC/tls"
+dossier_root "$ETC/tls-postes"
+dossier_root "$ETC/tls-vpn"
+
+# 1. interface d'administration (droits du groupe ianpf-ui remis par ianpf_action.py --droits)
+if [ ! -s "$ETC/tls/cert.pem" ] || [ ! -s "$ETC/tls/cle.pem" ] || [ "$REFAIRE" = oui ]; then
+  generer "$ETC/tls" "IA-N Pare-feu" || exit 1
+fi
+
+# 2. récepteur des postes Windows
+if [ "$SEPARER" = oui ] || { [ "$REFAIRE" = oui ] && ! postes_appaires; }; then
+  generer "$ETC/tls-postes" "IA-N Pare-feu postes" || exit 1
+  rm -f "$ETC/tls-postes/HERITEE"
+  [ "$SEPARER" = oui ] && echo "Paire des postes séparée : ré-appairer chaque poste (nouvelle empreinte page Postes Windows)."
+elif [ ! -s "$ETC/tls-postes/cert.pem" ] || [ ! -s "$ETC/tls-postes/cle.pem" ]; then
+  if postes_appaires && [ -s "$ETC/tls/cle.pem" ] && [ -s "$ETC/tls/cert.pem" ]; then
+    # continuité : les postes déjà appairés ont épinglé l'empreinte de l'ancienne clé unique
+    ( umask 077; cp "$ETC/tls/cle.pem" "$ETC/tls-postes/cle.pem"; cp "$ETC/tls/cert.pem" "$ETC/tls-postes/cert.pem" )
+    echo "postes déjà appairés : paire héritée (même empreinte) ; « ianpf-certificats --separer-postes » puis ré-appairer pour séparer" \
+      > "$ETC/tls-postes/HERITEE"
+    echo "  ! récepteur des postes : paire HÉRITÉE de l'interface (postes déjà appairés) ; voir $ETC/tls-postes/HERITEE"
+  else
+    generer "$ETC/tls-postes" "IA-N Pare-feu postes" || exit 1
+  fi
+fi
+
+# 3. portail VPN des utilisateurs (pas d'épinglage : refait librement)
+if [ ! -s "$ETC/tls-vpn/cert.pem" ] || [ ! -s "$ETC/tls-vpn/cle.pem" ] || [ "$REFAIRE" = oui ]; then
+  generer "$ETC/tls-vpn" "IA-N Pare-feu portail VPN" || exit 1
+fi
+
+for d in tls-postes tls-vpn; do
+  chown root:root "$ETC/$d/cle.pem" "$ETC/$d/cert.pem"; chmod 600 "$ETC/$d/cle.pem"; chmod 644 "$ETC/$d/cert.pem"
+done
+echo "Interface : $(empreinte "$ETC/tls/cert.pem")"
+echo "Postes    : $(empreinte "$ETC/tls-postes/cert.pem")"
+echo "Portail VPN : $(empreinte "$ETC/tls-vpn/cert.pem")"

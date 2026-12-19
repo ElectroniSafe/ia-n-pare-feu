@@ -1,0 +1,291 @@
+#!/bin/bash
+# IA-N Pare-feu — active le pont transparent sur les vraies cartes (jour du branchement).
+# Les cartes sont lues dans /etc/ianpf/ianpf.conf : PORT_WAN = Internet (box opérateur),
+# PORT_LAN = PC, PORT_CAM = caméras, PORT_SRV = serveurs. PORT_CAM et PORT_SRV peuvent être
+# vides (petit PC à 2 cartes : Internet + réseau local).
+# L'adresse de la box passe de la carte Internet au pont (même adresse MAC, même passerelle).
+# Sécurité : un retour arrière armé AVANT le changement (minuterie systemd, 150 s) remet l'ancienne
+# configuration si la box ne retrouve pas sa passerelle et Internet, même si cette session est coupée.
+# (P29-PONT, 15/12 : « netplan try » refuse les ponts depuis netplan 1.x — « reverting custom parameters for
+# bridges and bonds is not supported » — et la mise en pont échouait chez tout client Ubuntu 26.04.)
+# STP désactivé sur le pont : une trame BPDU forgée par un poste ne peut plus faire bloquer
+# un port de la box (le port Internet par exemple) ; le pare-feu jette aussi les BPDU venant
+# des ports internes et toute trame autre qu'IPv4, IPv6 ou ARP. Conséquence : ne jamais relier
+# entre eux deux commutateurs branchés sur deux ports différents de la box (boucle).
+# Licence : GPL-3.0-or-later
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Lancer avec sudo."; exit 1; }
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+. /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
+[ "${MODE:-}" = banc ] && { echo "Refusé : MODE=banc (ce script modifie les vraies cartes de la machine)."; exit 1; }
+PONT=${PONT:-br0}
+RE_IF='^[A-Za-z0-9_.-]{1,15}$'
+[[ $PONT =~ $RE_IF ]] || { echo "PONT invalide dans /etc/ianpf/ianpf.conf"; exit 1; }
+CARTES=""
+for v in PORT_WAN PORT_LAN PORT_CAM PORT_SRV; do
+  c=${!v:-}
+  if [ -z "$c" ]; then
+    case $v in PORT_WAN|PORT_LAN) echo "$v manquant dans /etc/ianpf/ianpf.conf"; exit 1 ;; esac
+    continue
+  fi
+  [[ $c =~ $RE_IF ]] || { echo "$v invalide : $c"; exit 1; }
+  [ -e "/sys/class/net/$c" ] || { echo "carte $c ($v) introuvable sur cette machine"; exit 1; }
+  case " $CARTES " in *" $c "*) echo "carte $c déclarée deux fois"; exit 1 ;; esac
+  CARTES="$CARTES $c"
+done
+CARTES=${CARTES# }
+LISTE_YAML=$(echo "$CARTES" | sed 's/ /, /g')
+# P26-ADMIN (15/12) : jamais de pont sur la carte qui porte l'administration EN COURS (session SSH, réseau du bureau)
+# sans confirmation explicite : la session serait coupée. --forcer-carte-admin = confirmation (l'adresse passe au pont).
+ADMIN=$(python3 -I /opt/ianpf/agent/ianpf_ports.py admin 2>/dev/null | tr '\n' ' ')
+for c in $CARTES; do
+  case " $ADMIN " in *" $c "*)
+    # P29-2PORTS (15/12) : la carte d'administration EST le port Internet (box à 2 cartes) : son adresse passe au pont
+    # (même adresse matérielle, même réglage DHCP ou fixe, plus bas) ; la session en cours continue, l'administration
+    # se fait ensuite côté PC. Seul le port Internet a ce droit : PC, caméras, serveurs restent refusés.
+    if [ "$c" = "$PORT_WAN" ]; then
+      echo "Note : la carte d'administration $c est le port Internet : son adresse passe au pont ; ensuite, administrez depuis un PC branché côté PC."
+      continue
+    fi
+    if [ "${1:-}" != --forcer-carte-admin ]; then
+      echo "Refusé : la carte $c porte l'administration en cours (session SSH / réseau d'administration)."
+      echo "La mettre dans le pont couperait cet accès. Choisir d'autres cartes (assistant, étape Réseau, ou"
+      echo "/etc/ianpf/ianpf.conf), ou confirmer en connaissance de cause : ianpf-activer-pont --forcer-carte-admin"
+      exit 1
+    fi
+    echo "ATTENTION : carte d'administration $c mise dans le pont (confirmé par --forcer-carte-admin)." ;;
+  esac
+done
+
+# revue de sécurité n° 9 (15/12) : prérequis et retour arrière AVANT la première modification de netplan. Avant, netplan
+# était déjà réécrit quand « modprobe » (sous set -e) ou l'armement échouaient : pont appliqué au redémarrage suivant,
+# sans retour arrière.
+modprobe br_netfilter || { echo "Refusé : module br_netfilter absent (le pont ne serait pas filtré) ; rien n'est changé."; exit 1; }
+cat > /etc/sysctl.d/90-ianpf.conf <<EOF
+net.bridge.bridge-nf-call-iptables=1
+net.bridge.bridge-nf-call-ip6tables=1
+EOF
+echo br_netfilter > /etc/modules-load.d/ianpf.conf
+# Retour arrière armé avant tout changement : script autonome + minuterie systemd (survit à une coupure SSH). 420 s :
+# attente de la passerelle (jusqu'à ~200 s) puis pare-feu complet ; désarmé seulement quand TOUT est confirmé.
+RETOUR=/run/ianpf-pont-retour.sh
+cp -a /etc/ianpf/ianpf.conf /run/ianpf-pont-conf-avant
+cat > "$RETOUR" <<'EOF_RETOUR'
+#!/bin/sh
+for f in /etc/netplan/*.yaml.ianpf-desactive; do [ -e "$f" ] && mv "$f" "${f%.ianpf-desactive}"; done
+rm -f /etc/netplan/99-ianpf-pont.yaml
+[ -s /run/ianpf-pont-conf-avant ] && cp -a /run/ianpf-pont-conf-avant /etc/ianpf/ianpf.conf
+netplan apply
+ip link show br0 >/dev/null 2>&1 && ip link delete br0 type bridge 2>/dev/null
+systemctl restart ianpf-pare-feu 2>/dev/null
+logger -t ianpf-activer-pont "retour à l'ancienne configuration réseau"
+EOF_RETOUR
+sed -i "s#br0#$PONT#g" "$RETOUR"; chmod 700 "$RETOUR"
+systemctl stop ianpf-pont-retour.timer 2>/dev/null || true; systemctl reset-failed ianpf-pont-retour.service ianpf-pont-retour.timer 2>/dev/null || true
+systemd-run --quiet --unit=ianpf-pont-retour --on-active=420 /bin/sh "$RETOUR" \
+  || { echo "Refusé : retour arrière automatique impossible à armer ; rien n'est changé."; rm -f "$RETOUR" /run/ianpf-pont-conf-avant; exit 1; }
+desarmer() { systemctl stop ianpf-pont-retour.timer 2>/dev/null || true; rm -f "$RETOUR" /run/ianpf-pont-conf-avant; }
+
+TS=$(date +%Y%m%d_%H%M%S)
+mkdir -p /etc/netplan/ianpf-sauvegarde-$TS
+cp -a /etc/netplan/*.yaml /etc/netplan/ianpf-sauvegarde-$TS/ 2>/dev/null || true
+MACWAN=$(cat "/sys/class/net/$PORT_WAN/address")
+{
+  echo "# IA-N Pare-feu — pont transparent (généré le $TS)"
+  echo "network:"
+  echo "  version: 2"
+  echo "  ethernets:"
+  # P29-DEMARRAGE (15/12) : cartes du pont « optional » : une carte sans câble (port caméras vide) faisait échouer
+  # systemd-networkd-wait-online à CHAQUE démarrage (unité en échec chez le client) ; le pont, lui, reste attendu.
+  for c in $CARTES; do echo "    $c: { dhcp4: false, dhcp6: false, accept-ra: false, optional: true }"; done
+  echo "  bridges:"
+  echo "    $PONT:"
+  echo "      interfaces: [$LISTE_YAML]"
+  echo "      macaddress: \"$MACWAN\""
+  echo "      dhcp4: true"
+  echo "      dhcp6: true"
+  # P29-DEMARRAGE : vieillissement 24 h posé dès la création du pont par netplan (au démarrage, le pare-feu passe
+  # AVANT la création de br0 : son réglage échouait et alertait) ; ianpf-pare-feu et la garde le reposent ensuite.
+  echo "      parameters: { stp: false, forward-delay: 0, ageing-time: 86400 }"
+} > /etc/netplan/99-ianpf-pont.yaml
+chmod 600 /etc/netplan/99-ianpf-pont.yaml
+# P26-PONT (15/12) : seules les déclarations des cartes DU PONT sont neutralisées. Avant, TOUS les fichiers netplan
+# étaient mis de côté : une carte d'administration hors pont (SSH de secours, réseau du bureau) perdait sa configuration.
+# Fichier qui ne parle que des cartes du pont : mis de côté (.ianpf-desactive). Fichier qui déclare AUSSI d'autres
+# cartes : l'original est mis de côté (.ianpf-desactive, remis tel quel au retour arrière ou à la désinstallation) et
+# une copie SANS les cartes du pont prend sa place. Une carte du pont citée ailleurs (vlan, bond, autre pont) = refus,
+# rien n'est changé. Fichier illisible = refus, rien n'est changé.
+if ! IANPF_CARTES="$CARTES" python3 -I - <<'PY'
+import glob, os, sys, yaml
+cartes = set(os.environ["IANPF_CARTES"].split())
+rep = os.environ.get("IANPF_NETPLAN_DIR", "/etc/netplan")   # essai : banc/essai-pont-netplan.sh
+plan = []
+for f in sorted(glob.glob(rep + "/*.yaml")):
+    if os.path.basename(f) == "99-ianpf-pont.yaml":
+        continue
+    try:
+        d = yaml.safe_load(open(f, encoding="utf-8")) or {}
+        net = d.get("network") or {}
+    except Exception as e:
+        sys.exit(f"{f} illisible ({e}) : rien n'est changé")
+    eth = net.get("ethernets") or {}
+    touche = cartes & set(eth)
+    for sec in ("bonds", "bridges", "vlans", "vrfs", "tunnels"):
+        for nom, v in (net.get(sec) or {}).items():
+            refs = set((v or {}).get("interfaces") or []) | {(v or {}).get("link")}
+            if nom in cartes or refs & cartes:
+                sys.exit(f"{f} : la carte {sorted((refs & cartes) or {nom})} est déjà utilisée par {sec}/{nom} : rien n'est changé")
+    if not touche:
+        continue
+    autres = {k: v for k, v in net.items() if k not in ("version", "renderer", "ethernets")}
+    reste = {k: v for k, v in eth.items() if k not in cartes}
+    plan.append((f, reste, autres, net))
+for f, reste, autres, net in plan:
+    os.rename(f, f + ".ianpf-desactive")
+    if reste or autres:
+        n = {k: v for k, v in net.items() if k != "ethernets"}
+        if reste:
+            n["ethernets"] = reste
+        tmp = f + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as o:
+            o.write("# IA-N Pare-feu : copie sans les cartes du pont (original : " + os.path.basename(f) + ".ianpf-desactive)\n")
+            yaml.safe_dump({"network": n}, o, default_flow_style=False, sort_keys=False)
+        os.chmod(tmp, 0o600)
+        os.rename(tmp, f)
+        print(f"  {f} : cartes du pont retirées, autres cartes gardées ({', '.join(sorted(reste)) or '-'})")
+    else:
+        print(f"  {f} : mis de côté (ne déclarait que des cartes du pont)")
+PY
+then
+  rm -f /etc/netplan/99-ianpf-pont.yaml; desarmer
+  echo "Refusé : configuration réseau existante incompatible (voir ci-dessus) ; rien n'est changé."; exit 1
+fi
+# P29-ADRESSE (15/12) : le pont reprend le réglage d'adresse de la carte Internet tel qu'il était (DHCP, ou adresse fixe,
+# passerelle et serveurs DNS) ; avant, il passait toujours en DHCP : une box en adresse fixe perdait son adresse et la
+# mise en pont échouait (retour arrière). Réglage lu dans la copie des fichiers d'origine ($SAUV).
+if ! IANPF_SAUV="/etc/netplan/ianpf-sauvegarde-$TS" IANPF_WAN="$PORT_WAN" IANPF_PONT_YAML=/etc/netplan/99-ianpf-pont.yaml python3 -I - <<'PY'
+import glob, os, sys, yaml
+wan, f = os.environ["IANPF_WAN"], os.environ["IANPF_PONT_YAML"]
+cles = ("dhcp4", "dhcp6", "addresses", "routes", "gateway4", "gateway6", "nameservers", "dhcp4-overrides",
+        "dhcp6-overrides", "accept-ra", "ipv6-privacy", "link-local", "mtu")
+trouve = {}
+for g in sorted(glob.glob(os.path.join(os.environ["IANPF_SAUV"], "*.yaml"))):
+    try:
+        e = ((yaml.safe_load(open(g, encoding="utf-8")) or {}).get("network") or {}).get("ethernets") or {}
+    except Exception:
+        continue
+    if isinstance(e.get(wan), dict):
+        trouve.update({k: v for k, v in e[wan].items() if k in cles})
+d = yaml.safe_load(open(f, encoding="utf-8"))
+pont = next(iter(d["network"]["bridges"].values()))
+if any(k in trouve for k in ("addresses", "dhcp4", "dhcp6")):
+    for k in ("dhcp4", "dhcp6"):
+        pont.pop(k, None)
+    pont.update(trouve)
+    pont.setdefault("dhcp4", False); pont.setdefault("dhcp6", False)
+    if not pont.get("dhcp4") and not pont.get("dhcp6") and not trouve.get("addresses"):
+        # P31-DHCP (16/12) : carte Internet déclarée SANS aucun réglage d'adresse (cas fréquent : 2e/3e carte d'une
+        # installation Ubuntu neuve, « dhcp4: false ») : avant, refus (« réglage à faire à la main ») ; désormais le pont
+        # prend son adresse par DHCP, comme derrière presque toutes les box Internet, avec un message clair. Pas de DHCP
+        # sur ce réseau : le retour arrière armé plus haut remet l'ancienne configuration (passerelle introuvable).
+        pont["dhcp4"], pont["dhcp6"] = True, True
+        pont.pop("accept-ra", None)
+        trouve["defaut"] = True
+        print("  la carte Internet " + wan + " n'avait aucun réglage d'adresse (ni DHCP ni adresse fixe) : le pont prend "
+              "son adresse par DHCP ; adresse fixe voulue : la déclarer sur " + wan + " dans netplan, puis relancer")
+tmp = f + ".tmp"
+with open(tmp, "w", encoding="utf-8") as o:
+    o.write("# IA-N Pare-feu — pont transparent (adresse reprise de la carte Internet " + wan + ")\n")
+    yaml.safe_dump(d, o, default_flow_style=False, sort_keys=False)
+os.chmod(tmp, 0o600); os.rename(tmp, f)
+print("  pont : adresse " + ("fixe " + ", ".join(map(str, trouve.get("addresses", []))) if trouve.get("addresses") else "par DHCP") + (" (par défaut)" if trouve.get("defaut") else " (reprise de " + wan + ")"))
+PY
+then
+  for f in /etc/netplan/*.yaml.ianpf-desactive; do [ -e "$f" ] && mv -f "$f" "${f%.ianpf-desactive}"; done
+  rm -f /etc/netplan/99-ianpf-pont.yaml; desarmer
+  echo "Refusé : réglage d'adresse de la carte Internet illisible ; rien n'est changé."; exit 1
+fi
+netplan apply || { systemctl stop ianpf-pont-retour.timer 2>/dev/null || true; sh "$RETOUR" >/dev/null 2>&1; desarmer
+  echo "ÉCHEC : netplan refuse la nouvelle configuration ; ancienne configuration remise."; exit 1; }
+GW=""
+for i in $(seq 1 40); do
+  sleep 2
+  GW=$(ip route show default dev "$PONT" 2>/dev/null | awk '{print $3; exit}')
+  [ -n "$GW" ] && ping -c1 -W2 "$GW" >/dev/null 2>&1 && ping -c1 -W3 9.9.9.9 >/dev/null 2>&1 && break
+  GW=""
+done
+if [ -n "$GW" ]; then
+  sysctl -qp /etc/sysctl.d/90-ianpf.conf
+  BOXIP=$(ip -4 -br addr show "$PONT" | awk '{print $3}' | cut -d/ -f1)
+  RES=$(ip -4 route show dev "$PONT" scope link proto kernel | awk '{print $1; exit}')
+  # revue de sécurité n° 5 : carte d'administration hors pont notée (seule ouverte hors pont par les pare-feux)
+  ADMC=""
+  for c in $ADMIN; do case " $CARTES $PONT " in *" $c "*) ;; *) [[ $c =~ $RE_IF ]] && { ADMC=$c; break; } ;; esac; done
+  grep -q '^ADMIN_CARTE=' /etc/ianpf/ianpf.conf || echo "ADMIN_CARTE=" >> /etc/ianpf/ianpf.conf
+  [ -n "$ADMC" ] && sed -i "s#^ADMIN_CARTE=.*#ADMIN_CARTE=$ADMC#" /etc/ianpf/ianpf.conf
+  sed -i -e "s#^BOX_IP=.*#BOX_IP=$BOXIP#" -e "s#^BOX_RESEAU=.*#BOX_RESEAU=$RES#" \
+         -e "s#^PASSERELLE=.*#PASSERELLE=$GW#" -e "s#^UI_ECOUTE=.*#UI_ECOUTE=$BOXIP#" /etc/ianpf/ianpf.conf
+  # gabarit Unbound : refait par ianpf-unbound-conf au redémarrage d'ianpf-unbound (ExecStartPre, toutes les variables
+  # dont @RESEAU_VPN@) ; plus de remplacement partiel ici
+  # certificats HTTPS refaits pour la nouvelle adresse de la box : UNE paire par service (interface, portail VPN ;
+  # récepteur des postes seulement si aucun poste n'est encore appairé : son empreinte est épinglée)
+  /opt/ianpf/bin/ianpf-certificats --adresse "$BOXIP" --refaire >/dev/null
+  python3 -I -B /opt/ianpf/agent/ianpf_action.py --droits >/dev/null 2>&1 || true
+  # écran de la box : nouvelle adresse, empreinte du nouveau certificat, code de mise en service
+  EMPREINTE=$(openssl x509 -in /etc/ianpf/tls/cert.pem -noout -fingerprint -sha256 | cut -d= -f2)
+  mkdir -p /etc/issue.d
+  {
+    echo "IA-N Pare-feu — https://$BOXIP:${UI_PORT:-8443}"
+    echo "Empreinte du certificat : $EMPREINTE"
+    if [ -s /etc/ianpf/code-installation ]; then echo "Code de mise en service : $(cat /etc/ianpf/code-installation)"; fi
+    echo
+  } > /etc/issue.d/ianpf.issue
+  chmod 600 /etc/issue.d/ianpf.issue   # audit interne AUT-6 : root seul (le code de mise en service peut y figurer)
+  # tous les services IA-N activés repartent avec la nouvelle adresse (pare-feu d'abord ; jamais le banc)
+  # revue de sécurité n° 9 : retour arrière désarmé seulement quand le pare-feu COMPLET est chargé et le jeu fermé du
+  # démarrage retiré ; sinon ancienne configuration remise (réseau ET ianpf.conf)
+  if ! systemctl restart ianpf-pare-feu || nft list table inet ianpf_precoce >/dev/null 2>&1 \
+     || ! nft list table inet ianpf >/dev/null 2>&1; then
+    systemctl stop ianpf-pont-retour.timer 2>/dev/null || true; sh "$RETOUR" >/dev/null 2>&1; desarmer
+    echo "ÉCHEC : le pare-feu complet ne se charge pas sur le pont ; ancienne configuration remise."; exit 1
+  fi
+  desarmer   # confirmé : passerelle, Internet et pare-feu complet
+  # tous les services IA-N activés repartent avec la nouvelle adresse. JAMAIS le banc, JAMAIS le pare-feu de démarrage
+  # (le relancer reposait son jeu FERMÉ par-dessus le pare-feu complet : trafic ponté et interface coupés — revue
+  # revue de sécurité n° 9), jamais la réparation des ports (déjà faite par le pare-feu).
+  # PREMIERE-LISTES (19/12/2026, vu en préparant la 0.4.0) : en production, install.sh s'arrête AVANT le premier
+  # téléchargement des listes et la minuterie ianpf-listes (Persistent=true, jamais déclenchée) ne part qu'à 03:00 +
+  # jusqu'à 2 h : jusque-là feu rouge « Filtrage DNS des menaces inactif », alerte critique et aucun domaine malveillant
+  # bloqué. Listes jamais téléchargées : marque posée AVANT la relance d'Unbound (état « attente »), puis premier
+  # téléchargement lancé dans l'espace réseau de la box une fois le pont actif.
+  PREMIERE=0
+  if [ ! -s /var/lib/ianpf/listes-maj ]; then date +%s > /var/lib/ianpf/listes-premiere; PREMIERE=1; fi
+  for s in $(systemctl list-unit-files 'ianpf-*' --state=enabled --no-legend 2>/dev/null | awk '{print $1}'); do
+    case $s in ianpf-banc*|ianpf-pare-feu.service|ianpf-pare-feu-precoce.service|ianpf-ports.service|*@*) continue ;; esac
+    systemctl restart "$s" || echo "  !! $s ne démarre pas"
+  done
+  if [ $PREMIERE = 1 ]; then
+    systemctl start --no-block ianpf-listes.service 2>/dev/null \
+      && echo "  première mise à jour des listes et signatures lancée (journal : journalctl -u ianpf-listes)"
+  fi
+  # P31-SERVICES (16/12, vu sur la box de production du serveur-1) : en production, install.sh ACTIVE sans démarrer les
+  # services hors « ianpf-* » de sa liste (rien ne tourne avant le pont) ; seuls les ianpf-* étaient relancés ici :
+  # CrowdSec, rspamd et postfix restaient arrêtés jusqu'au redémarrage suivant (en-tête « Attention », défense
+  # collaborative absente). Même liste qu'install.sh (banc/essai-ports-admin.py le vérifie), dans l'ordre (redis avant
+  # rspamd), seulement s'ils sont activés ; puis le videur CrowdSec, comme install.sh.
+  for s in redis-server clamav-daemon rspamd postfix crowdsec; do
+    systemctl -q is-enabled "$s" 2>/dev/null || continue
+    systemctl restart "$s" || echo "  !! $s ne démarre pas"
+  done
+  systemctl try-restart crowdsec-firewall-bouncer 2>/dev/null || true
+  if nft list table inet ianpf_precoce >/dev/null 2>&1; then
+    echo "  !! jeu fermé du démarrage revenu : retiré"; /opt/ianpf/bin/ianpf-pare-feu-precoce --retirer
+  fi
+  echo "Pont actif : box $BOXIP, passerelle $GW. Interface : https://$BOXIP:${UI_PORT:-8443}"
+  echo "Empreinte du certificat (à comparer avec celle du navigateur) : $EMPREINTE"
+else
+  systemctl stop ianpf-pont-retour.timer 2>/dev/null || true
+  sh "$RETOUR" >/dev/null 2>&1; desarmer
+  echo "ÉCHEC : la passerelle n'a pas répondu, retour automatique à l'ancienne configuration."
+  exit 1
+fi

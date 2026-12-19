@@ -1,0 +1,15 @@
+{#- Macros communes des gabarits (importer « with context » pour chapeau). Licence : GPL-3.0-or-later -#}
+{%- macro icone(nom, classe='ic') -%}
+<svg class="{{ classe }}" aria-hidden="true" focusable="false"><use href="/statique/icones.svg#{{ nom }}"/></svg>
+{%- endmacro -%}
+{#- Chapeau d'une ligne sous le titre ; la suite du texte dans une info-bulle « ? » (sans script). -#}
+{%- macro chapeau(texte) -%}
+{%- set c = texte|chapeau -%}
+<div class="chapeau">{{ c[0] }}{% if c[1] %} <details class="infobulle"><summary title="{{ _('aide.plus') }}" aria-label="{{ _('aide.plus') }}">?</summary><span class="infobulle-texte">{{ c[1] }}</span></details>{% endif %}</div>
+{%- endmacro -%}
+{#- Machine : nom lisible d'abord (lien vers sa fiche), puis l'adresse en petit. m = identite(...) côté serveur. -#}
+{%- macro machine(m) -%}
+{%- if m and m.nom -%}
+<span class="machine">{% if m.lien %}<a class="machine-nom" href="{{ m.lien }}">{{ m.nom }}</a>{% else %}<span class="machine-nom">{{ m.nom }}</span>{% endif %}{% if m.ip or m.mac %}<small class="machine-adr">{{ m.ip or m.mac }}</small>{% endif %}</span>
+{%- else -%}<span class="doux">—</span>{%- endif -%}
+{%- endmacro -%}

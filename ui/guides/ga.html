@@ -1,0 +1,40 @@
+<div class="carte"><h2>Treoir in aghaidh ransomware — an rud a chosnaíonn i ndáiríre (07/12/2026)</h2>
+<p>Laghdaíonn an balla dóiteáin IA-N Pare-feu <b>an damáiste</b> (dícheanglaíonn sé meaisín atá ag criptiú, bacann sé freastalaithe ceannais aitheanta, diúltaíonn sé do cheangaltáin ghaistithe). Ach is iad na 3 phointe thíos a <b>shábhálann an comhlacht</b>. Mura ndéantar ach rud amháin, is é pointe 1 é.</p>
+<h3>1. Cúltacaí nach féidir le hacálaí a scriosadh ná a chriptiú</h3>
+<p>Riail <b>3-2-1-1</b>: 3 chóip, ar 2 mheán éagsúla, 1 díobh lasmuigh den oifig, agus <b>1 as líne nó do-athraithe</b>.</p>
+<ul>
+<li><b>Diosca USB dícheangailte</b>: cúltaca amháin sa tseachtain ar dhiosca a <b>dhícheanglaítear agus a chuirtear i dtaisce</b> ina dhiaidh sin. Is fearr fós dhá dhiosca a úsáid gach re seachtain.</li>
+<li><b>Nó stóráil « do-athraithe »</b> (immutability): NAS nó stóráil ar líne le pictiúir faoi ghlas (m.sh. pictiúir inléite amháin ar NAS Synology/QNAP, nó stóráil réad Eorpach le « glasáil réada » 30 lá). Fiú leis an bpasfhocal riarthóra, ní féidir le duine ar bith iad a scriosadh roimh an dáta.</li>
+<li><b>Níor cheart gur cuntas fearainn nó cuntas ríomhaire é an cuntas a dhéanann an cúltaca</b>: murach sin úsáideann an ransomware é chun na cúltacaí a scriosadh.</li>
+<li><b>Déan tástáil ar athchóiriú gach ráithe</b>: ní cúltaca é cúltaca nár seiceáladh riamh.</li>
+</ul>
+<h3>2. Defender socraithe i gceart ar gach ríomhaire Windows</h3>
+<p>In <b>Slándáil Windows (Windows Security)</b> (roghchlár Tosaigh → « Slándáil Windows »):</p>
+<ol>
+<li><b>Cosaint ar víris agus ar bhagairtí (Virus &amp; threat protection) → Bainistigh socruithe (Manage settings)</b>:</li>
+<li><b>Cosaint fíor-ama (Real-time protection): Ar siúl</b></li>
+<li><b>Cosaint scamall-seachadta (Cloud-delivered protection): Ar siúl</b></li>
+<li><b>Seoladh uathoibríoch samplaí (Automatic sample submission): Ar siúl</b></li>
+<li><b>Cosaint ar chur isteach (Tamper Protection): Ar siúl</b> (cuireann sé cosc ar hacálaí Defender a mhúchadh)</li>
+<li><b>Cosaint ar víris agus ar bhagairtí → Cosaint ar ransomware (Ransomware protection) → Bainistigh cosaint ar ransomware (Manage ransomware protection)</b>:</li>
+<li><b>Rochtain rialaithe ar fhillteáin (Controlled folder access): Ar siúl</b>. Ansin ní féidir ach le ríomhchláir iontaofa Doiciméid, Pictiúir, an Deasc… a athrú. Má bhactar bogearra gnó dlisteanach, ceadaigh é trí « Ceadaigh aip (Allow an app) ».</li>
+<li><b>Aisghabháil sonraí ransomware (Ransomware data recovery)</b>: ceangail OneDrive má úsáidtear é (leaganacha roimhe seo de na comhaid).</li>
+<li><b>Rialú aipeanna agus brabhsálaí (App &amp; browser control) → Cosaint bunaithe ar cháil (Reputation-based protection)</b>: cuir gach rud ar siúl (SmartScreen).</li>
+</ol>
+<p>I gcás líonra le freastalaí Windows, is féidir na socruithe céanna a bhrú trí <b>bheartas grúpa (Group Policy)</b> (Cumraíocht Ríomhaire → Teimpléid Riaracháin → Comhpháirteanna Windows → Microsoft Defender Antivirus), mar aon le <b>rialacha laghdaithe dromchla ionsaithe</b> (ASR): bac macraí Office a sheolann ríomhchláir, bac comhaid inrite a íoslódáladh ó ríomhphoist, bac goid dintiúr (LSASS).</p>
+<h3>3. Na gníomhartha a dhúnann na doirse</h3>
+<ul>
+<li><b>Nuashonruithe</b> ar Windows, brabhsálaithe, NAS, ceamaraí, ródaire idirlín: uathoibríoch.</li>
+<li><b>Cuntais</b>: ní oibríonn aon duine ó lá go lá le cuntas riarthóra; <b>fíordheimhniú dhá fhachtóir</b> ar ríomhphost agus ar rochtain chianda.</li>
+<li><b>Deasc chianda (RDP) riamh oscailte ar an Idirlíon</b>: úsáid VPN (WireGuard an bhalla dóiteáin).</li>
+<li><b>Macraí Office bactha</b> do chomhaid ón Idirlíon (socrú réamhshocraithe le déanaí ag Microsoft: coinnigh é).</li>
+<li><b>Comhroinnt líonra</b>: ní bhíonn rochtain ag gach duine ach ar na fillteáin a theastaíonn uathu.</li>
+</ul>
+<h3>4. Má leithlisíonn an balla dóiteáin meaisín</h3>
+<ol>
+<li><b>Ná múch go tobann é</b> más féidir; <b>dícheangail ón líonra é</b> (cábla agus Wi-Fi).</li>
+<li>Cuir an duine atá freagrach as TF ar an eolas; breac síos an t-am agus teachtaireacht an bhalla dóiteáin.</li>
+<li>Ná <b>híoc</b> fuascailt; tuairiscigh an teagmhas (gearán chuig na Gardaí, agus fógra chuig an gCoimisiún um Chosaint Sonraí laistigh de 72 uair an chloig má bhaineann sé le sonraí pearsanta).</li>
+<li>Cuir an meaisín á ghlanadh nó á athshuiteáil, agus athchóirigh na comhaid ón gcúltaca as líne.</li>
+<li>I gcomhéadan IA-N Pare-feu: <b>Scaoil</b> an meaisín.</li>
+</ol></div>

@@ -1,0 +1,26 @@
+# IA-N Agent - messaġġi (Malti). Format: ċavetta=test; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} beda (kompjuter {1}).
+service.arrete=IA-N Agent twaqqaf. Il-PC tal-firewall ġie avżat: jekk dan il-kompjuter jibqa' mqabbad mingħajr l-aġent, se jiżolah.
+appairage.ok=Kompjuter imqabbad mal-PC tal-firewall (identifikatur {0}).
+appairage.preuve_fausse=Tqabbil miċħud: il-PC tal-firewall ma pprovax li jaf il-kodiċi (kodiċi żbaljat jew intermedjarju falz). Il-kodiċi ma ntbagħatx.
+empreinte.refusee=Konnessjoni miċħuda: iċ-ċertifikat tal-PC tal-firewall ma jaqbilx ma' dak irreġistrat waqt it-tqabbil.
+jeton.refuse=Il-PC tal-firewall ma jagħrafx aktar dan il-kompjuter (imneħħi jew installat mill-ġdid). Erġa' agħmel it-tqabbil b'kodiċi ġdid.
+defender.tiers=Antivirus ieħor huwa attiv: Microsoft Defender ma jinbidilx (qari biss).
+defender.strategie=Microsoft Defender huwa mmexxi minn Politika tal-Grupp jew minn Intune: l-aġent ma jbiddel xejn, jirrapporta biss l-istat.
+defender.falsification_off=Il-protezzjoni ta' Defender kontra t-tbagħbis hija mitfija. Windows ma jħallix li tinxtegħel bi skript: ixgħelha f'Sigurtà tal-Windows > Protezzjoni kontra l-virus u t-theddid > Settings.
+defender.applique=Microsoft Defender ikkoreġut: {0}.
+parefeu.applique=Iżolament mill-kompjuters ġirien attiv: SMB, RPC, WinRM u Desktop mill-Bogħod miċħuda ħlief minn {0} indirizz(i) awtorizzat(i).
+parefeu.echec=Ir-regoli tal-Firewall tal-Windows ma ġewx applikati: {0}
+parefeu.doublon=Ir-regoli “IA-N isolement” (skript outils/isolement-postes.ps1) huma preżenti wkoll: imblukkar minn waħda jew mill-oħra jirbaħ.
+incident.titre=IA-N: attakk ta' ransomware imwaqqaf
+incident.texte=Programm ({0}) biddel fajl nassa fuq dan il-kompjuter: hekk iġib ruħu r-ransomware. {1} Il-PC tal-firewall qata' l-kompjuter min-netwerk. Titfix il-kompjuter u avża lit-tekniku tal-IT tiegħek.
+incident.non_identifie=mhux identifikat
+incident.arret_fait=Il-programm twaqqaf.
+incident.arret_echec=Il-programm ma setax jitwaqqaf.
+incident.arret_systeme=Huwa programm tas-sistema: ma twaqqafx.
+incident.arret_liste_blanche=Huwa softwer għall-aċċess mill-bogħod: ma twaqqafx.
+incident.arret_inconnu=Il-programm ma setax jiġi identifikat.
+incident.arret_non_tente=Ma sar l-ebda tentattiv biex jitwaqqaf (modalità ta' test).
+incident.acquitte=Inċident ittrattat mill-amministratur: il-kompjuter jerġa' jitqies f'saħħtu.
+dossier.refuse=Il-folder tad-data ġie rifjutat: {0} ({1}). L-aġent ma jibdiex. Amministratur irid iħassar dan il-folder u jerġa' jinstalla l-aġent.
+config.refusee=Il-konfigurazzjoni tal-aġent ġiet rifjutata (indirizz, port jew marka tal-PC tal-firewall mhux validi): il-kompjuter irid jerġa' jitqabbad.

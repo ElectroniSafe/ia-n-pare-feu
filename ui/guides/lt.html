@@ -1,0 +1,40 @@
+<div class="carte"><h2>Apsaugos nuo išpirkos programų vadovas — kas iš tikrųjų apsaugo (2026-12-07)</h2>
+<p>Ugniasienė su IA-N Pare-feu <b>riboja žalą</b> (atjungia šifruojantį kompiuterį, blokuoja žinomus valdymo serverius, atmeta pavojingus priedus). Tačiau <b>įmonę išgelbsti</b> toliau nurodyti 3 punktai. Jei galima padaryti tik vieną dalyką, tebūna tai 1 punktas.</p>
+<h3>1. Atsarginės kopijos, kurių įsilaužėlis negali nei ištrinti, nei užšifruoti</h3>
+<p>Taisyklė <b>3-2-1-1</b>: 3 kopijos, 2 skirtingose laikmenose, iš jų 1 ne biure ir <b>1 neprisijungus arba nekeičiama</b>.</p>
+<ul>
+<li><b>Atjungtas USB diskas</b>: kartą per savaitę atsarginė kopija į diską, kuris po to <b>atjungiamas ir padedamas</b>. Dar geriau – du diskai pakaitomis.</li>
+<li><b>Arba „nekeičiama“ saugykla</b> (nekintamumas): NAS arba internetinė saugykla su užrakintomis momentinėmis kopijomis (pvz., Synology/QNAP NAS tik skaitomos momentinės kopijos arba Europos objektų saugykla su 30 dienų „objektų užraktu“). Net turėdamas administratoriaus slaptažodį niekas negali jų ištrinti iki nustatytos datos.</li>
+<li><b>Atsargines kopijas daranti paskyra neturi būti domeno ar kompiuterio paskyra</b>: kitaip išpirkos reikalaujanti programa ja pasinaudos atsarginėms kopijoms ištrinti.</li>
+<li><b>Kas ketvirtį išbandykite atkūrimą</b>: niekada neatkurta atsarginė kopija nėra atsarginė kopija.</li>
+</ul>
+<h3>2. Tinkamai sukonfigūruotas Defender kiekviename Windows kompiuteryje</h3>
+<p>Atidarykite <b>Windows sauga</b> (meniu Pradžia → „Windows sauga“):</p>
+<ol>
+<li><b>Apsauga nuo virusų ir grėsmių → Tvarkyti parametrus</b>:</li>
+<li><b>Realiojo laiko apsauga: Įjungta</b></li>
+<li><b>Debesyje teikiama apsauga: Įjungta</b></li>
+<li><b>Automatinis pavyzdžių pateikimas: Įjungta</b></li>
+<li><b>Apsauga nuo klastojimo: Įjungta</b> (neleidžia įsilaužėliui išjungti Defender)</li>
+<li><b>Apsauga nuo virusų ir grėsmių → Apsauga nuo išpirkos reikalaujančių programų → Tvarkyti apsaugą nuo išpirkos reikalaujančių programų</b>:</li>
+<li><b>Kontroliuojama prieiga prie aplankų: Įjungta</b>. Tuomet aplankus Dokumentai, Paveikslėliai, Darbalaukis… gali keisti tik patikimos programos. Jei užblokuojama teisėta darbo programa, leiskite ją per „Leisti programėlę“.</li>
+<li><b>Duomenų atkūrimas po išpirkos reikalaujančios programos atakos</b>: susiekite OneDrive, jei jį naudojate (ankstesnės failų versijos).</li>
+<li><b>Programėlių ir naršyklės valdymas → Reputacija pagrįsta apsauga</b>: įjunkite viską (SmartScreen).</li>
+</ol>
+<p>Kompiuterių parke su Windows serveriu tuos pačius parametrus galima paskleisti per <b>grupės strategiją</b> (Kompiuterio konfigūracija → Administravimo šablonai → Windows komponentai → Microsoft Defender antivirusinė programa), taip pat <b>atakos paviršiaus mažinimo taisykles</b> (ASR): blokuokite programas paleidžiančias Office makrokomandas, blokuokite iš el. laiškų atsisiųstus vykdomuosius failus, blokuokite kredencialų vagystę (LSASS).</p>
+<h3>3. Veiksmai, kurie uždaro duris</h3>
+<ul>
+<li><b>Naujinimai</b> Windows, naršyklėms, NAS, kameroms, interneto maršrutizatoriui: automatiniai.</li>
+<li><b>Paskyros</b>: niekas kasdien nedirba su administratoriaus paskyra; <b>dviejų veiksnių autentifikavimas</b> el. paštui ir nuotolinei prieigai.</li>
+<li><b>Nuotolinis darbalaukis (RDP) niekada neatveriamas internetui</b>: naudokite VPN (ugniasienės WireGuard).</li>
+<li><b>Office makrokomandos blokuojamos</b> iš interneto gautiems failams (naujas numatytasis Microsoft nustatymas: palikite jį).</li>
+<li><b>Tinklo bendrinimai</b>: kiekvienas pasiekia tik jam reikalingus aplankus.</li>
+</ul>
+<h3>4. Jei ugniasienė izoliavo kompiuterį</h3>
+<ol>
+<li><b>Jei įmanoma, neišjunkite kompiuterio staiga</b>; <b>atjunkite jį nuo tinklo</b> (kabelis ir Wi-Fi).</li>
+<li>Praneškite už IT atsakingam asmeniui; užsirašykite laiką ir ugniasienės pranešimą.</li>
+<li><b>Nemokėkite</b> išpirkos; praneškite apie incidentą (pareiškimas policijai ir pranešimas VDAI per 72 valandas, jei paveikti asmens duomenys).</li>
+<li>Leiskite išvalyti arba iš naujo įdiegti kompiuterį, atkurkite failus iš neprisijungusios atsarginės kopijos.</li>
+<li>IA-N Pare-feu sąsajoje: <b>Atlaisvinkite</b> kompiuterį.</li>
+</ol></div>

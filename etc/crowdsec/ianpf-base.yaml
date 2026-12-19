@@ -1,0 +1,25 @@
+# IA-N Pare-feu — collection LOCALE « ianpf/base » (décision B de la éditeur, 09/12/2026).
+# Posée par install.sh dans /etc/crowdsec/collections/ianpf-base.yaml ; les éléments ci-dessous sont installés par
+# install.sh depuis le hub (cdn-hub.crowdsec.net), tout le reste du hub est RETIRÉ.
+# Règle : uniquement des éléments SANS fichier de données (« data: ») — aucun téléchargement vers hub-data.crowdsec.net
+# ni raw.githubusercontent.com, ni à l'installation ni par « cscli hub upgrade » / crowdsec-hubupdate.timer.
+# Pourquoi pas crowdsecurity/linux : elle tire geoip-enrich (bases GeoLite2 de MaxMind, ~74 Mo, hub-data.crowdsec.net)
+# et whitelist-good-actors (listes de robots et de CDN, hub-data.crowdsec.net), sans utilité sur un pare-feu qui
+# n'héberge aucun service web exposé. La géographie est assurée par le module pays du produit (ianpf-pays), pas par
+# CrowdSec. Pas non plus de crowdsecurity/whitelists : remplacée par les parseurs locaux ianpf-boucle-locale /
+# ianpf-reseau-local (D12-bis : essais SSH du réseau local surveillés).
+# Licence : GPL-3.0-or-later
+name: ianpf/base
+description: "IA-N Pare-feu : journaux système, SSH de la box et alertes Suricata ; aucun fichier de données"
+author: ianpf
+parsers:
+  # étage s00 : lecture des lignes syslog/journald (préalable de sshd-logs) ; aucune donnée
+  - crowdsecurity/syslog-logs
+  # étage s02 : date de l'évènement prise dans la ligne (rejeu et horodatage exacts des alertes) ; aucune donnée
+  - crowdsecurity/dateparse-enrich
+collections:
+  # SSH de la box (sshd-logs version du hub, NON modifiée ; ssh-bf, ssh-slow-bf, …, contexte bf_base) ; aucune donnée
+  - crowdsecurity/sshd
+  # alertes de l'inspection Suricata (eve.json) -> bannissement des attaquants d'Internet ; aucune donnée
+  - crowdsecurity/suricata
+# Le videur (crowdsec-firewall-bouncer-nftables) n'a besoin d'AUCUN élément du hub : il lit les décisions de l'API locale.

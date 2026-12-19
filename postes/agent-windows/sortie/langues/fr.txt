@@ -1,0 +1,26 @@
+# IA-N Agent - messages (français). Format : clé=texte ; {0}, {1} = paramètres.
+service.demarre=IA-N Agent {0} démarré (poste {1}).
+service.arrete=IA-N Agent arrêté. Le PC pare-feu en est prévenu : si le poste reste branché sans agent, il l'isolera.
+appairage.ok=Poste appairé au PC pare-feu (identifiant {0}).
+appairage.preuve_fausse=Appairage refusé : le PC pare-feu n'a pas prouvé qu'il connaît le code (mauvais code ou faux intermédiaire). Le code n'a pas été envoyé.
+empreinte.refusee=Connexion refusée : le certificat du PC pare-feu ne correspond pas à celui enregistré à l'appairage.
+jeton.refuse=Le PC pare-feu ne reconnaît plus ce poste (retiré ou réinstallé). Refaire l'appairage avec un nouveau code.
+defender.tiers=Un autre antivirus est actif : Microsoft Defender n'est pas modifié (lecture seule).
+defender.strategie=Microsoft Defender est piloté par une stratégie de groupe ou Intune : l'agent ne change rien, il remonte seulement l'état.
+defender.falsification_off=La protection contre la falsification de Defender est désactivée. Windows ne permet pas de l'activer par script : l'activer dans Sécurité Windows > Protection contre les virus et menaces > Paramètres.
+defender.applique=Microsoft Defender corrigé : {0}.
+parefeu.applique=Isolement des postes voisins actif : SMB, RPC, WinRM et Bureau à distance refusés sauf depuis {0} adresse(s) autorisée(s).
+parefeu.echec=Règles du Pare-feu Windows non posées : {0}
+parefeu.doublon=Des règles « IA-N isolement » (script outils/isolement-postes.ps1) sont aussi présentes : un blocage de l'un ou de l'autre l'emporte.
+incident.titre=IA-N : attaque par rançongiciel arrêtée
+incident.texte=Un programme ({0}) a modifié un fichier piège de ce poste : c'est le comportement d'un rançongiciel. {1} Le poste est coupé du réseau par le PC pare-feu. N'éteignez pas l'ordinateur et prévenez votre informaticien.
+incident.non_identifie=non identifié
+incident.arret_fait=Le programme a été arrêté.
+incident.arret_echec=Le programme n'a pas pu être arrêté.
+incident.arret_systeme=C'est un programme du système : il n'a pas été arrêté.
+incident.arret_liste_blanche=C'est un logiciel de prise en main à distance : il n'a pas été arrêté.
+incident.arret_inconnu=Le programme n'a pas pu être identifié.
+incident.arret_non_tente=Aucun arrêt tenté (mode essai).
+incident.acquitte=Incident traité par l'administrateur : le poste est de nouveau considéré comme sain.
+dossier.refuse=Dossier de données refusé : {0} ({1}). L'agent ne démarre pas. Un administrateur doit supprimer ce dossier puis réinstaller l'agent.
+config.refusee=Configuration de l'agent refusée (adresse, port ou empreinte du PC pare-feu invalide) : poste à appairer de nouveau.

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{#- IA-N Pare-feu — « Interfaces et ports » : aperçu des changements, refus du validateur traduits, puis
+    application (code à 6 chiffres, retour automatique en 90 s). Licence : GPL-3.0-or-later -#}
+{% from "_macros.html" import icone, chapeau with context %}
+{% block titre %}{{ _('itf.p.titre') }}{% endblock %}
+{% block contenu %}
+<link rel="stylesheet" href="/statique/interfaces.css">
+<h1>{{ _('itf.p.titre') }}</h1>
+{{ chapeau(_('itf.p.intro')) }}
+{% if message_erreur %}<p class="message erreur">{{ icone('alerte') }}<span>{{ _(message_erreur) }}</span></p>{% endif %}
+
+<section class="carte" id="changements">
+  <h2>{{ _('itf.p.changements') }}</h2>
+  {% if rien %}
+  <p class="doux">{{ _('itf.a.rien') }}</p>
+  {% else %}
+  <ul class="liste-faits itf-diff">
+    {% for g, t in diff %}<li>{% if g %}<span class="gravite {{ g }}">{{ _('itf.p.' + ('critique' if g == 'g-critique' else 'important')) }}</span> {% endif %}{{ t }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{% if not rien %}
+{% if not verifie %}
+<p class="message attention">{{ icone('info') }}<span>{{ _('itf.p.reverifier') }}</span></p>
+{% elif erreurs or utilise %}
+<section class="carte carte-alerte" id="refus">
+  <h2>{{ icone('interdit') }} {{ _('itf.p.refus') }}</h2>
+  <ul class="liste-faits attention">
+    {% for e in erreurs %}<li>{{ e if e != '?' else _('itf.p.refus_inconnu') }}</li>{% endfor %}
+    {% for u in utilise %}<li>{{ u }}</li>{% endfor %}
+  </ul>
+  <p class="doux petit-texte">{{ _('itf.p.refus_aide') }}</p>
+</section>
+{% elif valide %}
+<section class="carte" id="appliquer">
+  <h2>{{ icone('bouclier-ok') }} {{ _('itf.p.valide') }}</h2>
+  <ul class="liste-faits">
+    <li>{{ _('itf.p.etape1', delai=delai) }}</li>
+    <li>{{ _('itf.p.etape2', adresse=nouvelle_adresse) if nouvelle_adresse else _('itf.p.etape2_sans') }}</li>
+    <li>{{ _('itf.p.etape3', delai=delai) }}</li>
+  </ul>
+  {% if mode_apres == 'routeur' %}<p class="message attention">{{ icone('triangle') }}<span>{{ _('itf.p.attention_routeur') }}</span></p>{% endif %}
+  {% if en_cours %}<p class="message erreur">{{ icone('alerte') }}<span>{{ _('itf.e.occupe') }}</span></p>{% endif %}
+  <form method="post" action="/interfaces/appliquer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="option"><input type="checkbox" name="compris" value="oui" required> <span>{{ _('itf.p.compris', delai=delai) }}</span></label>
+    <div class="form-actions"><button class="bouton principal"{% if en_cours %} disabled{% endif %}>{{ _('itf.p.appliquer') }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+<p class="ligne"><a class="bouton" href="/interfaces">{{ _('itf.p.retour') }}</a></p>
+{% endblock %}

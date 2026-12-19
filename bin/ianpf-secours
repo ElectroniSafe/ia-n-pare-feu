@@ -1,0 +1,82 @@
+#!/bin/bash
+# IA-N Pare-feu — procédure de SECOURS du compte administrateur, en console root (audit interne AUT-8, 09/12/2026).
+#   sudo ianpf-secours etat            verrous de connexion en cours (sans rien changer)
+#   sudo ianpf-secours deverrouiller   efface les verrous de connexion (toutes adresses) ; le compte ne change pas
+#   sudo ianpf-secours reinitialiser   mot de passe oublié, téléphone perdu, session volée : le compte est RETIRÉ
+#                                      (copie gardée en root 0600), toutes les sessions et reconfirmations sont
+#                                      fermées, un NOUVEAU code de mise en service à usage unique est affiché ici et
+#                                      sur l'écran de la box ; l'assistant de mise en service recrée le compte.
+# Rien d'autre n'est touché : réglages, règles, isolements, sauvegardes restent en place.
+# Licence : GPL-3.0-or-later
+set -euo pipefail
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+[ "$(id -u)" = 0 ] || case " $(compgen -e | tr '\n' ' ')" in *" IANPF_"*) ;; *) echo "$(basename "$0") : à lancer en root (aucune écriture faite)" >&2; exit 77 ;; esac
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[ "$(id -u)" = 0 ] || { echo "Lancer avec sudo, en console (ou SSH) sur la box." >&2; exit 1; }
+VERROU=/var/lib/ianpf/auth-verrou.json
+ADMIN=/etc/ianpf/admin.json
+CODE=/etc/ianpf/code-installation
+ISSUE=/etc/issue.d/ianpf.issue
+TS=$(date +%Y%m%d_%H%M%S)
+# BAK-REGLE (10/12/2026) : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
+# + PID (+ « _N » si une copie du même fichier existe déjà dans la même seconde) ; copie par « cp -n » en plus.
+cp_n() {   # P29 : « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
+  cp --update=none "$@" 2>/dev/null || cp -n "$@"
+}
+bak_nom() {   # <fichier> : nom de copie libre
+  local b c n=0; b="$1.bak_$(date +%Y%m%d_%H%M%S)_$$"; c=$b
+  while [ -e "$c" ] || [ -L "$c" ]; do n=$((n + 1)); c="${b}_$n"; done
+  printf '%s\n' "$c"
+}
+evenement() { python3 -I -B - "$@" <<'PY' >/dev/null 2>&1 || true
+import sys
+sys.path.insert(0, "/opt/ianpf/agent")
+import ianpf_commun as C
+C.evenement("critique", "admin", "box", sys.argv[1], auteur="administrateur")
+PY
+}
+case "${1:-}" in
+  etat)
+    if [ -s "$VERROU" ]; then python3 -I -B - "$VERROU" <<'PY'
+import json, sys, time
+e = json.load(open(sys.argv[1])); t = time.time()
+for k in ("bloque_global", "bloque_compte", "bloque_cnx2", "bloque_second"):
+    v = e.get(k, 0)
+    if isinstance(v, (int, float)) and v > t:
+        print(f"{k} : encore {int((v - t) // 60) + 1} min")
+for ip, v in (e.get("bloque_ip") or {}).items():
+    if isinstance(v, (int, float)) and v > t:
+        print(f"adresse {ip} : encore {int((v - t) // 60) + 1} min")
+PY
+    else echo "aucun verrou"; fi ;;
+  deverrouiller)
+    CV=""; [ -e "$VERROU" ] && { CV=$(bak_nom "$VERROU"); cp_n -p "$VERROU" "$CV"; }
+    rm -f "$VERROU"
+    systemctl restart ianpf-action >/dev/null 2>&1 || true   # copie en mémoire du verrou effacée aussi
+    evenement msg.verrou_connexion
+    echo "Verrous de connexion effacés (copie : ${CV:-aucune})." ;;
+  reinitialiser)
+    [ -e "$ADMIN" ] || { echo "Aucun compte administrateur : la mise en service est déjà ouverte."; exit 0; }
+    if [ "${2:-}" != --oui ]; then
+      read -r -p "Retirer le compte administrateur et ouvrir une nouvelle mise en service ? Taper OUI : " r
+      [ "$r" = OUI ] || { echo "Abandon : rien n'a changé."; exit 1; }
+    fi
+    install -m 600 -o root -g root "$ADMIN" "$ADMIN.retire-$TS"
+    rm -f "$ADMIN"
+    [ -e "$VERROU" ] && mv -n "$VERROU" "$(bak_nom "$VERROU")"
+    N=$(python3 -I -c "import secrets; print(''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(12)))")
+    [ ${#N} -eq 12 ] || { echo "génération du code impossible" >&2; exit 1; }
+    ( umask 077; echo "$N" > "$CODE" )
+    if [ -f "$ISSUE" ]; then
+      sed -i '/Code de mise en service/d' "$ISSUE"
+      sed -i "\$i Code de mise en service : $N" "$ISSUE"
+      chmod 600 "$ISSUE"
+    fi
+    # sessions de l'interface et reconfirmations du service root : en mémoire seulement -> fermées toutes
+    systemctl restart ianpf-action ianpf-ui >/dev/null 2>&1 || true
+    evenement msg.verrou_connexion
+    echo "Compte retiré (copie root : $ADMIN.retire-$TS). Toutes les sessions sont fermées."
+    echo "Nouveau code de mise en service (usage unique) : $N"
+    echo "Ouvrir l'interface de la box : l'assistant de mise en service recrée le compte." ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

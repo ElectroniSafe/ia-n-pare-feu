@@ -1,0 +1,77 @@
+#!/bin/bash
+# IA-N Pare-feu — après CHAQUE exécution de ianpf-listes (ExecStopPost=+, LISTES-MÉMOIRE, 10/12/2026). Si la mise à
+# jour a été INTERROMPUE (manque de mémoire, MemoryMax, SIGKILL, délai dépassé, erreur) :
+#   1. la box garde ses listes PRÉCÉDENTES : une zone gardée de côté par ianpf-rpz-recharger (.avant, toujours entière)
+#      est remise en service À CHAUD (fichier ET Unbound : même empreinte que la zone servie avant la mise à jour) ;
+#      fichiers intermédiaires (.candidate, .tmp, .pose) retirés : jamais une liste vide ni à moitié écrite en service ;
+#   2. alerte « msg.listes_echec » avec sa cause (memoire, arret, delai, erreur), au plus UNE fois par heure
+#      (regroupement de l'évènement + envoi à l'administrateur seulement si l'évènement est écrit).
+# Mise à jour réussie : rien. systemd fournit SERVICE_RESULT, EXIT_CODE, EXIT_STATUS.
+# Variables (essais hors ligne) : IANPF_LISTES_DIR, IANPF_BIN, IANPF_AGENT_DIR, IANPF_LISTES_ECHEC_ALERTE (commande
+# d'alerte : <cause> <détail>), IANPF_LISTES_ECHEC_ETAT.
+# Aucune donnée personnelle : cause et heure seulement.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+D=${IANPF_LISTES_DIR:-/var/lib/ianpf}
+BIN=${IANPF_BIN:-/opt/ianpf/bin}
+AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
+ETAT=${IANPF_LISTES_ECHEC_ETAT:-/var/lib/ianpf/listes-echec.json}
+if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
+  D=/var/lib/ianpf; BIN=/opt/ianpf/bin; AGENT=/opt/ianpf/agent; ETAT=/var/lib/ianpf/listes-echec.json; unset IANPF_LISTES_ECHEC_ALERTE
+fi
+R=${SERVICE_RESULT:-success}
+[ "$R" = success ] && exit 0
+case $R in
+  oom-kill) cause=memoire ;;
+  signal|core-dump) cause=arret ;;
+  timeout|watchdog) cause=delai ;;
+  *) cause=erreur ;;
+esac
+detail="${R}/${EXIT_CODE:-?}/${EXIT_STATUS:-?}"
+Z=$D/rpz-menaces.zone
+# 1. listes précédentes remises (zone gardée de côté par une recharge interrompue)
+if [ -s "$Z.avant" ]; then
+  mv -f "$Z.avant" "$Z.restaurer"
+  if IANPF_LISTES_DIR=$D IANPF_AGENT_DIR=$AGENT "$BIN"/ianpf-rpz-recharger "$Z.restaurer" >/dev/null 2>&1; then
+    echo "listes précédentes remises en service (zone d'avant la mise à jour interrompue)"
+  else
+    echo "zone d'avant la mise à jour remise (rechargement à chaud refusé : lue au prochain démarrage)" >&2
+  fi
+  rm -f "$Z.restaurer"
+fi
+for f in "$Z.candidate" "$Z.candidate.tmp" "$Z.pose" "$Z.ok.tmp" "$Z.tmp" "$Z.avant.tmp" "$Z.refusee.tmp" \
+         "$D/listes-maj.tmp" "$D/menaces-publiques.txt.nouvelle" "$D/menaces-feodo.txt.nouvelle" "$D/doh-ip-publiques.txt.nouvelle"; do
+  [ -e "$f" ] && rm -f -- "$f"
+done
+# PREMIERE-LISTES (19/12/2026) : premier téléchargement en échec = fin de l'« attente » ; état du filtrage DNS
+# recalculé tout de suite (« inactif » si aucune liste : feu rouge et alerte, jamais en silence)
+if [ -e "$D/listes-premiere" ]; then
+  rm -f -- "$D/listes-premiere"
+  IANPF_LISTES_DIR=$D IANPF_BIN=$BIN IANPF_AGENT_DIR=$AGENT "$BIN"/ianpf-dns-menaces-etat >/dev/null 2>&1 || true
+fi
+# 2. alerte, au plus une fois par heure
+maintenant=$(date +%s); dernier=$(sed -n 's/.*"t": *\([0-9]*\).*/\1/p' "$ETAT" 2>/dev/null | head -1)
+printf '{"t": %s, "cause": "%s", "detail": "%s"}\n' "$maintenant" "$cause" "$detail" > "$ETAT.tmp" 2>/dev/null && mv -f "$ETAT.tmp" "$ETAT"
+if [[ ${dernier:-} =~ ^[0-9]+$ ]] && [ $((maintenant - dernier)) -lt 3600 ]; then
+  echo "mise à jour des listes interrompue ($cause, $detail) : alerte déjà envoyée il y a moins d'une heure"; exit 0
+fi
+echo "mise à jour des listes interrompue ($cause, $detail) : listes précédentes gardées, alerte envoyée"
+if [ -n "${IANPF_LISTES_ECHEC_ALERTE:-}" ]; then $IANPF_LISTES_ECHEC_ALERTE "$cause" "$detail"; exit 0; fi
+IANPF_AGENT_DIR=$AGENT python3 -I -B - "$cause" "$detail" <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+cause, detail = sys.argv[1:3]
+ev = C.evenement("important", "systeme", "box", "msg.listes_echec", auteur="listes", _regrouper=3600,
+                 _cle_regroupement="listes_echec", cause=cause, detail=detail)
+if not (isinstance(ev, dict) and ev.get("regroupe")):
+    C.prevenir("mise à jour des listes interrompue",
+               "La mise à jour des listes de menaces a été interrompue (" + cause + ") : les listes précédentes restent en service.",
+               attendre=True)
+PY
+exit 0

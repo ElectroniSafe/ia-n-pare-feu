@@ -1,0 +1,7 @@
+{
+ "unite.o": "B",
+ "unite.ko": "kB",
+ "unite.mo": "MB",
+ "unite.go": "GB",
+ "unite.to": "TB"
+}

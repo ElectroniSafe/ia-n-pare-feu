@@ -1,0 +1,26 @@
+# IA-N Agent - sporočila (slovenščina). Oblika: ključ=besedilo; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} zagnan (računalnik {1}).
+service.arrete=IA-N Agent ustavljen. Računalnik s požarnim zidom je obveščen: če ta računalnik ostane priključen brez agenta, ga bo izoliral.
+appairage.ok=Računalnik seznanjen z računalnikom s požarnim zidom (identifikator {0}).
+appairage.preuve_fausse=Seznanjanje zavrnjeno: računalnik s požarnim zidom ni dokazal, da pozna kodo (napačna koda ali lažni posrednik). Koda ni bila poslana.
+empreinte.refusee=Povezava zavrnjena: potrdilo računalnika s požarnim zidom se ne ujema s tistim, ki je bilo shranjeno ob seznanjanju.
+jeton.refuse=Računalnik s požarnim zidom tega računalnika ne prepozna več (odstranjen ali znova nameščen). Znova ga seznanite z novo kodo.
+defender.tiers=Dejaven je drug protivirusni program: Microsoft Defender se ne spreminja (samo branje).
+defender.strategie=Microsoft Defender upravlja pravilnik skupine ali Intune: agent ne spremeni ničesar, samo poroča o stanju.
+defender.falsification_off=Zaščita pred nedovoljenimi spremembami v Defenderju je izklopljena. Windows je ne dovoli vklopiti s skriptom: vklopite jo v Varnost sistema Windows > Zaščita pred virusi in grožnjami > Nastavitve.
+defender.applique=Microsoft Defender popravljen: {0}.
+parefeu.applique=Izolacija od sosednjih računalnikov dejavna: SMB, RPC, WinRM in Oddaljeno namizje zavrnjeni, razen z {0} dovoljenih naslovov.
+parefeu.echec=Pravila Požarnega zidu Windows niso nastavljena: {0}
+parefeu.doublon=Prisotna so tudi pravila „IA-N isolement“ (skript outils/isolement-postes.ps1): blokada enega ali drugega ima prednost.
+incident.titre=IA-N: napad izsiljevalske programske opreme ustavljen
+incident.texte=Program ({0}) je spremenil datoteko-past na tem računalniku: tako se vede izsiljevalska programska oprema. {1} Računalnik s požarnim zidom je ta računalnik odklopil od omrežja. Računalnika ne izklapljajte in obvestite svojega informatika.
+incident.non_identifie=ni prepoznan
+incident.arret_fait=Program je bil ustavljen.
+incident.arret_echec=Programa ni bilo mogoče ustaviti.
+incident.arret_systeme=To je sistemski program: ni bil ustavljen.
+incident.arret_liste_blanche=To je program za oddaljeni dostop: ni bil ustavljen.
+incident.arret_inconnu=Programa ni bilo mogoče prepoznati.
+incident.arret_non_tente=Ustavitev ni bila poskušena (preizkusni način).
+incident.acquitte=Incident je obravnaval skrbnik: računalnik znova velja za varnega.
+dossier.refuse=Mapa s podatki zavrnjena: {0} ({1}). Agent se ne zažene. Skrbnik mora mapo izbrisati in agenta znova namestiti.
+config.refusee=Konfiguracija agenta zavrnjena (neveljaven naslov, vrata ali prstni odtis računalnika s požarnim zidom): računalnik je treba znova seznaniti.

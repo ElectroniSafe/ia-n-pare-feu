@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('apropos.titre') }}{% endblock %}
+{% block contenu %}
+<h1>{{ _('apropos.titre') }}</h1>
+<section class="carte">
+  <p>{{ _('app.nom') }} — {{ _('apropos.version') }} <b>{{ version or '—' }}</b></p>
+</section>
+<section class="carte">
+  <h2>{{ _('apropos.licence_titre') }}</h2>
+  <p>{{ _('apropos.licence') }}</p>
+  <p>{% if licence %}<a href="/a-propos/licence">{{ _('apropos.licence_lien') }}</a> · {% endif %}<a href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener noreferrer">GPL-3.0-or-later (gnu.org)</a> · <a href="https://github.com/ElectroniSafe/ia-n-pare-feu" rel="noopener noreferrer">github.com/ElectroniSafe/ia-n-pare-feu</a> · <a href="https://electronisafe.cloud" rel="noopener noreferrer">electronisafe.cloud</a></p>
+</section>
+<section class="carte">
+  <h2>{{ _('apropos.sbom_titre') }}</h2>
+  <p>{{ _('apropos.sbom') }}</p>
+  {% if sbom %}<p><a class="bouton" href="/a-propos/sbom.cdx.json" download>{{ _('apropos.sbom_lien') }}</a></p>
+  {% else %}<p class="doux">{{ _('apropos.sbom_absente') }}</p>{% endif %}
+  {% if cle %}<p class="doux">{{ _('maj.cle_titre') }} : <code class="cle">{{ cle }}</code></p>{% endif %}
+</section>
+<section class="carte">
+  <h2>{{ _('apropos.securite_titre') }}</h2>
+  <p>{{ _('apropos.securite') }}</p>
+  <p><a href="/.well-known/security.txt">security.txt</a> · <a href="/politique-securite">{{ _('apropos.politique_lien') }}</a></p>
+</section>
+{% endblock %}

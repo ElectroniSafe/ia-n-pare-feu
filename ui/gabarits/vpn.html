@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% from "vpn_macros.html" import onglets_vpn, messages with context %}
+<h1>{{ _('vpn.titre') }}</h1>
+{{ chapeau(_('vpn.intro')) }}
+{{ onglets_vpn() }}
+{{ messages() }}
+<section class="carte">
+  <h2>{{ _('vpn.etat.titre') }}</h2>
+  <ul class="liste-faits">
+    <li>{% if etat.serveur.interface %}{{ _('vpn.etat.serveur_actif', port=etat.reglages.port)|sans_jargon }}{% else %}{{ _('vpn.etat.serveur_inactif') }}{% endif %}</li>
+    <li>{% if etat.reglages.point_acces %}{{ _('vpn.etat.point', point=etat.reglages.point_acces) }}{% else %}{{ _('vpn.etat.point_vide') }}{% endif %}</li>
+    <li>{{ _('vpn.etat.mode_' + etat.mode) }}</li>
+    {% if etat.reglages.portail %}<li>{{ _('vpn.etat.portail', port=etat.reglages.portail_port) }}</li>{% endif %}
+  </ul>
+</section>
+
+<section class="carte sans-marge">
+  <div class="carte-tete"><h2>{{ _('vpn.u.titre') }}</h2></div>
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('vpn.u.col.identifiant') }}</th><th>{{ _('vpn.u.col.groupes') }}</th><th>{{ _('vpn.u.col.appareils') }}</th>
+      <th>{{ _('vpn.u.col.deuxieme_facteur') }}</th><th>{{ _('vpn.u.col.derniere') }}</th><th>{{ _('vpn.u.col.etat') }}</th></tr></thead>
+    <tbody>
+    {% for u in etat.utilisateurs %}
+      {% set derniere = (u.appareils|map(attribute='dernier')|max) if u.appareils else 0 %}
+      <tr>
+        <td><a class="machine-nom" href="/vpn/utilisateur/{{ u.id }}">{{ u.id }}</a>{% if u.nom %}<br><small class="doux">{{ u.nom }}</small>{% endif %}</td>
+        <td>{{ u.groupes|join(', ') or '—' }}</td>
+        <td class="chiffres">{{ u.appareils|length }}{% if u.appareils|selectattr('actif')|list %} <small class="vert">· {{ _('vpn.a.connectes', n=u.appareils|selectattr('actif')|list|length) }}</small>{% endif %}</td>
+        <td>{% if u.technique %}—{% elif u.totp_actif %}{{ _('vpn.u.totp.actif') }}{% else %}<span class="gravite g-important">{{ _('vpn.u.totp.attente') }}</span>{% endif %}</td>
+        <td class="doux nowrap">{{ date(derniere) or _('vpn.a.jamais') }}</td>
+        <td>{% if u.technique %}<small class="doux">{{ _('vpn.u.technique') }}</small>{% elif not u.actif %}<span class="gravite g-important">{{ _('vpn.u.desactive') }}</span>{% elif u.bloque %}<span class="gravite g-critique">{{ _('vpn.u.bloque') }}</span>{% else %}{{ _('vpn.u.actif') }}{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vide">{{ _('vpn.u.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="carte">
+  <h2>{{ _('vpn.u.creer.titre') }}</h2>
+  <form method="post" action="/vpn/utilisateur/creer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.u.champ.identifiant') }}<input name="id" required pattern="[a-z][a-z0-9._\-]{1,31}" maxlength="32" autocapitalize="none" spellcheck="false"></label>
+    <p class="petit-texte doux">{{ _('vpn.u.champ.identifiant_aide') }}</p>
+    <label>{{ _('vpn.u.champ.nom') }}<input name="nom" maxlength="60"></label>
+    {% if etat.groupes %}<fieldset><legend>{{ _('vpn.u.champ.groupes') }}</legend>
+      {% for g in etat.groupes %}<label class="option"><input type="checkbox" name="g_{{ g.id }}" value="1"> <span>{{ g.nom }}</span></label>{% endfor %}
+    </fieldset>{% endif %}
+    <label class="option"><input type="checkbox" name="tunnel_complet" value="oui"> <span>{{ _('vpn.u.champ.tunnel') }}</span></label>
+    <label class="option"><input type="checkbox" name="admin_box" value="oui"> <span>{{ _('vpn.u.champ.admin_box') }}</span></label>
+    <button class="bouton principal">{{ _('vpn.u.bouton.creer') }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{#- IA-N Pare-feu — page « Interfaces et ports » (module ui/modules/interfaces.py). Tout fonctionne sans script ;
+    statique/interfaces.js masque les champs inutiles (type d'accès, second accès, services) et anime le
+    compte à rebours. Licence : GPL-3.0-or-later -#}
+{% from "_macros.html" import icone, chapeau with context %}
+{% block titre %}{{ _('itf.titre') }}{% endblock %}
+{% block contenu %}
+<link rel="stylesheet" href="/statique/interfaces.css">
+<script src="/statique/interfaces.js" defer></script>
+<h1>{{ _('itf.titre') }}</h1>
+{{ chapeau(_('itf.intro')) }}
+{% if message_ok %}<p class="message ok">{{ icone('ok') }}<span>{{ _(message_ok) }}</span></p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ icone('alerte') }}<span>{{ _(message_erreur) }}</span></p>{% endif %}
+
+{% if integre %}
+{%- macro pastille(couleur) -%}
+<svg class="itf-pastille" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="5.5" fill="{{ couleur if couleur and couleur|length == 7 else '#8b949e' }}"/></svg>
+{%- endmacro -%}
+{%- macro choix_port(nom, valeur, id='') -%}
+<select name="{{ nom }}"{% if id %} id="{{ id }}"{% endif %} required>
+  {% for p in noms_ports %}<option value="{{ p }}"{% if p == valeur %} selected{% endif %}>{{ p }}{% if p not in detectes %} — {{ _('itf.ports.absent') }}{% endif %}</option>{% endfor %}
+</select>
+{%- endmacro -%}
+
+{# ------------------------------------------------------------ essai en cours : compte à rebours #}
+{% if en_cours %}
+<section class="bandeau alerte itf-essai" id="essai">
+  <p>{{ _('itf.essai.bandeau') }}</p>
+  <p class="itf-compte"><span data-reste="{{ reste }}">{{ reste }} s</span></p>
+  <p>{{ _('itf.essai.consigne', adresse=nouvelle_adresse) }}</p>
+  <div class="ligne">
+    <form method="post" action="/interfaces/confirmer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton principal">{{ icone('ok') }}{{ _('itf.essai.bouton') }}</button></form>
+    <a class="bouton" href="/interfaces/essai">{{ _('itf.essai.suivre') }}</a>
+  </div>
+</section>
+{% endif %}
+
+{% if nb_changements %}
+<p class="message attention itf-brouillon">{{ icone('info') }}<span>{{ _('itf.brouillon.n', n=nb_changements) }}
+  <a href="#appliquer">{{ _('itf.brouillon.voir') }}</a></span></p>
+{% endif %}
+
+<nav class="segment-liens" aria-label="{{ _('itf.sommaire') }}">
+  <a href="#mode">{{ _('itf.s.mode') }}</a> · <a href="#ports">{{ _('itf.s.ports') }}</a>
+  {% if r.mode == 'routeur' %} · <a href="#wan">{{ _('itf.s.wan') }}</a> · <a href="#zones">{{ _('itf.s.zones') }}</a> ·
+  <a href="#matrice">{{ _('itf.s.matrice') }}</a>{% endif %} · <a href="#appliquer">{{ _('itf.s.appliquer') }}</a>
+</nav>
+
+{# ------------------------------------------------------------ mode #}
+<section class="carte" id="mode">
+  <div class="carte-tete">
+    <h2>{{ _('itf.mode.titre') }}</h2>
+    <span class="etiquette">{{ _('itf.mode.en_service', mode=_('itf.mode.' + (actuel.mode or 'pont'))) }}</span>
+  </div>
+  <form method="post" action="/interfaces/mode">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset class="choix itf-modes">
+      <legend class="invisible">{{ _('itf.mode.titre') }}</legend>
+      <label class="option"><input type="radio" name="mode" value="pont"{% if r.mode != 'routeur' %} checked{% endif %}>
+        <span><b>{{ _('itf.mode.pont') }}</b> <span class="etiquette">{{ _('itf.mode.conseille') }}</span><br>
+        <small class="doux">{{ _('itf.mode.pont_aide') }}</small></span></label>
+      <label class="option"><input type="radio" name="mode" value="routeur"{% if r.mode == 'routeur' %} checked{% endif %}>
+        <span><b>{{ _('itf.mode.routeur') }}</b><br><small class="doux">{{ _('itf.mode.routeur_aide') }}</small></span></label>
+    </fieldset>
+    <p class="message attention">{{ icone('triangle') }}<span>{{ _('itf.mode.avertissement') }}</span></p>
+    {% if r.mode != 'routeur' %}
+    <label class="option"><input type="checkbox" name="compris" value="oui"> <span>{{ _('itf.mode.compris') }}</span></label>
+    {% endif %}
+    <div class="form-actions"><button class="bouton">{{ _('itf.mode.bouton') }}</button></div>
+  </form>
+</section>
+
+{# ------------------------------------------------------------ ports physiques #}
+<section class="carte sans-marge" id="ports">
+  <div class="carte-tete"><h2>{{ _('itf.ports.titre') }}</h2></div>
+  <p class="doux petit-texte itf-marge">{{ _('itf.ports.aide') }}</p>
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('itf.ports.port') }}</th><th>{{ _('itf.ports.lien') }}</th><th>{{ _('itf.ports.vitesse') }}</th>
+      <th>{{ _('itf.ports.mac') }}</th><th>{{ _('itf.ports.usage') }}</th></tr></thead>
+    <tbody>
+    {% for p in ports %}
+      <tr>
+        <td class="mono nowrap"><b>{{ p.nom }}</b></td>
+        <td class="nowrap">{% if p.lien == 'up' %}<span class="etiquette"><span class="pastille vert"></span> {{ _('itf.ports.branche') }}</span>
+          {% else %}<span class="doux">{{ _('itf.ports.debranche') }}</span>{% endif %}</td>
+        <td class="chiffres nowrap">{% if p.vitesse %}{% if p.vitesse >= 1000 %}{{ (p.vitesse / 1000)|nombre(1 if p.vitesse % 1000 else 0) }} {{ _('itf.ports.gbits') }}{% else %}{{ p.vitesse }} {{ _('itf.ports.mbits') }}{% endif %}{% else %}—{% endif %}</td>
+        <td class="mono nowrap">{{ p.mac or '—' }}</td>
+        <td>{{ (usage.get(p.nom) or [_('itf.ports.libre')])|join(', ') }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="vide">{{ _('itf.ports.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% if r.mode == 'routeur' %}
+{# ------------------------------------------------------------ accès Internet #}
+<section class="carte" id="wan">
+  <h2>{{ _('itf.wan.titre') }}</h2>
+  {% if acces_wan %}
+  <ul class="liste-faits">
+    {% for wid, a in acces_wan.items() %}<li>{{ _('itf.wan.etat', id=wid, etat=_('itf.wan.etat_ok') if a.ok else _('itf.wan.etat_ko')) }}{% if wid == wan_actif %} <span class="etiquette">{{ _('itf.wan.actif') }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/interfaces/wan" class="itf-wan" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for n, w in ((1, wan1), (2, wan2)) %}
+    <fieldset class="itf-acces" data-wan="{{ n }}"{% if n == 2 %} id="itf-wan2"{% endif %}>
+      <legend>{{ _('itf.wan.acces', n=n) }}{% if n == 2 %} <small class="doux">{{ _('itf.wan.facultatif') }}</small>{% endif %}</legend>
+      {% if n == 2 %}
+      <label class="option"><input type="checkbox" name="w2_actif" value="oui" data-wan2-actif{% if wan2 %} checked{% endif %}> <span>{{ _('itf.wan.second') }}</span></label>
+      {% endif %}
+      <div class="itf-grille" data-wan-corps="{{ n }}">
+        <label>{{ _('itf.wan.port') }}{{ choix_port('w%d_port'|format(n), w.port) }}</label>
+        <fieldset class="choix itf-types">
+          <legend>{{ _('itf.wan.type') }}</legend>
+          {% for t in types_wan %}<label class="option"><input type="radio" name="w{{ n }}_type" value="{{ t }}"{% if (w.type or 'dhcp') == t %} checked{% endif %}> <span><b>{{ _('itf.wan.type.' + t) }}</b><br><small class="doux">{{ _('itf.wan.type_aide.' + t) }}</small></span></label>{% endfor %}
+        </fieldset>
+        <label data-si-type="statique">{{ _('itf.wan.adresse') }}<input name="w{{ n }}_adresse" value="{{ w.adresse or '' }}" maxlength="18" class="mono" placeholder="203.0.113.2/29"></label>
+        <label data-si-type="statique">{{ _('itf.wan.passerelle') }}<input name="w{{ n }}_passerelle" value="{{ w.passerelle or '' }}" maxlength="15" class="mono" placeholder="203.0.113.1"></label>
+        <label data-si-type="statique">{{ _('itf.wan.dns') }}<input name="w{{ n }}_dns" value="{{ (w.dns or [])|join(', ') }}" maxlength="70" class="mono" placeholder="9.9.9.9, 1.1.1.1"><small>{{ _('itf.wan.dns_aide') }}</small></label>
+        <label data-si-type="pppoe">{{ _('itf.wan.utilisateur') }}<input name="w{{ n }}_utilisateur" value="{{ w.pppoe_utilisateur or '' }}" maxlength="128" class="mono" autocomplete="off"></label>
+        <label data-si-type="pppoe">{{ _('itf.wan.mdp') }}<input type="password" name="w{{ n }}_mdp" value="" maxlength="128" autocomplete="new-password"
+          placeholder="{{ _('itf.wan.mdp_garde') if w.pppoe_secret else '' }}"><small>{{ _('itf.wan.mdp_aide') }}</small></label>
+        <label>{{ _('itf.wan.sonde') }}<input name="w{{ n }}_sonde" value="{{ w.sonde or '9.9.9.9' }}" maxlength="15" class="mono"><small>{{ _('itf.wan.sonde_aide') }}</small></label>
+      </div>
+    </fieldset>
+    {% endfor %}
+    <label class="itf-principal">{{ _('itf.wan.principal') }}
+      <select name="principal">
+        <option value="wan1"{% if not wan2 or (wan1.priorite or 1) <= (wan2.priorite or 2) %} selected{% endif %}>{{ _('itf.wan.acces', n=1) }}</option>
+        <option value="wan2"{% if wan2 and (wan2.priorite or 2) < (wan1.priorite or 1) %} selected{% endif %}>{{ _('itf.wan.acces', n=2) }}</option>
+      </select><small>{{ _('itf.wan.principal_aide') }}</small></label>
+    <div class="form-actions"><button class="bouton">{{ _('itf.bouton.garder') }}</button></div>
+  </form>
+</section>
+
+{# ------------------------------------------------------------ zones #}
+{%- macro formulaire_zone(z, op) -%}
+<form method="post" action="/interfaces/zone" class="itf-zone">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="{{ op }}">
+  {% if z.id %}<input type="hidden" name="id" value="{{ z.id }}">{% endif %}
+  <div class="itf-grille">
+    <label>{{ _('itf.z.nom') }}<input name="nom" value="{{ z.nom or '' }}" maxlength="40" required></label>
+    <label>{{ _('itf.z.type') }}<select name="type">{% for t in types %}<option value="{{ t }}"{% if (z.type or 'lan') == t %} selected{% endif %}>{{ _('itf.type.' + t) }}</option>{% endfor %}</select></label>
+    <label>{{ _('itf.z.couleur') }}<input type="color" name="couleur" value="{{ z.couleur or couleurs[z.type or 'lan'] }}"></label>
+    <label>{{ _('itf.z.port') }}{{ choix_port('port', z.port) }}</label>
+    <label>{{ _('itf.z.vlan') }}<input type="number" name="vlan" min="1" max="4094" value="{{ z.vlan or '' }}" placeholder="{{ _('itf.z.vlan_aucun') }}"><small>{{ _('itf.z.vlan_aide') }}</small></label>
+    <label>{{ _('itf.z.adresse') }}<input name="adresse" value="{{ z.adresse or '' }}" maxlength="18" class="mono" placeholder="192.168.2.1/24"{% if z.id %} required{% endif %}><small>{{ _('itf.z.adresse_aide') }}</small></label>
+  </div>
+  <fieldset class="itf-dhcp">
+    <legend>{{ _('itf.z.dhcp') }}</legend>
+    <label class="option"><input type="checkbox" name="dhcp" value="oui"{% if not z.id or (z.dhcp and z.dhcp.actif) %} checked{% endif %}> <span>{{ _('itf.z.dhcp_oui') }}</span></label>
+    <div class="itf-grille">
+      <label>{{ _('itf.z.debut') }}<input name="debut" value="{{ z.dhcp.debut if z.dhcp else '' }}" maxlength="15" class="mono"></label>
+      <label>{{ _('itf.z.fin') }}<input name="fin" value="{{ z.dhcp.fin if z.dhcp else '' }}" maxlength="15" class="mono"></label>
+      <label>{{ _('itf.z.bail') }}<input type="number" name="bail_h" min="{{ bail[0] }}" max="{{ bail[1] }}" value="{{ (z.dhcp.bail_h if z.dhcp else '') or bail[2] }}"></label>
+    </div>
+    <small class="doux">{{ _('itf.z.dhcp_aide') }} <a href="/adresses#dhcp">{{ _('itf.z.lien_adresses') }}</a></small>
+  </fieldset>
+  <label class="option itf-interrupteur"><input type="checkbox" name="internet" value="oui"{% if z.internet or not z.id %} checked{% endif %}>
+    <span><b>{{ _('itf.z.internet') }}</b><br><small class="doux">{{ _('itf.z.internet_aide') }}</small></span></label>
+  <div class="form-actions"><button class="bouton{% if not z.id %} principal{% endif %}">{{ _('itf.z.bouton_ajouter') if not z.id else _('itf.bouton.garder') }}</button></div>
+</form>
+{%- endmacro -%}
+<section class="carte sans-marge" id="zones">
+  <div class="carte-tete"><h2>{{ _('itf.z.titre') }}</h2><span class="doux petit-texte">{{ _('itf.z.compte', n=zones|length, max=max_zones) }}</span></div>
+  <p class="doux petit-texte itf-marge">{{ _('itf.z.aide') }}</p>
+  <div class="defilant">
+  <table class="appareils">
+    <thead><tr><th>{{ _('itf.z.nom') }}</th><th>{{ _('itf.z.type') }}</th><th>{{ _('itf.z.port') }}</th><th>{{ _('itf.z.adresse_col') }}</th>
+      <th>{{ _('itf.z.dhcp') }}</th><th>{{ _('itf.z.internet') }}</th><th><span class="invisible">{{ _('itf.z.actions') }}</span></th></tr></thead>
+    <tbody>
+    {% for z in zones %}
+      <tr>
+        <td class="nowrap">{{ pastille(z.couleur) }} <b>{{ z.nom or z.id }}</b>{% if mode == 'avance' %}<br><small class="doux mono">{{ z.id }}</small>{% endif %}</td>
+        <td class="nowrap">{{ _('itf.type.' + z.type) if z.type in types else z.type }}</td>
+        <td class="mono nowrap">{{ port_texte(z) }}</td>
+        <td class="mono nowrap">{{ z.adresse }}</td>
+        <td class="nowrap">{% if z.dhcp and z.dhcp.actif %}<span class="mono">{{ z.dhcp.debut }} – {{ z.dhcp.fin }}</span><br><small class="doux">{{ _('itf.z.bail_h', n=z.dhcp.bail_h or 24) }}</small>{% else %}<span class="doux">{{ _('itf.non') }}</span>{% endif %}</td>
+        <td>{% if z.internet %}<span class="etiquette"><span class="pastille vert"></span> {{ _('itf.oui') }}</span>{% else %}<span class="etiquette g-important">{{ _('itf.non') }}</span>{% endif %}</td>
+        <td class="col-menu">
+          <details class="deroulant menu-actions itf-edition">
+            <summary class="bouton-icone" title="{{ _('itf.z.modifier') }}" aria-label="{{ _('itf.z.modifier') }} : {{ z.nom }}">{{ icone('points') }}</summary>
+            <div class="deroulant-panneau">
+              <p class="deroulant-tete"><b>{{ _('itf.z.modifier') }} : {{ z.nom }}</b></p>
+              {{ formulaire_zone(z, 'modifier') }}
+              <form method="post" action="/interfaces/zone" class="ligne itf-retrait">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="supprimer"><input type="hidden" name="id" value="{{ z.id }}">
+                <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('itf.z.supprimer_conf') }}</span></label>
+                <button class="bouton petit danger">{{ _('itf.z.supprimer') }}</button>
+              </form>
+            </div>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="vide">{{ _('itf.z.aucune') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <details class="itf-ajout"{% if not zones %} open{% endif %}>
+    <summary>{{ _('itf.z.ajouter') }}</summary>
+    <p class="doux petit-texte">{{ _('itf.z.ajouter_aide') }}</p>
+    {{ formulaire_zone({}, 'ajouter') }}
+  </details>
+</section>
+
+{# ------------------------------------------------------------ matrice de routage #}
+<section class="carte" id="matrice">
+  <h2>{{ _('itf.m.titre') }}</h2>
+  <p class="doux">{{ _('itf.m.aide') }}</p>
+  {% if zones|length > 1 %}
+  <form method="post" action="/interfaces/matrice">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="defilant">
+    <table class="itf-matrice">
+      <thead><tr><th>{{ _('itf.m.de_vers') }}</th>{% for b in zones %}<th>{{ pastille(b.couleur) }} {{ b.nom or b.id }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for a in zones %}
+        <tr>
+          <th scope="row" class="nowrap">{{ pastille(a.couleur) }} {{ a.nom or a.id }}</th>
+          {% for b in zones %}
+          {% if a.id == b.id %}<td class="itf-diagonale">—</td>{% else %}
+          {% set v = verdict(a.id, b.id) %}
+          <td class="itf-cellule">
+            <select name="m-{{ a.id }}-{{ b.id }}" data-matrice aria-label="{{ a.nom }} → {{ b.nom }}">
+              <option value="bloque"{% if v == 'bloque' %} selected{% endif %}>{{ _('itf.m.bloque') }}</option>
+              <option value="autorise"{% if v == 'autorise' %} selected{% endif %}>{{ _('itf.m.autorise') }}</option>
+              <option value="services"{% if v is not string %} selected{% endif %}>{{ _('itf.m.services') }}</option>
+            </select>
+            <details class="itf-services" data-services>
+              <summary>{% if v is not string %}{% for sv in v %}{{ svc(sv) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ _('itf.m.choisir') }}{% endif %}</summary>
+              {% for sv in services %}<label><input type="checkbox" name="s-{{ a.id }}-{{ b.id }}-{{ sv }}" value="1"{% if v is not string and sv in v %} checked{% endif %}> {{ svc(sv) }}</label>{% endfor %}
+            </details>
+          </td>{% endif %}
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="doux petit-texte">{{ _('itf.m.internet_note') }}</p>
+    <div class="form-actions"><button class="bouton">{{ _('itf.bouton.garder') }}</button></div>
+  </form>
+  {% else %}
+  <p class="vide doux">{{ _('itf.m.une_zone') }}</p>
+  {% endif %}
+</section>
+{% else %}
+<section class="carte" id="pont">
+  <h2>{{ _('itf.pont.titre') }}</h2>
+  <p>{{ _('itf.pont.aide') }}</p>
+  <p><a class="lien-fleche" href="/adresses#zones">{{ _('itf.pont.lien') }} {{ icone('fleche-droite', 'ic petite') }}</a></p>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ appliquer #}
+<section class="carte" id="appliquer">
+  <h2>{{ _('itf.a.titre') }}</h2>
+  {% if nb_changements %}<p>{{ _('itf.brouillon.n', n=nb_changements) }}</p>{% else %}<p class="doux">{{ _('itf.a.rien') }}</p>{% endif %}
+  <p class="doux petit-texte">{{ _('itf.a.aide', delai=delai) }}</p>
+  <div class="ligne">
+    <form method="post" action="/interfaces/verifier"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="bouton principal"{% if not nb_changements %} disabled{% endif %}>{{ icone('bouclier-ok') }}{{ _('itf.a.verifier') }}</button></form>
+    <form method="post" action="/interfaces/abandonner"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="bouton discret"{% if not nb_changements %} disabled{% endif %}>{{ _('itf.a.abandonner') }}</button></form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

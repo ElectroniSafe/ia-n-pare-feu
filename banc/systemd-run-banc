@@ -1,0 +1,16 @@
+#!/bin/bash
+# IA-N Pare-feu — BANC : P15B-SORTIE (10/12/2026). « systemd-run » de la batterie (placé en tête du PATH par
+# banc/batterie.sh) : toute unité passagère qu'elle lance, directement ou par une preuve, va d'office dans la slice
+# de la batterie (SYSTEMD_RUN_BANC_SLICE, ianpf-banc.slice), donc sous la même garde DNS par cgroup (53/853 vers
+# autre chose que le faux DNS : jeté, compté, ARRÊT 97). Une slice choisie explicitement, --scope et --user sont
+# laissés tels quels. Variable SYSTEMD_RUN_VRAI : chemin du vrai systemd-run (essai hors ligne).
+# Licence : GPL-3.0-or-later
+set -euo pipefail
+VRAI=${SYSTEMD_RUN_VRAI:-/usr/bin/systemd-run}
+SLICE=${SYSTEMD_RUN_BANC_SLICE:-}
+[ -x "$VRAI" ] || { echo "systemd-run-banc : $VRAI introuvable" >&2; exit 127; }
+case "$SLICE" in ""|*/*|*" "*) exec "$VRAI" "$@" ;; esac
+for a in "$@"; do
+  case "$a" in --slice|--slice=*|--scope|--user|-S|--shell) exec "$VRAI" "$@" ;; --) break ;; esac
+done
+exec "$VRAI" --slice="$SLICE" "$@"

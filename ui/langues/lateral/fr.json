@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Balayage du réseau local : {n} adresses demandées en une minute",
+ "msg.indice_balayage_interne": "Balayage du réseau local : {n} adresses demandées en une minute — indice seul, pas d'isolement pour l'instant"
+}

@@ -1,0 +1,40 @@
+<div class="carte"><h2>Lunavara vastane juhend — mis tegelikult kaitseb (07.12.2026)</h2>
+<p>IA-N tulemüür <b>piirab kahju</b> (lülitab välja krüpteeriva masina, blokeerib teadaolevad juhtimisserverid, keeldub ohtlikest manustest). Kuid <b>ettevõtte päästavad</b> allpool toodud 3 punkti. Kui teha saab ainult ühe asja, siis olgu see punkt 1.</p>
+<h3>1. Varukoopiad, mida ründaja ei saa kustutada ega krüpteerida</h3>
+<p>Reegel <b>3-2-1-1</b>: 3 koopiat, 2 erineval andmekandjal, neist 1 väljaspool kontorit ja <b>1 võrguühenduseta või muutmatu</b>.</p>
+<ul>
+<li><b>Lahtiühendatud USB-ketas</b>: üks varukoopia nädalas kettale, mis seejärel <b>lahti ühendatakse ja ära pannakse</b>. Kaks vahelduvat ketast on veel parem.</li>
+<li><b>Või „muutmatu“ salvestus</b> (immutability): NAS või võrgusalvestus lukustatud hetktõmmistega (nt Synology/QNAP NAS-i kirjutuskaitstud hetktõmmised või Euroopa objektisalvestus 30-päevase „objektilukuga“). Isegi administraatori parooliga ei saa keegi neid enne tähtaega kustutada.</li>
+<li><b>Varundamist tegev konto ei tohi olla domeeni ega arvuti konto</b>: vastasel juhul kasutab lunavara seda varukoopiate kustutamiseks.</li>
+<li><b>Testige taastamist igas kvartalis</b>: varukoopia, mida pole kunagi taastatud, ei ole varukoopia.</li>
+</ul>
+<h3>2. Õigesti seadistatud Defender igas Windowsi arvutis</h3>
+<p>Avage <b>Windowsi turve</b> (menüü Start → „Windowsi turve“):</p>
+<ol>
+<li><b>Viiruste ja ohtude eest kaitsmine → Halda sätteid</b>:</li>
+<li><b>Reaalajas kaitse: Sees</b></li>
+<li><b>Pilvepõhine kaitse: Sees</b></li>
+<li><b>Automaatne näidiste esitamine: Sees</b></li>
+<li><b>Rikkumiskaitse: Sees</b> (takistab ründajal Defenderit välja lülitamast)</li>
+<li><b>Viiruste ja ohtude eest kaitsmine → Lunavarakaitse → Halda lunavarakaitset</b>:</li>
+<li><b>Kontrollitud juurdepääs kaustale: Sees</b>. Siis saavad kaustu Dokumendid, Pildid, Töölaud… muuta ainult usaldusväärsed programmid. Kui mõni õiguspärane tööprogramm blokeeritakse, lubage see valiku „Luba rakendus“ kaudu.</li>
+<li><b>Lunavara andmete taaste</b>: ühendage OneDrive, kui seda kasutatakse (failide varasemad versioonid).</li>
+<li><b>Rakenduste ja brauseri juhtimine → Mainepõhine kaitse</b>: lülitage kõik sisse (SmartScreen).</li>
+</ol>
+<p>Windowsi serveriga arvutipargis saab samad sätted levitada <b>rühmapoliitika</b> abil (Arvuti konfiguratsioon → Haldusmallid → Windowsi komponendid → Microsoft Defenderi viirusetõrje), lisaks <b>ründepinna vähendamise reeglid</b> (ASR): blokeerige programme käivitavad Office’i makrod, blokeerige e-kirjadest alla laaditud käivitatavad failid, blokeerige mandaatide vargus (LSASS).</p>
+<h3>3. Sammud, mis sulgevad uksed</h3>
+<ul>
+<li><b>Uuendused</b> Windowsile, brauseritele, NAS-idele, kaameratele ja internetiruuterile: automaatsed.</li>
+<li><b>Kontod</b>: keegi ei tööta igapäevaselt administraatori kontoga; <b>kaheastmeline autentimine</b> e-postile ja kaugjuurdepääsule.</li>
+<li><b>Kaugtöölauda (RDP) ei avata kunagi internetti</b>: kasutage VPN-i (tulemüüri WireGuard).</li>
+<li><b>Office’i makrod blokeeritud</b> internetist pärit failide puhul (Microsofti uus vaikesäte: jätke see alles).</li>
+<li><b>Võrgu ühiskaustad</b>: igaüks pääseb ligi ainult kaustadele, mida ta vajab.</li>
+</ul>
+<h3>4. Kui tulemüür on masina isoleerinud</h3>
+<ol>
+<li><b>Ärge lülitage masinat järsult välja</b>, kui võimalik; <b>ühendage see võrgust lahti</b> (kaabel ja Wi-Fi).</li>
+<li>Teavitage IT eest vastutavat inimest; pange kirja kellaaeg ja tulemüüri teade.</li>
+<li><b>Ärge</b> makske lunaraha; teatage intsidendist (kuriteoteade ning teavitus Andmekaitse Inspektsioonile 72 tunni jooksul, kui see puudutab isikuandmeid).</li>
+<li>Laske masin puhastada või uuesti paigaldada ning taastage failid võrguühenduseta varukoopiast.</li>
+<li>IA-N Pare-feu liideses: <b>Vabastage</b> masin.</li>
+</ol></div>

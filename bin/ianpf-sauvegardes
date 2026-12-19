@@ -1,0 +1,687 @@
+#!/bin/bash
+# IA-N Pare-feu — sauvegardes intouchables (la vraie parade contre les rançons).
+#
+# La box sert un partage SMB « sauvegardes » posé sur un sous-volume btrfs. Toutes les
+# 15 minutes, un instantané btrfs EN LECTURE SEULE est pris, rangé HORS du partage
+# (/srv/ianpf-sauvegardes/.instantanes) : aucun client SMB ne peut le modifier ni
+# l'effacer. Samba (vfs_shadow_copy2) les présente dans « Versions précédentes » de Windows.
+#
+#   ianpf-sauvegardes init [--formater]   prépare disque (ou image du banc), sous-volume, Samba
+#   ianpf-sauvegardes monter               monte le volume de sauvegarde (démarrage)
+#   ianpf-sauvegardes instantane [--manuel] prend un instantané (affiche son nom) ; --manuel : 1 par minute au plus
+#                                          + mesure des changements : changement massif => GEL de la purge
+#   ianpf-sauvegardes purger               applique les durées de conservation (refusée si gel ou horloge suspecte)
+#   ianpf-sauvegardes degeler              « J'ai vérifié » : lève le gel, reprend la purge
+#   ianpf-sauvegardes liste                NOM<tab>EPOCH<tab>marque (plus ancien d'abord)
+#   ianpf-sauvegardes etat                 clé=valeur (monté, espace, durées)
+#   ianpf-sauvegardes restaurer <nom>      instantané de l'état actuel PUIS permutation atomique
+#   ianpf-sauvegardes mdp                  mot de passe du partage, lu sur l'entrée standard
+#   ianpf-sauvegardes smb demarrer|arreter
+#   ianpf-sauvegardes reserve liberer|creer  réserve de place (fichier hors partage, libérable par root)
+#   ianpf-sauvegardes simuler-purge <epoch> [tout_h heure_j jour_j mois]   (essai hors ligne, stdin = noms)
+#
+# Sécurité : le fichier de réglages n'est jamais exécuté (lecture clé par clé, caractères
+# filtrés) ; les noms d'instantanés sont validés par une expression stricte ET une date
+# réelle ; aucun argument n'est jamais réinterprété par un shell.
+# Matériel modeste : pas de déduplication, pas de quotas btrfs (qgroups), pas de compression ;
+# un instantané btrfs ne copie aucune donnée (coût quasi nul). La mesure des changements lit
+# les métadonnées (find-new + un index des fichiers du dernier instantané), jamais le contenu.
+# Licence : GPL-3.0-or-later
+set -euo pipefail
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+export LC_ALL=C
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+
+RACINE=/srv/ianpf-sauvegardes
+DONNEES=$RACINE/donnees
+SNAPS=$RACINE/.instantanes
+TRAVAIL=$RACINE/.restauration-en-cours
+IMAGE=/var/lib/ianpf/sauvegardes.img
+CONF_SMB=/etc/ianpf/smb-sauvegardes.conf
+NOTES=/var/lib/ianpf/sauvegardes-avant-restauration
+TEMOIN_PLEIN=/var/lib/ianpf/sauvegardes-plein
+TEMOIN_RATE=/var/lib/ianpf/sauvegardes-rate
+GEL=/var/lib/ianpf/sauvegardes-gel
+CUMUL=/var/lib/ianpf/sauvegardes-cumul   # « epoch nombre » par instantané : chiffrement LENT sur 24 h
+TEMOIN_RAPPEL=/var/lib/ianpf/sauvegardes-gel-rappel
+DERNIERE_PURGE=/var/lib/ianpf/sauvegardes-derniere-purge
+INDEX=/var/lib/ianpf/sauvegardes-index
+IGNORER=/var/lib/ianpf/sauvegardes-reference-ignorer
+RESERVE=$RACINE/.reserve
+TMP_SAUV=/run           # fichiers de travail (RW dans le bac à sable de l'interface)
+MIN_JOURS=7            # instantanés journaliers toujours gardés, quel que soit leur âge (horloge faussée)
+GEL_JOUR_MINIMUM=200   # la règle des 24 h ne joue qu'à partir de 200 fichiers changés
+GEL_MINIMUM=20         # la règle du pourcentage ne joue qu'à partir de 20 fichiers changés
+TOLERANCE_RECUL=120    # secondes : petit recalage NTP toléré
+SAUT_MAX=7200          # plus de 2 h depuis la dernière purge : purge refusée
+VERROU=/run/ianpf-sauvegardes.verrou
+UNITE_SMB=ianpf-sauvegardes-smb.service
+UTILISATEUR=ianpf-sauvegarde
+SMB_RUN=/run/ianpf-smb-sauvegardes
+SMB_LIB=/var/lib/ianpf/smb-sauvegardes
+ICI=$(cd "$(dirname "$0")" && pwd)
+declare -A PROTEGE=()
+EPOCH=0
+MOISC=0
+
+meurt() { echo "ianpf-sauvegardes : $*" >&2; exit 1; }
+
+# ------------------------------------------------------------------ réglages (lecture sûre)
+charger_conf() {
+  local f=${IANPF_CONF:-/etc/ianpf/ianpf.conf} ligne k v
+  [ -r "$f" ] || meurt "réglages introuvables ($f)"
+  # ianpf-conf.sh ne contient que du code IA-N (une fonction) ; le fichier de réglages, lui, n'est jamais exécuté
+  . "$ICI/ianpf-conf.sh"
+  ianpf_charger_conf "$f"
+  # clés propres à ce module : même lecture sûre, liste fermée
+  while IFS= read -r ligne || [ -n "$ligne" ]; do
+    ligne=${ligne%%#*}
+    [[ $ligne =~ ^[[:space:]]*(SAUVEGARDE_[A-Z_]+)=(.*)$ ]] || continue
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
+    v=${v%"${v##*[![:space:]]}"}; v=${v#\"}; v=${v%\"}
+    case " SAUVEGARDE_DISQUE SAUVEGARDE_IMAGE_GO SAUVEGARDE_GARDER_TOUT_H SAUVEGARDE_GARDER_HEURE_J SAUVEGARDE_GARDER_JOUR_J SAUVEGARDE_GARDER_MOIS SAUVEGARDE_SEUIL_PLEIN SAUVEGARDE_GEL_POURCENT SAUVEGARDE_GEL_JOUR_POURCENT SAUVEGARDE_GEL_FICHIERS SAUVEGARDE_RESERVE_GO SAUVEGARDE_TEST_MAINTENANT " in
+      *" $k "*) ;; *) continue ;;
+    esac
+    [[ $v =~ ^[A-Za-z0-9/._:+-]*$ ]] || { echo "réglage $k refusé (caractères interdits)" >&2; continue; }
+    printf -v "$k" '%s' "$v"
+  done < "$f"
+  entier SAUVEGARDE_GARDER_TOUT_H 24 1 168
+  entier SAUVEGARDE_GARDER_HEURE_J 7 1 90
+  entier SAUVEGARDE_GARDER_JOUR_J 30 1 365
+  entier SAUVEGARDE_SEUIL_PLEIN 85 50 99
+  entier SAUVEGARDE_IMAGE_GO 8 1 4096
+  entier SAUVEGARDE_GARDER_MOIS 0 0 24
+  entier SAUVEGARDE_GEL_POURCENT 30 5 100
+  entier SAUVEGARDE_GEL_FICHIERS 500 10 999999
+  entier SAUVEGARDE_GEL_JOUR_POURCENT 10 2 100
+  entier SAUVEGARDE_RESERVE_GO 1 0 100
+  coherence
+  SAUVEGARDE_DISQUE=${SAUVEGARDE_DISQUE:-}
+  MODE=${MODE:-production}
+  # date simulée : banc SEULEMENT (essais d'horloge faussée) ; ignorée en production
+  if [ "$MODE" != banc ] || ! [[ ${SAUVEGARDE_TEST_MAINTENANT:-} =~ ^[0-9]{9,11}$ ]]; then SAUVEGARDE_TEST_MAINTENANT=""; fi
+}
+
+maintenant() { if [ -n "${SAUVEGARDE_TEST_MAINTENANT:-}" ]; then echo "$SAUVEGARDE_TEST_MAINTENANT"; else date -u +%s; fi; }
+
+# entier NOM défaut min max : valeur numérique bornée (RGPD : aucune conservation infinie)
+entier() {
+  local v=${!1:-}
+  if ! [[ $v =~ ^[0-9]{1,6}$ ]]; then v=$2; fi
+  v=$((10#$v))
+  if (( v < $3 )); then v=$3; fi
+  if (( v > $4 )); then v=$4; fi
+  printf -v "$1" '%s' "$v"
+}
+
+# 24 h <= 7 j <= 30 j : chaque palier englobe le précédent
+coherence() {
+  if (( SAUVEGARDE_GARDER_HEURE_J * 24 < SAUVEGARDE_GARDER_TOUT_H )); then
+    SAUVEGARDE_GARDER_HEURE_J=$(( (SAUVEGARDE_GARDER_TOUT_H + 23) / 24 ))
+  fi
+  if (( SAUVEGARDE_GARDER_JOUR_J < SAUVEGARDE_GARDER_HEURE_J )); then
+    SAUVEGARDE_GARDER_JOUR_J=$SAUVEGARDE_GARDER_HEURE_J
+  fi
+}
+
+X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
+
+# ------------------------------------------------------------------ journal (clés de traduction)
+# journal <prévenir oui|non> <gravité> <clé> [param=valeur ...]
+journal() {
+  local prev=$1 g=$2 cle=$3 auteur=${IANPF_AUTEUR:-sauvegardes}
+  shift 3
+  [[ $auteur =~ ^[a-z]{1,20}$ ]] || auteur=sauvegardes
+  python3 - "$prev" "$g" "$cle" "$auteur" "$@" <<'PY' || echo "journal impossible ($cle)" >&2
+import json, os, sys
+sys.path.insert(0, "/opt/ianpf/agent")
+import ianpf_commun as C
+prev, g, cle, auteur, *kv = sys.argv[1:]
+params = dict(a.split("=", 1) for a in kv if "=" in a)
+C.evenement(g, "sauvegarde", "box", cle, auteur=auteur, **params)
+if prev == "oui":
+    try:
+        fr = json.load(open(os.path.join(C.LANGUES, "sauvegardes", "fr.json"), encoding="utf-8"))
+        texte = fr.get(cle, cle).format(**params)
+    except Exception:
+        texte = cle + " " + json.dumps(params, ensure_ascii=False)
+    C.prevenir("sauvegardes", texte)
+PY
+}
+
+# recent <fichier> <secondes> : vrai si le témoin a moins de N secondes
+recent() { [ -e "$1" ] && (( $(date +%s) - $(stat -c %Y "$1") < $2 )); }
+
+# ------------------------------------------------------------------ noms d'instantanés
+# @GMT-AAAA.MM.JJ-HH.MM.SS (UTC, format de vfs_shadow_copy2) -> EPOCH, sans processus externe.
+# Échoue pour tout autre texte et pour une date impossible (31 février…).
+epoch_de() {
+  [[ ${1:-} =~ ^@GMT-([0-9]{4})\.([0-9]{2})\.([0-9]{2})-([0-9]{2})\.([0-9]{2})\.([0-9]{2})$ ]] || return 1
+  local y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) d=$((10#${BASH_REMATCH[3]}))
+  local H=$((10#${BASH_REMATCH[4]})) M=$((10#${BASH_REMATCH[5]})) S=$((10#${BASH_REMATCH[6]})) jm
+  (( y >= 2000 && y <= 2999 && m >= 1 && m <= 12 && H < 24 && M < 60 && S < 60 )) || return 1
+  case $m in
+    2) jm=$(( (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) ? 29 : 28 )) ;;
+    4|6|9|11) jm=30 ;;
+    *) jm=31 ;;
+  esac
+  (( d >= 1 && d <= jm )) || return 1
+  # jours depuis 1970-01-01 (calendrier grégorien proleptique)
+  local a=$(( y - (m <= 2 ? 1 : 0) ))
+  local era=$(( a / 400 )) yoe doy doe
+  yoe=$(( a - era * 400 ))
+  doy=$(( (153 * ((m + 9) % 12) + 2) / 5 + d - 1 ))
+  doe=$(( yoe * 365 + yoe / 4 - yoe / 100 + doy ))
+  EPOCH=$(( (era * 146097 + doe - 719468) * 86400 + H * 3600 + M * 60 + S ))
+  MOISC=$(( y * 12 + m - 1 ))
+}
+
+nouveau_nom() {
+  local n
+  n=@GMT-$(date -u +%Y.%m.%d-%H.%M.%S)
+  while [ -e "$SNAPS/$n" ]; do sleep 1; n=@GMT-$(date -u +%Y.%m.%d-%H.%M.%S); done
+  printf '%s\n' "$n"
+}
+
+liste_noms() {
+  local p n
+  shopt -s nullglob
+  for p in "$SNAPS"/@GMT-*; do          # ordre C = ordre chronologique (format à largeur fixe)
+    n=${p##*/}
+    if epoch_de "$n" && [ -d "$p" ]; then printf '%s\n' "$n"; fi
+  done
+}
+
+charger_proteges() {
+  local n
+  PROTEGE=()
+  [ -f "$NOTES" ] || return 0
+  while IFS= read -r n; do
+    if epoch_de "$n"; then PROTEGE[$n]=1; fi
+  done < "$NOTES"
+}
+
+# ------------------------------------------------------------------ conservation
+# choisir <maintenant> <tout_s> <heure_s> <jour_s> [mois_s] ; stdin : noms triés (plus ancien d'abord)
+# Sortie : « garder NOM » ou « effacer NOM ».
+#  - âge < tout_s  : tout est gardé (un instantané toutes les 15 min) ;
+#  - âge < heure_s : le PLUS ANCIEN de chaque heure (UTC) ;
+#  - âge < jour_s  : le PLUS ANCIEN de chaque jour (UTC) ;
+#  - âge < mois_s  : le PLUS ANCIEN de chaque mois civil (UTC) — palier facultatif (0 = aucun) ;
+#  - au-delà       : effacé (RGPD : durée bornée).
+# Garder le plus ancien rend les paliers emboîtés : ce qu'un palier garde, le suivant le voulait déjà.
+# Les instantanés « avant restauration » sont gardés jusqu'à jour_s, puis effacés comme les autres.
+# Minimum : les MIN_JOURS derniers jours qui ont un instantané gardent leur plus ancien, QUEL QUE SOIT
+# l'âge (horloge avancée, minuterie arrêtée longtemps : on ne se retrouve jamais sans rien).
+choisir() {
+  local now=$1 tout=$2 heure=$3 jour=$4 mois=${5:-0} nom age b d i n_garde=0
+  local -A vu_h=() vu_j=() vu_m=() premier_j=()
+  local -a noms=() dec=()
+  while IFS= read -r nom; do
+    epoch_de "$nom" || continue
+    age=$(( now - EPOCH )); b=$(( EPOCH / 86400 ))
+    if [[ -z ${premier_j[$b]:-} ]]; then premier_j[$b]=${#noms[@]}; fi
+    if (( age < tout )); then d=garder
+    elif (( age < jour )) && [[ -n ${PROTEGE[$nom]:-} ]]; then d=garder
+    elif (( age < heure )); then
+      b=$(( EPOCH / 3600 ))
+      if [[ -n ${vu_h[$b]:-} ]]; then d=effacer; else vu_h[$b]=1; d=garder; fi
+    elif (( age < jour )); then
+      if [[ -n ${vu_j[$b]:-} ]]; then d=effacer; else vu_j[$b]=1; d=garder; fi
+    elif (( age < mois )); then
+      if [[ -n ${vu_m[$MOISC]:-} ]]; then d=effacer; else vu_m[$MOISC]=1; d=garder; fi
+    else d=effacer
+    fi
+    noms+=("$nom"); dec+=("$d")
+  done
+  for b in $(printf '%s\n' "${!premier_j[@]}" | sort -rn | head -n "$MIN_JOURS"); do
+    dec[${premier_j[$b]}]=garder
+  done
+  for i in "${!noms[@]}"; do
+    if [ "${dec[$i]}" = garder ]; then n_garde=$((n_garde + 1)); fi
+  done
+  if (( n_garde == 0 && ${#noms[@]} )); then dec[-1]=garder; fi
+  for i in "${!noms[@]}"; do printf '%s %s\n' "${dec[$i]}" "${noms[$i]}"; done
+}
+
+# ------------------------------------------------------------------ rançongiciel patient : mesure des changements
+# Index du dernier instantané : « inode<TAB>chemin » séparés par NUL, triés par inode.
+indexer() { find "$1" -xdev -type f -printf '%i\t%P\0' 2>/dev/null | sort -z -t "$(printf '\t')" -k1,1; }
+
+# mesurer <précédent> <nouveau> : affiche « changés total » (fichiers modifiés OU renommés depuis le précédent)
+#  - modifiés : btrfs subvolume find-new (extents écrits après la génération du précédent) ;
+#  - renommés / déplacés : même inode, autre chemin (comparaison des deux index).
+mesurer() {
+  local prec=$1 nouv=$2 t gen tab total
+  tab=$(printf '\t')
+  t=$(mktemp -d "$TMP_SAUV/ianpf-sauv.XXXXXX")
+  indexer "$SNAPS/$nouv" > "$t/nouv"
+  if [ -s "$INDEX" ] && [ "$(cat "$INDEX.nom" 2>/dev/null)" = "$prec" ]; then cp "$INDEX" "$t/prec"
+  else indexer "$SNAPS/$prec" > "$t/prec"; fi
+  total=$(tr -cd '\0' < "$t/prec" | wc -c)
+  gen=$(btrfs subvolume find-new "$SNAPS/$prec" 99999999999 2>/dev/null | awk '/transid marker/{print $NF}')
+  : > "$t/changes"
+  if [[ $gen =~ ^[0-9]+$ ]]; then
+    btrfs subvolume find-new "$SNAPS/$nouv" "$gen" 2>/dev/null \
+      | sed -n 's/^inode [0-9]* file offset [0-9]* len [0-9]* disk start [0-9]* offset [0-9]* gen [0-9]* flags [A-Z|_]* //p' \
+      | tr '\n' '\0' >> "$t/changes"
+  fi
+  # entrées (inode, chemin) nouvelles dont l'inode existait déjà => renommées ou déplacées
+  comm -z -13 <(sort -z "$t/prec") <(sort -z "$t/nouv") | sort -z -t "$tab" -k1,1 > "$t/neuves"
+  join -z -t "$tab" -o 1.2 "$t/neuves" "$t/prec" >> "$t/changes" 2>/dev/null || true
+  printf '%s %s\n' "$(sort -zu "$t/changes" | tr -cd '\0' | wc -c)" "$total"
+  mv -f "$t/nouv" "$INDEX"; printf '%s\n' "$nouv" > "$INDEX.nom"
+  rm -rf -- "$t"
+}
+
+# poser_gel <type> [clé=valeur ...] : témoin lu par purger et par l'interface (valeurs numériques seulement)
+poser_gel() {
+  local type=$1 kv; shift
+  [ -e "$GEL" ] && return 1
+  { echo "type=$type"; echo "t=$(date -u +%s)"; for kv in "$@"; do echo "$kv"; done; } > "$GEL.tmp"
+  mv -f "$GEL.tmp" "$GEL"; touch "$TEMOIN_RAPPEL"
+}
+
+detecter() {
+  local prec=$1 nouv=$2 n total
+  if [ -z "$prec" ] || [ -e "$IGNORER" ]; then
+    # première fois, ou juste après une restauration (la référence vient de changer volontairement)
+    indexer "$SNAPS/$nouv" > "$INDEX.tmp" && mv -f "$INDEX.tmp" "$INDEX"; printf '%s\n' "$nouv" > "$INDEX.nom"
+    rm -f "$IGNORER" "$CUMUL"; return 0
+  fi
+  read -r n total < <(mesurer "$prec" "$nouv") || return 0
+  [[ $n =~ ^[0-9]+$ && $total =~ ^[0-9]+$ ]] || return 0
+  # cumul glissant sur 24 h : un rançongiciel qui chiffre lentement (sous le seuil de 15 min) est vu aussi
+  local t0 jour=0; t0=$(maintenant)
+  { [ -f "$CUMUL" ] && awk -v lim=$((t0 - 86400)) '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $1 > lim' "$CUMUL"; echo "$t0 $n"; } > "$CUMUL.tmp"
+  mv -f "$CUMUL.tmp" "$CUMUL"
+  jour=$(awk '{s += $2} END {print s + 0}' "$CUMUL")
+  if (( n > SAUVEGARDE_GEL_FICHIERS )) || (( n >= GEL_MINIMUM && n * 100 > SAUVEGARDE_GEL_POURCENT * total )) \
+     || (( jour >= GEL_JOUR_MINIMUM && jour * 100 > SAUVEGARDE_GEL_JOUR_POURCENT * total )); then
+    (( n > SAUVEGARDE_GEL_FICHIERS || n * 100 > SAUVEGARDE_GEL_POURCENT * total )) || n=$jour
+    if poser_gel rancon "n=$n" "total=$total"; then
+      journal oui critique msg.sauvegarde_gel n="$n" total="$total"
+    fi
+    echo "changement massif : $n fichiers sur $total — purge gelée" >&2
+  fi
+}
+
+# ------------------------------------------------------------------ volume et Samba
+verrou() { exec 9>>"$VERROU"; flock -w 600 9 || meurt "une autre opération de sauvegarde est en cours"; }
+monte() { mountpoint -q "$RACINE" 2>/dev/null && [ "$(stat -f -c %T "$RACINE")" = btrfs ]; }
+configure() { [ "$MODE" = banc ] || [ -n "$SAUVEGARDE_DISQUE" ]; }
+
+disque_valide() {
+  [[ $SAUVEGARDE_DISQUE =~ ^/dev/(disk/by-(id|uuid|path|label)/[A-Za-z0-9._:+-]+|sd[a-z]{1,2}|vd[a-z]{1,2}|nvme[0-9]{1,2}n[0-9]{1,2}|mmcblk[0-9]{1,2})$ ]] \
+    || meurt "SAUVEGARDE_DISQUE invalide (attendu : /dev/sdb, /dev/nvme1n1, /dev/disk/by-id/…)"
+  [ -b "$SAUVEGARDE_DISQUE" ] || meurt "disque $SAUVEGARDE_DISQUE introuvable"
+}
+
+cmd_monter() {
+  if ! configure; then echo "Sauvegardes : aucun disque désigné (SAUVEGARDE_DISQUE), module en attente."; return 0; fi
+  mkdir -p "$RACINE"
+  if monte; then return 0; fi
+  if [ "$MODE" = banc ]; then
+    [ -f "$IMAGE" ] || meurt "image $IMAGE absente : lancer « ianpf-sauvegardes init »"
+    mount -o loop,noatime "$IMAGE" "$RACINE"
+  else
+    disque_valide
+    [ "$(blkid -p -o value -s TYPE "$SAUVEGARDE_DISQUE" 2>/dev/null || true)" = btrfs ] \
+      || meurt "$SAUVEGARDE_DISQUE n'est pas un volume btrfs : lancer « ianpf-sauvegardes init --formater »"
+    mount -o noatime "$SAUVEGARDE_DISQUE" "$RACINE"
+  fi
+  monte || meurt "montage de $RACINE impossible"
+}
+
+unite_smb() { [ -e "/etc/systemd/system/$UNITE_SMB" ]; }
+pid_smb() { local p; for p in "$SMB_RUN/smbd-smb-sauvegardes.conf.pid" "$SMB_RUN/smbd.pid"; do [ -s "$p" ] && { cat "$p"; return 0; }; done; return 1; }
+
+smb_actif() {
+  if unite_smb; then systemctl is-active -q "$UNITE_SMB"; return; fi
+  local p; p=$(pid_smb) && [[ $p =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null
+}
+
+smb_demarrer() {
+  [ -s "$CONF_SMB" ] || meurt "configuration Samba absente : lancer « ianpf-sauvegardes init »"
+  mkdir -p "$SMB_RUN/lock" "$SMB_RUN/ncalrpc" "$SMB_LIB/state" "$SMB_LIB/cache" "$SMB_LIB/private" /var/log/ianpf
+  chmod 700 "$SMB_LIB/private"
+  if smb_actif; then return 0; fi
+  if unite_smb; then systemctl start "$UNITE_SMB"; else X smbd -D -s "$CONF_SMB"; fi
+}
+
+smb_arreter() {
+  if unite_smb; then systemctl stop "$UNITE_SMB"; return 0; fi
+  local p i
+  p=$(pid_smb) || return 0
+  [[ $p =~ ^[0-9]+$ ]] || return 0
+  kill -TERM -- "-$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null || true
+  for i in $(seq 1 20); do kill -0 "$p" 2>/dev/null || return 0; sleep 0.5; done
+  kill -KILL -- "-$p" 2>/dev/null || kill -KILL "$p" 2>/dev/null || true
+}
+
+# échange atomique de deux chemins (renameat2 RENAME_EXCHANGE) : jamais de partage absent ni à moitié
+echanger() {
+  python3 - "$1" "$2" <<'PY'
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+AT_FDCWD, RENAME_EXCHANGE = -100, 2
+if libc.renameat2(AT_FDCWD, os.fsencode(sys.argv[1]), AT_FDCWD, os.fsencode(sys.argv[2]), RENAME_EXCHANGE) != 0:
+    sys.exit("échange impossible : " + os.strerror(ctypes.get_errno()))
+PY
+}
+
+nettoyer_travail() {
+  if [ -e "$TRAVAIL" ]; then
+    btrfs subvolume delete "$TRAVAIL" >/dev/null 2>&1 || rm -rf --one-file-system "$TRAVAIL" 2>/dev/null || true
+  fi
+  [ ! -e "$TRAVAIL" ]
+}
+
+rendre_conf_smb() {
+  local modele
+  for modele in /opt/ianpf/etc-modeles/smb-sauvegardes.conf "$ICI/../etc/smb-sauvegardes.conf"; do
+    [ -f "$modele" ] && break
+  done
+  [ -f "$modele" ] || meurt "gabarit smb-sauvegardes.conf introuvable"
+  [[ ${BOX_IP:-} =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || meurt "BOX_IP invalide"
+  sed -e "s#@BOX_IP@#$BOX_IP#g" -e "s#@RACINE@#$RACINE#g" -e "s#@UTILISATEUR@#$UTILISATEUR#g" \
+      -e "s#@SMB_RUN@#$SMB_RUN#g" -e "s#@SMB_LIB@#$SMB_LIB#g" "$modele" > "$CONF_SMB.tmp"
+  chmod 644 "$CONF_SMB.tmp"; mv -f "$CONF_SMB.tmp" "$CONF_SMB"
+  # SMB-NEUF (20/12) : testparm refuse une configuration dont les dossiers (état, cache, verrous) n'existent pas ;
+  # sur une machine neuve, init s'arrêtait là (« init ratee » à la première installation) : dossiers créés AVANT
+  mkdir -p "$SMB_RUN/lock" "$SMB_RUN/ncalrpc" "$SMB_LIB/state" "$SMB_LIB/cache" "$SMB_LIB/private"
+  chmod 700 "$SMB_LIB/private"
+  testparm -s "$CONF_SMB" >/dev/null 2>&1 || meurt "configuration Samba refusée par testparm"
+  local mod
+  mod=$(smbd -b 2>/dev/null | awk '/MODULESDIR/ && !f {print $2; f=1}')
+  if [ -n "$mod" ] && [ ! -e "$mod/vfs/shadow_copy2.so" ]; then
+    echo "!! module Samba shadow_copy2 absent ($mod/vfs) : installer samba-vfs-modules" >&2
+  fi
+}
+
+# ------------------------------------------------------------------ commandes
+cmd_init() {
+  local formater=${1:-}
+  id -u "$UTILISATEUR" >/dev/null 2>&1 || \
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$UTILISATEUR"
+  if ! configure; then echo "Sauvegardes : renseigner SAUVEGARDE_DISQUE (disque dédié) puis relancer init --formater."; return 0; fi
+  verrou
+  if [ "$MODE" = banc ]; then
+    if [ ! -e "$IMAGE" ]; then
+      mkdir -p "$(dirname "$IMAGE")"
+      truncate -s "${SAUVEGARDE_IMAGE_GO}G" "$IMAGE"; chmod 600 "$IMAGE"
+      mkfs.btrfs -q -L ianpf-sauv "$IMAGE" >/dev/null
+    fi
+  elif ! monte; then
+    disque_valide
+    local type pt
+    type=$(blkid -p -o value -s TYPE "$SAUVEGARDE_DISQUE" 2>/dev/null || true)
+    if [ "$type" != btrfs ]; then
+      [ "$formater" = --formater ] || meurt "$SAUVEGARDE_DISQUE n'est pas en btrfs ; pour le FORMATER (tout son contenu sera perdu) : init --formater"
+      [ -z "$type" ] || meurt "$SAUVEGARDE_DISQUE contient déjà un système de fichiers ($type) : refus de formater. L'effacer à la main (wipefs) si c'est voulu."
+      pt=$(blkid -p -o value -s PTTYPE "$SAUVEGARDE_DISQUE" 2>/dev/null || true)
+      [ -z "$pt" ] || meurt "$SAUVEGARDE_DISQUE contient une table de partitions : refus de formater."
+      if lsblk -nro MOUNTPOINT "$SAUVEGARDE_DISQUE" 2>/dev/null | grep -q .; then meurt "$SAUVEGARDE_DISQUE est monté : refus."; fi
+      mkfs.btrfs -q -L ianpf-sauv "$SAUVEGARDE_DISQUE" >/dev/null
+    fi
+  fi
+  cmd_monter
+  chmod 755 "$RACINE"
+  if [ ! -e "$DONNEES" ]; then
+    btrfs subvolume create "$DONNEES" >/dev/null
+    chown "$UTILISATEUR:$UTILISATEUR" "$DONNEES"; chmod 770 "$DONNEES"
+  fi
+  mkdir -p "$SNAPS"; chown root:root "$SNAPS"; chmod 755 "$SNAPS"
+  nettoyer_travail || true
+  reserve_creer
+  rendre_conf_smb
+  smb_demarrer
+  echo "Sauvegardes prêtes : \\\\$BOX_IP\\sauvegardes (utilisateur $UTILISATEUR ; mot de passe : page Sauvegardes)."
+}
+
+reserve_creer() {
+  local libre
+  if (( SAUVEGARDE_RESERVE_GO == 0 )); then rm -f "$RESERVE"; return 0; fi
+  [ -e "$RESERVE" ] && return 0
+  libre=$(df -P -B1 "$RACINE" | awk 'NR==2{print $4}')
+  [[ $libre =~ ^[0-9]+$ ]] && (( libre > 3 * SAUVEGARDE_RESERVE_GO * 1073741824 )) || return 0
+  ( umask 077; fallocate -l "${SAUVEGARDE_RESERVE_GO}G" "$RESERVE" ) 2>/dev/null || rm -f "$RESERVE"
+}
+
+# libère la réserve (disque plein) : l'instantané préalable et la restauration restent possibles
+reserve_liberer() {
+  [ -e "$RESERVE" ] || return 1
+  rm -f "$RESERVE"; btrfs filesystem sync "$RACINE" >/dev/null 2>&1 || sync
+  journal oui critique msg.sauvegarde_reserve go="$SAUVEGARDE_RESERVE_GO"
+}
+
+pct_occupe() { df -P "$RACINE" | awk 'NR==2{gsub("%","",$5); print $5}'; }
+
+dernier_nom() { liste_noms | tail -n 1; }
+
+cmd_instantane() {
+  configure || { echo "Sauvegardes non configurées."; return 0; }
+  verrou
+  local nom err prec pct
+  if [ "${1:-}" = --manuel ] && prec=$(dernier_nom) && [ -n "$prec" ] && epoch_de "$prec" \
+     && (( $(date -u +%s) - EPOCH < 60 )); then
+    echo "un instantané a moins d'une minute : réessayer plus tard" >&2; exit 3
+  fi
+  if ! monte; then
+    if recent "$TEMOIN_RATE" 21600; then journal non critique msg.sauvegarde_instantane_rate raison="volume de sauvegarde non monté"
+    else touch "$TEMOIN_RATE"; journal oui critique msg.sauvegarde_instantane_rate raison="volume de sauvegarde non monté"; fi
+    exit 1
+  fi
+  prec=$(dernier_nom)
+  pct=$(pct_occupe)
+  if [[ $pct =~ ^[0-9]+$ ]] && (( pct >= 97 )); then reserve_liberer || true; fi
+  nom=$(nouveau_nom)
+  if ! err=$(btrfs subvolume snapshot -r "$DONNEES" "$SNAPS/$nom" 2>&1) \
+     && ! { reserve_liberer && err=$(btrfs subvolume snapshot -r "$DONNEES" "$SNAPS/$nom" 2>&1); }; then
+    err=$(printf '%s' "$err" | tr -cd '[:print:]' | cut -c1-200)
+    if recent "$TEMOIN_RATE" 21600; then journal non critique msg.sauvegarde_instantane_rate raison="$err"
+    else touch "$TEMOIN_RATE"; journal oui critique msg.sauvegarde_instantane_rate raison="$err"; fi
+    exit 1
+  fi
+  rm -f "$TEMOIN_RATE"
+  detecter "$prec" "$nom" || true
+  verifier_espace
+  printf '%s\n' "$nom"
+}
+
+verifier_espace() {
+  local pct
+  pct=$(df -P "$RACINE" | awk 'NR==2{gsub("%","",$5); print $5}')
+  [[ $pct =~ ^[0-9]{1,3}$ ]] || return 0
+  if (( pct > SAUVEGARDE_SEUIL_PLEIN )) && ! recent "$TEMOIN_PLEIN" 86400; then
+    touch "$TEMOIN_PLEIN"
+    journal oui important msg.sauvegarde_disque_plein pct="$pct"
+  fi
+  if (( pct < 80 )); then reserve_creer; fi
+}
+
+cmd_purger() {
+  configure || return 0
+  verrou
+  monte || meurt "volume de sauvegarde non monté"
+  charger_proteges
+  local now d nom n der jours
+  local -a effacer=()
+  now=$(maintenant)
+  # 1. gel (changement massif ou horloge suspecte) : RIEN n'est effacé tant qu'un humain n'a pas vérifié
+  if [ -e "$GEL" ]; then
+    if ! recent "$TEMOIN_RAPPEL" 86400; then
+      touch "$TEMOIN_RAPPEL"
+      jours=$(( ( $(date -u +%s) - $(stat -c %Y "$GEL") ) / 86400 ))
+      journal oui important msg.sauvegarde_gel_rappel jours="$jours"
+    fi
+    echo "purge suspendue (gel) : rien n'est effacé ; lever par « ianpf-sauvegardes degeler »"
+    return 0
+  fi
+  # 2. horloge : l'heure ne recule pas et la purge tourne toutes les 15 min (au plus 2 h d'écart)
+  der=$(cat "$DERNIERE_PURGE" 2>/dev/null || true)
+  if [[ $der =~ ^[0-9]{1,12}$ ]]; then
+    if (( now < der - TOLERANCE_RECUL )); then
+      poser_gel recul "minutes=$(( (der - now) / 60 ))" || true
+      journal oui critique msg.sauvegarde_horloge_recul minutes="$(( (der - now) / 60 ))"
+      echo "purge refusée : l'horloge a reculé" >&2; exit 3
+    fi
+    if (( now - der > SAUT_MAX )); then
+      poser_gel saut "minutes=$(( (now - der) / 60 ))" || true
+      journal oui critique msg.sauvegarde_horloge_saut minutes="$(( (now - der) / 60 ))"
+      echo "purge refusée : plus de 2 h depuis la dernière purge" >&2; exit 3
+    fi
+  fi
+  printf '%s\n' "$now" > "$DERNIERE_PURGE.tmp"; mv -f "$DERNIERE_PURGE.tmp" "$DERNIERE_PURGE"
+  while read -r d nom; do
+    if [ "$d" = effacer ]; then effacer+=("$SNAPS/$nom"); fi
+  done < <(liste_noms | choisir "$now" $((SAUVEGARDE_GARDER_TOUT_H * 3600)) \
+             $((SAUVEGARDE_GARDER_HEURE_J * 86400)) $((SAUVEGARDE_GARDER_JOUR_J * 86400)) \
+             $((SAUVEGARDE_GARDER_MOIS * 30 * 86400)))
+  # par paquets : une seule validation btrfs par paquet (léger pour un petit processeur)
+  while (( ${#effacer[@]} )); do
+    btrfs subvolume delete "${effacer[@]:0:50}" >/dev/null || echo "effacement partiel" >&2
+    effacer=("${effacer[@]:50}")
+  done
+  if [ -f "$NOTES" ]; then
+    while IFS= read -r n; do
+      if epoch_de "$n" && [ -d "$SNAPS/$n" ]; then printf '%s\n' "$n"; fi
+    done < "$NOTES" > "$NOTES.tmp"
+    mv -f "$NOTES.tmp" "$NOTES"
+  fi
+  nettoyer_travail || true
+}
+
+cmd_degeler() {
+  verrou
+  rm -f "$GEL" "$TEMOIN_RAPPEL" "$CUMUL"   # « j'ai vérifié » : le cumul des 24 h repart de zéro
+  printf '%s\n' "$(maintenant)" > "$DERNIERE_PURGE.tmp"; mv -f "$DERNIERE_PURGE.tmp" "$DERNIERE_PURGE"
+  journal non info msg.sauvegarde_degel
+  echo "purge reprise"
+}
+
+cmd_liste() {
+  charger_proteges
+  local n
+  liste_noms | while IFS= read -r n; do
+    epoch_de "$n"
+    printf '%s\t%s\t%s\n' "$n" "$EPOCH" "$([ -n "${PROTEGE[$n]:-}" ] && echo avant-restauration || true)"
+  done
+}
+
+cmd_etat() {
+  local tot uti pct nb
+  echo "configure=$(configure && echo oui || echo non)"
+  if monte; then
+    echo "monte=oui"
+    read -r tot uti pct < <(df -P -B1 "$RACINE" | awk 'NR==2{gsub("%","",$5); print $2, $3, $5}')
+    nb=$(liste_noms | wc -l)
+    echo "total=$tot"; echo "utilise=$uti"; echo "pct=$pct"; echo "nb=$nb"
+    echo "seuil=$SAUVEGARDE_SEUIL_PLEIN"
+  else
+    echo "monte=non"
+  fi
+  echo "smb=$(smb_actif && echo actif || echo arrete)"
+  echo "tout_h=$SAUVEGARDE_GARDER_TOUT_H"; echo "heure_j=$SAUVEGARDE_GARDER_HEURE_J"; echo "jour_j=$SAUVEGARDE_GARDER_JOUR_J"
+  echo "mois=$SAUVEGARDE_GARDER_MOIS"; echo "min_jours=$MIN_JOURS"
+  echo "reserve_go=$([ -e "$RESERVE" ] && echo "$SAUVEGARDE_RESERVE_GO" || echo 0)"
+  local l
+  if [ -f "$GEL" ]; then
+    while IFS= read -r l; do
+      if [[ $l =~ ^(type|t|n|total|minutes)=([0-9a-z]{1,12})$ ]]; then
+        [ "${BASH_REMATCH[1]}" = type ] && echo "gel=${BASH_REMATCH[2]}" || echo "gel_${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+      fi
+    done < "$GEL"
+  fi
+}
+
+cmd_restaurer() {
+  local nom=${1:-} avant err actif=non
+  epoch_de "$nom" || { echo "nom d'instantané invalide" >&2; exit 2; }
+  verrou
+  monte || meurt "volume de sauvegarde non monté"
+  [ -d "$SNAPS/$nom" ] && btrfs subvolume show "$SNAPS/$nom" >/dev/null 2>&1 || { echo "instantané introuvable" >&2; exit 2; }
+  rate() { journal oui critique msg.sauvegarde_restauration_ratee raison="$(printf '%s' "$1" | tr -cd '[:print:]' | cut -c1-200)"; meurt "$1"; }
+  nettoyer_travail || rate "reste d'une restauration interrompue impossible à retirer"
+  local pct; pct=$(pct_occupe)
+  if [[ $pct =~ ^[0-9]+$ ]] && (( pct >= 95 )); then reserve_liberer || true; fi
+  # 1. D'ABORD un instantané de l'état actuel : rien n'est perdu, même l'état chiffré
+  avant=$(nouveau_nom)
+  err=$(btrfs subvolume snapshot -r "$DONNEES" "$SNAPS/$avant" 2>&1) || rate "instantané préalable impossible : $err"
+  printf '%s\n' "$avant" >> "$NOTES"
+  # 2. copie inscriptible de l'instantané choisi (aucune donnée copiée, instantané)
+  err=$(btrfs subvolume snapshot "$SNAPS/$nom" "$TRAVAIL" 2>&1) || rate "copie de l'instantané impossible : $err"
+  # 3. permutation atomique, partage arrêté pendant l'échange (aucun fichier ouvert sur l'ancien)
+  if smb_actif; then actif=oui; smb_arreter; fi
+  if ! err=$(echanger "$TRAVAIL" "$DONNEES" 2>&1); then
+    [ $actif = oui ] && smb_demarrer
+    nettoyer_travail || true
+    rate "$err"
+  fi
+  [ $actif = oui ] && { smb_demarrer || echo "!! partage non relancé" >&2; }
+  # 4. l'ancien contenu est déjà gardé dans « $avant » : la copie de travail est retirée
+  nettoyer_travail || echo "copie de travail laissée, retirée à la prochaine purge" >&2
+  touch "$IGNORER"   # le prochain instantané ne compare pas l'état restauré à l'état chiffré
+  journal oui important msg.sauvegarde_restauree nom="$nom" avant="$avant"
+  echo "avant=$avant"
+}
+
+cmd_mdp() {
+  local mdp=""
+  IFS= read -r mdp || true
+  if (( ${#mdp} < 12 || ${#mdp} > 128 )) || [[ $mdp =~ [[:cntrl:]] ]]; then echo "mot de passe refusé" >&2; exit 2; fi
+  id -u "$UTILISATEUR" >/dev/null 2>&1 || meurt "utilisateur $UTILISATEUR absent : lancer init"
+  [ -s "$CONF_SMB" ] || meurt "configuration Samba absente : lancer init"
+  mkdir -p "$SMB_LIB/private" "$SMB_RUN/lock"; chmod 700 "$SMB_LIB/private"
+  printf '%s\n%s\n' "$mdp" "$mdp" | smbpasswd -c "$CONF_SMB" -s -a "$UTILISATEUR" >/dev/null || meurt "smbpasswd a échoué"
+  journal non info msg.sauvegarde_mdp
+}
+
+cmd_simuler() {
+  local now=${1:-} th=${2:-24} hj=${3:-7} jj=${4:-30} mo=${5:-0}
+  for v in "$now" "$th" "$hj" "$jj" "$mo"; do [[ $v =~ ^[0-9]{1,12}$ ]] || meurt "usage : simuler-purge <epoch> [tout_h heure_j jour_j mois]"; done
+  sort | choisir "$now" $((th * 3600)) $((hj * 86400)) $((jj * 86400)) $((mo * 30 * 86400))
+}
+
+usage() {
+  echo "usage : ianpf-sauvegardes init [--formater] | monter | instantane [--manuel] | purger | degeler | liste | etat"
+  echo "        | restaurer <@GMT-AAAA.MM.JJ-HH.MM.SS> | mdp | smb demarrer|arreter | reserve liberer|creer"
+}
+
+cmd=${1:-}
+case $cmd in
+  simuler-purge) shift; cmd_simuler "$@"; exit 0 ;;
+  ""|-h|--help|aide) usage; exit 0 ;;
+esac
+[ "$(id -u)" = 0 ] || meurt "à lancer en root"
+charger_conf
+case $cmd in
+  init)       cmd_init "${2:-}" ;;
+  monter)     cmd_monter ;;
+  instantane) cmd_instantane "${2:-}" ;;
+  purger)     cmd_purger ;;
+  degeler)    cmd_degeler ;;
+  reserve)
+    verrou; monte || meurt "volume de sauvegarde non monté"
+    case ${2:-} in
+      liberer) reserve_liberer || echo "aucune réserve" ;;
+      creer)   reserve_creer ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  liste)      cmd_liste ;;
+  etat)       cmd_etat ;;
+  restaurer)  cmd_restaurer "${2:-}" ;;
+  mdp)        cmd_mdp ;;
+  smb)
+    case ${2:-} in
+      demarrer) smb_demarrer ;;
+      arreter)  smb_arreter ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  *) usage; exit 2 ;;
+esac

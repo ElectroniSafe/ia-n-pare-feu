@@ -1,0 +1,26 @@
+# IA-N Agent - üzenetek (magyar). Formátum: kulcs=szöveg; {0}, {1} = paraméterek.
+service.demarre=IA-N Agent {0} elindult ({1} gép).
+service.arrete=IA-N Agent leállt. Az IA-N tűzfal értesítést kapott: ha a gép ügynök nélkül csatlakoztatva marad, el fogja különíteni.
+appairage.ok=A gép párosítva az IA-N tűzfallal (azonosító: {0}).
+appairage.preuve_fausse=Párosítás elutasítva: az IA-N tűzfal nem bizonyította, hogy ismeri a kódot (hibás kód vagy hamis közvetítő). A kód nem lett elküldve.
+empreinte.refusee=Kapcsolat elutasítva: az IA-N tűzfal tanúsítványa nem egyezik a párosításkor rögzítettel.
+jeton.refuse=Az IA-N tűzfal már nem ismeri fel ezt a gépet (eltávolították vagy újratelepítették). Párosítsa újra egy új kóddal.
+defender.tiers=Másik vírusirtó aktív: a Microsoft Defender nem módosul (csak olvasás).
+defender.strategie=A Microsoft Defendert Csoportházirend vagy Intune vezérli: az ügynök semmit sem módosít, csak jelenti az állapotot.
+defender.falsification_off=A Defender illetéktelen módosítás elleni védelme ki van kapcsolva. A Windows nem engedi szkripttel bekapcsolni: kapcsolja be itt: Windows biztonság > Vírus- és veszélyforrások elleni védelem > Beállítások.
+defender.applique=Microsoft Defender javítva: {0}.
+parefeu.applique=A szomszédos gépektől való elkülönítés aktív: SMB, RPC, WinRM és Távoli asztal tiltva, kivéve {0} engedélyezett címről.
+parefeu.echec=A Windows tűzfal szabályai nincsenek beállítva: {0}
+parefeu.doublon=„IA-N isolement” szabályok (outils/isolement-postes.ps1 szkript) is jelen vannak: bármelyik tiltása érvényesül.
+incident.titre=IA-N: zsarolóvírus-támadás megállítva
+incident.texte=Egy program ({0}) módosított egy csapdafájlt ezen a gépen: így viselkedik a zsarolóvírus. {1} Az IA-N tűzfal leválasztotta a gépet a hálózatról. Ne kapcsolja ki a számítógépet, és értesítse az informatikusát.
+incident.non_identifie=azonosítatlan
+incident.arret_fait=A program leállítva.
+incident.arret_echec=A programot nem sikerült leállítani.
+incident.arret_systeme=Ez egy rendszerprogram: nem lett leállítva.
+incident.arret_liste_blanche=Ez egy távsegítő program: nem lett leállítva.
+incident.arret_inconnu=A programot nem sikerült azonosítani.
+incident.arret_non_tente=Nem történt leállítási kísérlet (teszt mód).
+incident.acquitte=Az incidenst a rendszergazda kezelte: a gép ismét rendben lévőnek számít.
+dossier.refuse=Az adatmappa elutasítva: {0} ({1}). Az ügynök nem indul el. Egy rendszergazdának törölnie kell a mappát, majd újra kell telepítenie az ügynököt.
+config.refusee=Az ügynök beállítása elutasítva (az IA-N tűzfal címe, portja vagy ujjlenyomata érvénytelen): a számítógépet újra párosítani kell.

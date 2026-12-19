@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('nav.tableau') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, machine %}
+<div class="tete-page">
+  <div>
+    <h1>{{ _('nav.tableau') }}</h1>
+    <p class="sous-titre">{{ _('tab.synthese') }}</p>
+  </div>
+</div>
+
+{% if etat_retour == 'reinitialise' %}<p class="message ok">{{ _('msg.etat_reinitialise') }}</p>{% elif etat_retour == 'erreur' %}<p class="message erreur">{{ _('etat.reinit_erreur') }}</p>{% endif %}
+{% if etat_illisible %}<section class="carte" id="etat-illisible">
+  <p class="message erreur">{{ _('etat.illisible') }}</p>
+  <form method="post" action="/etat/reinitialiser" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton danger">{{ _('etat.reinitialiser') }}</button><small class="doux">{{ _('etat.reinitialiser_aide') }}</small></form>
+</section>{% endif %}
+{% if videur %}<div class="message attention" id="videur-refuse" role="alert"><p><b>{{ _('videur.refuse', raison=videur.raison) }}</b></p>
+  <p class="petit-texte">{% if videur.quand %}{{ _('videur.refuse_quand', quand=videur.quand|date, origine=videur.origine) }}{% else %}{{ videur.origine }}{% endif %} {{ _('videur.refuse_aide') }}</p></div>{% endif %}
+{% if ecartees %}<div class="message attention" id="listes-ecartees"><p>{{ _('ecartees.titre', n=ecartees.total) }}</p><ul>{% for entree, source, raison in ecartees.lignes %}<li>{{ _('ecartees.ligne', entree=entree, source=source, raison=raison) }}</li>{% endfor %}</ul>{% if ecartees.total > ecartees.lignes|length %}<p class="doux petit-texte">{{ _('ecartees.plus', n=ecartees.total - ecartees.lignes|length) }}</p>{% endif %}</div>{% endif %}
+{% if listes_vieilles %}<div class="message attention" id="listes-non-a-jour"><p>{{ _('listes.titre') }}</p><ul>{% for nom, depuis in listes_vieilles %}<li>{{ _('listes.ligne', source=nom, depuis=depuis) }}</li>{% endfor %}</ul></div>{% endif %}
+{% if ssh.mot_de_passe and ssh.mot_de_passe != 'coupe' %}<p class="message attention" id="ssh-mot-de-passe">{{ _('ssh.mdp_actif') }}{% if mode == 'avance' %} <small>{{ _('ssh.mdp_detail', avec=ssh.comptes_avec_cle or 0, sans=ssh.comptes_sans_cle or 0) }}</small>{% endif %}</p>{% endif %}
+{% if sans_canal %}<p class="message attention" id="sans-canal">{{ _('alerte.sans_canal') }} <a href="/reglages">{{ _('alerte.sans_canal_lien') }}</a></p>{% endif %}
+<section class="statut statut-{{ couleur }}" aria-labelledby="statut-titre">
+  <span class="statut-icone">{{ icone('bouclier-ok' if couleur == 'vert' else ('triangle' if couleur == 'orange' else 'bouclier-alerte')) }}</span>
+  <div class="statut-texte">
+    <h2 id="statut-titre">{{ _('feu.' + couleur + '.titre') }}</h2>
+    <p>{% if couleur == 'rouge' and isolees %}{{ _('etat.isolees', n=isolees|length) }}{% elif panne %}{{ _('feu.panne', liste=panne|join(', ')) }}{% else %}{{ _('feu.' + couleur + '.texte') }}{% endif %}</p>
+  </div>
+  <a class="lien-fleche" href="/recit">{{ _('tab.detail') }}{{ icone('chevron-droite', 'ic petite') }}</a>
+</section>
+
+<div class="kpis">
+  <a class="kpi" href="/alertes?p=1&amp;a=1">
+    <span class="kpi-libelle"><span class="pt pt-rouge" aria-hidden="true"></span>{{ _('feu.compte_rouge') }}</span>
+    <span class="kpi-valeur">{{ nb_rouges }}</span>
+    <span class="kpi-lien">{{ _('tab.detail') }}</span>
+  </a>
+  <a class="kpi" href="/alertes?p=1">
+    <span class="kpi-libelle"><span class="pt pt-orange" aria-hidden="true"></span>{{ _('feu.compte_orange') }}</span>
+    <span class="kpi-valeur">{{ nb_oranges }}</span>
+    <span class="kpi-lien">{{ _('tab.detail') }}</span>
+  </a>
+  <a class="kpi" href="/alertes?p=1&amp;g=info">
+    <span class="kpi-libelle"><span class="pt pt-neutre" aria-hidden="true"></span>{{ _('feu.compte_vert') }}</span>
+    <span class="kpi-valeur">{{ nb_verts }}</span>
+    <span class="kpi-lien">{{ _('tab.detail') }}</span>
+  </a>
+</div>
+
+{# D-DEBANNIR-1/2 : adresses Internet bannies (cause, origine, échéance) + exceptions temporaires ; code exigé #}
+{% set bannies, exceptions = bannies_ex %}
+{% if debannir_r %}<p class="message {{ 'ok' if debannir_r in ('ok', 'exception_ok') else 'erreur' }}" id="debannir-message" role="{{ 'status' if debannir_r in ('ok', 'exception_ok') else 'alert' }}">{{ _('ban.r.' + debannir_r) }}</p>{% endif %}
+{% if bannies or exceptions %}
+<section class="carte" id="bannies">
+  <h2>{{ _('ban.titre') }}</h2>
+  <p class="doux">{{ _('ban.aide') }}</p>
+  {% if bannies %}
+  <table class="cartes-mobile" id="bannies-liste">
+    <thead><tr><th>{{ _('ban.col.adresse') }}</th><th>{{ _('ban.col.cause') }}</th><th>{{ _('ban.col.origine') }}</th><th>{{ _('ban.col.jusqu') }}</th><th><span class="invisible">{{ _('bouton.debannir') }}</span></th></tr></thead>
+    <tbody>
+    {% for b in bannies %}
+      <tr data-ip="{{ b.ip }}"><td data-libelle="{{ _('ban.col.adresse') }}"><code>{{ b.ip }}</code></td><td data-libelle="{{ _('ban.col.cause') }}">{{ b.cause }}</td>
+        <td data-libelle="{{ _('ban.col.origine') }}">{{ _('ban.src.' + b.source) }}</td>
+        <td class="chiffres nowrap" data-libelle="{{ _('ban.col.jusqu') }}">{% if b.jusqu %}{{ b.jusqu|date }}{% else %}{{ _('ban.jusqu_inconnu') }}{% endif %}</td>
+        <td class="actions"><form method="post" action="/debannir"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ b.ip }}"><input type="hidden" name="retour" value="/"><button class="bouton petit">{{ _('bouton.debannir') }}</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if exceptions %}
+  <h3>{{ _('ban.exceptions') }}</h3>
+  <p class="message attention">{{ _('ban.exception_attention') }}</p>
+  <table class="cartes-mobile" id="exceptions-liste">
+    <tbody>
+    {% for x in exceptions %}
+      <tr data-ip="{{ x.ip }}"><td><code>{{ x.ip }}</code></td><td>{% if x.jusqu %}{{ _('ban.exception_jusqu', date=x.jusqu|date) }}{% else %}{{ _('ban.exception_sans_date') }}{% endif %}</td>
+        <td class="actions"><form method="post" action="/debannir/annuler-exception"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ x.ip }}"><input type="hidden" name="retour" value="/"><button class="bouton petit">{{ _('bouton.annuler_exception') }}</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if isolees %}
+<section class="carte carte-alerte" id="isolees">
+  <h2>{{ _('machines.titre') }}</h2>
+  <table class="cartes-mobile">
+    <thead><tr><th>{{ _('col.machine') }}</th><th>{{ _('col.depuis') }}</th><th>{{ _('col.motif') }}</th><th><span class="invisible">{{ _('bouton.liberer') }}</span></th></tr></thead>
+    <tbody>
+    {% for m in isolees %}
+      <tr><td data-libelle="{{ _('col.machine') }}">{{ machine(m.machine) }}</td><td class="chiffres nowrap" data-libelle="{{ _('col.depuis') }}">{{ m.depuis|date }}</td><td data-libelle="{{ _('col.motif') }}">{{ m.motif }}</td>
+        <td class="actions"><form method="post" action="/liberer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ m.ip }}"><button class="bouton petit">{{ _('bouton.liberer') }}</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<div class="grille-graphes">
+  {% for g in (graph_24, graph_7) %}
+  <section class="carte graphe-carte">
+    <div class="carte-tete">
+      <h2>{{ g.titre }}</h2>
+      <span class="chiffres doux">{{ g.total_txt }}</span>
+    </div>
+    <div class="graphe-cadre">{{ g.svg }}</div>
+    <p class="legende">
+      <span><span class="pt pt-neutre" aria-hidden="true"></span>{{ _('gravite.info')|majuscule }}</span>
+      <span><span class="pt pt-orange" aria-hidden="true"></span>{{ _('gravite.important')|majuscule }}</span>
+      <span><span class="pt pt-rouge" aria-hidden="true"></span>{{ _('gravite.critique')|majuscule }}</span>
+    </p>
+  </section>
+  {% endfor %}
+</div>
+
+<div class="grille-bas">
+  <section class="carte sans-marge">
+    <div class="carte-tete">
+      <h2>{{ _('evt.titre') }}</h2>
+      <a class="lien-fleche" href="/alertes">{{ _('tab.tous') }}{{ icone('chevron-droite', 'ic petite') }}</a>
+    </div>
+    <table class="evenements">
+      <tbody>
+      {% for e in recents %}
+        <tr class="g-{{ e.gravite }}"><td class="chiffres doux nowrap col-heure">{{ e.heure }}</td><td class="col-gravite"><span class="gravite g-{{ e.gravite }}">{{ e.gravite_txt }}</span></td><td class="col-quoi"><b>{{ e.type }}</b> <span class="cible">{{ e.texte }}</span></td><td class="col-machine">{{ machine(e.machine) }}</td></tr>
+      {% else %}
+        <tr><td class="vide">{{ _('evt.rien') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="carte">
+    <h2>{{ _('tab.protections') }}</h2>
+    <p class="protections-resume {% if tout_ok %}ok{% else %}ko{% endif %}"><span class="pt {% if tout_ok %}pt-vert{% else %}pt-rouge{% endif %}" aria-hidden="true"></span>{{ _('tab.protections_actives', n=nb_actives, total=services|length) }}</p>
+    <ul class="services services-compactes">
+    {% for nom, ok in services %}<li class="{% if not ok %}ko{% endif %}"><span class="pt {% if ok %}pt-vert{% else %}pt-rouge{% endif %}" aria-hidden="true"></span><span>{{ nom }}</span>{% if not ok %}<span class="etat-service ko">{{ _('tab.arretee') }}</span>{% else %}<span class="invisible">{{ _('tab.active') }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+{% if mode == 'avance' %}
+<details class="carte" open>
+  <summary>{{ _('reglages.avance') }}</summary>
+  <div class="kpis kpis-compacts">
+    <div class="kpi"><span class="kpi-libelle">{{ _('carte.paquets') }}</span><span class="kpi-valeur">{{ paquets|nombre }}</span></div>
+    <div class="kpi"><span class="kpi-libelle">{{ _('carte.listes') }}</span><span class="kpi-valeur petit">{{ maj or _('carte.jamais') }}</span></div>
+  </div>
+  <form method="post" action="/isoler" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('machines.isoler_main') }} <input name="ip" placeholder="{{ _('machines.exemple') }}" required pattern="[0-9.]{7,15}"></label>
+    <button class="bouton danger">{{ _('bouton.isoler') }}</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

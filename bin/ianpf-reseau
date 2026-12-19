@@ -1,0 +1,1396 @@
+#!/usr/bin/env python3
+# IA-N Pare-feu — MODE ROUTEUR : applique /etc/ianpf/reseau.json (docs/SCHEMA-RESEAU.md).
+#
+#   ianpf-reseau mode                          « pont » ou « routeur » (fichier absent = pont)
+#   ianpf-reseau valider [fichier]             contrôle complet (schéma, services) ; code 2 si refusé
+#   ianpf-reseau plan [fichier]                plan normalisé (JSON) : ponts, VLAN, accès Internet, matrice
+#   ianpf-reseau adresses-box                  adresses de la box dans les zones (« a, b, c »)
+#   ianpf-reseau nft [options]                 règles nftables du mode routeur (utilisé par ianpf-pare-feu)
+#   ianpf-reseau appliquer [--nouveau F] [--confirmation] [--delai S]
+#                                              applique, puis REVIENT SEUL à l'ancienne configuration si en
+#                                              90 s la box perd sa passerelle ou l'interface (ou, avec
+#                                              --confirmation, si « ianpf-reseau confirmer » n'est pas venu)
+#   ianpf-reseau confirmer                     confirme la configuration en cours d'essai
+#   ianpf-reseau surveiller                    démon (unité ianpf-wan) : double accès Internet avec bascule,
+#                                              routage limité aux zones / accès Internet, filet de sécurité
+#   ianpf-reseau pppoe <id>                    lance pppd pour un accès PPPoE (unité ianpf-pppoe@<id>) ;
+#                                              le mot de passe est passé par un tube, jamais en argument
+#   ianpf-reseau etat                          état des accès Internet (JSON)
+#
+# Production : réseau décrit dans /etc/netplan/99-ianpf-reseau.yaml (systemd-networkd), ancienne
+# configuration sauvegardée. Banc (NETNS non vide) : mêmes opérations par la commande « ip » dans
+# l'espace réseau de la box (jamais de netplan ni de vraie carte).
+# Variables (banc d'essai) : IANPF_CONF, IANPF_RESEAU, IANPF_SERVICES, IANPF_ETAT_DIR.
+# RGPD : aucune donnée personnelle ; le mot de passe PPPoE ne quitte jamais son fichier root 600
+# (ni argument, ni variable d'environnement, ni journal).
+# Licence : GPL-3.0-or-later
+import argparse, fcntl, glob, ipaddress, json, os, re, shutil, subprocess, sys, time
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
+import ianpf_variables  # noqa: E402,F401
+del sys.path[:2]
+
+ICI = os.path.dirname(os.path.realpath(__file__))
+for _d in ("/opt/ianpf/agent", os.path.join(ICI, "..", "agent")):
+    if os.path.isfile(os.path.join(_d, "ianpf_reseau.py")):
+        sys.path.insert(0, os.path.realpath(_d))
+        break
+import ianpf_reseau as R
+
+CONF = os.environ.get("IANPF_CONF", "/etc/ianpf/ianpf.conf")
+ETAT_DIR = os.environ.get("IANPF_ETAT_DIR", "/var/lib/ianpf")
+SAUVEGARDES = os.path.join(ETAT_DIR, "reseau-sauvegardes")
+AVANT_ROUTEUR = os.path.join(SAUVEGARDES, "avant-routeur")
+EN_COURS = os.path.join(ETAT_DIR, "reseau-en-cours.json")
+CONFIRME = os.path.join(ETAT_DIR, "reseau-confirme")
+VERROU = os.path.join(ETAT_DIR, ".reseau-verrou")
+INTERFACES = os.path.join(ETAT_DIR, "reseau-interfaces.json")
+ETAT_WAN = os.path.join(ETAT_DIR, "wan-etat.json")
+NETPLAN = "/etc/netplan"
+NETPLAN_IANPF = "/etc/netplan/99-ianpf-reseau.yaml"
+# revue de sécurité n° 11 (16/12) : la carte d'administration (ADMIN_CARTE, hors pont et hors zones) garde sa configuration
+# en mode routeur (fichier dédié) ; les fichiers mis de côté par le routeur portent leur PROPRE suffixe, jamais
+# « .ianpf-desactive » (celui du pont : l'original d'avant l'installation était écrasé par la copie du pont)
+NETPLAN_ADMIN = "/etc/netplan/98-ianpf-admin.yaml"
+SUFFIXE_ROUTEUR = ".ianpf-routeur"
+SYSCTL = "/etc/sysctl.d/91-ianpf-routeur.conf"
+UNITE_PPPOE = "/etc/systemd/system/ianpf-pppoe@.service"
+PARE_FEU = os.path.join(ICI, "ianpf-pare-feu")
+DELAI = 90
+METRIQUE_ACTIVE = 10            # route par défaut de l'accès Internet choisi (bascule)
+ECHECS_BASCULE, SUCCES_RETOUR, PERIODE = 3, 3, 3   # panne vue en ~10-20 s : bascule bien sous les 30 s
+RE_IF = re.compile(r"^[A-Za-z0-9_.-]{1,15}$")
+
+
+# repère de contournement de l'inspection (bit 15) : même valeur que nfq.bypass-mark (ianpf-suricata-conf) et que
+# ianpf-pare-feu (mode pont) ; libre parmi les repères du pont (0x0f, 0xf0, 0x100, 0x200), de la QoS et du VPN
+CT_CONTOURNE = 0x00008000
+
+
+def inspection_stricte():
+    """GEL-SURICATA : option « inspection stricte » (bin/ianpf-inspection-strict), désactivée par défaut."""
+    try:
+        return open("/etc/ianpf/inspection-strict", encoding="utf-8").read(8).strip() == "oui"
+    except OSError:
+        return False
+
+
+def files_suricata():
+    """Plage des files NFQUEUE (« 0 » ou « 0-N ») : source unique ianpf-suricata-files, lue aussi par Suricata."""
+    try:
+        v = subprocess.run(["/opt/ianpf/bin/ianpf-suricata-files", "--plage"], capture_output=True, text=True,
+                           timeout=10).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        v = ""
+    return v if re.fullmatch(r"0(-\d{1,2})?", v) else "0"
+
+
+def conf():
+    c = {}
+    try:
+        for ligne in open(CONF, encoding="utf-8"):
+            ligne = ligne.split("#", 1)[0].strip()
+            if "=" in ligne:
+                k, v = ligne.split("=", 1)
+                c[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    return c
+
+
+def X(cmd):
+    ns = conf().get("NETNS", "")
+    if ns and not re.fullmatch(r"[A-Za-z0-9_.-]{1,32}", ns):
+        sys.exit("NETNS refusé")
+    return (["ip", "netns", "exec", ns] if ns else []) + cmd
+
+
+def run(cmd, timeout=30, netns=True):
+    try:
+        return subprocess.run(X(cmd) if netns else cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as e:
+        return subprocess.CompletedProcess(cmd, 99, "", str(e))
+
+
+def doit(cmd, quoi=""):
+    p = run(cmd)
+    if p.returncode != 0:
+        raise RuntimeError(f"{quoi or ' '.join(cmd)} : {(p.stderr or p.stdout).strip()[:300]}")
+    return p.stdout
+
+
+def commun():
+    import ianpf_commun as C
+    if ETAT_DIR != "/var/lib/ianpf":   # banc : jamais le journal ni l'état de la box du banc « pont »
+        C.ETAT = os.path.join(ETAT_DIR, "etat.json")
+        C.EVTS = os.path.join(ETAT_DIR, "evenements.jsonl")
+        C.VERROU = os.path.join(ETAT_DIR, ".verrou")
+    return C
+
+
+def journal(gravite, texte, prevenir=False):
+    # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
+    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    print(texte, file=sys.stderr, flush=True)
+    subprocess.run(["logger", "-p", "daemon.crit" if gravite == "critique" else "daemon.notice", "-t", "ianpf-reseau", "--", texte],
+                   capture_output=True)
+    try:
+        C = commun()
+        C.evenement(gravite, "reseau", "box", "msg.alerte", auteur="box", sig=texte[:280])
+        if prevenir:
+            C.prevenir("réseau de la box", texte)
+    except Exception as e:   # le journal ne doit jamais faire échouer une opération réseau
+        print("journal indisponible :", e, file=sys.stderr)
+
+
+def ecrire_atomique(chemin, texte, mode=0o640, groupe=None):
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(texte)
+    os.chmod(tmp, mode)
+    if groupe:
+        try:
+            import grp
+            os.chown(tmp, 0, grp.getgrnam(groupe).gr_gid)
+        except (KeyError, PermissionError, OSError):
+            pass
+    os.replace(tmp, chemin)
+
+
+def lien_existe(nom):
+    return RE_IF.match(nom or "") and run(["ip", "-o", "link", "show", "dev", nom]).returncode == 0
+
+
+def adresse_lien(nom):
+    m = re.search(r"\binet (\d+\.\d+\.\d+\.\d+)/", run(["ip", "-4", "-o", "addr", "show", "dev", nom]).stdout)
+    return m.group(1) if m else ""
+
+
+# ====================================================================== règles nftables (mode routeur)
+TYPES_ALIAS = {"pc": "lan"}
+
+
+def zones_admin(p, brut):
+    """ADMIN_DEPUIS (durcissement 07/12) -> (ponts des zones d'administration, réseaux IPv4 permis).
+    Éléments : identifiant de zone, type de zone (lan, serveurs, cameras, invites, dmz ; « pc » = lan) ou réseau IPv4.
+    Vide ou rien de valable : zones de type « lan » ; sans zone « lan », AUCUNE (revue de sécurité n° 6, 16/12 : avant,
+    la première zone du plan, « invités » par exemple, recevait SSH et l'interface ; le pare-feu précoce n'ouvrait
+    rien : même règle partout). L'administration passe alors par la carte d'administration (ADMIN_CARTE) ou
+    ADMIN_DEPUIS. Jamais « tout ouvert »."""
+    ponts, nets = [], []
+    for e in (brut or "").replace(",", " ").split():
+        e2 = TYPES_ALIAS.get(e, e)
+        zs = [z for z in p["zones"] if z["id"] == e or z["type"] == e2]
+        if zs:
+            ponts += [z["pont"] for z in zs if z["pont"] not in ponts]
+            continue
+        try:
+            n = ipaddress.IPv4Network(e, strict=False)
+        except ValueError:
+            n = None
+        if n is None or n.prefixlen < 8 or n.is_multicast or n.is_loopback or n.is_unspecified:
+            print(f"réglage ADMIN_DEPUIS : « {e} » ignoré", file=sys.stderr)
+            continue
+        nets.append(n)
+    if not ponts and not nets:
+        ponts = [z["pont"] for z in p["zones"] if z["type"] == "lan"]
+    return ponts, [str(n) for n in ipaddress.collapse_addresses(nets)]
+
+
+def generer_nft(p, o):
+    """Texte nftables complet du mode routeur (tables bridge ianpf et inet ianpf).
+    Mêmes ensembles, mêmes repères (marques) et mêmes préfixes de journal que le mode pont :
+    ianpf_commun (isoler, libérer, bannir) et l'agent anti-rançon fonctionnent à l'identique."""
+    LP = o.prefixe
+    q = lambda s: f'"{s}"'
+    Z, W = p["zones"], p["wans"]
+    BR = ", ".join(q(z["pont"]) for z in Z)
+    L2 = ", ".join(q(z["l2"]) for z in Z)
+    WAN = ", ".join(q(x) for x in sorted({w["ifname"] for w in W} | {w["port"] for w in W}))
+    PPP = ", ".join(q(w["ifname"]) for w in W if w["type"] == "pppoe")
+    VPN = ", ".join(q(i) for i in R.INTERFACES_VPN)
+    SITES = q(R.PREFIXE_VPN_SITE + "*")
+    BOX = ", ".join(z["adresse"] for z in Z)
+    NETS = ", ".join(z["reseau"] for z in Z)
+    RV = o.reseau_vpn or str(R.RESEAU_VPN)          # RESEAU_VPN de ianpf.conf (brique VPN), sinon 10.98.0.0/24
+    PP = o.postes_port                              # agent IA-N des postes Windows (POSTES_PORT, défaut 8444)
+    UI = o.ui_port                                  # interface d'administration (UI_PORT, défaut 8443)
+    PI = o.page_isolee_port                         # page d'information des machines isolées (défaut 8090)
+    ADM_PONTS, ADM_NETS = zones_admin(p, o.admin_depuis)   # administration (22, UI) : ADMIN_DEPUIS seulement
+    CAM = ", ".join(q(z["pont"]) for z in Z if z["type"] == "cameras")
+    ADM = ", ".join(q(z["pont"]) for z in Z if z["type"] in ("lan", "serveurs"))
+    PROTOS = o.protos or "tcp, udp, icmp, ipv6-icmp, igmp"
+    ETH = "ip, ip6, arp" + (f", {o.eth_plus}" if o.eth_plus else "")
+    idx = p["index"]
+    zm = {}   # (de, vers) -> chaîne de services
+    for m in p["matrice"]:
+        if m["verdict"] == "services":
+            zm[(m["de"], m["vers"])] = f"zm_{idx[m['de']]}_{idx[m['vers']]}"
+    voulues = set(zm.values())
+    if o.migration:   # la table est recréée : les anciennes chaînes disparaissent avec elle (jamais de « flush » d'absente)
+        o.chaines_existantes = []
+    L = []
+    a = L.append
+    if o.migration:
+        L += ["table bridge ianpf", "delete table bridge ianpf", "table inet ianpf", "delete table inet ianpf"]
+    L += ["# --- IA-N Pare-feu, MODE ROUTEUR (généré par ianpf-reseau nft)",
+          "add table bridge ianpf",
+          "add chain bridge ianpf entree { type filter hook prerouting priority -300; policy accept; }",
+          "add chain bridge ianpf dns_redir",
+          "add chain bridge ianpf sortie { type filter hook forward priority -200; policy accept; }",
+          "add chain bridge ianpf sortie_box { type filter hook output priority -200; policy accept; }",
+          "flush chain bridge ianpf entree", "flush chain bridge ianpf sortie", "flush chain bridge ianpf sortie_box",
+          "add table inet ianpf",
+          "add chain inet ianpf dnat_dns { type nat hook prerouting priority dstnat; policy accept; }",
+          "add chain inet ianpf marque { type filter hook prerouting priority -150; policy accept; }",
+          "add chain inet ianpf filtre { type filter hook forward priority 0; policy accept; }",
+          "add chain inet ianpf inspection { type filter hook forward priority 10; policy accept; }",
+          "add chain inet ianpf contournement { type filter hook forward priority 15; policy accept; }",
+          "add chain inet ianpf box { type filter hook input priority 0; policy drop; }",
+          "add chain inet ianpf page_isolee { type nat hook prerouting priority -110; policy accept; }",
+          "add chain inet ianpf sortie_box { type filter hook output priority 0; policy accept; }",
+          "add chain inet ianpf nat_sortie { type nat hook postrouting priority srcnat; policy accept; }",
+          "# points d'accroche : remplis par les briques « règles lisibles » et « VPN », jamais vidés ici",
+          "add chain inet ianpf regles_admin",
+          "add chain inet ianpf vpn_acces",
+          "# ports du VPN (VPN-21) : remplie par ianpf-pare-feu (vpn_ports) juste après le chargement",
+          "add chain inet ianpf box_vpn_ports"]
+    for ch in ("marque", "filtre", "inspection", "contournement", "box", "sortie_box", "nat_sortie", "page_isolee"):
+        a(f"flush chain inet ianpf {ch}")
+    for ch in sorted(voulues):
+        a(f"add chain inet ianpf {ch}")
+        a(f"flush chain inet ianpf {ch}")
+    for ch in sorted(set(o.chaines_existantes) - voulues):
+        a(f"flush chain inet ianpf {ch}")   # ancienne paire de la matrice : vidée ici, supprimée ensuite
+    a("# (dns_redir et dnat_dns appartiennent à ianpf-dns-interception ; regles_admin et vpn_acces aux autres briques)")
+
+    # ------------------------------------------------------------ niveau 2 : un pont par zone
+    a("table bridge ianpf {")
+    a("  set quarantaine      { type ipv4_addr; flags timeout; }")
+    a("  set quarantaine_mac  { type ether_addr; flags timeout; }")
+    a("  set quarantaine_lien { type ether_addr . ipv4_addr; flags timeout; }")
+    # D-VPN-1b : isolement par IPv6 seule et port isolé (mêmes ensembles que le mode pont)
+    a("  set quarantaine6     { type ipv6_addr; flags timeout; }")
+    a("  set quarantaine_port { type ifname; flags timeout; }")
+    a("  set switchs_ip  { type ipv4_addr; }")                    # D-SYS-SW-3 : rempli par ianpf-pare-feu (switchs_arp)
+    a("  set switchs_arp { type ipv4_addr . ether_addr; }")
+    a("  set src_vue  { type ipv4_addr; size 8192; flags dynamic,timeout; timeout 10m; }")
+    a("  set src_lien { type ipv4_addr . ether_addr . ifname; size 8192; flags dynamic,timeout; timeout 10m; }")
+    a("  set objets { type ether_addr; }")
+    a("")
+    a("  chain entree {")
+    a("    type filter hook prerouting priority -300; policy accept;")
+    a("    # pont étranger à IA-N (aucun port de zone) : non concerné")
+    a(f"    iifname != {{ {L2} }} accept")
+    a("    # trames encore étiquetées sur un port de zone (VLAN inconnu, double étiquette) : refusées")
+    a("    ether type { 0x8100, 0x88a8 } counter drop")
+    a(f"    ether type != {{ {ETH} }} counter drop")
+    a("    # repère de la zone d'entrée (bits 4-7), mêmes valeurs que le mode pont")
+    for z in Z:
+        a(f"    iifname {q(z['l2'])} meta mark set 0x{z['marque']:x}")
+    a("    ether saddr @objets meta mark set meta mark or 0x100")
+    a("    # machine isolée : seulement la PAGE D'INFORMATION (http://box/ -> PAGE_ISOLEE_PORT, repère 0x200, service")
+    a("    # sans droits root ; JAMAIS l'administration), le ping vers la box et l'ARP de SA propre adresse vers la box ;")
+    a("    # tout le reste est jeté (par adresse matérielle, donc aussi en IPv6)")
+    a(f"    ether saddr @quarantaine_mac arp daddr ip {{ {BOX} }} ether saddr . arp saddr ip @quarantaine_lien accept")
+    a("    ether saddr @quarantaine_mac ether type arp counter drop")
+    a(f"    ether saddr @quarantaine_mac ip daddr {{ {BOX} }} icmp type echo-request accept")
+    a(f"    ether saddr @quarantaine_mac ip daddr {{ {BOX} }} tcp dport {{ 80, {PI} }} meta mark set meta mark or 0x200 accept")
+    a("    # poste Windows isolé : il continue de signaler son état à la box (jamais libéré seul pour autant)")
+    a(f"    ether saddr @quarantaine_mac ip daddr {{ {BOX} }} tcp dport {PP} accept")
+    a("    # renouvellement du bail auprès du DHCP de la box (s'il est actif) ; jamais transmis ailleurs (chaîne sortie)")
+    a(f"    ether saddr @quarantaine_mac ip daddr {{ 255.255.255.255, {BOX} }} udp sport 68 udp dport 67 accept")
+    a(f'    ether saddr @quarantaine_mac counter limit rate 5/second log prefix "{LP}quarantaine " group 46 drop')
+    a("    ether saddr @quarantaine_mac counter drop")
+    a(f"    arp saddr ip @quarantaine arp daddr ip != {{ {BOX} }} counter drop")
+    a(f"    ip saddr @quarantaine ip daddr {{ {BOX} }} icmp type echo-request accept")
+    a(f"    ip saddr @quarantaine ip daddr {{ {BOX} }} tcp dport {{ 80, {PI} }} meta mark set meta mark or 0x200 accept")
+    a(f"    ip saddr @quarantaine ip daddr {{ {BOX} }} tcp dport {PP} accept")
+    a("    ip saddr @quarantaine counter drop")
+    a("    ip6 saddr @quarantaine6 ip6 daddr != fe80::/10 counter drop")
+    a(f"    iifname @quarantaine_port arp daddr ip {{ {BOX} }} ether saddr . arp saddr ip @quarantaine_lien accept")
+    a("    iifname @quarantaine_port ether type arp counter drop")
+    a(f"    iifname @quarantaine_port ip daddr {{ {BOX} }} icmp type echo-request accept")
+    a(f"    iifname @quarantaine_port ip daddr {{ {BOX} }} tcp dport {{ 80, {PI} }} meta mark set meta mark or 0x200 accept")
+    a(f"    iifname @quarantaine_port ip daddr {{ {BOX} }} tcp dport {PP} accept")
+    a(f"    iifname @quarantaine_port ip daddr {{ 255.255.255.255, {BOX} }} udp sport 68 udp dport 67 accept")
+    a(f'    iifname @quarantaine_port counter limit rate 5/second log prefix "{LP}quarantaine " group 46 drop')
+    a("    iifname @quarantaine_port counter drop")
+    a("    # gardes de niveau 2 : une machine d'une zone ne parle jamais comme un équipement d'infrastructure")
+    a('    ether daddr 01:80:c2:00:00:00 counter drop comment "BPDU STP forgée"')
+    dhcp = f"ip saddr != {{ {o.dhcp_ok} }} " if o.dhcp_ok else ""
+    a(f'    {dhcp}meta l4proto udp th sport 67 counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
+    a(f'    {dhcp}meta l4proto udp th sport 67 counter drop comment "faux serveur DHCP"')
+    a('    meta l4proto udp th sport 547 counter drop comment "faux serveur DHCPv6"')
+    a(f'    meta l4proto ipv6-icmp icmpv6 type {{ nd-router-advert, nd-redirect }} counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
+    a('    meta l4proto ipv6-icmp icmpv6 type { nd-router-advert, nd-redirect } counter drop comment "faux routeur IPv6"')
+    a(f'    arp saddr ip {{ {BOX} }} counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
+    a(f'    arp saddr ip {{ {BOX} }} counter drop comment "usurpation ARP de la box"')
+    # D-SYS-SW-3 : un poste qui annonce l'adresse d'un switch avec une autre adresse matérielle
+    a(f'    arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
+    a('    arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter drop comment "usurpation ARP d\'un switch"')
+    a("    # anti-usurpation IP : la box n'émet jamais par un port ; une adresse source appartient au réseau de SA zone")
+    a(f'    ip saddr {{ {BOX} }} counter limit rate 5/second log prefix "{LP}usurpation " group 46 drop')
+    a(f"    ip saddr {{ {BOX} }} counter drop")
+    for z in Z:
+        a(f'    iifname {q(z["l2"])} ip saddr != {{ 0.0.0.0, 169.254.0.0/16, {z["reseau"]} }} counter limit rate 5/second log prefix "{LP}usurpation " group 46 drop')
+        a(f'    iifname {q(z["l2"])} ip saddr != {{ 0.0.0.0, 169.254.0.0/16, {z["reseau"]} }} counter drop comment "zone {z["id"]} : adresse hors de son réseau"')
+    a("    # une adresse vue derrière un port + une adresse matérielle ne surgit pas ailleurs (10 min)")
+    a(f'    ip saddr @src_vue ip saddr . ether saddr . iifname != @src_lien counter limit rate 5/second log prefix "{LP}usurpation " group 46 drop')
+    a("    ip saddr @src_vue ip saddr . ether saddr . iifname != @src_lien counter drop")
+    a(f"    ip saddr != 0.0.0.0 ip saddr {{ {NETS} }} update @src_vue {{ ip saddr }}")
+    a(f"    ip saddr != 0.0.0.0 ip saddr {{ {NETS} }} update @src_lien {{ ip saddr . ether saddr . iifname }}")
+    a("    jump dns_redir")
+    a("  }")
+    a("")
+    a("  chain sortie {")
+    a("    type filter hook forward priority -200; policy accept;")
+    a("    ip daddr @quarantaine counter drop")
+    a("    ether daddr @quarantaine_mac ether type != arp counter drop")
+    a("    ip6 daddr @quarantaine6 ip6 saddr != fe80::/10 counter drop")
+    a("    oifname @quarantaine_port ether type != arp meta l4proto != ipv6-icmp counter drop")
+    a("    iifname @quarantaine_port meta l4proto udp th dport 67 counter drop")
+    a("    # demande DHCP d'une machine isolée : pour la box seule (diffusion jamais relayée vers les autres ports)")
+    a("    ether saddr @quarantaine_mac meta l4proto udp th dport 67 counter drop")
+    a("  }")
+    a("")
+    a("  # ce que la box envoie dans une zone (trafic routé compris) : vers une machine isolée,")
+    a("  # seulement l'ARP et les réponses de la box elle-même (page d'information, ping)")
+    a("  chain sortie_box {")
+    a("    type filter hook output priority -200; policy accept;")
+    a("    ether type arp accept")
+    a(f"    ip saddr {{ {BOX} }} accept")
+    a("    ip daddr @quarantaine counter drop")
+    a("    ether daddr @quarantaine_mac counter drop")
+    a("    ip6 daddr @quarantaine6 ip6 saddr != fe80::/10 counter drop")
+    a("    oifname @quarantaine_port ether type != arp meta l4proto != ipv6-icmp counter drop")
+    a("  }")
+    a("}")
+    a("")
+    # ------------------------------------------------------------ niveau 3 : routage
+    a("table inet ianpf {")
+    a("  set menaces  { type ipv4_addr; flags interval; auto-merge; }")
+    a("  set menaces6 { type ipv6_addr; flags interval; auto-merge; }")
+    a("  set bannis   { type ipv4_addr; flags timeout; }")
+    a("  set quarantaine_vpn { type ipv4_addr; flags timeout; }")
+    a("  set doh4 { type ipv4_addr; flags interval; auto-merge; }")
+    a("  set doh6 { type ipv6_addr; flags interval; auto-merge; }")
+    a("  # débit des battements des postes Windows : nouvelles connexions par adresse")
+    a("  set postes_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 1m; }")
+    # mêmes ensembles que le mode pont (ianpf-pare-feu) : bannis IPv6 (D9), SSH (DUR-3 / D13), débit par source (RES-13)
+    a("  set bannis6  { type ipv6_addr; flags timeout; }")
+    a("  set ssh_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 2m; }")
+    a("  set ssh_debit6 { type ipv6_addr; size 4096; flags dynamic,timeout; timeout 2m; }")
+    a("  set ssh_bloque4 { type ipv4_addr; size 4096; flags timeout; timeout 15m; }")
+    a("  set ssh_bloque6 { type ipv6_addr; size 4096; flags timeout; timeout 15m; }")
+    a("  set conn_debit4 { type ipv4_addr; size 65535; flags dynamic,timeout; timeout 1m; }")
+    a("  set conn_debit6 { type ipv6_addr; size 65535; flags dynamic,timeout; timeout 1m; }")
+    a("  set acme_ouvert { type inet_service; flags timeout; }")   # SYS-1 : ianpf-pare-feu --acme on|off
+    a("")
+    a("  chain marque {")
+    a("    type filter hook prerouting priority -150; policy accept;")
+    a(f"    iifname {{ {WAN} }} meta mark set 0x10")
+    a("  }")
+    a("")
+    a("  chain filtre {")
+    a("    type filter hook forward priority 0; policy accept;")
+    a("    # la box ne route que pour ses zones, ses accès Internet et le VPN (accès distants, sites, IPsec)")
+    a(f'    iifname != {{ {BR}, {WAN}, {VPN} }} iifname != {SITES} counter drop comment "garde-routage"')
+    a(f'    oifname != {{ {BR}, {WAN}, {VPN} }} oifname != {SITES} counter drop comment "garde-routage (sortie)"')
+    a("    ip saddr @quarantaine_vpn counter drop")
+    a("    ip daddr @quarantaine_vpn counter drop")
+    a("    # protocoles que Suricata ne voit pas (tunnels GRE, IPv6-dans-IPv4, IPsec…) : refusés vers et depuis Internet")
+    a(f"    oifname {{ {WAN} }} meta l4proto != {{ {PROTOS} }} counter drop")
+    a(f"    iifname {{ {WAN} }} meta l4proto != {{ {PROTOS} }} counter drop")
+    a("    # anti-usurpation : une adresse des zones ou du VPN n'arrive jamais par un accès Internet")
+    a(f'    iifname {{ {WAN} }} ip saddr {{ {NETS}, {RV} }} counter limit rate 5/second log prefix "{LP}usurpation " group 46 drop '
+      'comment "usurpation : adresse intérieure venue d\'Internet (journal)"')
+    a(f"    iifname {{ {WAN} }} ip saddr {{ {NETS}, {RV} }} counter drop comment \"usurpation : adresse intérieure venue d'Internet\"")
+    a(f'    ip daddr @menaces counter limit rate 20/second log prefix "{LP}menace " group 46 drop')
+    a("    ip daddr @menaces counter drop")
+    a("    ip saddr @menaces counter drop")
+    a("    ip6 daddr @menaces6 counter drop")
+    a("    ip6 saddr @menaces6 counter drop")
+    a("    ip saddr @bannis counter drop")
+    a("    ip daddr @bannis counter drop")
+    a("    ip6 saddr @bannis6 counter drop")
+    a("    ip6 daddr @bannis6 counter drop")
+    if o.doh != "non":
+        a("    # DNS chiffré joint par ADRESSE IP d'un résolveur public : refusé depuis les zones (repère 0x20 à 0x50)")
+        # audit filtrage M7 : tous les ports (DNS en clair sur 5353, 5300…), pas seulement 443 et 853
+        a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto tcp counter reject with tcp reset comment "résolveur public par adresse IP"')
+        a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto udp counter drop comment "résolveur public par adresse IP (UDP, QUIC)"')
+        a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip6 daddr @doh6 meta l4proto tcp counter reject with tcp reset comment "résolveur public par adresse IPv6"')
+        a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip6 daddr @doh6 meta l4proto udp counter drop comment "résolveur public par adresse IPv6 (UDP, QUIC)"')
+        a("    # comptes VPN en tunnel complet (repère d'entrée 0, marque de connexion du VPN)")
+        a(f'    ct mark & 0x{R.CT_VPN_PERMIS:x} != 0 ip daddr @doh4 meta l4proto tcp counter reject with tcp reset comment "résolveur public par IP (VPN)"')
+        a(f'    ct mark & 0x{R.CT_VPN_PERMIS:x} != 0 ip daddr @doh4 meta l4proto udp counter drop comment "résolveur public par IP (VPN)"')
+    if PPP:
+        a("    # PPPoE (MTU 1492) : taille de segment TCP ajustée, sinon certains sites restent bloqués")
+        a(f'    oifname {{ {PPP} }} tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu comment "MSS PPPoE"')
+    a("    ct state invalid counter drop")
+    a("    ct state established,related accept")
+    # audit résilience RES-13 (D9) : débit de nouvelles connexions par source des ZONES (300/s, rafale de 3000)
+    a(f'    iifname {{ {BR} }} ct state new meta nfproto ipv4 add @conn_debit4 {{ ip saddr limit rate over 300/second burst 3000 packets }} counter drop comment "connexions nouvelles par poste : plafond (RES-13)"')
+    a(f'    iifname {{ {BR} }} ct state new meta nfproto ipv6 add @conn_debit6 {{ ip6 saddr limit rate over 300/second burst 3000 packets }} counter drop comment "connexions nouvelles par poste IPv6 : plafond (RES-13)"')
+    a('    meta mark & 0x100 == 0x100 ct state new counter drop comment "objet : aucune connexion nouvelle"')
+    a("    # DNS chiffré (DoT) depuis l'intérieur : il contournerait le filtrage DNS")
+    a("    meta mark & 0xf0 != 0x10 meta l4proto { tcp, udp } th dport 853 counter drop")
+    a(f'    oifname {{ {WAN} }} meta l4proto {{ tcp, udp }} th dport {{ 5353, 5355 }} counter drop comment "DNS hors port 53 vers Internet (audit filtrage M7)"')
+    if o.mail == "oui":
+        a("    # passerelle mail : le courrier entrant passe obligatoirement par la box")
+        a(f"    iifname {{ {WAN} }} tcp dport 25 counter drop")
+    a("    # VPN FERMÉ PAR DÉFAUT (07/12) : connexion nouvelle d'un tunnel sans la marque des droits (table inet")
+    a("    # ianpf_vpn_acces, priorité -5) : ni règles de l'administrateur, ni zones ; table absente = rien ne passe")
+    a(f'    iifname {{ {VPN} }} ct mark & 0x{R.CT_VPN_PERMIS:x} == 0 counter drop comment "VPN : sans droits (table ianpf_vpn_acces absente ou hors droits)"')
+    a(f'    iifname {SITES} ct mark & 0x{R.CT_VPN_PERMIS:x} == 0 counter drop comment "site : sans droits (table ianpf_vpn_acces absente ou hors droits)"')
+    a("    # règles de l'administrateur (brique « règles lisibles »), puis accès VPN (brique VPN)")
+    a("    jump regles_admin")
+    a(f"    iifname {{ {VPN} }} jump vpn_acces")
+    a(f"    iifname {SITES} jump vpn_acces")
+    a("    # connexions déjà jugées par les droits du VPN (table inet ianpf_vpn_acces, priorité -5, marque de connexion)")
+    a(f'    ct mark & 0x{R.CT_VPN_PERMIS:x} == 0x{R.CT_VPN_PERMIS:x} accept comment "VPN : permis par les droits"')
+    a(f'    ct mark & 0x{R.CT_SORTANT_PERMIS:x} == 0x{R.CT_SORTANT_PERMIS:x} accept comment "vers un site distant : permis par les droits"')
+    a('    meta nfproto ipv6 counter drop comment "IPv6 non routé (mode routeur IPv4)"')
+    a("    # interrupteur « Accès Internet » de chaque zone")
+    for z in Z:
+        if z["internet"]:
+            a(f'    iifname {q(z["pont"])} oifname {{ {WAN} }} accept comment "zone {z["id"]} : Internet"')
+        else:
+            a(f'    iifname {q(z["pont"])} oifname {{ {WAN} }} counter limit rate 5/second log prefix "{LP}zone " group 46 drop')
+            a(f'    iifname {q(z["pont"])} oifname {{ {WAN} }} counter drop comment "zone {z["id"]} : pas d\'Internet"')
+    elems = []
+    for m in p["matrice"]:
+        de, vers = Z[idx[m["de"]]]["pont"], Z[idx[m["vers"]]]["pont"]
+        if m["verdict"] == "autorise":
+            elems.append(f"{q(de)} . {q(vers)} : accept")
+        elif m["verdict"] == "services":
+            elems.append(f"{q(de)} . {q(vers)} : jump {zm[(m['de'], m['vers'])]}")
+    if elems:
+        a("    # matrice entre zones (« bloque » et paires absentes : refus plus bas)")
+        a("    iifname . oifname vmap { " + ", ".join(elems) + " }")
+    a("    # tout le reste : connexion nouvelle depuis Internet, paire de zones non autorisée…")
+    a(f'    counter limit rate 5/second log prefix "{LP}zone " group 46 drop')
+    a('    counter drop comment "non prévu par la matrice"')
+    a("  }")
+    for m in p["matrice"]:
+        if m["verdict"] != "services":
+            continue
+        a("")
+        a(f"  # {m['de']} -> {m['vers']} : {', '.join(m['services'])} (+ ping)")
+        a(f"  chain {zm[(m['de'], m['vers'])]} {{")
+        if m["tcp"]:
+            a("    tcp dport { " + ", ".join(str(x) if x == y else f"{x}-{y}" for x, y in m["tcp"]) + " } accept")
+        if m["udp"]:
+            a("    udp dport { " + ", ".join(str(x) if x == y else f"{x}-{y}" for x, y in m["udp"]) + " } accept")
+        a("    icmp type echo-request accept")
+        a("  }")
+    a("")
+    a("  chain inspection {")
+    a("    type filter hook forward priority 10; policy accept;")
+    ENR = enregistreurs()
+    if CAM and ENR:
+        # audit filtrage M4 : seulement caméras <-> ENREGISTREURS déclarés ; tout autre trafic des caméras est inspecté
+        a("    # flux vidéo caméras <-> enregistreurs déclarés (ENREGISTREURS) non inspecté : économie de processeur")
+        a(f'    iifname {{ {CAM} }} ip daddr {{ {ENR} }} counter accept comment "caméra -> enregistreur (non inspecté)"')
+        a(f'    oifname {{ {CAM} }} ip saddr {{ {ENR} }} counter accept comment "enregistreur -> caméra (non inspecté)"')
+    a("    # connexion déjà inspectée à son début, déclarée sans suite inspectable par Suricata (TLS/SSH chiffrés après la")
+    a("    # poignée de main) : plus envoyée à Suricata ; menaces, bannis, quarantaines, pays, zones restent appliqués avant")
+    a(f"    ct mark & {CT_CONTOURNE:#010x} == {CT_CONTOURNE:#010x} counter accept comment \"contournement (début inspecté par Suricata)\"")
+    a("    # tout le reste (trafic ROUTÉ, avant la traduction d'adresse) passe par Suricata, réparti sur les files (hachage")
+    a("    # symétrique des adresses) ; s'il est arrêté, le trafic continue (bypass) et la garde alerte")
+    # GEL-SURICATA (10/12/2026) : sans « bypass » en inspection stricte (/etc/ianpf/inspection-strict = oui)
+    a(f"    meta l4proto {{ tcp, udp, icmp, ipv6-icmp }} counter queue num {files_suricata()}{'' if inspection_stricte() else ' bypass'}")
+    a("  }")
+    a("")
+    a("  chain contournement {")
+    a("    type filter hook forward priority 15; policy accept;")
+    a("    # repère posé par Suricata (nfq.bypass-mark) sur le paquet qui déclenche le contournement -> retenu dans la connexion")
+    a(f"    meta mark & {CT_CONTOURNE:#010x} == {CT_CONTOURNE:#010x} ct mark set ct mark or {CT_CONTOURNE:#010x}")
+    a("  }")
+    a("")
+    a("  chain page_isolee {")
+    a("    type nat hook prerouting priority -110; policy accept;")
+    a(f'    meta mark & 0x200 == 0x200 tcp dport 80 redirect to :{PI} comment "machine isolée -> page d\'information"')
+    a("  }")
+    a("")
+    a("  chain box {")
+    a("    type filter hook input priority 0; policy drop;")
+    a("    iif lo accept")
+    a("    # accès VPN isolé : ping et battements d'un poste ; jamais l'administration (présumé compromis)")
+    a("    ip saddr @quarantaine_vpn icmp type echo-request accept")
+    a(f"    ip saddr @quarantaine_vpn tcp dport {PP} accept")
+    a("    ip saddr @quarantaine_vpn counter drop")
+    a("    ct state established,related accept")
+    a("    # VPN FERMÉ PAR DÉFAUT (07/12) : depuis un tunnel, seuls le DNS de la box et le portail (pour se reconnecter)")
+    a("    # sont toujours joignables ; le reste (ping, administration des comptes admin_box) seulement si la chaîne")
+    a("    # box_vpn de inet ianpf_vpn_acces l'a accepté (marque de connexion). Table absente ou vide : rien d'autre.")
+    a(f'    iifname {q(R.INTERFACE_VPN)} meta l4proto {{ tcp, udp }} th dport 53 accept comment "VPN : DNS de la box (toujours)"')
+    a(f'    iifname {q(R.INTERFACE_VPN)} tcp dport {o.portail_vpn} accept comment "VPN : portail des utilisateurs (toujours)"')
+    a(f'    iifname {{ {VPN} }} ct mark & 0x{R.CT_BOX_VPN:x} != 0 accept comment "VPN : accepté par box_vpn (table ianpf_vpn_acces)"')
+    a(f'    iifname {SITES} ct mark & 0x{R.CT_BOX_VPN:x} != 0 accept comment "site : accepté par box_vpn (table ianpf_vpn_acces)"')
+    a(f'    iifname {{ {VPN} }} counter drop comment "VPN vers la box : hors droits, ou table des droits absente"')
+    a(f'    iifname {SITES} counter drop comment "site vers la box : hors droits, ou table des droits absente"')
+    a(f'    ip saddr {RV} counter drop comment "adresse du VPN hors du tunnel"')
+    a(f'    meta mark & 0x200 == 0x200 tcp dport {PI} accept comment "machine isolée : page d\'information (sans droits root)"')
+    a("    meta mark & 0x200 == 0x200 counter drop")
+    a("    meta l4proto { icmp, ipv6-icmp } accept")
+    a("    meta mark & 0x100 == 0x100 meta l4proto { tcp, udp } th dport { 53, 67, 68, 123 } accept")
+    a("    meta mark & 0x100 == 0x100 counter drop")
+    a("    ip saddr @menaces drop")
+    a("    ip6 saddr @menaces6 drop")
+    a("    ip saddr @bannis drop")
+    a("    ip6 saddr @bannis6 drop")
+    # VPN-21 : ports du VPN selon sa configuration, chaîne remplie par ianpf-pare-feu (vpn_ports), même qu'en pont
+    a("    jump box_vpn_ports")
+    # SYS-1 : ACME HTTP-01 depuis les accès Internet seulement, après menaces / bannis / quarantaines ; durée limitée
+    a(f'    iifname {{ {WAN} }} tcp dport @acme_ouvert counter accept comment "ACME HTTP-01 (ianpf-pare-feu --acme on, durée limitée)"')
+    if o.mail == "oui" or o.banc == "oui":
+        a('    tcp dport 25 accept comment "passerelle mail"')
+    a(f'    iifname {{ {WAN} }} udp sport 67 udp dport 68 accept comment "bail DHCP de l\'accès Internet"')
+    a(f'    iifname {{ {WAN} }} counter drop comment "rien d\'autre depuis Internet"')
+    a(f'    iifname {{ {BR} }} udp dport {{ 67, 123 }} accept comment "DHCP et heure des zones"')
+    a(f'    iifname {{ {BR} }} meta l4proto {{ tcp, udp }} th dport 53 accept comment "DNS filtrant (intérieur seulement)"')
+    a(f'    iifname {{ {BR} }} tcp dport 80 accept comment "page de blocage du filtrage web (zones)"')
+    a(f'    iifname {{ {BR} }} tcp dport {PP} ct state new add @postes_debit {{ ip saddr limit rate over 60/minute burst 30 packets }} counter drop comment "postes Windows : débit borné"')
+    # VPN-13 : battements et portail VPN seulement depuis les zones PC et serveurs (jamais caméras, invités, dmz)
+    if ADM:
+        a(f'    iifname {{ {ADM} }} tcp dport {PP} accept comment "battements des postes Windows (zones PC et serveurs)"')
+        a(f'    iifname {{ {ADM} }} tcp dport {o.portail_vpn} accept comment "portail VPN des utilisateurs (zones PC et serveurs ; VPN : plus haut)"')
+    if ADM:
+        a(f'    iifname {{ {ADM} }} tcp dport 445 accept comment "partage de sauvegarde (zones PC et serveurs)"')
+    # UNE seule logique SSH (même texte que regles_ssh_box de ianpf-pare-feu) : débit par adresse (DUR-3, D13), puis
+    # blocage SSH seul des postes internes qui ratent SSH (ssh_bloque4/6, 15 min, D13) sauf postes d'administration
+    # (POSTES_ADMIN, réseaux de ADMIN_DEPUIS : --ssh-exempts), puis l'accès par ADMIN_DEPUIS (RES-7, DUR-4)
+    ex4 = ", ".join(x for x in o.ssh_exempts.replace(",", " ").split() if ":" not in x)
+    ex6 = ", ".join(x for x in o.ssh_exempts.replace(",", " ").split() if ":" in x)
+    a('    tcp dport 22 ct state new meta nfproto ipv4 add @ssh_debit { ip saddr limit rate over 6/minute burst 10 packets } counter drop comment "SSH : nouvelles connexions bornées par adresse (DUR-3)"')
+    a('    tcp dport 22 ct state new meta nfproto ipv6 add @ssh_debit6 { ip6 saddr limit rate over 6/minute burst 10 packets } counter drop comment "SSH : nouvelles connexions bornées par adresse IPv6 (DUR-3)"')
+    a(f'    tcp dport 22 ip saddr @ssh_bloque4 {"ip saddr != { " + ex4 + " } " if ex4 else ""}counter drop comment "SSH : poste interne bloqué 15 min (essais ratés), DNS et web gardés"')
+    a(f'    tcp dport 22 ip6 saddr @ssh_bloque6 {"ip6 saddr != { " + ex6 + " } " if ex6 else ""}counter drop comment "SSH : poste interne bloqué 15 min (essais ratés, IPv6), DNS et web gardés"')
+    # administration (SSH 22, interface UI) : zones / réseaux de ADMIN_DEPUIS seulement (défaut : zones « lan ») ;
+    # VPN : décidé plus haut (marque posée par box_vpn pour les comptes « admin_box » ; fermé sinon)
+    if ADM_PONTS:
+        a(f'    iifname {{ {", ".join(q(x) for x in ADM_PONTS)} }} tcp dport {{ 22, {UI} }} accept comment "administration (ADMIN_DEPUIS)"')
+    if ADM_NETS:
+        a(f'    iifname {{ {BR} }} ip saddr {{ {", ".join(ADM_NETS)} }} tcp dport {{ 22, {UI} }} accept comment "administration (ADMIN_DEPUIS, réseaux)"')
+    a(f'    tcp dport {{ 22, {UI} }} counter limit rate 5/second log prefix "{LP}admin-refus " group 46 drop')
+    a(f'    tcp dport {{ 22, {UI} }} counter drop comment "administration : zone non autorisée (caméras, invités…)"')
+    a("  }")
+    a("")
+    a("  chain sortie_box {")
+    a("    type filter hook output priority 0; policy accept;")
+    a(f'    oifname {{ {WAN} }} udp sport 67 counter drop comment "garde DHCP : jamais de serveur DHCP côté Internet"')
+    a(f'    oifname {{ {WAN} }} icmpv6 type nd-router-advert counter drop comment "garde RA : jamais d\'annonce de routeur côté Internet"')
+    a("  }")
+    a("")
+    a("  chain nat_sortie {")
+    a("    type nat hook postrouting priority srcnat; policy accept;")
+    a(f"    oifname {{ {WAN} }} meta nfproto ipv4 masquerade")
+    a("  }")
+    a("}")
+    return "\n".join(L) + "\n", sorted(set(o.chaines_existantes) - voulues)
+
+
+def cmd_nft(args):
+    try:
+        p = R.plan()
+    except R.Invalide as e:
+        print("reseau.json refusé : " + "; ".join(e.erreurs), file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as e:
+        print(f"reseau.json illisible : {e}", file=sys.stderr)
+        return 2
+    for v, motif in ((args.prefixe, r"^[a-z][a-z-]{0,15}$"), (args.doh, r"^(oui|non|etendu)$"),
+                     (args.mail, r"^(oui|non)$"), (args.banc, r"^(oui|non)$"), (args.ipsec, r"^(oui|non)$"),
+                     (args.reseau_vpn, r"^([0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|30))?$"),
+                     (args.protos, r"^[a-z0-9, -]{0,200}$"), (args.eth_plus, r"^(0x[0-9a-fA-F]{4}(, )?)*$"),
+                     (args.dhcp_ok, r"^[0-9., ]*$"), (args.admin_depuis, r"^[A-Za-z0-9_./ ,-]{0,300}$"),
+                     (args.ssh_exempts, r"^[0-9A-Fa-f:./ ,]{0,2000}$")):
+        if not re.fullmatch(motif, v or ""):
+            print(f"option refusée : {v}", file=sys.stderr)
+            return 2
+    for v in (args.postes_port, args.portail_vpn, args.port_wg, args.page_isolee_port):
+        if not 1024 <= v <= 65535:
+            print(f"option refusée : {v}", file=sys.stderr)
+            return 2
+    if not 1 <= args.ui_port <= 65535 or args.page_isolee_port in (args.ui_port, args.postes_port, args.portail_vpn):
+            print(f"option refusée : {v}", file=sys.stderr)
+            return 2
+    args.chaines_existantes = [c for c in (args.chaines_existantes or "").split() if re.fullmatch(r"zm_\d{1,2}_\d{1,2}", c)]
+    texte, obsoletes = generer_nft(p, args)
+    sys.stdout.write(texte)
+    if args.suppressions:
+        with open(args.suppressions, "w", encoding="utf-8") as f:
+            f.write("".join(f"delete chain inet ianpf {c}\n" for c in obsoletes))
+    return 0
+
+
+# ====================================================================== application du réseau
+def verifier_materiel(p, moteur):
+    err = []
+    for w in p["wans"]:
+        if not lien_existe(w["port"]):
+            err.append(f"accès Internet {w['id']} : carte {w['port']} introuvable")
+        if moteur == "ip" and w["type"] != "statique":
+            err.append(f"accès Internet {w['id']} : type {w['type']} non pris en charge sur le banc (statique seulement)")
+        if w["type"] == "pppoe" and moteur == "netplan":
+            try:
+                st = os.stat(w["pppoe_secret"])
+                if st.st_uid != 0 or st.st_mode & 0o077:
+                    err.append(f"accès Internet {w['id']} : {w['pppoe_secret']} doit appartenir à root, droits 600")
+            except OSError:
+                err.append(f"accès Internet {w['id']} : fichier de mot de passe PPPoE absent")
+            if not os.path.exists("/usr/sbin/pppd"):
+                err.append("PPPoE : pppd absent (paquet ppp)")
+    for z in p["zones"]:
+        if not lien_existe(z["port"]):
+            err.append(f"zone {z['id']} : carte {z['port']} introuvable")
+    return err
+
+
+def yaml_netplan(p):
+    eth, vlans, ponts = {}, {}, {}
+    for w in p["wans"]:
+        e = {"dhcp4": w["type"] == "dhcp", "dhcp6": False, "accept-ra": False}
+        if w["type"] == "dhcp":
+            e["dhcp4-overrides"] = {"route-metric": w["metrique"]}
+        elif w["type"] == "statique":
+            e["addresses"] = [w["adresse"]]
+            e["routes"] = [{"to": "default", "via": w["passerelle"], "metric": w["metrique"]}]
+            if w["dns"]:
+                e["nameservers"] = {"addresses": w["dns"]}
+        else:   # PPPoE : la carte ne porte que les trames PPPoE, l'adresse est sur ppp-<id>
+            e["link-local"] = []
+        eth[w["port"]] = e
+    for z in p["zones"]:
+        eth.setdefault(z["port"], {"dhcp4": False, "dhcp6": False, "accept-ra": False, "link-local": []})
+        if z["vlan"] is not None:
+            vlans[z["l2"]] = {"id": z["vlan"], "link": z["port"], "dhcp4": False, "dhcp6": False,
+                              "accept-ra": False, "link-local": []}
+        ponts[z["pont"]] = {"interfaces": [z["l2"]], "addresses": [z["cidr"]], "dhcp4": False, "dhcp6": False,
+                            "accept-ra": False, "parameters": {"stp": False, "forward-delay": 0}}
+    n = {"network": {"version": 2, "renderer": "networkd", "ethernets": eth}}
+    if vlans:
+        n["network"]["vlans"] = vlans
+    n["network"]["bridges"] = ponts
+    # JSON = YAML valide : aucune dépendance, aucune ambiguïté de guillemets
+    return ("# IA-N Pare-feu — mode routeur (généré par ianpf-reseau, ne pas modifier à la main)\n"
+            + json.dumps(n, indent=2, ensure_ascii=False) + "\n")
+
+
+def enregistreurs():
+    """ENREGISTREURS de ianpf.conf (adresses IPv4 valides seulement), en texte nft ; "" si aucun."""
+    try:
+        import ianpf_commun as C
+        ips = sorted(C.ips_conf("ENREGISTREURS"))
+    except Exception:
+        ips = []
+    return ", ".join(ips)
+
+
+def filtrage_pont(actif):
+    """audit filtrage H2 : retour au mode pont = br_netfilter chargé et bridge-nf-call-ip(6)tables à 1 (sinon le trafic
+    ponté ne passe plus par les tables inet : zones, menaces, pays, Suricata contournés sans alerte)."""
+    if actif:
+        run(["modprobe", "br_netfilter"])
+    v = "1" if actif else "0"
+    run(["sysctl", "-qw", f"net.bridge.bridge-nf-call-iptables={v}", f"net.bridge.bridge-nf-call-ip6tables={v}"])
+
+
+def texte_sysctl():
+    return ("# IA-N Pare-feu — mode routeur (généré par ianpf-reseau)\n"
+            "# routage IPv4 : PAS ici (au démarrage il serait ouvert avant le pare-feu) ; ianpf-wan l'active seulement\n"
+            "# quand les règles du mode routeur sont chargées, et seulement sur les zones, les accès Internet et le VPN\n"
+            "net.ipv6.conf.all.forwarding=0\n"
+            "# pas de filtrage de pont par iptables : la table nftables « bridge ianpf » s'en charge\n"
+            "net.bridge.bridge-nf-call-iptables=0\n"
+            "net.bridge.bridge-nf-call-ip6tables=0\n"
+            "net.ipv4.conf.all.rp_filter=2\n"
+            "net.ipv4.conf.all.send_redirects=0\n"
+            "net.ipv4.conf.all.accept_redirects=0\n"
+            "net.ipv4.conf.all.accept_source_route=0\n")
+
+
+def plugin_pppd(nom):
+    for d in sorted(glob.glob("/usr/lib/pppd/*/") + glob.glob("/usr/lib/*/pppd/*/"), reverse=True):
+        for n in ((nom,) if nom != "pppoe" else ("pppoe.so", "rp-pppoe.so")):
+            n = n if n.endswith(".so") else n + ".so"
+            if os.path.exists(os.path.join(d, n)):
+                return os.path.join(d, n)
+    return ""
+
+
+def pppoe_fichiers(p):
+    """Fichiers pppd (sans mot de passe) + unité modèle ; renvoie les ids PPPoE voulus."""
+    voulus = []
+    unite = ("[Unit]\nDescription=IA-N Pare-feu - acces Internet PPPoE %i\nAfter=network.target\n"
+             "[Service]\nType=simple\nExecStart=/opt/ianpf/bin/ianpf-reseau pppoe %i\nRestart=always\nRestartSec=5\n"
+             "[Install]\nWantedBy=multi-user.target\n")
+    for w in p["wans"] if p else []:
+        if w["type"] != "pppoe":
+            continue
+        voulus.append(w["id"])
+        plug = os.path.basename(plugin_pppd("pppoe") or "pppoe.so")
+        ecrire_atomique(f"/etc/ppp/peers/ianpf-{w['id']}", (
+            f"# IA-N Pare-feu — accès Internet {w['id']} en PPPoE (généré ; le mot de passe n'est PAS ici)\n"
+            f"plugin {plug}\nnic-{w['port']}\nuser \"{w['pppoe_utilisateur']}\"\nifname {w['ifname']}\n"
+            "noauth\nhide-password\nnodefaultroute\nnoipdefault\npersist\nmaxfail 0\nholdoff 5\n"
+            "mtu 1492\nmru 1492\nlcp-echo-interval 10\nlcp-echo-failure 6\n"), mode=0o640)
+    if voulus and not os.path.exists(UNITE_PPPOE):
+        ecrire_atomique(UNITE_PPPOE, unite, mode=0o644)
+        subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+    return voulus
+
+
+def pppoe_services(voulus):
+    actifs = re.findall(r"ianpf-pppoe@([a-z0-9_]+)\.service",
+                        subprocess.run(["systemctl", "list-units", "--all", "--plain", "--no-legend", "ianpf-pppoe@*"],
+                                       capture_output=True, text=True).stdout)
+    for i in set(actifs) - set(voulus):
+        subprocess.run(["systemctl", "disable", "--now", f"ianpf-pppoe@{i}"], capture_output=True)
+    for i in voulus:
+        subprocess.run(["systemctl", "enable", f"ianpf-pppoe@{i}"], capture_output=True)
+        subprocess.run(["systemctl", "restart", f"ianpf-pppoe@{i}"], capture_output=True)
+
+
+def netplan_appliquer():
+    p = subprocess.run(["netplan", "generate"], capture_output=True, text=True, timeout=60)
+    if p.returncode != 0:
+        raise RuntimeError("netplan generate : " + (p.stderr or p.stdout).strip()[:300])
+    p = subprocess.run(["netplan", "apply"], capture_output=True, text=True, timeout=120)
+    if p.returncode != 0:
+        raise RuntimeError("netplan apply : " + (p.stderr or p.stdout).strip()[:300])
+
+
+def appliquer_netplan(p):
+    """Production : fichier netplan dédié ; les autres fichiers sont mis de côté (copie dans la sauvegarde)."""
+    if not os.path.isdir(AVANT_ROUTEUR):   # première activation : état d'origine gardé pour un retour au pont
+        os.makedirs(os.path.join(AVANT_ROUTEUR, "netplan"), exist_ok=True)
+        for f in glob.glob(os.path.join(NETPLAN, "*.yaml")):
+            shutil.copy2(f, os.path.join(AVANT_ROUTEUR, "netplan"))
+    if p:
+        admin = yaml_admin(p)
+        ecrire_atomique(NETPLAN_IANPF, yaml_netplan(p), mode=0o600)
+        if admin:
+            ecrire_atomique(NETPLAN_ADMIN, admin, mode=0o600)
+        elif os.path.exists(NETPLAN_ADMIN):
+            os.remove(NETPLAN_ADMIN)
+        for f in glob.glob(os.path.join(NETPLAN, "*.yaml")):
+            if f not in (NETPLAN_IANPF, NETPLAN_ADMIN):
+                d = f + SUFFIXE_ROUTEUR
+                if os.path.exists(d):   # jamais écraser un fichier déjà mis de côté
+                    d += "-" + time.strftime("%Y%m%d_%H%M%S") + "_" + str(os.getpid())
+                os.replace(f, d)
+        ecrire_atomique(SYSCTL, texte_sysctl(), mode=0o644)
+        subprocess.run(["sysctl", "-q", "-p", SYSCTL], capture_output=True)
+        voulus = pppoe_fichiers(p)
+    else:   # retour au mode pont : configuration d'avant le premier passage en routeur
+        restaurer_netplan(os.path.join(AVANT_ROUTEUR, "netplan"))
+        for f in (SYSCTL,):
+            if os.path.exists(f):
+                os.remove(f)
+        filtrage_pont(True)   # audit filtrage H2
+        voulus = []
+    netplan_appliquer()
+    pppoe_services(voulus)
+
+
+def yaml_admin(p):
+    """revue de sécurité n° 11 : configuration netplan ACTUELLE de la carte d'administration (ADMIN_CARTE), si elle n'est
+    ni un accès Internet ni une zone du plan ; "" sinon (aucune carte désignée, carte reprise par le plan, netplan
+    muet). Lue par « netplan get » (configuration fusionnée de tous les fichiers), AVANT de les mettre de côté."""
+    try:
+        ac = str(commun().lire_conf().get("ADMIN_CARTE", "") or "").strip('"')
+    except Exception:
+        ac = ""
+    if not RE_IF.match(ac) or ac in {w["port"] for w in p["wans"]} | {z["port"] for z in p["zones"]}:
+        return ""
+    try:
+        r = subprocess.run(["netplan", "get", "ethernets." + ac], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    corps = r.stdout.rstrip("\n")
+    if r.returncode != 0 or not corps.strip() or corps.strip() in ("null", "{}"):
+        return ""
+    return ("# IA-N Pare-feu — carte d'administration " + ac + " gardée en mode routeur (copie de sa configuration)\n"
+            "network:\n  version: 2\n  ethernets:\n    " + ac + ":\n"
+            + "\n".join("      " + l for l in corps.split("\n")) + "\n")
+
+
+def restaurer_netplan(dossier):
+    for f in glob.glob(os.path.join(NETPLAN, "*.yaml")):
+        os.remove(f)
+    # fichiers mis de côté par le routeur : identiques à la copie d'avant le routeur (restaurée ci-dessous) ; les
+    # « .ianpf-desactive » du pont ne sont JAMAIS touchés ici (originaux d'avant l'installation)
+    for f in glob.glob(os.path.join(NETPLAN, "*.yaml" + SUFFIXE_ROUTEUR + "*")):
+        os.remove(f)
+    for f in glob.glob(os.path.join(dossier, "*.yaml")):
+        dest = os.path.join(NETPLAN, os.path.basename(f))
+        shutil.copy2(f, dest)
+        # revue de sécurité n° 11 : l'ORIGINAL « .ianpf-desactive » (d'avant l'installation, posé par le pont) n'est plus
+        # supprimé ici : il était détruit au retour au pont et la désinstallation ne pouvait plus le remettre
+
+
+def interfaces_creees():
+    try:
+        return [i for i in json.load(open(INTERFACES, encoding="utf-8")) if RE_IF.match(i)]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def appliquer_ip(p, p_ancien=None):
+    """Banc : même résultat que netplan, par la commande « ip » dans l'espace réseau de la box."""
+    voulues = set()
+    if p:
+        doit(["sysctl", "-qw", "net.ipv6.conf.all.forwarding=0", "net.ipv4.conf.all.rp_filter=2",
+              "net.ipv4.conf.all.send_redirects=0", "net.ipv4.conf.all.accept_redirects=0"], "réglages du routage")
+        filtrage_pont(False)
+        for z in p["zones"]:
+            voulues.add(z["pont"])
+            if z["vlan"] is not None:
+                voulues.add(z["l2"])
+    # interfaces d'une configuration précédente qui n'existent plus dans la nouvelle
+    for i in interfaces_creees():
+        if i not in voulues and lien_existe(i):
+            run(["ip", "link", "del", "dev", i])
+    nouveaux_ports = {w["port"] for w in p["wans"]} if p else set()
+    for w in (p_ancien or {}).get("wans", []):
+        if w["port"] not in nouveaux_ports:
+            run(["ip", "-4", "addr", "flush", "dev", w["port"], "scope", "global"])
+    if not p:
+        run(["ip", "route", "del", "default", "metric", str(METRIQUE_ACTIVE)])
+        ecrire_atomique(INTERFACES, "[]")
+        filtrage_pont(True)   # audit filtrage H2 : retour au pont
+        return
+    for w in p["wans"]:
+        doit(["ip", "link", "set", "dev", w["port"], "up"])
+        doit(["ip", "-4", "addr", "flush", "dev", w["port"], "scope", "global"])
+        doit(["ip", "addr", "add", w["adresse"], "dev", w["port"]], f"adresse de {w['id']}")
+        doit(["ip", "route", "replace", "default", "via", w["passerelle"], "dev", w["port"], "metric", str(w["metrique"])],
+             f"route de {w['id']}")
+    for z in p["zones"]:
+        doit(["ip", "link", "set", "dev", z["port"], "up"])
+        if z["vlan"] is not None:
+            info = run(["ip", "-d", "-o", "link", "show", "dev", z["l2"]]).stdout
+            if info and (f"vlan protocol 802.1Q id {z['vlan']} " not in info or f"@{z['port']}:" not in info):
+                run(["ip", "link", "del", "dev", z["l2"]]); info = ""
+            if not info:
+                doit(["ip", "link", "add", "link", z["port"], "name", z["l2"], "type", "vlan", "id", str(z["vlan"])],
+                     f"VLAN {z['vlan']} de la zone {z['id']}")
+        if not lien_existe(z["pont"]):
+            doit(["ip", "link", "add", "name", z["pont"], "type", "bridge", "stp_state", "0", "forward_delay", "0"],
+                 f"pont de la zone {z['id']}")
+        doit(["ip", "link", "set", "dev", z["l2"], "master", z["pont"]])
+        doit(["ip", "link", "set", "dev", z["l2"], "up"])
+        doit(["ip", "link", "set", "dev", z["pont"], "up"])
+        doit(["ip", "-4", "addr", "flush", "dev", z["pont"], "scope", "global"])
+        doit(["ip", "addr", "add", z["cidr"], "dev", z["pont"]], f"adresse de la zone {z['id']}")
+    ecrire_atomique(INTERFACES, json.dumps(sorted(voulues)))
+
+
+def recharger_pare_feu():
+    p = subprocess.run([PARE_FEU], capture_output=True, text=True, timeout=300)
+    if p.returncode != 0:
+        raise RuntimeError("pare-feu non chargé : " + (p.stderr or p.stdout).strip()[-300:])
+
+
+# ---------------------------------------------------------------- contrôles « la box joint sa passerelle / l'interface »
+def passerelle_de(w):
+    if w["type"] == "statique":
+        return w["passerelle"]
+    if w["type"] == "dhcp":
+        for l in run(["ip", "-4", "route", "show", "default", "dev", w["port"]]).stdout.splitlines():
+            m = re.search(r"\bvia (\d+\.\d+\.\d+\.\d+)", l)
+            if m:
+                return m.group(1)
+    return ""
+
+
+def wan_joignable(w):
+    """Passerelle présente (réponse ARP ou ping) ou sonde joignable PAR cet accès. PPPoE : lien ppp monté."""
+    if w["type"] == "pppoe":
+        return bool(adresse_lien(w["ifname"]))
+    gw = passerelle_de(w)
+    if gw:
+        if run(["ping", "-n", "-c1", "-W1", "-I", w["ifname"], gw], timeout=5).returncode == 0:
+            return True
+        if re.search(r"\b(REACHABLE|STALE|DELAY|PROBE|PERMANENT)\b", run(["ip", "neigh", "show", gw, "dev", w["ifname"]]).stdout):
+            return True
+    return run(["ping", "-n", "-c1", "-W2", "-I", w["ifname"], w["sonde"]], timeout=6).returncode == 0
+
+
+def wan_ok(p):
+    if p:
+        return any(wan_joignable(w) for w in p["wans"])
+    gw = conf().get("PASSERELLE", "")
+    return bool(gw) and run(["ping", "-n", "-c1", "-W2", gw], timeout=6).returncode == 0
+
+
+def zone_admin(p):
+    c = conf()
+    for cle in ("UI_ECOUTE", "BOX_IP"):
+        try:
+            a = ipaddress.ip_address(c.get(cle, ""))
+        except ValueError:
+            continue
+        for z in p["zones"]:
+            if a in ipaddress.ip_network(z["reseau"]):
+                return z
+    lan = [z for z in p["zones"] if z["type"] == "lan"]
+    return (lan or p["zones"])[0]
+
+
+def ui_ok(p):
+    """L'interface reste joignable : le pont de la zone d'administration est monté avec son adresse."""
+    if p:
+        z = zone_admin(p)
+        lien = run(["ip", "-o", "link", "show", "dev", z["pont"]]).stdout
+        return "LOWER_UP" in lien and adresse_lien(z["pont"]) == z["adresse"]
+    c = conf()
+    return bool(c.get("PONT")) and adresse_lien(c["PONT"]) == c.get("BOX_IP", "")
+
+
+def id_demarrage():
+    try:
+        return open("/proc/sys/kernel/random/boot_id").read().strip()
+    except OSError:
+        return ""
+
+
+def lire_plan(chemin):
+    """(texte brut ou None, plan ou None) ; mode pont -> plan None."""
+    if not chemin or not os.path.exists(chemin):
+        return None, None
+    brut = open(chemin, encoding="utf-8").read()
+    r = json.loads(brut)
+    return brut, (R.plan(r) if isinstance(r, dict) and r.get("mode") == "routeur" else None)
+
+
+def mettre_en_place(p, p_ancien, moteur):
+    recharger_pare_feu()          # règles d'abord : jamais de routage sans pare-feu
+    if moteur == "netplan":
+        appliquer_netplan(p)
+    else:
+        appliquer_ip(p, p_ancien)
+    forwarding(p)
+    recharger_pare_feu()          # interfaces créées : rechargement (DNS, isolements, zone objets)
+
+
+def retour_arriere(sauv, moteur, p_actuel=None):
+    """Remet la configuration sauvegardée dans « sauv » (copie de reseau.json, de netplan)."""
+    ancien = os.path.join(sauv, "reseau.json")
+    if os.path.exists(ancien):
+        shutil.copy2(ancien, R.CHEMIN)
+    elif os.path.exists(R.CHEMIN):
+        os.remove(R.CHEMIN)
+    try:
+        _, p_ancien = lire_plan(R.CHEMIN)
+    except (OSError, ValueError):
+        p_ancien = None
+    if moteur == "netplan":
+        restaurer_netplan(os.path.join(sauv, "netplan"))
+        if os.path.exists(os.path.join(sauv, "sysctl.conf")):
+            shutil.copy2(os.path.join(sauv, "sysctl.conf"), SYSCTL)
+        elif os.path.exists(SYSCTL):
+            os.remove(SYSCTL)
+        if not p_ancien:
+            filtrage_pont(True)   # audit filtrage H2 : retour arrière vers le pont
+        try:
+            netplan_appliquer()
+        except RuntimeError as e:
+            journal("critique", f"retour arrière : {e}")
+        if p_ancien:
+            pppoe_services(pppoe_fichiers(p_ancien))
+        else:
+            pppoe_services([])
+    else:
+        appliquer_ip(p_ancien, p_actuel)
+    forwarding(p_ancien)
+    try:
+        recharger_pare_feu()
+    except RuntimeError as e:
+        journal("critique", f"retour arrière : {e}", prevenir=True)
+
+
+class Verrou:
+    def __enter__(self):
+        os.makedirs(ETAT_DIR, exist_ok=True)
+        self.f = open(VERROU, "a")
+        try:
+            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            sys.exit("Une autre modification du réseau est en cours.")
+        return self
+
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+def cmd_appliquer(args):
+    c = conf()
+    if os.geteuid() != 0:
+        sys.exit("Lancer en root.")
+    moteur = "ip" if c.get("NETNS") else "netplan"
+    if c.get("MODE") == "banc" and moteur == "netplan":
+        sys.exit("Refusé : MODE=banc sans NETNS (ce script modifierait les vraies cartes).")
+    delai = DELAI
+    if args.delai:
+        if c.get("MODE") != "banc":
+            sys.exit("--delai : banc seulement (90 s en production)")
+        delai = max(20, min(args.delai, 600))
+    source = args.nouveau or R.CHEMIN
+    try:
+        brut_nouveau, p = lire_plan(source)
+    except R.Invalide as e:
+        print("Configuration refusée :\n - " + "\n - ".join(e.erreurs)); return 2
+    except (OSError, ValueError) as e:
+        print(f"Configuration illisible : {e}"); return 2
+    if brut_nouveau is None:
+        print(f"{source} absent"); return 2
+    if p:
+        err = verifier_materiel(p, moteur)
+        if err:
+            print("Configuration refusée :\n - " + "\n - ".join(err)); return 2
+    with Verrou():
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        sauv = os.path.join(SAUVEGARDES, ts)
+        os.makedirs(os.path.join(sauv, "netplan"), exist_ok=True)
+        try:
+            p_ancien = lire_plan(R.CHEMIN)[1]
+        except (OSError, ValueError):
+            p_ancien = None
+        if os.path.exists(R.CHEMIN):
+            shutil.copy2(R.CHEMIN, os.path.join(sauv, "reseau.json"))
+        if moteur == "netplan":
+            for f in glob.glob(os.path.join(NETPLAN, "*.yaml")):
+                shutil.copy2(f, os.path.join(sauv, "netplan"))
+            if os.path.exists(SYSCTL):
+                shutil.copy2(SYSCTL, os.path.join(sauv, "sysctl.conf"))
+        # état AVANT : on ne reproche pas à la nouvelle configuration une panne qui existait déjà
+        wan_avant, ui_avant = wan_ok(p_ancien), ui_ok(p_ancien)
+        if p:
+            # interfaces RÉELLES posées par la brique routeur (lues par les règles lisibles, pays, QoS, DHCP) :
+            # zone -> pont « br-<id> », accès Internet -> port ou « ppp-<id> » ; toujours recalculées ici
+            r = json.loads(brut_nouveau)
+            for z in r.get("zones", []):
+                z["interface"] = R.nom_pont(z["id"])
+            for w in r.get("wan", []):
+                w["interface"] = R.nom_ppp(w["id"]) if w.get("type") == "pppoe" else w["port"]
+            brut_nouveau = json.dumps(r, indent=2, ensure_ascii=False) + "\n"
+        actuel = open(R.CHEMIN, encoding="utf-8").read() if os.path.exists(R.CHEMIN) else None
+        if brut_nouveau != actuel:
+            ecrire_atomique(R.CHEMIN, brut_nouveau, mode=0o640, groupe="ianpf-ui")
+        if os.path.exists(CONFIRME):
+            os.remove(CONFIRME)
+        ecrire_atomique(EN_COURS, json.dumps({"pid": os.getpid(), "boot": id_demarrage(), "limite": time.time() + delai,
+                                              "sauvegarde": sauv, "moteur": moteur}), mode=0o600)
+        print(f"Nouvelle configuration ({'routeur' if p else 'pont'}) : application, retour automatique dans {delai} s si la "
+              f"box perd sa passerelle ou l'interface. Sauvegarde : {sauv}")
+        raison = ""
+        try:
+            mettre_en_place(p, p_ancien, moteur)
+            fin = time.time() + delai
+            while True:
+                w = (not wan_avant) or wan_ok(p)
+                u = (not ui_avant) or ui_ok(p)
+                k = (not args.confirmation) or os.path.exists(CONFIRME)
+                if w and u and k:
+                    break
+                if time.time() > fin:
+                    raison = ", ".join(x for x, ok in (("passerelle injoignable", w), ("interface injoignable", u),
+                                                      ("pas de confirmation", k)) if not ok)
+                    break
+                time.sleep(2)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            raison = str(e)
+        if raison:
+            journal("critique", f"Réseau : nouvelle configuration annulée ({raison[:200]}), retour automatique à l'ancienne.", prevenir=True)
+            retour_arriere(sauv, moteur, p)
+            os.remove(EN_COURS)
+            print("ÉCHEC : retour automatique à l'ancienne configuration.")
+            return 1
+        os.remove(EN_COURS)
+        ui_change = synchroniser_conf(p) if p else False
+        relancer_services(p, p_ancien, ui_change)
+        journal("info", f"Réseau : configuration {'routeur' if p else 'pont'} appliquée et vérifiée.")
+        print("Configuration appliquée et vérifiée.")
+        return 0
+
+
+def synchroniser_conf(p):
+    """Clés lues par les autres briques (Unbound, VPN, ianpf_commun) : adresse et réseau de la zone d'administration,
+    passerelle de l'accès Internet prioritaire (jamais isolée ni bannie)."""
+    C = commun()
+    z = zone_admin(p)
+    avant = conf()
+    valeurs = [("BOX_IP", z["adresse"]), ("BOX_RESEAU", z["reseau"]), ("PASSERELLE", passerelle_de(p["wans"][0]))]
+    # revue de sécurité n° 12 (16/12) : l'interface écoutait l'ancienne adresse de la box (UI_ECOUTE = ancienne BOX_IP) :
+    # elle suit la nouvelle, sinon elle ne se lie plus au prochain démarrage. Une adresse choisie à part
+    # (127.0.0.1, 0.0.0.0, autre) n'est jamais touchée. Renvoie True si l'interface doit être relancée.
+    ui_suit = bool(avant.get("UI_ECOUTE")) and avant.get("UI_ECOUTE") == avant.get("BOX_IP") != z["adresse"]
+    if ui_suit:
+        valeurs.append(("UI_ECOUTE", z["adresse"]))
+    ecrit = set()
+    for cle, val in valeurs:
+        if val and conf().get(cle) != val:
+            try:
+                C.ecrire_conf(cle, val)
+                ecrit.add(cle)
+            except (OSError, ValueError) as e:
+                print(f"réglage {cle} non écrit : {e}", file=sys.stderr)
+    return "UI_ECOUTE" in ecrit
+
+
+def relancer_services(p, p_ancien, ui_change=False):
+    if conf().get("NETNS"):
+        return   # banc : le démon ianpf-reseau surveiller relit reseau.json tout seul
+    if ui_change:
+        # revue de sécurité n° 12 : adresse d'écoute changée -> l'interface se relie tout de suite (sans attendre : la
+        # réponse de confirmation est déjà partie)
+        subprocess.run(["systemctl", "--no-block", "restart", "ianpf-ui"], capture_output=True)
+    zones = lambda x: [(z["id"], z["cidr"], z["l2"]) for z in x["zones"]] if x else None
+    change = zones(p) != zones(p_ancien)
+    for s in ("ianpf-wan",) + (("ianpf-unbound", "ianpf-inventaire", "ianpf-suricata") if change else ()):
+        if subprocess.run(["systemctl", "is-enabled", "-q", s], capture_output=True).returncode == 0:
+            subprocess.run(["systemctl", "restart", s], capture_output=True)
+
+
+def cmd_confirmer(_args):
+    if not os.path.exists(EN_COURS):
+        print("Aucune configuration en cours d'essai."); return 1
+    ecrire_atomique(CONFIRME, str(time.time()), mode=0o600)
+    print("Configuration confirmée."); return 0
+
+
+# ====================================================================== démon : routage, double accès Internet
+def forwarding(p):
+    """Routage IPv4 activé SEULEMENT sur les ponts des zones, les accès Internet et le VPN (le noyau
+    vérifie ce réglage sur l'interface d'ENTRÉE). Mode pont : rien n'est touché."""
+    if not p:
+        return
+    if run(["nft", "list", "chain", "inet", "ianpf", "nat_sortie"]).returncode != 0:
+        # règles du mode routeur absentes : jamais de routage sans pare-feu
+        run(["sh", "-c", "echo 0 > /proc/sys/net/ipv4/ip_forward"])
+        return
+    permis = {z["pont"] for z in p["zones"]} | {w["ifname"] for w in p["wans"]} | set(R.INTERFACES_VPN)
+    noms = []
+    for l in run(["ip", "-o", "link", "show"]).stdout.splitlines():
+        m = re.match(r"^\d+:\s+([A-Za-z0-9_.-]{1,15})[@:]", l)
+        if m:
+            noms.append(m.group(1))
+    script = ["[ \"$(cat /proc/sys/net/ipv4/ip_forward)\" = 1 ] || echo 1 > /proc/sys/net/ipv4/ip_forward",
+              "echo 0 > /proc/sys/net/ipv4/conf/default/forwarding",
+              "[ -w /proc/sys/net/ipv6/conf/all/forwarding ] && echo 0 > /proc/sys/net/ipv6/conf/all/forwarding"]
+    for n in noms:
+        if RE_IF.match(n):
+            v = 1 if n in permis or n.startswith(R.PREFIXE_VPN_SITE) else 0
+            script.append(f"f=/proc/sys/net/ipv4/conf/{n}/forwarding; [ -w $f ] && [ \"$(cat $f)\" != {v} ] && echo {v} > $f")
+    script.append("true")
+    run(["sh", "-c", "\n".join(script)])
+
+
+def route_active():
+    """(interface, passerelle) de la route par défaut « active » (métrique 10) posée par la bascule."""
+    for l in run(["ip", "-4", "route", "show", "default"]).stdout.splitlines():
+        m = re.search(r"dev (\S+)", l)
+        if m and re.search(rf"\bmetric {METRIQUE_ACTIVE}\b", l):
+            return m.group(1), (re.search(r"via (\S+)", l) or [None, ""])[1]
+    return "", ""
+
+
+def surveiller_en_cours():
+    """Filet de sécurité : un essai dont le processus a disparu (arrêt brutal, redémarrage) et dont le
+    délai est passé est annulé ici."""
+    try:
+        m = json.load(open(EN_COURS, encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if m.get("limite", 0) > time.time():
+        return
+    vivant = m.get("boot") == id_demarrage()
+    if vivant:
+        try:
+            os.kill(int(m.get("pid", 0)), 0)
+        except (OSError, ValueError):
+            vivant = False
+    if vivant or os.path.exists(CONFIRME):
+        return
+    sauv = str(m.get("sauvegarde", ""))
+    if not sauv.startswith(SAUVEGARDES + "/") or not os.path.isdir(sauv):
+        os.remove(EN_COURS); return
+    journal("critique", "Réseau : essai interrompu et non confirmé, retour à l'ancienne configuration.", prevenir=True)
+    try:
+        _, p = lire_plan(R.CHEMIN)
+    except (OSError, ValueError):
+        p = None
+    retour_arriere(sauv, m.get("moteur", "netplan"), p)
+    os.remove(EN_COURS)
+
+
+def cmd_surveiller(_args):
+    etat, actif_id, cle_plan, p = {}, None, None, None
+    print("Surveillance du réseau démarrée.", file=sys.stderr, flush=True)
+    while True:
+        try:
+            surveiller_en_cours()
+            try:
+                st = os.stat(R.CHEMIN); cle = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                cle = None
+            if cle != cle_plan:
+                cle_plan = cle
+                try:
+                    p = lire_plan(R.CHEMIN)[1]
+                except (OSError, ValueError) as e:
+                    print("reseau.json illisible, dernier plan gardé :", e, file=sys.stderr, flush=True)
+                etat = {k: v for k, v in etat.items() if p and k in {w["id"] for w in p["wans"]}}
+            if not p:
+                time.sleep(10); continue
+            forwarding(p)
+            for w in p["wans"]:
+                if w["type"] == "pppoe" and adresse_lien(w["ifname"]):   # pppd n'installe aucune route (nodefaultroute)
+                    run(["ip", "route", "replace", "default", "dev", w["ifname"], "metric", str(w["metrique"])])
+            for w in p["wans"]:
+                e = etat.setdefault(w["id"], {"ok": True, "echecs": 0, "succes": 0, "depuis": time.time()})
+                bon = run(["ping", "-n", "-c1", "-W2", "-I", w["ifname"], w["sonde"]], timeout=6).returncode == 0
+                if bon:
+                    e["succes"], e["echecs"] = e["succes"] + 1, 0
+                    if not e["ok"] and e["succes"] >= SUCCES_RETOUR:
+                        e.update(ok=True, depuis=time.time())
+                        journal("important", f"Accès Internet {w['id']} rétabli (sonde {w['sonde']} joignable).")
+                else:
+                    e["echecs"], e["succes"] = e["echecs"] + 1, 0
+                    if e["ok"] and e["echecs"] >= ECHECS_BASCULE:
+                        e.update(ok=False, depuis=time.time())
+                        journal("critique", f"Accès Internet {w['id']} en panne (sonde {w['sonde']} injoignable).")
+            if len(p["wans"]) >= 2:
+                choisi = next((w for w in p["wans"] if etat[w["id"]]["ok"]), p["wans"][0])
+                gw = passerelle_de(choisi)
+                dev, via = route_active()
+                if choisi["type"] != "pppoe" and not gw:
+                    pass   # bail DHCP pas encore obtenu : on garde la route actuelle
+                elif dev != choisi["ifname"] or (gw and via != gw):
+                    cmd = ["ip", "route", "replace", "default"] + (["via", gw] if choisi["type"] != "pppoe" else []) + \
+                          ["dev", choisi["ifname"], "metric", str(METRIQUE_ACTIVE)]
+                    if run(cmd).returncode == 0:
+                        ancien = next((w for w in p["wans"] if w["ifname"] == dev), None)
+                        if ancien and ancien["id"] != choisi["id"]:
+                            a = adresse_lien(ancien["ifname"])
+                            if a:   # connexions traduites vers l'ancien accès : elles repartent par le nouveau
+                                run(["conntrack", "-D", "-q", a])
+                        if actif_id is not None and actif_id != choisi["id"]:
+                            journal("critique", f"Bascule : Internet passe par l'accès {choisi['id']}.")
+                        actif_id = choisi["id"]
+                else:
+                    actif_id = choisi["id"]
+            else:
+                if route_active()[0]:
+                    run(["ip", "route", "del", "default", "metric", str(METRIQUE_ACTIVE)])
+                actif_id = p["wans"][0]["id"]
+            ecrire_atomique(ETAT_WAN, json.dumps({"ts": time.time(), "actif": actif_id, "acces": etat}), mode=0o644)
+        except Exception as e:   # le démon ne doit jamais s'arrêter sur une erreur passagère
+            print("surveillance :", type(e).__name__, e, file=sys.stderr, flush=True)
+        time.sleep(PERIODE)
+
+
+def cmd_pppoe(args):
+    """Lance pppd (unité ianpf-pppoe@<id>). Le mot de passe est lu dans son fichier root 600 et passé
+    à pppd par un TUBE (greffon passwordfd) : jamais en argument, ni en variable, ni dans /etc/ppp."""
+    try:
+        p = R.plan()
+    except (R.Invalide, OSError, ValueError) as e:
+        sys.exit(f"reseau.json refusé : {e}")
+    w = next((x for x in p["wans"] if x["id"] == args.id and x["type"] == "pppoe"), None)
+    if not w:
+        sys.exit(f"accès PPPoE « {args.id} » inconnu")
+    fd = os.open(w["pppoe_secret"], os.O_RDONLY | os.O_NOFOLLOW)
+    st = os.fstat(fd)
+    if st.st_uid != 0 or st.st_mode & 0o077:
+        sys.exit(f"{w['pppoe_secret']} : root et droits 600 exigés")
+    secret = os.read(fd, 4096).split(b"\n", 1)[0].rstrip(b"\r")
+    os.close(fd)
+    if not secret:
+        sys.exit("mot de passe PPPoE vide")
+    plug = plugin_pppd("passwordfd")
+    if not plug:
+        sys.exit("greffon pppd passwordfd.so introuvable (paquet ppp)")
+    r, wfd = os.pipe()
+    os.write(wfd, secret)
+    os.close(wfd)
+    del secret
+    os.set_inheritable(r, True)
+    os.execv("/usr/sbin/pppd", ["pppd", "call", f"ianpf-{w['id']}", "nodetach", "plugin", plug, "passwordfd", str(r)])
+
+
+def cmd_etat(_args):
+    try:
+        print(open(ETAT_WAN, encoding="utf-8").read())
+    except OSError:
+        print("{}")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="ianpf-reseau")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    sp.add_parser("mode")
+    v = sp.add_parser("valider"); v.add_argument("fichier", nargs="?")
+    v = sp.add_parser("plan"); v.add_argument("fichier", nargs="?")
+    sp.add_parser("adresses-box")
+    n = sp.add_parser("nft")
+    n.add_argument("--dhcp-ok", default=""); n.add_argument("--eth-plus", default="")
+    n.add_argument("--protos", default=""); n.add_argument("--doh", default="oui")
+    n.add_argument("--mail", default="non"); n.add_argument("--banc", default="non")
+    n.add_argument("--prefixe", default="ianpf-"); n.add_argument("--migration", action="store_true")
+    n.add_argument("--chaines-existantes", default=""); n.add_argument("--suppressions", default="")
+    # ports des autres briques (lus par ianpf-pare-feu) : postes Windows, portail VPN, WireGuard, IPsec, réseau VPN
+    n.add_argument("--postes-port", type=int, default=8444); n.add_argument("--portail-vpn", type=int, default=8445)
+    n.add_argument("--port-wg", type=int, default=51820); n.add_argument("--ipsec", default="non")
+    n.add_argument("--reseau-vpn", default="")
+    n.add_argument("--ui-port", type=int, default=8443); n.add_argument("--page-isolee-port", type=int, default=8090)
+    n.add_argument("--admin-depuis", default="")
+    n.add_argument("--ssh-exempts", default="")   # D13 : postes d'administration jamais bloqués sur SSH (déjà validés)
+    a = sp.add_parser("appliquer"); a.add_argument("--nouveau"); a.add_argument("--confirmation", action="store_true")
+    a.add_argument("--delai", type=int)
+    sp.add_parser("confirmer"); sp.add_parser("surveiller"); sp.add_parser("etat")
+    pp = sp.add_parser("pppoe"); pp.add_argument("id")
+    args = ap.parse_args()
+    if args.cmd == "mode":
+        try:
+            print(R.mode()); return 0
+        except ValueError as e:
+            print(e, file=sys.stderr); return 2
+    if args.cmd in ("valider", "plan"):
+        try:
+            r = R.lire_json(args.fichier or R.CHEMIN)
+            if r.get("mode", "pont") == "pont":
+                print(json.dumps({"mode": "pont"}) if args.cmd == "plan" else "mode pont : rien à valider ici"); return 0
+            p = R.plan(r)
+        except R.Invalide as e:
+            print("refusé :\n - " + "\n - ".join(e.erreurs)); return 2
+        except (OSError, ValueError, AttributeError) as e:
+            print(f"illisible : {e}"); return 2
+        if args.cmd == "plan":
+            p = dict(p); p.pop("index", None)
+            print(json.dumps(p, indent=1, ensure_ascii=False))
+        else:
+            print(f"valide : {len(p['zones'])} zone(s), {len(p['wans'])} accès Internet, {len(p['matrice'])} règle(s) de matrice")
+        return 0
+    if args.cmd == "adresses-box":
+        try:
+            print(", ".join(z["adresse"] for z in R.plan()["zones"])); return 0
+        except (R.Invalide, OSError, ValueError):
+            return 2
+    if args.cmd == "pppoe" and not re.fullmatch(r"[a-z][a-z0-9_]{0,10}", args.id):
+        sys.exit("identifiant refusé")
+    return {"nft": cmd_nft, "appliquer": cmd_appliquer, "confirmer": cmd_confirmer, "surveiller": cmd_surveiller,
+            "pppoe": cmd_pppoe, "etat": cmd_etat}[args.cmd](args) or 0
+
+
+if __name__ == "__main__":
+    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    ianpf_variables.exiger_root("ianpf-reseau")
+    sys.exit(main())

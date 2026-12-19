@@ -1,0 +1,15 @@
+{
+  "_lisez_moi": "IA-N Pare-feu - services nommes de la matrice entre zones (mode routeur). Format : {nom: [\"tcp/80\", \"udp/53\", \"tcp/137-139\", \"icmp\"]}. Memes mots-cles que PORTS_SERVEURS (TCP et UDP). Le ping (icmp echo) est toujours permis entre deux zones reliees par une liste de services. Licence : GPL-3.0-or-later",
+  "base": ["tcp/53", "udp/53", "tcp/67", "udp/67", "tcp/123", "udp/123"],
+  "fichiers": ["tcp/137-139", "udp/137-139", "tcp/445", "udp/445"],
+  "web": ["tcp/80", "udp/80", "tcp/443", "udp/443", "tcp/8080", "udp/8080", "tcp/8443", "udp/8443"],
+  "impression": ["tcp/515", "udp/515", "tcp/631", "udp/631", "tcp/9100", "udp/9100"],
+  "messagerie": ["tcp/25", "udp/25", "tcp/110", "udp/110", "tcp/143", "udp/143", "tcp/465", "udp/465", "tcp/587", "udp/587", "tcp/993", "udp/993", "tcp/995", "udp/995"],
+  "logiciels_metier": ["tcp/1433", "udp/1433", "tcp/1434", "udp/1434", "tcp/3050", "udp/3050", "tcp/3306", "udp/3306", "tcp/5432", "udp/5432"],
+  "domaine": ["tcp/88", "udp/88", "tcp/135", "udp/135", "tcp/389", "udp/389", "tcp/464", "udp/464", "tcp/636", "udp/636", "tcp/3268", "udp/3268", "tcp/3269", "udp/3269", "tcp/9389", "udp/9389", "tcp/49152-65535", "udp/49152-65535"],
+  "bureau_distant": ["tcp/3389", "udp/3389"],
+  "administration": ["tcp/22", "udp/22", "tcp/3389", "udp/3389", "tcp/5985", "udp/5985", "tcp/5986", "udp/5986", "tcp/5900", "udp/5900"],
+  "ping": ["icmp"],
+  "enregistreur": ["tcp/21", "tcp/80", "tcp/443", "tcp/554", "tcp/8000", "tcp/8080"],
+  "cameras": ["tcp/80", "tcp/443", "tcp/554", "tcp/8000", "tcp/8080", "udp/554"]
+}

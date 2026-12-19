@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guida anti-ransomware — cosa protegge davvero (07/12/2026)</h2>
+<p>Il firewall con IA-N Pare-feu <b>limita i danni</b> (isola un computer che sta cifrando, blocca i server di comando noti, rifiuta gli allegati infetti). Ma ciò che <b>salva l&#x27;azienda</b> sono i 3 punti qui sotto. Se si può fare una sola cosa, è il punto 1.</p>
+<h3>1. Backup che un pirata non può né cancellare né cifrare</h3>
+<p>Regola <b>3-2-1-1</b>: 3 copie, su 2 supporti diversi, di cui 1 fuori dall&#x27;ufficio e <b>1 offline o non modificabile</b>.</p>
+<ul>
+<li><b>Disco USB scollegato</b>: un backup alla settimana su un disco che poi si <b>scollega e si ripone</b>. Due dischi a rotazione è ancora meglio.</li>
+<li><b>Oppure archiviazione «non modificabile»</b> (immutabilità): un NAS o un archivio online con snapshot bloccati (ad es. snapshot di sola lettura di un NAS Synology/QNAP, o object storage europeo con «blocco degli oggetti» di 30 giorni). Nemmeno con la password di amministratore qualcuno può cancellarli prima della data.</li>
+<li><b>L&#x27;account che esegue i backup non deve essere un account del dominio/del PC</b>: altrimenti il ransomware lo usa per cancellare i backup.</li>
+<li><b>Provare un ripristino ogni trimestre</b>: un backup mai verificato non è un backup.</li>
+</ul>
+<h3>2. Defender configurato bene su ogni PC Windows</h3>
+<p>In <b>Sicurezza di Windows</b> (menu Start → «Sicurezza di Windows»):</p>
+<ol>
+<li><b>Protezione da virus e minacce → Gestisci impostazioni</b>:</li>
+<li><b>Protezione in tempo reale: Attivata</b></li>
+<li><b>Protezione fornita dal cloud: Attivata</b></li>
+<li><b>Invio automatico di campioni: Attivato</b></li>
+<li><b>Protezione anti-manomissione: Attivata</b> (impedisce a un pirata di disattivare Defender)</li>
+<li><b>Protezione da virus e minacce → Protezione ransomware → Gestisci protezione ransomware</b>:</li>
+<li><b>Accesso controllato alle cartelle: Attivato</b>. Così solo i programmi attendibili possono modificare Documenti, Immagini, Desktop… Se un software di lavoro legittimo viene bloccato, autorizzarlo tramite «Consenti un&#x27;app».</li>
+<li><b>Recupero dati ransomware</b>: collegare OneDrive se utilizzato (versioni precedenti dei file).</li>
+<li><b>Controllo app e browser → Protezione basata sulla reputazione</b>: attivare tutto (SmartScreen).</li>
+</ol>
+<p>In una rete con un server Windows, le stesse impostazioni si distribuiscono tramite <b>criteri di gruppo</b> (Configurazione computer → Modelli amministrativi → Componenti di Windows → Microsoft Defender Antivirus), più le <b>regole per la riduzione della superficie di attacco</b> (ASR): bloccare le macro di Office che avviano programmi, bloccare gli eseguibili scaricati dalle e-mail, bloccare il furto di credenziali (LSASS).</p>
+<h3>3. I gesti che chiudono le porte</h3>
+<ul>
+<li><b>Aggiornamenti</b> di Windows, browser, NAS, telecamere, router Internet: automatici.</li>
+<li><b>Account</b>: nessuno lavora ogni giorno con un account di amministratore; <b>autenticazione a due fattori</b> su e-mail e accessi remoti.</li>
+<li><b>Desktop remoto (RDP) mai aperto su Internet</b>: passare da una VPN (WireGuard del firewall).</li>
+<li><b>Macro di Office bloccate</b> per i file provenienti da Internet (impostazione predefinita recente di Microsoft: mantenerla).</li>
+<li><b>Cartelle condivise</b>: ognuno accede solo alle cartelle di cui ha bisogno.</li>
+</ul>
+<h3>4. Se il firewall isola un computer</h3>
+<ol>
+<li><b>Non spegnerlo bruscamente</b> se possibile; <b>scollegarlo dalla rete</b> (cavo e Wi-Fi).</li>
+<li>Avvisare la persona responsabile dell&#x27;informatica; annotare l&#x27;ora e il messaggio del firewall.</li>
+<li><b>Non</b> pagare alcun riscatto; denunciare l&#x27;incidente (sporgere denuncia e notificare il Garante entro 72 h se sono coinvolti dati personali).</li>
+<li>Far ripulire o reinstallare il computer, ripristinare i file dal backup offline.</li>
+<li>Nell&#x27;interfaccia IA-N Pare-feu: <b>Sbloccare</b> il computer.</li>
+</ol></div>

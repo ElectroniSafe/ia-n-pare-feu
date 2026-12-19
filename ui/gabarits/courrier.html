@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('co.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('co.titre') }}</h1>
+{{ chapeau(_('co.intro')) }}
+{% if message %}<p class="message {{ 'ok' if message_ok else 'erreur' }}">{{ _('co.m.' + message) if _('co.m.' + message) != 'co.m.' + message else _('co.m.erreur', code=message) }}</p>{% endif %}
+{% if message == 'revoque_local' and microsoft %}<p class="doux">{{ _('co.revoque_microsoft') }}</p>{% endif %}
+
+{% if not branche %}
+<p class="bandeau alerte">{{ _('co.non_branche') }}</p>
+{% else %}
+{% if comptes|selectattr('observation')|list %}<p class="message attention">{{ _('co.observation_bandeau') }}</p>{% endif %}
+{# D-COU-2 : santé de l'analyse (antivirus, Rspamd) montrée seulement si elle n'est pas « ok » ; pannes répétées en rouge #}
+{# D-ANTIVIRUS-1 : antivirus non choisi = « antivirus non activé » (jamais une panne) ; panne = cause + compteur #}
+{% set antivirus = antivirus if antivirus is defined and antivirus else {} %}{% if antivirus.etat == 'non_choisi' %}<p class="doux" id="sante-antivirus">{{ _('antivirus.non_active')|majuscule }}</p>
+{% elif antivirus.etat == 'panne' %}<p class="message erreur" id="sante-antivirus" role="alert">{{ _('pp.antivirus', cause=antivirus.cause, n=antivirus.n) }}</p>
+{% elif sante.antivirus == 'indisponible' %}<p class="message attention" id="sante-antivirus">{{ _('co.sante.antivirus_indisponible') }}</p>
+{% elif sante.antivirus == 'absent' %}<p class="doux" id="sante-antivirus">{{ _('co.sante.antivirus_absent') }}</p>{% endif %}
+{% if sante.rspamd == 'indisponible' %}<p class="message attention" id="sante-rspamd">{{ _('co.sante.rspamd_indisponible') }}</p>{% endif %}
+{% for c in comptes if (c.erreur or '').startswith('alerte:') %}<p class="bandeau alerte" role="alert">{{ _('co.alerte_compte', adresse=c.adresse, code=c.erreur[7:]) }}</p>{% endfor %}
+
+<section class="grille">
+  <div class="carte chiffre"><span>{{ _('co.k.analyses') }}</span><b>{{ (aujourdhui.analyses or 0)|nombre }}</b></div>
+  <div class="carte chiffre"><span>{{ _('co.k.deplaces') }}</span><b>{{ (aujourdhui.deplaces or 0)|nombre }}</b></div>
+  <div class="carte chiffre"><span>{{ _('co.k.signales') }}</span><b>{{ (aujourdhui.signales or 0)|nombre }}</b></div>
+  <div class="carte chiffre"><span>{{ _('co.k.liste_blanche') }}</span><b>{{ liste_blanche|nombre }}</b></div>
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.boites') }}</h2>
+  {% if comptes %}
+  <table>
+    <thead><tr><th>{{ _('co.col.adresse') }}</th><th>{{ _('co.col.type') }}</th><th>{{ _('co.col.etat') }}</th><th>{{ _('co.col.actions') }}</th></tr></thead>
+    <tbody>
+    {% for c in comptes %}
+    <tr>
+      <td><code>{{ c.adresse }}</code>{% if c.dossier %}<br><small class="doux">{{ _('co.dossier_compte', nom=c.dossier) }}</small>{% endif %}</td>
+      <td>{{ _('co.type.' + c.type) }}</td>
+      <td>{% if c.etat == 'actif' and not c.erreur %}<span class="pt pt-vert" aria-hidden="true"></span> {{ _('co.etat.actif') }}{% elif c.etat == 'actif' %}<span class="pt pt-orange" aria-hidden="true"></span> {{ _('co.etat.erreur', code=c.erreur) }}{% elif c.etat == 'attente_autorisation' %}<span class="pt pt-neutre" aria-hidden="true"></span> {{ _('co.etat.attente') }}{% elif c.etat == 'erreur:compte_different' %}<span class="pt pt-rouge" aria-hidden="true"></span> {{ _('co.etat.compte_different') }}{% else %}<span class="pt pt-rouge" aria-hidden="true"></span> {{ _('co.etat.erreur', code=c.etat) }}{% endif %}
+        {% if c.observation %}<br><small class="doux">{{ _('co.observation_jusqu', quand=c.observation_jusqu|date(False)) }}</small>{% endif %}
+        {% if c.retard and c.retard > 0 %}<br><small class="doux">{{ _('co.retard', n=c.retard) }}</small>{% endif %}</td>
+      <td>
+        <form method="post" action="/courrier/revoquer" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="compte" value="{{ c.id }}">
+          <button class="bouton petit danger">{{ _('co.revoquer') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="doux">{{ _('co.aucune_boite') }}</p>{% endif %}
+  <p><a class="bouton principal" href="/courrier/ajouter">{{ _('co.ajouter') }}</a></p>
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.reperes') }}</h2>
+  <p class="doux">{{ _('co.reperes_aide') }}</p>
+  {% if entrees %}
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('co.col.quand') }}</th><th>{{ _('co.col.score') }}</th><th>{{ _('co.col.categorie') }}</th><th>{{ _('co.col.domaine') }}</th><th>{{ _('co.col.raisons') }}</th><th>{{ _('co.col.action') }}</th><th>{{ _('co.col.avis') }}</th></tr></thead>
+    <tbody>
+    {% for e in entrees if not e.suite_de %}
+    <tr{% if e.categorie in ('non_analyse', 'illisible') %} class="g-important"{% endif %}>
+      <td class="nowrap">{{ e.t|date }}</td>
+      <td>{{ e.score|nombre(1) }}</td>
+      <td>{{ _('co.cat.' + e.categorie) }}</td>
+      <td><code>{{ e.domaine }}</code></td>
+      <td><small>{{ e.raisons_texte|join(' · ') }}</small></td>
+      <td>{{ _('co.action.' + e.action) }}</td>
+      <td>
+        {% if e.traitee %}<span class="doux">{{ _('co.deja_traite') }}</span>
+        {% else %}
+        <form method="post" action="/courrier/decision" class="pile">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="entree" value="{{ e.id }}">
+          <label class="petit-texte"><select name="portee"><option value="adresse">{{ _('co.portee.adresse') }}</option>{% if not e.domaine_public %}<option value="domaine">{{ _('co.portee.domaine') }}</option>{% endif %}</select></label>
+          <button class="bouton petit" name="verdict" value="ham">{{ _('co.pas_arnaque') }}</button>
+          <button class="bouton petit danger" name="verdict" value="spam">{{ _('co.est_arnaque') }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="doux">{{ _('co.rien_repere') }}</p>{% endif %}
+</section>
+
+{# ---------------------------------------------------------------- défi humain (désactivé par défaut) #}
+{% set dr = (defi.reglages or {}) if defi else {} %}
+{% if defi and (dr.mode != 'non' or mode == 'avance') %}
+<section class="carte" id="defi">
+  <h2>{{ _('co.d.titre') }}</h2>
+  <p class="doux">{{ _('co.d.intro', dossier=_('co.attente_nom'))|sans_jargon }}</p>
+  <p class="message {{ 'attention' if dr.mode == 'observation' else ('ok' if dr.mode == 'auto' else '') }}">{{ _('co.d.etat.' + (dr.mode or 'non')) }}
+    {% if dr.mode != 'non' %} {{ _('co.d.debit', heure=(defi.debit or {}).heure or 0, jour=(defi.debit or {}).jour or 0) }}{% endif %}</p>
+  {% if dr.mode == 'auto' %}{% for c in comptes %}{% set dc = (defi.comptes or {}).get(c.id, {}) %}{% if dc.observation_jusqu and dc.observation_jusqu > 0 %}
+  <p class="doux">{{ _('co.d.observation_jusqu', adresse=c.adresse, quand=dc.observation_jusqu|date(False)) }}</p>{% endif %}{% endfor %}{% endif %}
+
+  {% if dr.mode != 'non' %}
+  <h3>{{ _('co.d.attente') }}</h3>
+  <p class="doux">{{ _('co.d.attente_aide') }}</p>
+  {% if defi.attente %}
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('co.col.quand') }}</th><th>{{ _('co.d.col.expediteur') }}</th><th>{{ _('co.d.col.defi') }}</th><th>{{ _('co.col.actions') }}</th></tr></thead>
+    <tbody>
+    {% for x in defi.attente %}
+    <tr>
+      <td class="nowrap">{{ x.t|date }}</td>
+      <td><code>{{ x.adresse or x.domaine }}</code></td>
+      <td><small>{% if x.etat == 'refuse' %}{{ _('co.d.raison.liste_noire') }}{% else %}{{ x.defi_texte }}{% endif %}</small></td>
+      <td>
+        <form method="post" action="/courrier/defi/decision" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="entree" value="{{ x.id }}">
+          <button class="bouton petit" name="choix" value="liberer">{{ _('co.d.liberer') }}</button>
+          <button class="bouton petit" name="choix" value="accepter">{{ _('co.d.accepter') }}</button>
+          {% if x.etat != 'refuse' %}<button class="bouton petit danger" name="choix" value="refuser">{{ _('co.d.refuser') }}</button>{% endif %}
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="doux">{{ _('co.d.rien_attente') }}</p>{% endif %}
+
+  {% if defi.observation %}
+  <h3>{{ _('co.d.observation_titre') }}</h3>
+  <p class="doux">{{ _('co.d.observation_aide') }}</p>
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('co.col.quand') }}</th><th>{{ _('co.d.col.expediteur') }}</th><th>{{ _('co.d.col.aurait') }}</th><th>{{ _('co.d.col.defi') }}</th><th>{{ _('co.col.actions') }}</th></tr></thead>
+    <tbody>
+    {% for x in defi.observation %}
+    <tr>
+      <td class="nowrap">{{ x.t|date }}</td>
+      <td><code>{{ x.adresse or x.domaine }}</code></td>
+      <td>{{ _('co.d.aurait_refuse') if x.raison == 'liste_noire' else _('co.d.aurait_attente') }}</td>
+      <td><small>{{ x.defi_texte }}</small></td>
+      <td>
+        <form method="post" action="/courrier/defi/decision" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="entree" value="{{ x.id }}">
+          <button class="bouton petit" name="choix" value="accepter">{{ _('co.d.accepter') }}</button>
+          <button class="bouton petit danger" name="choix" value="refuser">{{ _('co.d.refuser') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if mode == 'avance' %}
+  <h3>{{ _('co.d.liste_titre') }}</h3>
+  <p class="doux">{{ _('co.d.liste_aide') }}</p>
+  <ul class="liste-faits">
+    {% for src in ('envoyes', 'contacts', 'lus', 'defi', 'manuel') %}
+    <li>{{ _('co.d.source.' + src) }} : {{ ((defi.liste or {}).get(src, 0))|nombre }}
+      {% if (defi.liste or {}).get(src, 0) %}
+      <form method="post" action="/courrier/defi/liste" class="ligne">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="operation" value="vider_source"><input type="hidden" name="source" value="{{ src }}">
+        <button class="bouton petit">{{ _('co.d.vider') }}</button>
+      </form>{% endif %}</li>
+    {% endfor %}
+    <li>{{ _('co.d.noire', n=defi.noire or 0) }}</li>
+  </ul>
+  <form method="post" action="/courrier/defi/liste" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('co.d.adresse') }}<input name="adresse" maxlength="254" autocomplete="off" spellcheck="false" required></label>
+    <p class="ligne">
+      <button class="bouton petit" name="operation" value="ajouter">{{ _('co.d.ajouter') }}</button>
+      <button class="bouton petit" name="operation" value="retirer">{{ _('co.d.retirer') }}</button>
+      <button class="bouton petit danger" name="operation" value="refuser">{{ _('co.d.refuser_adresse') }}</button>
+    </p>
+  </form>
+  {% if comptes %}
+  <form method="post" action="/courrier/defi/liste"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="operation" value="reconstruire">
+    <button class="bouton petit">{{ _('co.d.reconstruire') }}</button></form>
+  {% endif %}
+
+  {% for c in comptes if c.type == 'imap' %}{% set dc = (defi.comptes or {}).get(c.id, {}) %}
+  <h3>{{ _('co.d.smtp_titre', adresse=c.adresse) }}</h3>
+  <p class="doux">{{ _('co.d.smtp_ok') if dc.smtp else _('co.d.smtp_manque') }} {{ _('co.d.smtp_aide') }}</p>
+  <form method="post" action="/courrier/defi/smtp" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="compte" value="{{ c.id }}">
+    <label>{{ _('co.d.serveur') }}<input name="hote" maxlength="253" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com"></label>
+    <label>{{ _('co.aj.port') }}<input type="number" name="port" min="1" max="65535" value="465"></label>
+    <label>{{ _('co.aj.tls') }}<select name="tls"><option value="ssl">SSL/TLS (465)</option><option value="starttls">STARTTLS (587)</option></select></label>
+    <label>{{ _('co.aj.identifiant') }}<input name="identifiant" maxlength="254" autocomplete="off" spellcheck="false" placeholder="{{ _('co.aj.identifiant_vide') }}"></label>
+    <label>{{ _('co.aj.mdp_appli') }}<input type="password" name="mot_de_passe" maxlength="300" autocomplete="new-password" spellcheck="false">
+      <small class="doux">{{ _('co.d.smtp_mdp_aide') }}</small></label>
+    <button class="bouton petit">{{ _('co.d.enregistrer') }}</button>
+  </form>
+  {% endfor %}
+
+  <h3>{{ _('co.d.reglages') }}</h3>
+  <form method="post" action="/courrier/defi/reglages" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('co.d.r.mode') }}
+      <select name="mode">{% for v in ('non', 'auto', 'observation') %}<option value="{{ v }}" {% if dr.mode == v %}selected{% endif %}>{{ _('co.d.r.mode.' + v) }}</option>{% endfor %}</select></label>
+    <label>{{ _('co.d.r.par_heure') }}<input type="number" name="par_heure" min="1" max="60" value="{{ dr.par_heure or 10 }}"></label>
+    <label>{{ _('co.d.r.par_jour') }}<input type="number" name="par_jour" min="1" max="500" value="{{ dr.par_jour or 30 }}"></label>
+    <label>{{ _('co.d.r.par_expediteur_h') }}<input type="number" name="par_expediteur_h" min="1" max="720" value="{{ dr.par_expediteur_h or 24 }}"></label>
+    <label>{{ _('co.d.r.liberation_jours') }}<input type="number" name="liberation_jours" min="0" max="60" value="{{ dr.liberation_jours or 0 }}"></label>
+    <label>{{ _('co.d.r.signature') }}<input name="signature" maxlength="80" value="{{ dr.signature or '' }}" placeholder="{{ _('co.d.r.signature_vide') }}"></label>
+    <label>{{ _('co.d.r.automatiques') }}
+      <select name="automatiques">{% for v in ('laisser', 'attente') %}<option value="{{ v }}" {% if dr.automatiques == v %}selected{% endif %}>{{ _('co.d.r.automatiques.' + v) }}</option>{% endfor %}</select></label>
+    <label><input type="checkbox" name="resume_courriel" value="oui" {% if dr.resume_courriel == 'oui' %}checked{% endif %}> {{ _('co.d.r.resume') }}</label>
+    <label>{{ _('co.d.r.lien') }}
+      <select name="lien"><option value="non">{{ _('co.d.r.lien.non') }}</option><option value="portail" {% if dr.lien == 'portail' %}selected{% endif %} {% if not defi.portail %}disabled{% endif %}>{{ _('co.d.r.lien.portail') }}</option></select>
+      {% if not defi.portail %}<small class="doux">{{ _('co.d.r.lien_indispo') }}</small>{% endif %}</label>
+    <button class="bouton principal">{{ _('bouton.appliquer') }}</button>
+  </form>
+  {% endif %}
+</section>
+{% elif defi %}
+<p class="doux">{{ _('co.d.avance') }}</p>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('co.resumes') }}</h2>
+  {% for r in resumes %}
+  <details><summary>{{ r.jour|date(False) }} — {{ _('co.resume_ligne', analyses=r.analyses, deplaces=r.deplaces, signales=r.signales) }}</summary>
+    <ul class="liste-faits">
+      {% for k, n in (r.categories or {}).items() %}<li>{{ _('co.cat.' + k) }} : {{ n }}</li>{% endfor %}
+      {% for d, n in (r.domaines or []) %}<li><code>{{ d }}</code> : {{ n }}</li>{% endfor %}
+      <li class="doux">{{ _('co.resume_temps', moyen=r.ms_moyen, maxi=r.ms_max) }}</li>
+    </ul>
+  </details>
+  {% else %}<p class="doux">{{ _('co.aucun_resume') }}</p>{% endfor %}
+  <form method="post" action="/courrier/resume"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton petit">{{ _('co.resume_maintenant') }}</button></form>
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.reglages') }}</h2>
+  <form method="post" action="/courrier/reglages" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('co.r.observation') }}
+      <select name="observation">
+        {% for v in ('auto', 'oui', 'non') %}<option value="{{ v }}" {% if reglages.observation == v %}selected{% endif %}>{{ _('co.r.observation.' + v) }}</option>{% endfor %}
+      </select></label>
+    <label>{{ _('co.r.seuil') }}<input type="number" name="seuil_arnaque" min="6" max="30" step="1" value="{{ (reglages.seuil_arnaque or 10)|int }}"></label>
+    <label><input type="checkbox" name="ocr" value="oui" {% if reglages.ocr != 'non' %}checked{% endif %}> {{ _('co.r.ocr') }}</label>
+    <label>{{ _('co.r.resume_courriel') }}<input type="email" name="resume_courriel" maxlength="254" value="{{ reglages.resume_courriel or '' }}" placeholder="{{ _('co.r.resume_vide') }}"></label>
+    <button class="bouton principal">{{ _('bouton.appliquer') }}</button>
+  </form>
+</section>
+{% endif %}
+
+{# FRESHCLAM (10/12/2026) : mises à jour de l'antivirus (ClamAV), ACTIVÉES par défaut ; ce qui part et à qui ; code exigé #}
+{% set antivirus_maj = antivirus_maj if antivirus_maj is defined and antivirus_maj else {} %}
+<section class="carte" id="courrier-antivirus-maj">
+  <h2>{{ _('co.av.titre') }}</h2>
+  <form method="post" action="/courrier/antivirus-maj" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="option"><input type="checkbox" name="antivirus_maj" value="oui"{% if antivirus_maj.choix != 'non' %} checked{% endif %}><span>{{ _('co.av.case') }}</span></label>
+    <p class="doux" id="antivirus-maj-info">{{ _('co.av.info') }}</p>
+    <p class="doux petit-texte">{{ _('co.av.coupe', n=antivirus_maj.limite_jours or 7) }}</p>
+    {% if antivirus_maj.choix == 'non' %}<p class="message attention">{{ _('co.av.figees', n=antivirus_maj.age_jours if antivirus_maj.age_jours is not none else '?') }}</p>{% endif %}
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+</section>
+
+{# D-RSPAMD-TIERS : listes anti-spam de tiers, COUPÉES par défaut ; chaque tiers et ce qui lui part ; code exigé #}
+<section class="carte" id="courrier-tiers">
+  <h2>{{ _('co.tiers.titre') }}</h2>
+  <form method="post" action="/courrier/tiers" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="option"><input type="checkbox" name="tiers" value="oui"{% if tiers == 'oui' %} checked{% endif %}><span>{{ _('co.tiers.case') }}</span></label>
+    <p class="doux">{{ _('co.tiers.aide') }}</p>
+    <ul class="petit-texte">
+      <li><b>Spamhaus</b> : {{ _('co.tiers.envoi_ip_domaines') }}</li>
+      <li><b>SURBL</b>, <b>URIBL</b> : {{ _('co.tiers.envoi_domaines') }}</li>
+      <li><b>SpamEatingMonkey</b> : {{ _('co.tiers.envoi_ip_domaines') }}</li>
+      <li><b>DNSWL.org</b> : {{ _('co.tiers.envoi_dnswl') }}</li>
+      <li><b>Mailspike</b>, <b>Virusfree.cz</b>, <b>blocklist.de</b> : {{ _('co.tiers.envoi_ip') }}</li>
+    </ul>
+    <p class="message attention">{{ _('co.tiers.spamhaus') }}</p>
+    <p class="doux petit-texte">{{ _('co.tiers.registre') }}</p>
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+</section>
+
+<section class="carte">
+  <h2>{{ _('co.vie_privee') }}</h2>
+  <p>{{ _('co.vie_privee_texte') }}</p>
+  <p><a href="/courrier/envoye">{{ _('co.envoye_titre') }}</a></p>
+</section>
+{% endblock %}

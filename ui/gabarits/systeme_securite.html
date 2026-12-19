@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{#- Système > Sécurité : Console CrowdSec (travail CS, 12/12/2026). Ouverture : état LOCAL seulement (aucune requête
+    vers CrowdSec avant un clic). Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('sys.onglet.securite') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+<div class="colonne">
+{{ chapeau(_('cs.intro')) }}
+<section class="carte" id="console-crowdsec" aria-labelledby="cs-titre">
+  <h2 id="cs-titre">{{ _('cs.titre') }}</h2>
+  {% if cs_ok == 'lie' %}<p class="message ok" role="status">{{ _('cs.ok.lie') }}</p>{% endif %}
+  {% if cs_ok == 'delie' %}<p class="message ok" role="status">{{ _('cs.ok.delie') }}</p>{% endif %}
+  {% if cs_erreur %}<p class="message erreur" role="alert">{{ _('cs.e.' + cs_erreur) }}</p>{% endif %}
+  {% if not cs %}<p class="message attention">{{ _('cs.indisponible') }}</p>{% endif %}
+  <table>
+    <tr><th>{{ _('cs.etat') }}</th><td>{% if cs.lie %}<span class="etiquette">{{ _('cs.lie') }}</span>{% else %}{{ _('cs.non_lie') }}{% endif %}</td></tr>
+    <tr><th>{{ _('cs.capi') }}</th><td>{{ _('cs.capi_oui') if cs.capi == 'oui' and cs.identifiants else _('cs.capi_non') }}</td></tr>
+    {% if cs_verifie and cs_verifie.decisions %}
+    <tr><th>{{ _('cs.dec.locales') }}</th><td>{{ cs_verifie.decisions.locales }}</td></tr>
+    <tr><th>{{ _('cs.dec.listes') }}</th><td>{{ cs_verifie.decisions.listes }}</td></tr>
+    <tr><th>{{ _('cs.dec.total') }}</th><td><b>{{ cs_verifie.decisions.total }}</b></td></tr>
+    {% elif cs_verifie %}
+    <tr><th>{{ _('cs.dec.total') }}</th><td>{{ _('cs.dec.illisible') }}</td></tr>
+    {% else %}
+    <tr><th>{{ _('cs.dec.total') }}</th><td class="doux">{{ _('cs.dec.cliquer') }}</td></tr>
+    {% endif %}
+    {% if cs_verifie and cs_verifie.options %}
+    <tr><th>{{ _('cs.options') }}</th><td class="mono">{% for k, v in cs_verifie.options|dictsort %}{{ k }}{% if v %} ✓{% else %} ✗{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+    {% endif %}
+  </table>
+  <form method="post" action="/systeme/securite/verifier" class="ligne barre-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton">{{ _('cs.verifier') }}</button>
+    <a href="https://app.crowdsec.net" target="_blank" rel="noopener noreferrer">{{ _('cs.lien_console') }}</a>
+  </form>
+  <p class="petit-texte doux">{{ _('cs.verifier_aide') }}</p>
+</section>
+
+{% if not cs.lie %}
+<form method="post" action="/systeme/securite/lier" class="pile" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <h2>{{ _('cs.lier_titre') }}</h2>
+    <p>{{ _('cs.lier_intro') }}</p>
+    {% if not (cs.capi == 'oui' and cs.identifiants) %}
+    <p class="message attention">{{ _('cs.capi_requis') }}</p>
+    <details class="petit-texte" open><summary>{{ _('capi.detail_lien') }}</summary><p class="doux">{{ _('capi.detail') }}</p><p class="doux">{{ _('cs.envoi_console') }}</p></details>
+    <label class="option"><input type="checkbox" name="capi_accord" value="oui"><span>{{ _('cs.capi_accord') }}</span></label>
+    {% else %}
+    <p class="petit-texte doux">{{ _('cs.envoi_console') }}</p>
+    {% endif %}
+    <label>{{ _('cs.cle') }}<input type="password" name="cle_console" required minlength="10" maxlength="64" pattern="[A-Za-z0-9]{10,64}" spellcheck="false" autocomplete="off" inputmode="text"><small>{{ _('cs.cle_aide') }}</small></label>
+    <label>{{ _('cs.code') }}<input name="code_elevation" required inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code"><small>{{ _('cs.code_aide') }}</small></label>
+  </section>
+  <div class="barre-actions"><button class="bouton principal">{{ _('cs.lier') }}</button></div>
+</form>
+{% else %}
+<form method="post" action="/systeme/securite/delier" class="pile" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <h2>{{ _('cs.delier_titre') }}</h2>
+    <p>{{ _('cs.delier_intro') }}</p>
+    <label>{{ _('cs.code') }}<input name="code_elevation" required inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code"></label>
+  </section>
+  <div class="barre-actions"><button class="bouton">{{ _('cs.delier') }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

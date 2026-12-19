@@ -1,0 +1,1136 @@
+#!/bin/bash
+# IA-N Pare-feu — mises à jour signées, schéma A/B, contrôle de santé et retour automatique.
+#   ianpf-maj verifier  <archive> <signature>       contrôle complet, rien n'est installé
+#   ianpf-maj installer <archive> <signature> [--autoriser-ancienne]
+#   ianpf-maj retour [--autoriser-ancienne]       version précédente (sous le plancher : option obligatoire)
+#   ianpf-maj retour                                revient à la version précédente
+#   ianpf-maj etat                                  version courante, précédente, date
+#   ianpf-maj telecharger [version]                 sources publiques (GitHub Releases, Codeberg, miroirs) -> dépôt local
+#   ianpf-maj sources                               liste les sources de téléchargement, dans l'ordre d'essai
+#   ianpf-maj comparer <a> <b>                      affiche <, = ou > (1.0.0-rc1 < 1.0.0)
+#   ianpf-maj enregistrer <version> [precedente]    note une version posée par install.sh (état + plancher)
+#   ianpf-maj sante                                 contrôle de santé instantané (services, nftables, HTTPS)
+#   ianpf-maj reprise                               au démarrage : reprend une opération coupée pendant son contrôle
+#   ianpf-maj migrer                                convertit un /opt/ianpf ordinaire en lien (voir docs/INTEGRATION-maj.md)
+# Chaîne de confiance : signature Ed25519 de l'archive par la clé principale (/etc/ianpf/cle-versions.pem)
+#   ou, si elle est perdue ou compromise, par la clé de secours (/etc/ianpf/cle-versions-secours.pem)
+#   -> extraction sûre (fichiers ordinaires seulement, pas de chemin absolu, pas de « .. », pas de lien)
+#   -> chaque fichier comparé à la SBOM CycloneDX ET à SHA256SUMS : un seul écart = refus.
+# Disposition : /opt/ianpf-versions/<version>/ ; /opt/ianpf est un LIEN basculé atomiquement (rename).
+# Au plus 2 versions gardées : la courante et la précédente.
+# Anti-retour : « version_max_installee » (etat.json) ne fait que monter ; une version signée plus
+#   ancienne que ce plancher est refusée, sauf --autoriser-ancienne explicite. 1.0.0-rc1 < 1.0.0.
+# Dépôt : au plus 3 archives, espace disque contrôlé avant téléchargement.
+# Codes de sortie : 0 succès, 1 refus, 2 usage, 3 retour automatique effectué, 4 échec.
+# Licence : GPL-3.0-or-later
+set -euo pipefail
+umask 022
+export LC_ALL=C
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
+# Y-B5 (vérification de 30a9359) : dans une unité du produit, toute variable IANPF_* d'essai est retirée (préfixe)
+_ici_maj=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_maj/ianpf-conf.sh" ] && . "$_ici_maj/ianpf-conf.sh"
+
+CLE=${IANPF_MAJ_CLE:-/etc/ianpf/cle-versions.pem}
+CLE_SECOURS=${IANPF_MAJ_CLE_SECOURS:-/etc/ianpf/cle-versions-secours.pem}
+REVOQUEES=${IANPF_MAJ_REVOQUEES:-/etc/ianpf/cles-revoquees.txt}   # empreintes refusées à jamais
+CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
+# audit interne MAJ-9 : les chemins de remplacement des ancres de confiance ne valent, pour root, que sur un banc
+# (MODE=banc dans /etc/ianpf/ianpf.conf possédé par root) ; en production ils sont ignorés avec un message
+if [ "$(id -u)" = 0 ] && [ -n "${IANPF_MAJ_CLE:-}${IANPF_MAJ_CLE_SECOURS:-}${IANPF_MAJ_REVOQUEES:-}" ]; then
+  if ! { [ -f /etc/ianpf/ianpf.conf ] && [ ! -L /etc/ianpf/ianpf.conf ] && [ "$(stat -c %u /etc/ianpf/ianpf.conf)" = 0 ] \
+         && grep -qE "^MODE=[\"']?banc[\"']?[[:space:]]*$" /etc/ianpf/ianpf.conf; }; then
+    echo "variables IANPF_MAJ_* ignorées hors banc (clés et liste de révocation officielles utilisées)" >&2
+    CLE=/etc/ianpf/cle-versions.pem; CLE_SECOURS=/etc/ianpf/cle-versions-secours.pem; REVOQUEES=/etc/ianpf/cles-revoquees.txt
+  fi
+fi
+PLANCHER2=/etc/ianpf/maj-plancher   # seconde copie du plancher anti-retour (audit interne MAJ-6)
+LIEN=/opt/ianpf
+VERSIONS=/opt/ianpf-versions
+MAJ=/var/lib/ianpf/maj
+ETAT=$MAJ/etat.json
+DEPOT=$MAJ/depot
+VERROU=/run/ianpf-maj.lock
+TAILLE_MAX=52428800          # 50 Mo
+DEPOT_MAX=3                  # archives gardées au plus dans le dépôt
+DELAI_SANTE=90               # secondes, contrôle de santé complet
+STABLE=20                    # secondes de bonne santé continue exigées
+RE_VERSION='^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[a-z0-9]{1,16})?$'
+PY=$(command -v python3 || command -v python || true)
+OP=""; UNITES=""; RAISON_SANTE=""; TRAV=""; CUR_SAUVE=""
+
+# ------------------------------------------------------------------ aides Python (JSON, tar, journal)
+py() {
+  "$PY" -I - "$@" <<'PY'
+import hashlib, json, os, re, sys, tarfile, time
+cmd, args = sys.argv[1], sys.argv[2:]
+RE_V = re.compile(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[a-z0-9]{1,16})?")
+RE_C = re.compile(r"[A-Za-z0-9._+-]{1,128}")
+
+
+def cle_version(v):
+    """Ordre des versions : 1.2.3-rc1 < 1.2.3-rc2 < 1.2.10-a < 1.2.10 (la finale après ses candidates)."""
+    m = re.fullmatch(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-([a-z0-9]{1,16}))?", v or "")
+    if not m:
+        return None
+    base = tuple(int(x) for x in m.group(1, 2, 3))
+    if m.group(4) is None:
+        return base + (1, ())
+    morceaux = tuple((0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.findall(r"\d+|[a-z]+", m.group(4)))
+    return base + (0, morceaux)
+
+
+def comparer(a, b):
+    ka, kb = cle_version(a), cle_version(b)
+    if ka is None or kb is None:
+        raise ValueError("version invalide")
+    return (ka > kb) - (ka < kb)
+
+
+def refus(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def h(p):
+    d = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            d.update(b)
+    return d.hexdigest()
+
+
+if cmd == "extraire":
+    archive, dest = args
+    if os.listdir(dest):
+        refus("dossier d'extraction non vide")
+    vus, total, haut, version = set(), 0, None, None
+    try:
+        t = tarfile.open(archive, "r:gz")
+    except (tarfile.TarError, OSError) as e:
+        refus(f"archive illisible ({e.__class__.__name__})")
+    with t:
+        for n, m in enumerate(t):
+            if n >= 5000:
+                refus("trop d'entrées dans l'archive")
+            nom = m.name
+            if nom.startswith("/") or "\\" in nom or "\x00" in nom:
+                refus(f"chemin interdit : {nom[:80]!r}")
+            parties = nom.rstrip("/").split("/")
+            if any(p in ("", ".", "..") or not RE_C.fullmatch(p) for p in parties):
+                refus(f"chemin interdit : {nom[:80]!r}")
+            if haut is None:
+                haut = parties[0]
+                if not (haut.startswith("ianpf-") and RE_V.fullmatch(haut[6:])):
+                    refus(f"dossier racine inattendu : {haut[:40]!r}")
+                version = haut[6:]
+            elif parties[0] != haut:
+                refus("plusieurs dossiers racine")
+            if m.isdir():
+                continue
+            if not m.isreg() or m.issparse() or m.islnk() or m.issym():
+                refus(f"type d'entrée interdit (lien, périphérique…) : {nom[:80]!r}")
+            if len(parties) < 2 or nom in vus:
+                refus(f"entrée invalide ou en double : {nom[:80]!r}")
+            vus.add(nom)
+            total += m.size
+            if total > 300 * 1024 * 1024:
+                refus("contenu décompressé trop gros")
+            chemin = os.path.join(dest, *parties)
+            os.makedirs(os.path.dirname(chemin), mode=0o755, exist_ok=True)
+            mode = 0o755 if m.mode & 0o111 else 0o644
+            fd = os.open(chemin, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), mode)
+            src = t.extractfile(m)
+            lu = 0
+            with os.fdopen(fd, "wb") as f:
+                for b in iter(lambda: src.read(1 << 20), b""):
+                    lu += len(b)
+                    f.write(b)
+            if lu != m.size:
+                refus("taille incohérente dans l'archive")
+            os.chmod(chemin, mode)
+    if haut is None:
+        refus("archive vide")
+    racine = os.path.join(dest, haut)
+    presents = set()
+    for r, ds, fs in os.walk(racine):
+        for f in fs:
+            presents.add(os.path.relpath(os.path.join(r, f), racine).replace(os.sep, "/"))
+    for obligatoire in ("VERSION", "SHA256SUMS", "sbom.cdx.json", "agent/ianpf_commun.py", "ui/ianpf_ui.py", "bin/ianpf-pare-feu"):
+        if obligatoire not in presents:
+            refus(f"fichier obligatoire absent : {obligatoire}")
+    if open(os.path.join(racine, "VERSION"), encoding="utf-8").read().strip() != version:
+        refus("VERSION ne correspond pas au nom de la version")
+    # SHA256SUMS : tous les fichiers sauf lui-même, ni plus ni moins
+    sommes = {}
+    for ligne in open(os.path.join(racine, "SHA256SUMS"), encoding="utf-8"):
+        m = re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9._+/-]{1,400})\n?", ligne)
+        if not m or m.group(2) in sommes:
+            refus("SHA256SUMS mal formé")
+        sommes[m.group(2)] = m.group(1)
+    if set(sommes) != presents - {"SHA256SUMS"}:
+        refus("SHA256SUMS ne couvre pas exactement les fichiers de l'archive")
+    for p, s in sommes.items():
+        if h(os.path.join(racine, p)) != s:
+            refus(f"somme SHA-256 fausse : {p}")
+    # SBOM CycloneDX 1.5 : chaque fichier livré, avec la même empreinte
+    try:
+        bom = json.load(open(os.path.join(racine, "sbom.cdx.json"), encoding="utf-8"))
+        assert bom["bomFormat"] == "CycloneDX" and bom["specVersion"] == "1.5"
+        comp = bom["metadata"]["component"]
+        assert comp["name"] == "ianpf" and comp["version"] == version
+        fichiers = {}
+        for c in bom["components"]:
+            if c.get("type") != "file":
+                continue
+            hs = [x["content"] for x in c.get("hashes", []) if x.get("alg") == "SHA-256"]
+            assert len(hs) == 1 and c["name"] not in fichiers
+            fichiers[c["name"]] = hs[0]
+    except (OSError, ValueError, KeyError, TypeError, AssertionError):
+        refus("SBOM absente ou invalide (CycloneDX 1.5 attendu)")
+    if set(fichiers) != presents - {"SHA256SUMS", "sbom.cdx.json"}:
+        refus("la SBOM ne décrit pas exactement les fichiers de l'archive")
+    for p, s in fichiers.items():
+        if sommes.get(p) != s:
+            refus(f"la SBOM et SHA256SUMS divergent : {p}")
+    print(version)
+
+elif cmd == "copier-sur":   # <source> <dest> <max> : un seul open (sans lien, sans blocage), fichier ordinaire borné
+    import stat as st_
+    src, dst, mx = args[0], args[1], int(args[2])
+    try:
+        fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        refus(f"fichier introuvable ou lien : {src}")
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not st_.S_ISREG(st.st_mode) or not 0 < st.st_size <= mx:
+            refus(f"fichier non ordinaire ou taille inattendue : {src}")
+        lu = 0
+        with open(dst, "wb") as g:
+            while True:
+                b = f.read(1 << 20)
+                if not b:
+                    break
+                lu += len(b)
+                if lu > mx:
+                    refus(f"fichier qui grossit pendant la copie : {src}")
+                g.write(b)
+    if lu != st.st_size:
+        refus(f"taille changée pendant la copie : {src}")
+
+elif cmd == "revoquees":   # <fichier> : empreintes normalisées ; refus FERMÉ si une ligne utile est illisible
+    import stat as st_
+    try:
+        fd = os.open(args[0], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            if not st_.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise OSError
+            brut = f.read(1048577)
+    except OSError:
+        refus("liste de révocation illisible : aucune vérification possible")
+    if len(brut) > 1048576:
+        refus("liste de révocation trop grosse : aucune vérification possible")
+    for n, ligne in enumerate(brut.decode("utf-8", "replace").splitlines(), 1):
+        l = "".join(ligne.split("#", 1)[0].split())
+        if not l:
+            continue
+        m = re.fullmatch(r"(?i)sha256:([0-9a-f]{64})", l)
+        if not m:
+            refus(f"liste de révocation : ligne {n} illisible (SHA256:<64 hexa> attendu) — aucune vérification possible")
+        print("SHA256:" + m.group(1).lower())
+
+elif cmd == "etat-valide":   # 0 si etat.json absent ou JSON objet valide, 1 sinon
+    try:
+        e = json.load(open(args[0], encoding="utf-8"))
+        sys.exit(0 if isinstance(e, dict) else 1)
+    except FileNotFoundError:
+        sys.exit(0)
+    except (OSError, ValueError):
+        sys.exit(1)
+
+elif cmd == "ecrire-atomique":   # <chemin> <texte> : fichier temporaire + fsync + rename + fsync du dossier
+    chemin, texte = args[0], args[1]
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(texte + "\n"); f.flush(); os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, chemin)
+    d = os.open(os.path.dirname(chemin) or ".", os.O_RDONLY)
+    try:
+        os.fsync(d)
+    finally:
+        os.close(d)
+
+elif cmd == "comparer":
+    try:
+        print({-1: "<", 0: "=", 1: ">"}[comparer(args[0], args[1])])
+    except ValueError:
+        refus("version invalide")
+
+elif cmd == "plus-grande":   # la plus grande des versions valides passées (vide si aucune)
+    vs = [v for v in args if cle_version(v) is not None]
+    print(max(vs, key=cle_version) if vs else "")
+
+elif cmd == "decroissant":   # versions valides, sans doublon, de la plus grande à la plus petite
+    vs = {v for v in args if cle_version(v) is not None}
+    print("\n".join(sorted(vs, key=cle_version, reverse=True)))
+
+elif cmd == "lire-dernier":   # fichier DERNIERE (« 1.2.3 ») ou réponse JSON d'une forge (« tag_name »)
+    try:
+        brut = open(args[0], "rb").read(262144).decode("utf-8", "replace")
+    except OSError:
+        sys.exit(0)
+    v = brut.strip().splitlines()[0].strip() if brut.strip() else ""
+    if brut.lstrip().startswith("{"):
+        try:
+            v = str(json.loads(brut).get("tag_name", ""))
+        except (ValueError, AttributeError):
+            v = ""
+    v = v[1:] if v.startswith("v") else v
+    print(v if RE_V.fullmatch(v) else "")
+
+elif cmd == "etat-lire":
+    try:
+        e = json.load(open(args[0], encoding="utf-8"))
+    except (OSError, ValueError):
+        e = {}
+    v = str(e.get(args[1], ""))
+    print(v if re.fullmatch(r"[A-Za-z0-9._:+ ,/()'-]{0,300}", v) else "")
+
+elif cmd == "etat-ecrire":
+    chemin, kv = args[0], args[1:]
+    try:
+        e = json.load(open(chemin, encoding="utf-8"))
+        if not isinstance(e, dict):
+            raise ValueError
+    except FileNotFoundError:
+        e = {}
+    except (OSError, ValueError):
+        # état corrompu (coupure de courant…) : gardé à part pour l'enquête, jamais écrasé en silence
+        try:
+            os.replace(chemin, chemin + ".corrompu-" + time.strftime("%Y%m%d_%H%M%S"))
+        except OSError:
+            pass
+        print("état des mises à jour corrompu : mis de côté (" + chemin + ".corrompu-*)", file=sys.stderr)
+        e = {}
+    for x in kv:
+        k, _, v = x.partition("=")
+        e[k] = v[:300]
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(e, f, ensure_ascii=False, indent=1)
+        f.flush(); os.fsync(f.fileno())
+        # audit interne ROO-7 : lisible par root et par l'interface (groupe ianpf-ui) seulement, plus par tous
+        try:
+            import grp
+            os.fchown(f.fileno(), 0, grp.getgrnam("ianpf-ui").gr_gid)
+            os.fchmod(f.fileno(), 0o640)
+        except (ImportError, KeyError, OSError):
+            os.fchmod(f.fileno(), 0o644)
+    os.replace(tmp, chemin)
+    try:
+        d = os.open(os.path.dirname(chemin) or ".", os.O_RDONLY)
+        os.fsync(d); os.close(d)
+    except OSError:
+        pass
+
+elif cmd == "evenement":
+    g, cle, kv = args[0], args[1], args[2:]
+    p = dict(x.split("=", 1) for x in kv if "=" in x)
+    sys.path.insert(0, "/opt/ianpf/agent")
+    try:
+        import ianpf_commun as C
+    except Exception:
+        sys.exit(0)
+    try:
+        C.evenement(g, "maj", "box", cle, auteur="mise-a-jour", **p)
+        if g == "critique":
+            C.prevenir("mise à jour", "Mise à jour de la box : " + cle + "\n" +
+                       "\n".join(f"{k} : {v}" for k, v in p.items()))
+    except Exception as e:
+        print("journal impossible :", e, file=sys.stderr)
+PY
+}
+
+# ------------------------------------------------------------------ outils
+reglage() {   # lecture SÛRE d'une clé du fichier de réglages (jamais « . fichier »)
+  local k=$1 l v=""
+  [ -r "$CONF" ] || return 0
+  while IFS= read -r l || [ -n "$l" ]; do
+    l=${l%%#*}
+    [[ $l =~ ^[[:space:]]*${k}=(.*)$ ]] || continue
+    v=${BASH_REMATCH[1]}; v=${v%"${v##*[![:space:]]}"}; v=${v#\"}; v=${v%\"}
+  done < "$CONF"
+  [[ $v =~ ^[A-Za-z0-9@._:/+\ -]*$ ]] || v=""
+  printf '%s' "$v"
+}
+maintenant() { date +%Y-%m-%dT%H:%M:%S; }
+est_root() { [ "$(id -u)" = 0 ]; }
+exiger_root() { est_root || { echo "à lancer en root (sudo)" >&2; exit 2; }; }
+etat_lire() { py etat-lire "$ETAT" "$1" 2>/dev/null || true; }
+etat_ecrire() { mkdir -p "$MAJ"; py etat-ecrire "$ETAT" "$@"; }
+evenement() { est_root || return 0; py evenement "$@" >/dev/null || true; }
+verrou() {
+  exec 9>"$VERROU"
+  flock -n 9 || { echo "une autre opération de mise à jour est en cours" >&2; exit 4; }
+}
+refus() {
+  echo "REFUSÉ : $*" >&2
+  if est_root; then
+    evenement important msg.maj_refusee "raison=$*"
+    [ -n "$OP" ] && etat_ecrire "op_statut=refusee" "op_fin=$(maintenant)" "op_raison=$*"
+  fi
+  exit 1
+}
+courante() {
+  local c
+  [ -L "$LIEN" ] || return 0
+  c=$(readlink "$LIEN"); c=${c%/}
+  [ "$(dirname "$c")" = "$VERSIONS" ] && [[ $(basename "$c") =~ $RE_VERSION ]] && basename "$c"
+  return 0
+}
+empreinte() {   # [fichier] : empreinte SHA-256 (DER) d'une clé publique
+  local k=${1:-$CLE}
+  [ -r "$k" ] || { echo "(clé absente : $k)"; return; }
+  echo "SHA256:$(openssl pkey -pubin -in "$k" -outform DER 2>/dev/null | sha256sum | cut -c1-64)"
+}
+revoquees() {   # empreintes révoquées normalisées (CR, espaces, majuscules, commentaires) ; refus si illisible
+  [ -e "$REVOQUEES" ] || [ -L "$REVOQUEES" ] || return 0
+  local l; l=$(py revoquees "$REVOQUEES") || exit 1   # audit interne MAJ-3 : échec FERMÉ (py a déjà dit pourquoi)
+  printf '%s\n' "$l"
+}
+empreinte_revoquee() {   # <SHA256:…> : vrai si révoquée
+  local l; l=$(revoquees) || exit 1
+  # Z-B8 (vérification de c287570) : bash pur, sans fichier temporaire ni programme externe (avant : grep sur une
+  # chaîne « <<< » ; fichier temporaire impossible ou grep en erreur = code 2 = « non révoquée » : sens ouvert)
+  case $'\n'"$l"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
+  return 1
+}
+revoquee() {   # <clé> : vrai si son empreinte figure dans la liste de révocation
+  empreinte_revoquee "$(empreinte "$1")"
+}
+# Révocation et remplacement de la clé PRINCIPALE : uniquement sur ordre signé par la clé de SECOURS
+# (gardée hors ligne). Ordre = fichier texte d'une ligne :
+#   « IANPF-REVOQUER SHA256:<64 hex> »            -> la clé principale de cette empreinte est refusée à jamais
+#   « IANPF-NOUVELLE-CLE SHA256:<64 hex> »        -> + fichier .pem joint : devient la nouvelle clé principale
+cmd_cle() {   # cle <ordre.txt> <ordre.sig> [nouvelle.pem]
+  exiger_root; verrou
+  [ $# -ge 2 ] || usage
+  # EXIT (pas RETURN) : nettoyé aussi après un refus (audit interne MAJ-11). Passage 10 (09/12) : le dossier est dans la
+  # variable GLOBALE TRAV, pas dans une « local » : à la sortie normale du script, la variable locale n'existe plus et,
+  # sous « set -u », le piège EXIT échouait (« w: unbound variable ») -> code 1 pour un ordre ACCEPTÉ et appliqué
+  # (preuve-maj P14/P16), dossier temporaire jamais effacé.
+  local o=$1 sg=$2 neuve=${3:-} w; TRAV=$(mktemp -d); trap 'rm -rf "$TRAV"' EXIT; w=$TRAV
+  fichier_sur "$o" 200; fichier_sur "$sg" 64
+  [ "$(stat -c %s -- "$sg")" = 64 ] || refus "signature : 64 octets attendus"
+  [ -r "$CLE_SECOURS" ] || refus "clé de secours absente : $CLE_SECOURS"
+  revoquee "$CLE_SECOURS" && refus "la clé de secours elle-même est révoquée"
+  py copier-sur "$o" "$w/ordre" 200; py copier-sur "$sg" "$w/ordre.sig" 64
+  openssl pkeyutl -verify -pubin -inkey "$CLE_SECOURS" -rawin -in "$w/ordre" -sigfile "$w/ordre.sig" >/dev/null 2>&1 \
+    || refus "ordre non signé par la clé de secours"
+  local l; l=$(head -c 200 "$w/ordre" | tr -d '\r\n')
+  if [[ $l =~ ^IANPF-REVOQUER\ (SHA256:[0-9a-f]{64})$ ]]; then
+    local e=${BASH_REMATCH[1]}
+    [ "$e" != "$(empreinte "$CLE_SECOURS")" ] || refus "on ne révoque pas la clé de secours par elle-même"
+    empreinte_revoquee "$e" || echo "$e" >> "$REVOQUEES"
+    chmod 644 "$REVOQUEES"; evenement important msg.maj_cle_secours
+    echo "clé révoquée : $e"
+  elif [[ $l =~ ^IANPF-NOUVELLE-CLE\ (SHA256:[0-9a-f]{64})$ ]]; then
+    local e=${BASH_REMATCH[1]}
+    [ -n "$neuve" ] || refus "fichier de la nouvelle clé manquant"
+    fichier_sur "$neuve" 1000; py copier-sur "$neuve" "$w/neuve.pem" 1000
+    openssl pkey -pubin -in "$w/neuve.pem" -noout -text 2>/dev/null | grep -q ED25519 || refus "pas une clé publique Ed25519"
+    [ "$(empreinte "$w/neuve.pem")" = "$e" ] || refus "la clé jointe ne correspond pas à l'ordre signé"
+    empreinte_revoquee "$e" && refus "cette clé est révoquée"
+    # revue de sécurité n° 20 (16/12) : ordre REJOUÉ (même nouvelle clé déjà en place) : rien à faire ; avant, la clé
+    # principale qui venait d'être posée devenait « l'ancienne » et était révoquée
+    if [ -r "$CLE" ] && [ "$(empreinte "$CLE")" = "$e" ]; then
+      echo "clé principale déjà en place : $e (ordre déjà appliqué, rien changé)"; return 0
+    fi
+    if [ -r "$CLE" ]; then
+      local anc; anc=$(empreinte "$CLE")
+      empreinte_revoquee "$anc" || echo "$anc" >> "$REVOQUEES"   # l'ancienne ne vaut plus rien
+      chmod 644 "$REVOQUEES"
+    fi
+    { install -m 644 -o root -g root "$w/neuve.pem" "$CLE.tmp" && mv -f "$CLE.tmp" "$CLE"; } \
+      || refus "nouvelle clé NON posée (écriture de $CLE impossible)"   # avant : « nouvelle clé principale » affiché quand même
+    evenement important msg.maj_cle_secours
+    echo "nouvelle clé principale : $e"
+  else
+    refus "ordre inconnu"
+  fi
+}
+# crochet d'adaptation du système : une version qui change des comptes, des unités systemd ou des droits
+# livre « bin/ianpf-adapter » (signé avec elle). Il est lancé après la bascule (et celui de l'ancienne
+# version au retour arrière) ; un échec compte comme un contrôle de santé raté => retour automatique.
+adapter() {   # <version>
+  local x="$VERSIONS/$1/bin/ianpf-adapter"
+  adapter_briques "$1"
+  [ -f "$x" ] && [ ! -L "$x" ] || return 0
+  timeout 180 bash "$x" "$1" >/dev/null 2>&1 || { echo "adaptation du système refusée par la version $1" >&2; return 1; }
+  systemctl daemon-reload >/dev/null 2>&1 || true
+}
+# V-B8 (vérification de 937cc39, 17/12) : au RETOUR ARRIÈRE, les fichiers d'ajout systemd et tmpfiles.d posés par
+# l'adaptateur de la version ANNULÉE sont défaits d'après son manifeste (ajoutés retirés, changés remis à l'état
+# d'avant), puis daemon-reload : la box revient exactement aux unités de la version d'avant. Seul l'adaptateur qui
+# porte le marqueur IANPF-ADAPTER-DEFAIRE est appelé (un adaptateur plus ancien prendrait « defaire » pour une
+# version). Jamais bloquant.
+ADAPTER_MANIF=/var/lib/ianpf-adapter   # W-B3 (vérification de 732d921) : manifestes root 0700 hors de /var/lib/ianpf
+defaire_adapter() {   # <version annulée>
+  local x="$VERSIONS/$1/bin/ianpf-adapter"
+  [[ $1 =~ $RE_VERSION ]] || return 0
+  # W-B2 : version sans « defaire » (ou retirée) : copie root de l'adaptateur le plus récent, si elle existe
+  { [ -f "$x" ] && [ ! -L "$x" ] && grep -q 'IANPF-ADAPTER-DEFAIRE' "$x"; } || x="$ADAPTER_MANIF/ianpf-adapter"
+  [ -f "$x" ] && [ ! -L "$x" ] && grep -q 'IANPF-ADAPTER-DEFAIRE' "$x" || return 0
+  # X-B6 (vérification de 1c4adb8) : 150 s (l'adaptateur attend jusqu'à 60 s son verrou, puis défait)
+  timeout 150 bash "$x" defaire "$1" >/dev/null 2>&1 || echo "fichiers d'ajout de la version $1 pas tous défaits" >&2
+  systemctl daemon-reload >/dev/null 2>&1 || true
+}
+# unités générées par une brique (docs/SYSTEME.md § 4) : réécrites par la version en service après chaque bascule,
+# puis les fonctions actives remises. Jamais bloquant (la santé des services reste le seul critère).
+adapter_briques() {   # <version>
+  local s="$VERSIONS/$1/agent/ianpf_systeme.py"
+  [ -f "$s" ] && [ ! -L "$s" ] || return 0
+  timeout 60 python3 -I -B "$s" installer-unites >/dev/null 2>&1 || echo "unités Système non réécrites ($1)" >&2
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  [ -e /etc/ianpf/systeme.json ] && systemctl start --no-block ianpf-systeme-appliquer.service >/dev/null 2>&1
+  return 0
+}
+comparer() { py comparer "$1" "$2"; }               # affiche <, = ou >
+plancher2() { [ -f "$PLANCHER2" ] && [ ! -L "$PLANCHER2" ] && head -c 64 "$PLANCHER2" | tr -d '\r\n ' || true; }
+plancher() {   # plus haute version jamais installée (ne fait que monter) : état ET seconde copie (audit interne MAJ-6)
+  if ! py etat-valide "$ETAT" && [ -z "$(plancher2)" ]; then
+    refus "état des mises à jour illisible et pas de seconde copie du plancher : installation refusée (réparer $ETAT)"
+  fi
+  py plus-grande "$(etat_lire version_max_installee)" "$(plancher2)" "$(courante)"
+}
+monter_plancher() {   # <version> : le plancher devient max(plancher, version), écrit aux DEUX endroits
+  local n; n=$(py plus-grande "$(plancher)" "$1")
+  etat_ecrire "version_max_installee=$n"
+  [ -z "$n" ] || py ecrire-atomique "$PLANCHER2" "$n" 2>/dev/null || echo "seconde copie du plancher non écrite ($PLANCHER2)" >&2
+}
+place_depot() {   # <octets voulus> : refus si l'espace libre du dépôt ne suffit pas (marge 100 Mo)
+  local libre; mkdir -p "$DEPOT"; chmod 700 "$DEPOT"
+  libre=$(df -Pk "$DEPOT" | awk 'NR==2{print $4 * 1024}')
+  [ -n "$libre" ] && [ "$libre" -ge $(( $1 + 104857600 )) ] || refus "espace disque insuffisant pour le dépôt"
+  [ "$(ls -1 "$DEPOT" 2>/dev/null | grep -cE '^ianpf-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[a-z0-9]{1,16})?\.tar\.gz$')" -lt "$DEPOT_MAX" ] \
+    || refus "dépôt plein ($DEPOT_MAX archives au plus) : supprimer une archive d'abord"
+}
+fichier_sur() {   # fichier ordinaire, pas un lien, taille bornée
+  local f=$1 max=$2
+  [ -f "$f" ] && [ ! -L "$f" ] || refus "fichier introuvable ou lien : $f"
+  local t; t=$(stat -c %s -- "$f")
+  [ "$t" -gt 0 ] && [ "$t" -le "$max" ] || refus "taille inattendue ($t octets) : $f"
+}
+
+# ------------------------------------------------------------------ contrôle cryptographique complet
+# copie privée (pas de changement du fichier entre contrôle et extraction), signature, extraction, SBOM
+controler() {   # <archive> <signature> <dossier-travail> -> affiche la version
+  local a=$1 s=$2 w=$3 v
+  [ -n "$PY" ] || refus "python3 absent"
+  fichier_sur "$a" "$TAILLE_MAX"
+  fichier_sur "$s" 64
+  [ "$(stat -c %s -- "$s")" = 64 ] || refus "signature : 64 octets attendus (Ed25519 brute)"
+  [ -r "$CLE" ] || [ -r "$CLE_SECOURS" ] || refus "aucune clé publique des versions : $CLE"
+  py copier-sur "$a" "$w/archive.tar.gz" "$TAILLE_MAX"; py copier-sur "$s" "$w/archive.sig" 64   # audit interne MAJ-4
+  [ "$(stat -c %s -- "$w/archive.sig")" = 64 ] || refus "signature : 64 octets attendus (Ed25519 brute)"
+  local k bonne=""
+  for k in "$CLE" "$CLE_SECOURS"; do
+    [ -r "$k" ] || continue
+    openssl pkey -pubin -in "$k" -noout -text 2>/dev/null | grep -q 'ED25519' || refus "la clé $k n'est pas une clé publique Ed25519"
+    if revoquee "$k"; then echo "clé révoquée ignorée : $(empreinte "$k")" >&2; continue; fi
+    if openssl pkeyutl -verify -pubin -inkey "$k" -rawin -in "$w/archive.tar.gz" -sigfile "$w/archive.sig" >/dev/null 2>&1; then
+      bonne=$k; break
+    fi
+  done
+  [ -n "$bonne" ] || refus "signature invalide (archive modifiée ou signée par une autre clé)"
+  [ "$bonne" = "$CLE" ] || { echo "ATTENTION : version signée par la clé de SECOURS" >&2; evenement important msg.maj_cle_secours; }
+  mkdir -p "$w/x"
+  v=$(py extraire "$w/archive.tar.gz" "$w/x" 2>"$w/err") || refus "$(tail -1 "$w/err")"
+  [[ $v =~ $RE_VERSION ]] || refus "nom de version refusé"
+  echo "$v"
+}
+
+# ------------------------------------------------------------------ santé
+lister_unites() {   # services ianpf-* activés, sauf le banc, les tâches ponctuelles et nous-mêmes
+  # 09/12/2026 : nettoyeur des boîtes volontairement ARRÊTÉ (ActiveState=inactive : suspendu par l'administrateur ou
+  # par la batterie du banc) ni relancé ni surveillé ; en panne (failed), il l'est comme les autres.
+  local u
+  for u in $(systemctl list-unit-files 'ianpf-*.service' --state=enabled --no-legend 2>/dev/null | awk '{print $1}' \
+    | grep -Ev '^ianpf-(banc|banc-machines|listes|ia|ecran|sauvegardes|maj.*|portail|stats|vpn-portail)\.service$'); do
+    [ "$u" = ianpf-courrier.service ] && [ "$(systemctl show -p ActiveState --value "$u" 2>/dev/null)" = inactive ] && continue
+    printf '%s ' "$u"
+  done
+  return 0
+  # (l'assistant IA est facultatif : sa panne ne doit pas bloquer une mise à jour de sécurité ;
+  #  ianpf-vpn-portail s'arrête normalement, code 0, quand le portail est désactivé dans les réglages du VPN)
+}
+# PREUVE-MAJ (passage 12, 10/12/2026) : un redémarrage DEMANDÉ (systemctl restart) remet à zéro le compteur NRestarts
+# de chaque service (systemd ≥ 236 : seuls les redémarrages automatiques comptent ensuite ; vu au banc : ianpf-agent
+# à 0 après le retour alors qu'il avait tourné en boucle 7 fois). Le contrôle de santé qui SUIT redemarrer part donc
+# de 0 : les plantages survenus PENDANT le redémarrage (Unbound met ~24 s à démarrer, temps pendant lequel l'agent
+# d'une version cassée était déjà relancé 4 fois) comptent. Avant, la base était relue APRÈS redemarrer : ces
+# plantages étaient ignorés et le retour automatique attendait 2 plantages de plus (~13 s ; P8 à 103 s).
+REDEMARRE=0
+# QUATRE POINTS (10/12/2026, éditeur) : le compteur ne masque RIEN. Il ne s'appuie plus sur la remise à
+# zéro de NRestarts par systemd : chaque unité est photographiée (InvocationID, NRestarts) AVANT toute action, puis
+# chaque nouvelle exécution compte comme un plantage, SAUF le redémarrage demandé par ianpf-maj ET marqué par lui :
+# marque datée par unité ($MARQUES/<unité>, heure de la demande), consommée au PREMIER relevé qui suit (une seule
+# fois, même si l'unité n'a pas redémarré), valable MARQUE_VALIDITE s. Une marque absente, déjà consommée, périmée
+# ou illisible n'excuse rien. Les redémarrages automatiques (NRestarts) comptent toujours, marque ou pas. Un seul
+# plantage pendant la mise à jour suffit au retour arrière (avant : 2, « en boucle »).
+MARQUES=${IANPF_MAJ_MARQUES:-/run/ianpf-maj-marques}
+MARQUE_VALIDITE=90   # s : redémarrage demandé borné à 75 s (« timeout 75 » de redemarrer) + 15 s de marge
+declare -gA INV0 NR0 EXCUSE
+PLANT=0; RAISON_PLANT=""
+photo_unites() {   # identifiant d'exécution et compteur de chaque unité surveillée, AVANT toute action
+  local u
+  INV0=(); NR0=(); EXCUSE=(); PLANT=0; RAISON_PLANT=""
+  for u in $UNITES; do
+    INV0[$u]=$(systemctl show -p InvocationID --value "$u" 2>/dev/null)
+    NR0[$u]=$(systemctl show -p NRestarts --value "$u" 2>/dev/null)
+    [[ ${NR0[$u]} =~ ^[0-9]+$ ]] || NR0[$u]=0
+  done
+}
+marquer() {   # marque datée de chaque unité dont ianpf-maj DEMANDE le redémarrage
+  local u
+  mkdir -p -m 700 "$MARQUES" 2>/dev/null || return 0
+  for u in "$@"; do date +%s > "$MARQUES/$u" 2>/dev/null || true; done
+}
+consommer_marques() {   # lit et RETIRE toutes les marques ; seules les valides excusent UNE nouvelle exécution
+  local u t
+  for u in $UNITES; do
+    [ -f "$MARQUES/$u" ] || continue
+    t=$(head -c 20 "$MARQUES/$u" 2>/dev/null); rm -f -- "$MARQUES/$u"
+    [[ $t =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - t )) -ge 0 ] && [ $(( $(date +%s) - t )) -le "$MARQUE_VALIDITE" ] \
+      && EXCUSE[$u]=1
+  done
+  rm -f -- "$MARQUES"/* 2>/dev/null || true   # marques d'unités hors liste : jamais réutilisées
+}
+# FENÊTRE ET REDÉMARRAGES (10/12/2026) : pendant le contrôle de santé, AUCUN autre composant ne redémarre de service
+# (un seul plantage suffit au retour arrière). Gardien bin/ianpf-maj-fenetre : verrous de dpkg (apt,
+# unattended-upgrades, needrestart, notre crochet ianpf-apres-paquets) + apt-daily(-upgrade) masqués pour la durée ;
+# libérés à la fin, MÊME si ianpf-maj échoue ou est tué (le gardien surveille ianpf-maj) ; une mise à jour retenue
+# reprend aussitôt. Ouverte avant le premier redémarrage, close à la sortie de ianpf-maj (trap EXIT).
+FENETRE_PROG=${IANPF_MAJ_FENETRE:-$(dirname "$(readlink -f "$0")")/ianpf-maj-fenetre}
+FEN_PID=""; FEN_SORTIE=""; FEN_RAISON=""
+fenetre_ouvrir() {   # [attente s] ; 0 = fenêtre ouverte (ou déjà ouverte) ; 1 = refus (FEN_RAISON)
+  local i l=""
+  [ -n "$FEN_PID" ] && kill -0 "$FEN_PID" 2>/dev/null && return 0
+  FEN_SORTIE=$(mktemp "${TMPDIR:-/tmp}/ianpf-maj-fenetre.XXXXXX")
+  "$PY" -I "$FENETRE_PROG" --parent $$ --attente "${1:-300}" > "$FEN_SORTIE" 2>&1 &
+  FEN_PID=$!
+  for i in $(seq 1 $(( (${1:-300} + 10) * 5 ))); do
+    l=$(grep -m1 -E '^(ok|refus)' "$FEN_SORTIE" 2>/dev/null)
+    [ -n "$l" ] && break
+    kill -0 "$FEN_PID" 2>/dev/null || break
+    sleep 0.2
+  done
+  [ "$l" = ok ] && { echo "fenêtre de contrôle ouverte : paquets et apt-daily retenus jusqu'à la fin du contrôle" >&2; return 0; }
+  FEN_RAISON=${l#refus }; FEN_RAISON=${FEN_RAISON:-gardien de la fenêtre muet}
+  kill "$FEN_PID" 2>/dev/null; wait "$FEN_PID" 2>/dev/null; FEN_PID=""
+  return 1
+}
+fenetre_fermer() {   # toujours sans échec ; journal du gardien recopié sur la sortie d'erreur
+  [ -n "$FEN_PID" ] || return 0
+  kill "$FEN_PID" 2>/dev/null; wait "$FEN_PID" 2>/dev/null; FEN_PID=""
+  grep -v -E '^(ok|refus)' "$FEN_SORTIE" >&2 2>/dev/null; rm -f -- "$FEN_SORTIE"
+  return 0
+}
+plantages() {   # ajoute à PLANT les plantages depuis le dernier relevé
+  local u inv nr d
+  for u in $UNITES; do
+    inv=$(systemctl show -p InvocationID --value "$u" 2>/dev/null)
+    nr=$(systemctl show -p NRestarts --value "$u" 2>/dev/null); [[ $nr =~ ^[0-9]+$ ]] || nr=0
+    # NRestarts remis à zéro (redémarrage demandé, systemd >= 236) : tout ce qu'il compte depuis est automatique
+    if [ "$nr" -ge "${NR0[$u]:-0}" ]; then d=$((nr - ${NR0[$u]:-0})); else d=$nr; fi
+    if [ "$inv" != "${INV0[$u]:-}" ] && [ "$d" = 0 ]; then
+      # nouvelle exécution sans redémarrage automatique : départ demandé par quelqu'un ; excusé une fois si marqué
+      if [ "${EXCUSE[$u]:-0}" = 1 ]; then EXCUSE[$u]=0; else d=1; fi
+    elif [ "$inv" != "${INV0[$u]:-}" ]; then EXCUSE[$u]=0
+    fi
+    if [ "$d" -gt 0 ]; then
+      # cause EXACTE au journal : unité, résultat et code de sortie de systemd, heure du relevé
+      local res cod; res=$(systemctl show -p Result --value "$u" 2>/dev/null); cod=$(systemctl show -p ExecMainStatus --value "$u" 2>/dev/null)
+      RAISON_PLANT="$RAISON_PLANT $u (résultat ${res:-?}, code ${cod:-?}, relevé à $(date +%T))"
+      echo "plantage compté pendant la mise à jour : $u x$d (résultat ${res:-?}, code ${cod:-?}, $(date '+%F %T'))" >&2
+    fi
+    PLANT=$((PLANT + d)); INV0[$u]=$inv; NR0[$u]=$nr
+  done
+}
+# MESURES DNS (passage 12, 10/12/2026) : chaque redémarrage d'Unbound = ~25 s SANS DNS au banc (F0 : 24,6 s ;
+# chargement de la zone des menaces) et une mise à jour ratée en coûtait DEUX (bascule + retour). Unbound n'est
+# relancé que si ce qu'il exécute change : modèle de configuration, programmes lancés à son démarrage, fichier
+# d'unité (avec ses compléments). Sinon il garde la même configuration qu'un redémarrage reproduirait à l'identique ;
+# l'interception DNS est reposée par ianpf-pare-feu (« dns-interception on » si Unbound tourne). Le contrôle de santé
+# vérifie toujours Unbound (UNITES inchangé).
+DNS_UNITE=ianpf-unbound.service
+# P17S (11/12/2026) : + découpeur de la zone des menaces (lancé par ianpf-unbound-conf au démarrage d'Unbound, P17R)
+# et profil AppArmor d'Unbound (posé par bin/ianpf-adapter) : l'un ou l'autre changé = Unbound relancé
+DNS_FICHIERS="etc-modeles/unbound-ianpf.conf bin/ianpf-unbound-conf bin/ianpf-rpz-valider bin/ianpf-dns-interception bin/ianpf-conf.sh agent/ianpf_reseau.py bin/ianpf-rpz-decouper etc-modeles/apparmor-unbound-ianpf"
+SANS_DNS=0
+empreinte_unite_dns() {   # fichier d'unité d'Unbound et ses compléments (tels que systemd les lit)
+  systemctl cat "$DNS_UNITE" 2>/dev/null | sha256sum | cut -c1-64
+}
+dns_inchange() {   # <version en service> <version visée> <empreinte de l'unité AVANT adaptation> : vrai = pas de relance
+  local f
+  [ -n "$3" ] && [ "$(empreinte_unite_dns)" = "$3" ] || return 1
+  systemctl -q is-active "$DNS_UNITE" 2>/dev/null || return 1
+  for f in $DNS_FICHIERS; do
+    # P17S : fichier absent des DEUX versions = inchangé (le découpeur et le profil n'existent pas avant P17R/P17S) ;
+    # présent d'un seul côté = changé (Unbound relancé)
+    [ ! -e "$VERSIONS/$1/$f" ] && [ ! -e "$VERSIONS/$2/$f" ] && continue
+    [ -f "$VERSIONS/$1/$f" ] && [ -f "$VERSIONS/$2/$f" ] && cmp -s "$VERSIONS/$1/$f" "$VERSIONS/$2/$f" || return 1
+  done
+}
+redemarrer() {
+  local u liste="" sautes=""
+  for u in $UNITES; do
+    if [ "$SANS_DNS" = 1 ] && [ "$u" = "$DNS_UNITE" ]; then sautes="$sautes $u"; else liste="$liste $u"; fi
+  done
+  [ -z "$sautes" ] || echo "DNS filtrant inchangé entre les deux versions : Unbound non redémarré" >&2
+  # retour arrière / reprise : la fenêtre est ouverte ici si elle ne l'est pas déjà (jamais bloquant : un retour
+  # se fait même si dpkg travaille ; le contrôle le dira s'il plante)
+  fenetre_ouvrir 60 || echo "fenêtre de contrôle NON ouverte ($FEN_RAISON) : un redémarrage par apt pendant le contrôle serait compté" >&2
+  photo_unites   # AVANT le redémarrage : un plantage pendant celui-ci compte
+  REDEMARRE=1
+  # shellcheck disable=SC2086
+  [ -z "$liste" ] || { marquer $liste; timeout 75 systemctl restart $liste >/dev/null 2>&1 || true; }
+}
+controle_unique() {   # n'affiche rien si tout va bien, sinon la raison
+  local u s ns=() hote port code
+  for u in $UNITES; do
+    s=$(systemctl show -p ActiveState -p ConditionResult "$u" 2>/dev/null | tr '\n' ' ')
+    case "$s" in
+      *ActiveState=active\ *|*ActiveState=active) ;;
+      *ConditionResult=no*) ;;   # service sans objet ici (pas d'IA choisie, pas de VPN…)
+      *) echo "service $u non actif (${s% })"; return ;;
+    esac
+  done
+  local netns; netns=$(reglage NETNS)
+  [ -n "$netns" ] && ns=(ip netns exec "$netns")
+  "${ns[@]}" nft list table bridge ianpf >/dev/null 2>&1 || { echo "table nftables « bridge ianpf » absente"; return; }
+  # passage 8 (09/12) : jeu de la NOUVELLE version refusé par nftables -> la table de l'ANCIENNE reste en place et la
+  # présence de la table ne prouve rien ; repère écrit par ianpf-pare-feu à chaque chargement
+  grep -q '"ok": false' "${IANPF_ETAT_DIR:-/var/lib/ianpf}/pare-feu-chargement.json" 2>/dev/null \
+    && { echo "règles du pare-feu refusées par nftables (anciennes règles gardées)"; return; }
+  hote=$(reglage UI_ECOUTE); port=$(reglage UI_PORT)
+  case "$hote" in ""|0.0.0.0) hote=127.0.0.1;; ::) hote=::1;; esac
+  [[ $hote == *:* ]] && hote="[$hote]"
+  [[ ${port:-8443} =~ ^[0-9]{1,5}$ ]] || port=8443
+  code=$(curl -sk --max-time 4 -o /dev/null -w '%{http_code}' "https://$hote:${port:-8443}/connexion" 2>/dev/null || true)
+  [[ $code =~ ^[23][0-9][0-9]$ ]] || echo "interface HTTPS muette sur $hote:${port:-8443} (code ${code:-aucun})"
+}
+sante() {   # 0 = sain en continu pendant STABLE s ; 1 = échec (RAISON_SANTE) ; budget DELAI_SANTE s
+  local debut=$1 ok_depuis=-1 r=""
+  [ "$REDEMARRE" = 1 ] || { rm -f -- "$MARQUES"/* 2>/dev/null; photo_unites; }   # reprise : aucune marque ne vaut
+  REDEMARRE=0
+  # marques lues une seule fois, appliquées au 1er relevé seulement : une marque dont l'unité n'a pas (encore)
+  # redémarré à ce relevé n'excuse plus rien ensuite
+  consommer_marques; plantages; EXCUSE=()
+  # 17/12/2026 : plantages survenus PENDANT le redémarrage = échec tout de suite, avec leur cause exacte. Avant, ils
+  # n'étaient jugés que dans la boucle : si ce 1er relevé dépassait le budget (machine très chargée), la boucle ne
+  # tournait pas et la raison devenait « instable » (retour arrière quand même, mais cause perdue).
+  if [ "$PLANT" -ge 1 ]; then RAISON_SANTE="service qui a planté pendant la mise à jour ($PLANT fois :${RAISON_PLANT})"; return 1; fi
+  while [ $((SECONDS - debut)) -lt "$DELAI_SANTE" ]; do
+    r=$(controle_unique)
+    plantages
+    if [ "$PLANT" -ge 1 ]; then RAISON_SANTE="service qui a planté pendant la mise à jour ($PLANT fois :${RAISON_PLANT})"; return 1; fi
+    if [ -z "$r" ]; then
+      [ "$ok_depuis" -lt 0 ] && ok_depuis=$SECONDS
+      [ $((SECONDS - ok_depuis)) -ge "$STABLE" ] && return 0
+    else
+      ok_depuis=-1
+    fi
+    sleep 2
+  done
+  RAISON_SANTE=${r:-instable pendant ${DELAI_SANTE} s}
+  return 1
+}
+
+# ------------------------------------------------------------------ bascule atomique
+basculer() {   # rename(2) d'un lien neuf par-dessus l'ancien : jamais d'instant sans /opt/ianpf
+  local v=$1 tmp="$LIEN.lien.$$"
+  [ -d "$VERSIONS/$v" ] || { echo "version absente : $v" >&2; return 1; }
+  rm -f -- "$tmp"
+  ln -s "$VERSIONS/$v" "$tmp"
+  mv -Tf -- "$tmp" "$LIEN"
+  sync -f "$VERSIONS" 2>/dev/null || sync
+}
+menage() {   # au plus 2 versions : la courante et la précédente
+  local cur prev d b
+  cur=$(courante); prev=$(etat_lire precedente)
+  for d in "$VERSIONS"/*/ "$VERSIONS"/.travail.*/; do
+    [ -d "$d" ] || continue
+    b=$(basename "$d")
+    [ "$d" = "${TRAV%/}/" ] && continue
+    if [[ $b =~ $RE_VERSION ]]; then
+      # V-B8 : manifeste de l'adaptateur d'une version retirée du disque retiré avec elle
+      # X-B4 (vérification de 1c4adb8) : manifeste retiré AVANT le dossier de la version (une coupure entre les deux
+      # ne laisse plus un manifeste de version absente, que la cohérence défaisait à tort si elle la jugeait annulée)
+      [ "$b" = "$cur" ] || [ "$b" = "$prev" ] || { rm -f -- "$ADAPTER_MANIF/$b.manifeste"; rm -rf -- "$ADAPTER_MANIF/$b.avant" "$MAJ/adapter"; rm -rf -- "${d%/}"; }
+    elif [[ $b == .travail.* ]]; then
+      rm -rf -- "${d%/}"
+    fi
+  done
+}
+
+# ------------------------------------------------------------------ commandes
+cmd_verifier() {
+  [ $# -eq 2 ] || usage
+  local v
+  TRAV=$(mktemp -d); trap 'rm -rf "$TRAV"' EXIT
+  v=$(controler "$1" "$2" "$TRAV")
+  echo "OK : version $v — signature, SBOM et sommes conformes"
+}
+
+cmd_installer() {
+  local a="" s="" ancienne=0 x
+  for x in "$@"; do
+    case "$x" in --autoriser-ancienne) ancienne=1;; -*) usage;; *) if [ -z "$a" ]; then a=$x; elif [ -z "$s" ]; then s=$x; else usage; fi;; esac
+  done
+  [ -n "$a" ] && [ -n "$s" ] || usage
+  exiger_root; verrou
+  [ -L "$LIEN" ] || { echo "$LIEN n'est pas encore un lien : lancer d'abord « ianpf-maj migrer »" >&2; exit 4; }
+  local cur ancienne_prec v debut
+  cur=$(courante); ancienne_prec=$(etat_lire precedente)
+  [ -n "$cur" ] || { echo "$LIEN ne pointe pas vers $VERSIONS/<version>" >&2; exit 4; }
+  # revue de sécurité n° 14 (16/12) : plancher calculé AVANT la première écriture de l'état et avant OP (refus() écrit
+  # l'état dès que OP est posé) : etat_ecrire remplace un état illisible par un état valide, ce qui désarmait la
+  # garde « état illisible et pas de seconde copie » de plancher()
+  local pl; pl=$(plancher)
+  OP=installation
+  etat_ecrire "op_type=installation" "op_statut=verification" "op_debut=$(maintenant)" "op_fin=" "op_raison=" "op_version="
+  mkdir -p "$VERSIONS"; chmod 755 "$VERSIONS"
+  TRAV=$(mktemp -d "$VERSIONS/.travail.XXXXXX")
+  trap 'rm -rf "$TRAV"' EXIT
+  v=$(controler "$a" "$s" "$TRAV")
+  etat_ecrire "op_version=$v"
+  [ "$v" != "$cur" ] || refus "la version $v est déjà en place"
+  # audit interne MAJ-6 : installé seulement si la comparaison PROUVE « > » ou « = » ; tout autre résultat = refus
+  if [ $ancienne = 0 ] && [ -n "$pl" ] && ! [[ $(comparer "$v" "$pl" 2>/dev/null || true) =~ ^[\>=]$ ]]; then
+    refus "version $v plus ancienne que le plancher $pl (protection contre le retour à une version vulnérable ; option --autoriser-ancienne)"
+  fi
+  [ $ancienne = 1 ] && evenement important msg.maj_ancienne_autorisee "version=$v" "plancher=$pl"
+  rm -rf -- "${VERSIONS:?}/$v"
+  mv -T -- "$TRAV/x/ianpf-$v" "$VERSIONS/$v"
+  chown -R root:root "$VERSIONS/$v"; chmod -R go-w "$VERSIONS/$v"
+  UNITES=$(lister_unites)
+  # interruption pendant le contrôle : on remet l'ancienne version (Unbound relancé seulement s'il a changé)
+  CUR_SAUVE=$cur
+  # fenêtre de contrôle AVANT la bascule ; dpkg occupé plus de 5 min = installation refusée (à refaire plus tard)
+  trap 'fenetre_fermer; rm -rf "$TRAV"' EXIT
+  fenetre_ouvrir 300 || { rm -rf -- "${VERSIONS:?}/$v"; refus "paquets du système en cours de mise à jour ($FEN_RAISON) : installation reportée"; }
+  # X-B3 (vérification de 1c4adb8, 17/12) : arrêt propre (TERM, extinction) pendant le contrôle : les fichiers d'ajout
+  # posés par l'adaptateur de la version annulée sont DÉFAITS et ceux de la version gardée reposés (avant : ils
+  # restaient jusqu'au minuteur de cohérence, qui ne les voyait pas tant que la version restait sur le disque)
+  V_ANNULEE=$v
+  trap 'basculer "$CUR_SAUVE" || true; defaire_adapter "$V_ANNULEE"; adapter "$CUR_SAUVE" || true; redemarrer; rm -rf "$TRAV"; exit 4' INT TERM HUP
+  local hdns; hdns=$(empreinte_unite_dns)
+  debut=$SECONDS
+  basculer "$v"
+  etat_ecrire "op_statut=controle"
+  evenement info msg.maj_bascule "version=$v" "precedente=$cur"
+  local adapte=0; adapter "$v" || adapte=1
+  SANS_DNS=0; dns_inchange "$cur" "$v" "$hdns" && SANS_DNS=1
+  redemarrer
+  if [ $adapte = 0 ] && sante "$debut"; then
+    trap 'fenetre_fermer; rm -rf "$TRAV"' EXIT; trap - INT TERM HUP
+    fenetre_fermer
+    etat_ecrire "courante=$v" "precedente=$cur" "date=$(maintenant)" "op_statut=reussie" "op_fin=$(maintenant)"
+    monter_plancher "$v"
+    menage
+    # les fichiers déposés sur la box ne servent plus
+    case "$(readlink -f -- "$a")" in "$DEPOT"/*) rm -f -- "$a" "$s";; esac
+    evenement info msg.maj_installee "version=$v" "precedente=$cur" "duree=$((SECONDS - debut))"
+    echo "Version $v installée et saine (précédente : $cur)."
+    return 0
+  fi
+  local raison=$RAISON_SANTE; [ $adapte = 0 ] || raison="adaptation du système impossible"
+  echo "Contrôle de santé raté : $raison — retour à $cur" >&2
+  hdns=$(empreinte_unite_dns)
+  basculer "$cur"
+  defaire_adapter "$v"
+  adapter "$cur" || true
+  # Unbound non relancé à l'aller (inchangé) : rien à reprendre au retour non plus ; sinon comparaison refaite
+  SANS_DNS=0; dns_inchange "$v" "$cur" "$hdns" && SANS_DNS=1
+  redemarrer
+  sante "$SECONDS" || raison="$raison ; ATTENTION : l'ancienne version $cur ne repasse pas le contrôle ($RAISON_SANTE)"
+  trap - INT TERM HUP
+  fenetre_fermer
+  rm -rf -- "${VERSIONS:?}/$v"
+  etat_ecrire "courante=$cur" "precedente=$ancienne_prec" "op_statut=retour_auto" "op_fin=$(maintenant)" "op_raison=$raison"
+  evenement critique msg.maj_retour_auto "version=$v" "precedente=$cur" "raison=$raison" "duree=$((SECONDS - debut))"
+  echo "Retour automatique à $cur effectué en $((SECONDS - debut)) s." >&2
+  exit 3
+}
+
+cmd_retour() {
+  # audit B7 : le retour respecte le PLANCHER anti-retour comme une installation ; seul un geste explicite de
+  # l'administrateur (interface avec code, ou clic du client pour l'assistance) passe --autoriser-ancienne
+  local ancienne=0
+  case "${1:-}" in --autoriser-ancienne) ancienne=1; shift;; esac
+  [ $# -eq 0 ] || usage
+  exiger_root; verrou
+  local cur prev debut pl
+  cur=$(courante); prev=$(etat_lire precedente)
+  [ -n "$prev" ] && [[ $prev =~ $RE_VERSION ]] && [ -d "$VERSIONS/$prev" ] || { echo "aucune version précédente sur le disque" >&2; exit 4; }
+  pl=$(plancher)
+  if [ "$(py plus-grande "$prev" "$pl")" != "$prev" ] && [ "$prev" != "$pl" ]; then
+    if [ $ancienne = 0 ]; then
+      evenement important msg.maj_retour_refuse "version=$prev" "plancher=$pl"
+      echo "REFUSÉ : version $prev plus ancienne que le plancher $pl (retour possible par l'interface, avec le code, ou option --autoriser-ancienne)" >&2
+      exit 1
+    fi
+    evenement important msg.maj_ancienne_autorisee "version=$prev" "plancher=$pl"
+  fi
+  OP=retour
+  etat_ecrire "op_type=retour" "op_statut=controle" "op_debut=$(maintenant)" "op_fin=" "op_raison=" "op_version=$prev"
+  UNITES=$(lister_unites)
+  local hdns; hdns=$(empreinte_unite_dns)
+  debut=$SECONDS
+  basculer "$prev"
+  etat_ecrire "courante=$prev" "precedente=$cur" "date=$(maintenant)"
+  defaire_adapter "$cur"
+  # V-B8 : adaptateur de la version retrouvée rejoué (ses propres fichiers d'ajout, identiques à ceux d'avant ; utile
+  # quand on revient ensuite vers une version dont le manifeste a été défait). Jamais bloquant.
+  # X-B11 (vérification de 1c4adb8) : échec = aussi un évènement important (plus seulement une ligne d'erreur)
+  adapter "$prev" || { echo "adaptation de la version $prev refusée (retour gardé)" >&2
+                       evenement important msg.adapter_retour_echec "version=$prev"; }
+  SANS_DNS=0; dns_inchange "$cur" "$prev" "$hdns" && SANS_DNS=1
+  redemarrer
+  if sante "$debut"; then
+    etat_ecrire "op_statut=reussie" "op_fin=$(maintenant)"
+    evenement important msg.maj_retour_manuel "version=$prev" "ancienne=$cur"
+    echo "Retour à $prev effectué (la version $cur reste disponible : « ianpf-maj retour » pour y revenir)."
+    return 0
+  fi
+  etat_ecrire "op_statut=echec" "op_fin=$(maintenant)" "op_raison=$RAISON_SANTE"
+  evenement critique msg.maj_sante_ko "version=$prev" "raison=$RAISON_SANTE"
+  echo "Retour à $prev effectué mais contrôle de santé raté : $RAISON_SANTE" >&2
+  exit 4
+}
+
+cmd_reprise() {
+  # audit interne RES-12 : lancé au démarrage (ianpf-maj-reprise.service). Une installation ou un retour coupé
+  # (coupure de courant) PENDANT son contrôle de santé est repris : contrôle refait ; s'il échoue, retour à la
+  # dernière version validée, évènement critique. Rien à faire si aucune opération n'était en cours.
+  exiger_root; verrou
+  local st typ v cur valide debut raison
+  st=$(etat_lire op_statut); typ=$(etat_lire op_type)
+  case "$st" in controle|verification) ;; *) return 0 ;; esac
+  cur=$(courante); valide=$(etat_lire courante); v=$(etat_lire op_version)
+  UNITES=$(lister_unites); debut=$SECONDS
+  if [ "$typ" = retour ]; then   # cmd_retour a déjà noté la version : seul le contrôle manque
+    if sante "$debut"; then
+      etat_ecrire "op_statut=reussie" "op_fin=$(maintenant)" "op_raison=repris au démarrage"
+      evenement important msg.maj_retour_manuel "version=$cur" "ancienne=$(etat_lire precedente)"
+      return 0
+    fi
+    etat_ecrire "op_statut=echec" "op_fin=$(maintenant)" "op_raison=$RAISON_SANTE (repris au démarrage)"
+    evenement critique msg.maj_sante_ko "version=$cur" "raison=$RAISON_SANTE"
+    return 4
+  fi
+  # revue de sécurité n° 15 (16/12) : décision selon le lien RÉEL ; avant, « op_statut=verification » suffisait pour
+  # déclarer « version validée gardée », même quand la coupure tombait entre la bascule (sync) et l'écriture de
+  # « controle » : la nouvelle version tournait alors sans adaptation ni contrôle de santé
+  if [ "$cur" = "$valide" ] || { [ "$st" = verification ] && [ "$cur" != "$v" ]; }; then
+    # coupure AVANT la bascule (ou après un retour déjà fait) : la version validée est en service
+    # X-B3 (vérification de 1c4adb8) : une installation coupée après la pose de ses fichiers d'ajout (arrêt propre
+    # pendant le contrôle, piège déjà rejoué ou non) : ils sont défaits ici aussi, puis ceux de la version gardée
+    if [[ ${v:-} =~ $RE_VERSION ]] && [ "$v" != "$valide" ] && [ "$v" != "$cur" ]; then
+      defaire_adapter "$v"; adapter "$cur" || true
+    fi
+    etat_ecrire "op_statut=interrompue" "op_fin=$(maintenant)" "op_raison=coupure pendant l'opération, version $valide gardée"
+    evenement important msg.maj_sante_ko "version=${v:-?}" "raison=opération coupée au démarrage, version $valide gardée"
+    return 0
+  fi
+  # coupure APRÈS la bascule vers $cur : adaptation et contrôle refaits
+  if adapter "$cur" && { redemarrer; sante "$debut"; }; then
+    etat_ecrire "courante=$cur" "precedente=$valide" "date=$(maintenant)" "op_statut=reussie" "op_fin=$(maintenant)" \
+      "op_raison=contrôle repris au démarrage"
+    monter_plancher "$cur"
+    evenement info msg.maj_installee "version=$cur" "precedente=$valide" "duree=$((SECONDS - debut))"
+    return 0
+  fi
+  raison="contrôle repris au démarrage raté : ${RAISON_SANTE:-adaptation impossible}"
+  if [ -n "$valide" ] && [ -d "$VERSIONS/$valide" ]; then
+    basculer "$valide"; defaire_adapter "$cur"; adapter "$valide" || true; redemarrer
+    sante "$SECONDS" || raison="$raison ; ATTENTION : l'ancienne version $valide ne repasse pas le contrôle ($RAISON_SANTE)"
+    etat_ecrire "courante=$valide" "op_statut=retour_auto" "op_fin=$(maintenant)" "op_raison=$raison"
+    evenement critique msg.maj_retour_auto "version=$cur" "precedente=$valide" "raison=$raison" "duree=$((SECONDS - debut))"
+    return 3
+  fi
+  etat_ecrire "op_statut=echec" "op_fin=$(maintenant)" "op_raison=$raison ; aucune version précédente sur le disque"
+  evenement critique msg.maj_sante_ko "version=$cur" "raison=$raison"
+  return 4
+}
+
+cmd_etat() {
+  local cur; cur=$(courante)
+  if [ -z "$cur" ] && [ -d "$LIEN" ] && [ ! -L "$LIEN" ]; then cur="(dossier ordinaire : migration à faire)"; fi
+  echo "courante   : ${cur:-?}"
+  echo "precedente : $(etat_lire precedente)"
+  echo "date       : $(etat_lire date)"
+  echo "operation  : $(etat_lire op_type) $(etat_lire op_version) -> $(etat_lire op_statut) $(etat_lire op_fin) $(etat_lire op_raison)"
+  echo "plancher   : $(plancher)"
+  echo "cle        : $(empreinte "$CLE")"
+  echo "secours    : $(empreinte "$CLE_SECOURS")"
+  echo "sur disque : $(ls -1 "$VERSIONS" 2>/dev/null | grep -E "$RE_VERSION" | tr '\n' ' ')"
+}
+
+# ------------------------------------------------------------------ sources de téléchargement
+# Le code ne vient JAMAIS du portail ElectroniSafe. Ordre d'essai :
+#   1. MAJ_URL            miroir statique choisi par l'administrateur (dossier : DERNIERE, ianpf-<v>.tar.gz, .sig)
+#   2. MAJ_MIROIRS        autres miroirs statiques, séparés par des espaces (même disposition)
+#   3. GitHub Releases    https://github.com/<MAJ_DEPOT>          (sauf MAJ_SOURCES_PUBLIQUES=non)
+#   4. Codeberg (UE)      https://codeberg.org/<MAJ_DEPOT>        (sauf MAJ_SOURCES_PUBLIQUES=non)
+# Aucune source n'est crue sur parole : la signature Ed25519 (clé posée sur la box), la SBOM, les sommes et
+# le plancher anti-retour décident. Une source muette, lente, ou qui sert un fichier faux est sautée.
+DEPOT_PUBLIC_DEFAUT=ElectroniSafe/ia-n-pare-feu
+RE_URL_SOURCE='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._/{}-]*)?$'
+sources_maj() {   # une ligne par source : nom|adresse-du-numéro|gabarit-des-fichiers ({V} version, {F} fichier)
+  local u m d
+  u=$(reglage MAJ_URL); u=${u%/}
+  if [ -n "$u" ]; then
+    if [[ $u =~ $RE_URL_SOURCE ]]; then echo "MAJ_URL|$u/DERNIERE|$u/{F}"; else echo "MAJ_URL refusé (HTTPS seulement) : ignoré" >&2; fi
+  fi
+  for m in $(reglage MAJ_MIROIRS); do
+    m=${m%/}
+    if [[ $m =~ $RE_URL_SOURCE ]]; then echo "miroir|$m/DERNIERE|$m/{F}"; else echo "miroir refusé (HTTPS seulement) : $m" >&2; fi
+  done
+  [ "$(reglage MAJ_SOURCES_PUBLIQUES)" = non ] && return 0
+  d=$(reglage MAJ_DEPOT); d=${d:-$DEPOT_PUBLIC_DEFAUT}
+  [[ $d =~ ^[A-Za-z0-9_.-]{1,64}/[A-Za-z0-9_.-]{1,100}$ ]] || d=$DEPOT_PUBLIC_DEFAUT
+  echo "github|https://github.com/$d/releases/latest/download/DERNIERE|https://github.com/$d/releases/download/v{V}/{F}"
+  echo "codeberg|https://codeberg.org/api/v1/repos/$d/releases/latest|https://codeberg.org/$d/releases/download/v{V}/{F}"
+}
+
+cmd_telecharger() {
+  exiger_root
+  local v vv w ligne nom u_num gabarit n cand courant="" moi fin
+  local -a SOURCES=() VUS=() CANDIDATS=()
+  mapfile -t SOURCES < <(sources_maj)
+  [ ${#SOURCES[@]} -gt 0 ] || { echo "aucune source de mise à jour (MAJ_SOURCES_PUBLIQUES=non et aucun miroir)" >&2; exit 2; }
+  TRAV=$(mktemp -d); trap 'rm -rf "$TRAV"' EXIT; w=$TRAV
+  moi=$(readlink -f "$0")
+  fin=$((SECONDS + 1050))   # le connecteur portail et l'interface coupent à 1200 s : on s'arrête avant
+  # redirections suivies (GitHub renvoie vers son stockage) mais HTTPS seulement, 5 au plus ;
+  # transfert coupé s'il reste sous 1 ko/s pendant 60 s (serveur saturé ou ralenti exprès)
+  local CURL=(curl -fsSL --proto =https --proto-redir =https --max-redirs 5 --tlsv1.2 --connect-timeout 15
+              --speed-limit 1024 --speed-time 60 -A "IA-N-Pare-feu-maj/1")
+  v=${1:-}
+  if [ -n "$v" ]; then
+    [[ $v =~ $RE_VERSION ]] || { echo "version refusée : $v" >&2; exit 2; }
+    CANDIDATS=("$v")
+  else
+    # le numéro est demandé à TOUTES les sources : une source figée (ou retenue par un attaquant) ne peut pas
+    # cacher une version plus récente ; une source qui annonce un numéro faux est sautée plus bas
+    for ligne in "${SOURCES[@]}"; do
+      IFS='|' read -r nom u_num gabarit <<<"$ligne"
+      rm -f "$w/num"
+      "${CURL[@]}" --max-time 30 --max-filesize 262144 -o "$w/num" "$u_num" 2>/dev/null || { echo "  $nom : numéro de version injoignable" >&2; continue; }
+      n=$(py lire-dernier "$w/num" 2>/dev/null || true)
+      if [ -n "$n" ]; then VUS+=("$n"); echo "  $nom annonce $n" >&2; else echo "  $nom : réponse illisible" >&2; fi
+    done
+    [ ${#VUS[@]} -gt 0 ] || { echo "téléchargement impossible : aucune source joignable (la box continue de protéger avec la version en place)" >&2; exit 4; }
+    mapfile -t CANDIDATS < <(py decroissant "${VUS[@]}")
+    courant=$(courante || true)
+    if [ -n "$courant" ] && [ "$(py comparer "${CANDIDATS[0]}" "$courant" 2>/dev/null)" != ">" ]; then
+      echo "Déjà à jour : version $courant (dernière annoncée : ${CANDIDATS[0]})"
+      return 0
+    fi
+  fi
+  place_depot "$((2 * TAILLE_MAX))"
+  for cand in "${CANDIDATS[@]}"; do
+    [ -z "$courant" ] || [ -n "${1:-}" ] || [ "$(py comparer "$cand" "$courant" 2>/dev/null)" = ">" ] || break
+    for ligne in "${SOURCES[@]}"; do
+      [ "$SECONDS" -lt "$fin" ] || { echo "téléchargement impossible : délai total dépassé" >&2; exit 4; }
+      IFS='|' read -r nom u_num gabarit <<<"$ligne"
+      local ua=${gabarit//\{V\}/$cand}; local us=$ua
+      ua=${ua//\{F\}/ianpf-$cand.tar.gz}; us=${us//\{F\}/ianpf-$cand.tar.gz.sig}
+      rm -f "$w/ianpf-$cand.tar.gz" "$w/ianpf-$cand.tar.gz.sig"
+      if ! "${CURL[@]}" --max-time 600 --max-filesize "$TAILLE_MAX" -o "$w/ianpf-$cand.tar.gz" "$ua" 2>/dev/null ||
+         ! "${CURL[@]}" --max-time 30 --max-filesize 64 -o "$w/ianpf-$cand.tar.gz.sig" "$us" 2>/dev/null; then
+        echo "  $nom : $cand injoignable" >&2; continue
+      fi
+      # contrôle complet dans un processus séparé : un refus (signature, SBOM…) passe à la source suivante
+      vv=$(bash "$moi" verifier "$w/ianpf-$cand.tar.gz" "$w/ianpf-$cand.tar.gz.sig" 2>"$w/err" | sed -n 's/^OK : version \([^ ]*\) .*/\1/p' || true)
+      if [ "$vv" != "$cand" ]; then
+        echo "  $nom : $cand REFUSÉE ($(tail -1 "$w/err" 2>/dev/null | cut -c1-160))" >&2; continue
+      fi
+      mkdir -p "$DEPOT"; chmod 700 "$DEPOT"
+      mv -f "$w/ianpf-$cand.tar.gz" "$w/ianpf-$cand.tar.gz.sig" "$DEPOT/"
+      evenement info msg.maj_deposee "fichier=ianpf-$cand.tar.gz" "source=$nom"
+      echo "Vérifiée et déposée (source : $nom) : $DEPOT/ianpf-$cand.tar.gz (installer : ianpf-maj installer $DEPOT/ianpf-$cand.tar.gz $DEPOT/ianpf-$cand.tar.gz.sig)"
+      return 0
+    done
+  done
+  echo "téléchargement impossible : aucune source n'a fourni de version signée valide (la box continue de protéger avec la version en place)" >&2
+  exit 4
+}
+
+cmd_migrer() {
+  exiger_root; verrou
+  if [ -L "$LIEN" ]; then echo "déjà migré : $LIEN -> $(readlink "$LIEN")"; return 0; fi
+  [ -d "$LIEN" ] || { echo "$LIEN absent" >&2; exit 4; }
+  local v; v=$(head -1 "$LIEN/VERSION" 2>/dev/null | tr -d '\r\n ' || true)
+  [[ $v =~ $RE_VERSION ]] || v=0.0.0-initiale
+  mkdir -p "$VERSIONS"; chmod 755 "$VERSIONS"
+  [ ! -e "$VERSIONS/$v" ] || { echo "$VERSIONS/$v existe déjà" >&2; exit 4; }
+  ln -s "$VERSIONS/$v" "$LIEN.lien.$$"
+  # deux renommages successifs : /opt/ianpf manque quelques microsecondes, aucun service n'est arrêté
+  if mv -T -- "$LIEN" "$VERSIONS/$v"; then
+    mv -T -- "$LIEN.lien.$$" "$LIEN" || { mv -T -- "$VERSIONS/$v" "$LIEN"; rm -f "$LIEN.lien.$$"; echo "migration annulée" >&2; exit 4; }
+  else
+    rm -f "$LIEN.lien.$$"; echo "migration impossible" >&2; exit 4
+  fi
+  monter_plancher "$v"
+  etat_ecrire "courante=$v" "precedente=" "date=$(maintenant)" "op_type=migration" "op_statut=reussie" "op_fin=$(maintenant)" "op_version=$v" "op_raison="
+  evenement info msg.maj_migration "version=$v"
+  echo "Migré : $LIEN -> $VERSIONS/$v"
+}
+
+cmd_enregistrer() {   # appelé par install.sh après avoir posé une version à côté et basculé le lien
+  [ $# -ge 1 ] && [ $# -le 2 ] || usage
+  exiger_root; verrou
+  [[ $1 =~ $RE_VERSION ]] && [ "$(courante)" = "$1" ] || { echo "$LIEN ne pointe pas vers $VERSIONS/$1" >&2; exit 4; }
+  local prec=${2:-}
+  [ "$prec" != "$1" ] || prec=$(etat_lire precedente)
+  [ -z "$prec" ] || [[ $prec =~ $RE_VERSION ]] || prec=""
+  etat_ecrire "courante=$1" "precedente=$prec" "date=$(maintenant)" "op_type=installation" "op_version=$1" \
+    "op_statut=reussie" "op_debut=$(maintenant)" "op_fin=$(maintenant)" "op_raison="
+  monter_plancher "$1"
+  menage
+  evenement info msg.maj_installee "version=$1" "precedente=$prec" "duree=0"
+  echo "Enregistrée : $1 (précédente : ${prec:-aucune}, plancher : $(plancher))"
+}
+
+cmd_sante() {
+  exiger_root
+  UNITES=$(lister_unites)
+  local r; r=$(controle_unique)
+  if [ -z "$r" ]; then echo "sain : $UNITES"; else echo "PAS SAIN : $r" >&2; exit 4; fi
+}
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+[ $# -ge 1 ] || usage
+c=$1; shift
+trap 'fenetre_fermer' EXIT   # retour, reprise : fenêtre ouverte par redemarrer, toujours close en sortie
+case "$c" in
+  verifier) cmd_verifier "$@" ;;
+  installer) cmd_installer "$@" ;;
+  retour) cmd_retour "$@" ;;
+  etat) cmd_etat ;;
+  telecharger) cmd_telecharger "$@" ;;
+  migrer) cmd_migrer ;;
+  sante) cmd_sante ;;
+  reprise) cmd_reprise ;;
+  sources) sources_maj | grep . || { echo "aucune source de mise à jour" >&2; exit 2; } ;;
+  comparer) [ $# -eq 2 ] || usage; comparer "$1" "$2" ;;
+  enregistrer) cmd_enregistrer "$@" ;;
+  cle) cmd_cle "$@" ;;
+  *) usage ;;
+esac

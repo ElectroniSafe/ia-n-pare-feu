@@ -1,0 +1,84 @@
+#!/usr/bin/python3 -I
+# IA-N Pare-feu — zone des menaces DÉCOUPÉE en PARTS pour Unbound (P17R, 10/12/2026).
+# mesure-dns-maj-listes L3/M3 : 5,2 s sans réponse pendant « auth_zone_reload » de la zone des menaces (254 903
+# lignes) : Unbound garde la zone verrouillée toute la relecture et les questions qui passent par le résolveur
+# l'attendent. Mesure (banc/mesure-rpz-decoupe.sh, Unbound 1.24.2 du banc, zone réelle) : zone unique 4 422 ms de
+# coupure, 4 sans réponse ; 16 parts rechargées une à une 214 ms, 0 sans réponse ; même mémoire de pointe.
+# La zone complète (/var/lib/ianpf/rpz-menaces.zone) reste LA référence (validation, état, courrier, essais) ; Unbound
+# lit ses PARTS rpz-menaces-00.zone … -15.zone (zones « m00.ianpf » … « m15.ianpf », rpz-log-name « menaces »).
+# Répartition STABLE par nom (crc32 du domaine, « x » et « *.x » toujours ensemble) : une mise à jour ne change que les
+# parts touchées, seules rechargées. Origine « mNN.ianpf » PLUS COURTE que « menaces.ianpf » : tout nom accepté par
+# ianpf-rpz-valider (limites calculées sur « menaces.ianpf ») tient dans sa part, aucune entrée perdue.
+#   ianpf-rpz-decouper <zone> [dossier]   écrit les parts (seulement celles qui changent, jamais à moitié écrites)
+#                                         et affiche le NOM de chaque part changée, une par ligne
+#   ianpf-rpz-decouper --noms             affiche les noms des 16 zones
+# Licence : GPL-3.0-or-later
+import json, os, sys, zlib
+
+
+# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
+# programme n'importe rien du produit) : hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
+def exiger_root(programme):
+    if not hasattr(os, "geteuid") or os.geteuid() == 0 or any(k.startswith("IANPF_") for k in os.environ):
+        return
+    print(json.dumps({"ok": False, "erreur": "root_exige"}))
+    print("%s : à lancer en root (aucune écriture faite)" % programme, file=sys.stderr)
+    sys.exit(77)
+
+
+PARTS = 16
+
+
+def nom(i):
+    return "m%02d.ianpf" % i
+
+
+def fichier(d, i):
+    return os.path.join(d, "rpz-menaces-%02d.zone" % i)
+
+
+def decouper(zone, d):
+    tete, parts = [], [[] for _ in range(PARTS)]
+    with open(zone, encoding="utf-8", errors="strict") as f:
+        for l in f:
+            if not l.endswith("\n"):
+                l += "\n"
+            c = l.split(None, 1)
+            if c and " CNAME " in l and not l.startswith(("$", "@", " ", "\t", ";")):
+                base = c[0][2:] if c[0].startswith("*.") else c[0]
+                parts[zlib.crc32(base.encode()) % PARTS].append(l)
+            else:
+                tete.append(l)          # $TTL, SOA, NS, commentaires : dans CHAQUE part
+    changees = []
+    for i, p in enumerate(parts):
+        neuf = "".join(tete + p).encode("utf-8")
+        f = fichier(d, i)
+        try:
+            with open(f, "rb") as g:
+                if g.read() == neuf:
+                    continue
+        except OSError:
+            pass
+        with open(f + ".tmp", "wb") as g:
+            g.write(neuf)
+        os.chmod(f + ".tmp", 0o644)
+        os.replace(f + ".tmp", f)
+        changees.append(nom(i))
+    return changees
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a == ["--noms"]:
+        print("\n".join(nom(i) for i in range(PARTS)))
+        sys.exit(0)
+    exiger_root("ianpf-rpz-decouper")   # écrit les parts (/var/lib/ianpf/rpz-menaces-NN.zone)
+    if not a or len(a) > 2:
+        print(__doc__ or "usage : ianpf-rpz-decouper <zone> [dossier]", file=sys.stderr)
+        sys.exit(2)
+    try:
+        for n in decouper(a[0], a[1] if len(a) > 1 else os.path.dirname(os.path.abspath(a[0]))):
+            print(n)
+    except (OSError, UnicodeError) as e:
+        print("découpage impossible : %s" % e, file=sys.stderr)
+        sys.exit(1)

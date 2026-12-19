@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('portail.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('portail.titre') }}</h1>
+{{ chapeau(_('portail.intro')) }}
+{% if message %}<p class="message {{ message_classe }}">{{ _('portail.m_' + message) }}</p>{% endif %}
+{% if en_cours or maj_en_cours %}<p class="message attention">{{ _('portail.en_cours') }}</p>{% endif %}
+{% if operation.quoi %}<p class="doux">{{ _('portail.resultat', quoi=operation.quoi, resultat=operation.resultat, quand=operation.quand) }}</p>{% endif %}
+{% if resultat_clair %}<p class="message {{ 'ok' if resultat_clair == 'echec_retabli' else 'attention' }}">{{ _('portail.res_' + resultat_clair) }}</p>{% endif %}
+
+{% if code %}
+<section class="bandeau alerte">
+  <p>{{ _('portail.code_titre') }}</p>
+  <p><code class="cle">{{ code }}</code></p>
+  <p class="doux">{{ _('portail.code_aide') }}</p>
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('portail.etat') }}</h2>
+  {% if statut == 'non_relie' %}
+  <p>{{ _('portail.etat_non_relie') }}</p>
+  {% else %}
+  {% if statut == 'expire' %}<p class="message attention">{{ _('portail.etat_expire') }}</p>{% else %}<p class="vert">{{ _('portail.etat_relie') }}</p>{% endif %}
+  <div class="grille">
+    <div class="carte chiffre"><span>{{ _('portail.site') }}</span><b class="petit"><code>{{ site }}</code></b><small class="doux">{{ _('portail.licence') }} : {{ licence }}</small></div>
+    <div class="carte chiffre"><span>{{ _('portail.expire_le') }}</span><b class="petit">{{ (expire|date(False)) or '—' }}</b></div>
+    <div class="carte chiffre"><span>{{ _('portail.dernier_rapport') }}</span><b class="petit">{{ (dernier_rapport|date) or _('portail.jamais') }}</b></div>
+    <div class="carte chiffre"><span>{{ _('portail.derniere_sauvegarde') }}</span><b class="petit">{{ (derniere_sauvegarde|date) or _('portail.jamais') }}</b></div>
+  </div>
+  <p class="doux">{{ _('portail.adresse') }} : <code>{{ adresse }}</code></p>
+  <table class="cle-valeur">
+    <tbody>
+    {% for k in ('maj_auto', 'sauvegarde', 'alertes') %}
+    <tr><th scope="row">{{ _('portail.opt_' + k) }}</th><td><span class="pt {{ 'pt-vert' if options.get(k) else 'pt-neutre' }}" aria-hidden="true"></span> {{ _('portail.oui') if options.get(k) else _('portail.non') }}
+      {% if k in accords %}
+      <form method="post" action="/portail/accord" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="option" value="{{ k }}"><input type="hidden" name="accepter" value="non">
+        <small class="doux">{{ _('portail.accord.accepte') }}</small> <button class="bouton petit">{{ _('portail.accord.retirer') }}</button></form>
+      {% elif propositions.get(k) %}
+      <form method="post" action="/portail/accord" class="ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="option" value="{{ k }}"><input type="hidden" name="accepter" value="oui">
+        <small class="doux">{{ _('portail.accord.propose') }}</small> <button class="bouton petit principal">{{ _('portail.accord.accepter') }}</button></form>
+      {% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if erreur %}<p class="message attention">{{ _('portail.erreur', code=erreur) }}</p>{% endif %}
+  {% if ignorees.cles %}<p class="doux">{{ _('portail.ignorees', quand=ignorees.quand, cles=ignorees.cles|join(', ')) }}</p>{% endif %}
+  {% if non_sauvegardes %}<p class="message attention">{{ _('portail.non_sauvegardes', fichiers=non_sauvegardes|join(', ')) }}</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('portail.envoye_titre') }}</h2>
+  <p>{{ _('portail.envoye_lien') }} <a href="/transparence">{{ _('tr.menu') }}</a></p>
+</section>
+
+{% if statut == 'non_relie' %}
+<section class="carte">
+  <h2>{{ _('portail.relier') }}</h2>
+  <p>{{ _('portail.relier_aide') }}</p>
+  <form method="post" action="/portail/relier" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('portail.licence') }}<input name="licence" maxlength="64" autocomplete="off" spellcheck="false" required></label>
+    <label>{{ _('portail.adresse') }}<input name="adresse" value="{{ adresse }}" maxlength="300" placeholder="https://" required></label>
+    <button class="bouton principal" {% if en_cours %}disabled{% endif %}>{{ _('portail.relier') }}</button>
+  </form>
+</section>
+{% else %}
+{% if espace %}
+<section class="carte">
+  <p>{{ _('portail.espace_client') }}</p>
+  <p><a class="bouton" href="{{ espace }}" rel="noopener" target="_blank">{{ _('portail.espace_client_lien') }}</a></p>
+</section>
+{% endif %}
+<section class="carte">
+  <h2>{{ _('portail.sauvegarde_titre') }}</h2>
+  {% if not propositions.get('sauvegarde') %}
+  <p class="doux">{{ _('portail.sauvegarde_non_incluse') }}</p>
+  {% else %}
+  <form method="post" action="/portail/sauvegarder" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton" {% if en_cours %}disabled{% endif %}>{{ _('portail.sauvegarder') }}</button>
+  </form>
+  {% if restauration %}
+  <section class="bandeau {{ 'alerte' if restauration.ancienne or restauration.autre or restauration.repli else '' }}">
+    <h3>{{ _('portail.rest_titre') }}</h3>
+    <p><b>{{ _('portail.rest_date', date=restauration.date, jours=restauration.jours) }}</b></p>
+    {% if restauration.ancienne %}<p class="message erreur">{{ _('portail.rest_ancienne') }}</p>{% endif %}
+    {% if restauration.autre %}<p class="message erreur">{{ _('portail.rest_empreinte') }}</p>{% endif %}
+    {% if restauration.refusees %}<p class="message attention">{{ _('portail.rest_refuses', cles=restauration.refusees|join(', ')) }}</p>{% endif %}
+    {% if restauration.repli %}<p class="message erreur">{{ _('portail.rest_repli') }}</p>{% endif %}
+    {% if restauration.inconnues %}<p class="message attention">{{ _('portail.rest_inconnues', cles=restauration.inconnues|join(', ')) }}</p>{% endif %}
+    {# PF-H1 (revue du 17/12, restauration) : fichiers de la sauvegarde ni écrits ni supprimés (hors liste ou refusés) #}
+    {% if restauration.ignores %}<p class="message attention">{{ _('portail.rest_ignores', fichiers=restauration.ignores|join(', ')) }}</p>
+      {% if restauration.ignores_raisons %}<ul>{% for nom, raison in restauration.ignores_raisons %}<li>{{ nom }} : {{ _('portail.rest_raison_' ~ raison) }}</li>{% endfor %}</ul>{% endif %}{% endif %}
+    {% if restauration.gardees %}<p class="message attention">{{ _('portail.rest_gardees', cles=restauration.gardees|join(', ')) }}</p>{% endif %}
+    {% if restauration.locaux_gardes %}<div class="message attention"><p>{{ _('portail.rest_locaux_gardes', fichiers=restauration.locaux_gardes|join(', ')) }}</p>
+      <ul>{% for nom, raison in restauration.locaux_raisons %}<li>{{ nom }} : {{ _('portail.rest_raison_' ~ raison) }}</li>{% endfor %}</ul>
+      <p>{{ _('portail.rest_locaux_a_verifier') }}</p></div>{% endif %}
+    {% if restauration.regles %}<p>{{ _('portail.rest_regles', avant=restauration.regles[0], apres=restauration.regles[1]) }}</p>{% endif %}
+    {% if restauration.a_refaire %}<p class="doux">{{ _('portail.rest_a_refaire') }}</p>{% endif %}
+    {# B6 (vérification du 17/12) : noms des réglages de ianpf.conf qui changeraient (jamais les valeurs) #}
+    {% for k, cle in (('conf_ajoutees', 'portail.rest_conf_ajoutees'), ('conf_changees', 'portail.rest_conf_changees'), ('conf_retirees', 'portail.rest_conf_retirees')) %}
+    {% if restauration[k] %}<details open><summary>{{ _(cle, n=restauration[k]|length) }}</summary>
+      <ul>{% for x in restauration[k] %}<li><code>{{ x }}</code></li>{% endfor %}</ul></details>{% endif %}
+    {% endfor %}
+    {% if not (restauration.nombres[0] or restauration.nombres[1] or restauration.nombres[2]) %}<p>{{ _('portail.rest_rien') }}</p>{% endif %}
+    {% for k, cle in (('ajoutes', 'portail.rest_ajoutes'), ('changes', 'portail.rest_changes'), ('supprimes', 'portail.rest_supprimes')) %}
+    {% set n = restauration.nombres[loop.index0] %}
+    {% if n %}<details {% if k == 'supprimes' %}open{% endif %}><summary>{{ _(cle, n=n) }}</summary>
+      <ul>{% for x in restauration[k] %}<li><code>{{ x }}</code></li>{% endfor %}</ul></details>{% endif %}
+    {% endfor %}
+    <form method="post" action="/portail/restauration/appliquer" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="empreinte" value="{{ restauration.empreinte }}">
+      <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('portail.confirmer') }}</label>
+      {% if restauration.renforcee %}<label><input type="checkbox" name="ancienne" value="oui" required> {{ _('portail.rest_confirmer_ancienne') if restauration.ancienne else _('portail.rest_confirmer_renforcee') }}</label>{% endif %}
+      <button class="bouton danger" {% if en_cours %}disabled{% endif %}>{{ _('portail.rest_appliquer') }}</button>
+    </form>
+    <form method="post" action="/portail/restauration/abandonner" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="bouton" {% if en_cours %}disabled{% endif %}>{{ _('portail.rest_abandonner') }}</button>
+    </form>
+  </section>
+  {% endif %}
+  <p>{{ _('portail.restaurer_aide') }}</p>
+  <p class="doux">{{ _('portail.restaurer_etapes') }}</p>
+  <form method="post" action="/portail/restaurer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('portail.code') }}<input name="code" maxlength="48" autocomplete="off" spellcheck="false" required></label>
+    <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('portail.confirmer') }}</label>
+    <button class="bouton danger" {% if en_cours %}disabled{% endif %}>{{ _('portail.restaurer') }}</button>
+  </form>
+  {% endif %}
+</section>
+<section class="carte">
+  <h2>{{ _('portail.delier') }}</h2>
+  <p>{{ _('portail.delier_aide') }}</p>
+  <form method="post" action="/portail/delier" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('portail.confirmer') }}</label>
+    <button class="bouton danger" {% if en_cours %}disabled{% endif %}>{{ _('portail.delier') }}</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('portail.maj_titre') }}</h2>
+  <p>{{ _('portail.maj_aide') }}</p>
+  {% if maj_url %}
+  <form method="post" action="/portail/verifier-maj" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton" {% if maj_en_cours %}disabled{% endif %}>{{ _('portail.maj_verifier') }}</button>
+  </form>
+  {% if verification.quand %}<p class="doux">{{ _('portail.maj_derniere', quand=verification.quand, resultat=verification.sortie) }}</p>{% endif %}
+  {% for f in fichiers %}
+  <form method="post" action="/portail/installer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="fichier" value="{{ f.nom }}">
+    <button class="bouton principal" {% if maj_en_cours %}disabled{% endif %}>{{ _('portail.maj_installer', version=f.version) }}</button>
+  </form>
+  {% else %}
+  <p class="doux">{{ _('portail.maj_rien') }}</p>
+  {% endfor %}
+  {% else %}
+  <p class="doux">{{ _('portail.maj_sans_url') }}</p>
+  {% endif %}
+</section>
+{% endblock %}

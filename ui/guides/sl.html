@@ -1,0 +1,40 @@
+<div class="carte"><h2>Vodnik proti izsiljevalski programski opremi — kaj resnično ščiti (7. 12. 2026)</h2>
+<p>Požarni zid IA-N Pare-feu <b>omejuje škodo</b> (odklopi računalnik, ki šifrira datoteke, blokira znane nadzorne strežnike, zavrača zlonamerne priponke). Kar pa <b>reši podjetje</b>, so 3 spodnje točke. Če lahko naredite samo eno stvar, naj bo to točka 1.</p>
+<h3>1. Varnostne kopije, ki jih napadalec ne more ne izbrisati ne šifrirati</h3>
+<p>Pravilo <b>3-2-1-1</b>: 3 kopije na 2 različnih nosilcih, od tega 1 zunaj pisarne in <b>1 brez povezave ali nespremenljiva</b>.</p>
+<ul>
+<li><b>Odklopljen disk USB</b>: ena varnostna kopija na teden na disk, ki ga nato <b>odklopite in shranite</b>. Še bolje je izmenično uporabljati dva diska.</li>
+<li><b>Ali „nespremenljiva“ shramba</b> (nespremenljivost): NAS ali spletna shramba z zaklenjenimi posnetki stanja (npr. posnetki samo za branje na NAS Synology/QNAP ali evropska objektna shramba s 30-dnevnim „zaklepanjem objektov“). Tudi s skrbniškim geslom jih nihče ne more izbrisati pred določenim datumom.</li>
+<li><b>Račun, ki izdeluje varnostne kopije, ne sme biti račun domene ali računalnika</b>: sicer ga izsiljevalska programska oprema uporabi za brisanje varnostnih kopij.</li>
+<li><b>Vsako četrtletje preizkusite obnovitev</b>: varnostna kopija, ki je nikoli niste preverili, ni varnostna kopija.</li>
+</ul>
+<h3>2. Pravilno nastavljen Defender na vsakem računalniku z Windows</h3>
+<p>V aplikaciji <b>Varnost sistema Windows</b> (meni Start → „Varnost sistema Windows“):</p>
+<ol>
+<li><b>Zaščita pred virusi in grožnjami → Upravljanje nastavitev</b>:</li>
+<li><b>Sprotna zaščita: Vklopljeno</b></li>
+<li><b>Zaščita v oblaku: Vklopljeno</b></li>
+<li><b>Samodejno pošiljanje vzorcev: Vklopljeno</b></li>
+<li><b>Zaščita pred nedovoljenimi spremembami: Vklopljeno</b> (napadalcu prepreči izklop Defenderja)</li>
+<li><b>Zaščita pred virusi in grožnjami → Zaščita pred izsiljevalsko programsko opremo → Upravljanje zaščite pred izsiljevalsko programsko opremo</b>:</li>
+<li><b>Nadzorovan dostop do map: Vklopljeno</b>. Mape Dokumenti, Slike, Namizje… lahko potem spreminjajo samo zaupanja vredni programi. Če je blokiran zakonit poslovni program, ga dovolite prek „Dovoli aplikacijo prek nadzorovanega dostopa do map“.</li>
+<li><b>Obnovitev podatkov po napadu izsiljevalske programske opreme</b>: povežite OneDrive, če ga uporabljate (prejšnje različice datotek).</li>
+<li><b>Nadzor aplikacij in brskalnika → Zaščita na podlagi ugleda</b>: vklopite vse (SmartScreen).</li>
+</ol>
+<p>V omrežju s strežnikom Windows se iste nastavitve uvedejo prek <b>pravilnika skupine</b> (Konfiguracija računalnika → Skrbniške predloge → Komponente sistema Windows → Protivirusni program Microsoft Defender), poleg tega pa še <b>pravila za zmanjšanje površine napada</b> (ASR): blokiranje makrov Office, ki zaganjajo programe, blokiranje izvršljivih datotek, prenesenih iz e-pošte, blokiranje kraje poverilnic (LSASS).</p>
+<h3>3. Ukrepi, ki zaprejo vrata</h3>
+<ul>
+<li><b>Posodobitve</b> sistema Windows, brskalnikov, naprav NAS, kamer, internetnega usmerjevalnika: samodejne.</li>
+<li><b>Računi</b>: nihče ne dela vsak dan s skrbniškim računom; <b>dvostopenjsko preverjanje pristnosti</b> za e-pošto in oddaljeni dostop.</li>
+<li><b>Oddaljeno namizje (RDP) nikoli odprto v internet</b>: uporabljajte VPN (WireGuard v požarnem zidu).</li>
+<li><b>Makri Office blokirani</b> za datoteke iz interneta (nova privzeta nastavitev Microsofta: ohranite jo).</li>
+<li><b>Mape v skupni rabi</b>: vsak ima dostop samo do map, ki jih potrebuje.</li>
+</ul>
+<h3>4. Če požarni zid izolira računalnik</h3>
+<ol>
+<li><b>Ne izklopite ga na silo</b>, če je mogoče; <b>odklopite ga iz omrežja</b> (kabel in Wi-Fi).</li>
+<li>Obvestite osebo, odgovorno za informatiko; zapišite si uro in sporočilo požarnega zidu.</li>
+<li><b>Ne</b> plačajte odkupnine; prijavite incident (ovadba policiji in v 72 urah uradna obvestitev Informacijskega pooblaščenca, če so prizadeti osebni podatki).</li>
+<li>Dajte računalnik očistiti ali znova namestiti, obnovite datoteke iz varnostne kopije brez povezave.</li>
+<li>V vmesniku IA-N Pare-feu: <b>Sprosti</b> računalnik.</li>
+</ol></div>

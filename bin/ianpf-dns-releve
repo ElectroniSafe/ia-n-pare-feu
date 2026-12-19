@@ -1,0 +1,90 @@
+#!/bin/bash
+# IA-N Pare-feu — RELÈVE du DNS filtrant SANS coupure (FENÊTRE ET REDÉMARRAGES, 10/12/2026). Redémarrer Unbound coupe
+# le DNS de tout le réseau ~14 s (chargement de la zone des menaces, F0 de banc/mesure-dns-froid.sh). Ici :
+#   1. une instance TEMPORAIRE (unité passagère ianpf-unbound-releve, systemd-run) démarre avec la MÊME configuration
+#      (copie de /etc/ianpf/unbound.conf : so-reuseport forcé, pas de canal de contrôle, pidfile et journal à part,
+#      ancre DNSSEC lue sans être réécrite), dans le même espace réseau, et écoute sur le même port grâce à
+#      SO_REUSEPORT (l'instance principale l'a aussi : défaut d'Unbound, vérifié par unbound-checkconf -o) ;
+#   2. dès qu'elle est prête (Type=notify si Unbound sait le dire, sinon socket d'écoute vue par ss), l'unité principale
+#      redémarre (nouveau programme et nouvelles bibliothèques) pendant que la temporaire répond ; l'interception DNS
+#      n'est PAS retirée pendant la relève (bin/ianpf-dns-interception off la garde tant que la relève tourne) ;
+#   3. l'unité principale de nouveau prête : la temporaire s'arrête. RAM ajoutée relevée (MemoryCurrent).
+# Résultat : /var/lib/ianpf/dns-releve.json (ok, durée, RAM). Toute impossibilité = redémarrage simple (avec
+# coupure), jamais de DNS laissé arrêté. --nuit : lancé par la minuterie de 3 h ; ne fait rien si Unbound a déjà
+# redémarré depuis (plus aucun fichier supprimé en mémoire).
+#   ianpf-dns-releve [--nuit]
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+SC=${IANPF_SYSTEMCTL:-systemctl}
+U=ianpf-unbound.service
+T=ianpf-unbound-releve
+CONF=${IANPF_UNBOUND_CONF:-/etc/ianpf/unbound.conf}
+CONF_T=/run/ianpf-unbound-releve.conf
+RES=/var/lib/ianpf/dns-releve.json
+PREVU=/var/lib/ianpf/dns-redemarrage.json
+note() { echo "$(date '+%F %T') relève DNS : $*" >> /var/log/ianpf/apres-paquets.log 2>/dev/null; echo "relève DNS : $*" >&2; }
+resultat() {   # <ok 0|1> <durée s> <ram octets> <raison>
+  printf '{"t": "%s", "ok": %s, "duree_s": %s, "ram_octets": %s, "raison": "%s"}\n' "$(date '+%F %T')" \
+    "$([ "$1" = 1 ] && echo true || echo false)" "$2" "${3:-0}" "$(printf '%s' "$4" | tr -d '"\\' | head -c 200)" > "$RES.nouveau" \
+    && mv -f "$RES.nouveau" "$RES"
+}
+simple() {   # repli : redémarrage simple (avec coupure)
+  note "$1 : redémarrage simple (coupure de quelques secondes)"
+  $SC stop "$T" >/dev/null 2>&1
+  timeout 300 $SC restart "$U" >/dev/null 2>&1
+  resultat 0 0 0 "$1"; rm -f "$PREVU"
+  exit 1
+}
+if [ "${1:-}" = --nuit ]; then
+  pid=$($SC show -p MainPID --value "$U" 2>/dev/null)
+  if [ -n "$pid" ] && [ "$pid" != 0 ] && ! grep -q '(deleted)$' "/proc/$pid/maps" 2>/dev/null; then
+    note "Unbound déjà redémarré depuis la mise à jour : rien à faire"; rm -f "$PREVU"; exit 0
+  fi
+fi
+$SC -q is-active "$U" || simple "Unbound principal arrêté"
+[ "$(unbound-checkconf -o so-reuseport "$CONF" 2>/dev/null)" = yes ] || simple "so-reuseport absent de la configuration principale"
+# copie de la configuration pour l'instance temporaire
+awk '
+  /^server:[[:space:]]*$/ && !s { print; print "  so-reuseport: yes"; s = 1; next }
+  /^[[:space:]]*so-reuseport:/ { next }
+  /^[[:space:]]*pidfile:/ { print "  pidfile: \"/run/ianpf-unbound-releve.pid\""; next }
+  /^[[:space:]]*logfile:/ { print "  logfile: \"/var/log/ianpf/unbound-releve.log\""; next }
+  /^[[:space:]]*auto-trust-anchor-file:/ { sub(/auto-trust-anchor-file:/, "trust-anchor-file:"); print; next }
+  /^[[:space:]]*control-enable:/ { print "  control-enable: no"; next }
+  { print }
+' "$CONF" > "$CONF_T.nouveau" && chmod 644 "$CONF_T.nouveau" && mv -f "$CONF_T.nouveau" "$CONF_T" || simple "copie de configuration impossible"
+unbound-checkconf "$CONF_T" >/dev/null 2>&1 || simple "configuration temporaire refusée par unbound-checkconf"
+NS=$($SC show -p NetworkNamespacePath --value "$U" 2>/dev/null)
+TYPE=$($SC show -p Type --value "$U" 2>/dev/null)
+t0=$(date +%s%N)
+$SC stop "$T" >/dev/null 2>&1; $SC reset-failed "$T" >/dev/null 2>&1
+# shellcheck disable=SC2046
+timeout 300 systemd-run --unit="$T" --collect -p Type="${TYPE:-simple}" -p TimeoutStartSec=300 -p OOMScoreAdjust=-500 \
+  $([ -n "$NS" ] && echo "-p NetworkNamespacePath=$NS") /usr/sbin/unbound -d -c "$CONF_T" >/dev/null 2>&1 \
+  || simple "instance temporaire non démarrée"
+pt=$($SC show -p MainPID --value "$T" 2>/dev/null)
+if [ "$TYPE" != notify ]; then   # pas de signal « prêt » : on attend sa socket d'écoute UDP 53
+  X=(); [ -n "$NS" ] && X=(nsenter "--net=$NS")
+  ok=0; for _ in $(seq 1 600); do "${X[@]}" ss -Hlunp 'sport = :53' 2>/dev/null | grep -q "pid=$pt," && { ok=1; break; }; sleep 0.5; done
+  [ "$ok" = 1 ] || simple "instance temporaire jamais à l'écoute"
+fi
+ram=$($SC show -p MemoryCurrent --value "$T" 2>/dev/null); [[ $ram =~ ^[0-9]+$ ]] || ram=0
+note "instance temporaire prête (pid $pt, $((ram / 1048576)) Mo) : redémarrage de l'unité principale"
+timeout 300 $SC restart "$U" >/dev/null 2>&1; rc=$?
+r2=$($SC show -p MemoryCurrent --value "$T" 2>/dev/null); [[ $r2 =~ ^[0-9]+$ ]] && [ "$r2" -gt "$ram" ] && ram=$r2
+$SC stop "$T" >/dev/null 2>&1
+d=$(( ($(date +%s%N) - t0) / 1000000000 ))
+if [ "$rc" != 0 ] || ! $SC -q is-active "$U"; then
+  resultat 0 "$d" "$ram" "unité principale non revenue"
+  note "ÉCHEC : unité principale non revenue après la relève"; rm -f "$PREVU"
+  exit 1
+fi
+resultat 1 "$d" "$ram" ""
+rm -f "$PREVU" "$CONF_T"
+note "faite en $d s, RAM ajoutée pendant la relève : $((ram / 1048576)) Mo"
+exit 0

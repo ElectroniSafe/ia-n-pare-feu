@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Skenování místní sítě: {n} adres dotázaných během jedné minuty",
+ "msg.indice_balayage_interne": "Skenování místní sítě: {n} adres dotázaných během jedné minuty — ojedinělá stopa, zatím bez izolace"
+}

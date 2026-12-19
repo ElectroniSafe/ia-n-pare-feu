@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpnp.conf.titre', nom=nom) }}{% endblock %}
+{% block large %} large{% endblock %}
+{% block contenu %}
+<h1>{{ _('vpnp.conf.titre', nom=nom) }}</h1>
+{% if cle_appareil %}
+<p class="message attention">{{ _('vpnp.conf.cle_appareil') }}</p>
+{% else %}
+<p class="message attention" role="alert">{{ _('vpnp.conf.une_fois') }}</p>
+{% endif %}
+<div class="grille-deux">
+  {% if qr %}
+  <section class="carte">
+    <h2>{{ _('vpnp.conf.qr.titre') }}</h2>
+    <p>{{ _('vpnp.conf.qr') }}</p>
+    <div class="qr portail-qr"><img src="data:image/svg+xml;base64,{{ qr }}" alt="{{ _('vpnp.conf.qr_alt') }}" width="280" height="280"></div>
+  </section>
+  {% endif %}
+  <section class="carte">
+    <h2>{{ _('vpnp.conf.fichier.titre') }}</h2>
+    <p>{{ _('vpnp.conf.fichier') }}</p>
+    <p><a class="bouton principal" href="data:application/octet-stream;base64,{{ data }}" download="{{ nom_fichier }}">{{ _('vpnp.conf.telecharger') }}</a></p>
+    <pre class="mono portail-conf">{{ conf }}</pre>
+  </section>
+</div>
+<p><a class="lien-fleche" href="/appareils">{{ _('vpnp.conf.retour') }}</a> · <a href="/guide">{{ _('vpnp.nav.guide') }}</a></p>
+{% endblock %}

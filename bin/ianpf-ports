@@ -1,0 +1,135 @@
+#!/bin/bash
+# IA-N Pare-feu — cartes réseau : AUCUN nom codé en dur. Vérifie que les ports configurés (PORT_WAN, PORT_LAN,
+# PORT_CAM, PORT_SRV de ianpf.conf) existent encore ; sinon les retrouve et répare, avec une alerte claire.
+#   ianpf-ports detecter            cartes Ethernet physiques présentes (ordre du système), une par ligne
+#   ianpf-ports enregistrer         note l'adresse matérielle (MAC) de chaque port configuré (/etc/ianpf/ports-mac.conf)
+#   ianpf-ports verifier [--reparer]  0 = tout est là ; 3 = réparé ; 1 = port Internet ou PC introuvable
+# Ordre de recherche d'un port disparu : 1) même adresse matérielle sous un autre nom (carte renommée par le système) ;
+# 2) sinon, première carte Ethernet physique présente et pas déjà utilisée (carte remplacée), dans l'ordre du système.
+# Mode pont actif : le fichier netplan du pont (99-ianpf-pont.yaml) est corrigé avec les nouveaux noms.
+# Appelé : au démarrage (ianpf-ports.service, avant le réseau), à chaque installation, réinstallation et mise à jour.
+# Banc (MODE=banc) : ports virtuels de l'espace de noms ; seule la vérification est faite, jamais de réparation.
+# Variables d'essai : IANPF_CONF, IANPF_SYSNET (défaut /sys/class/net), IANPF_PORTS_MAC, IANPF_NETPLAN, IANPF_PORTS_SANS_APPLY=1,
+#   IANPF_PORTS_ESSAI_VIRTUEL=1 (essai en espace de noms : les veth comptent comme cartes ; jamais posé par le produit).
+#   Toute variable d'essai posée = ni journal de la box, ni courriel.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
+SYSNET=${IANPF_SYSNET:-/sys/class/net}
+MACS=${IANPF_PORTS_MAC:-/etc/ianpf/ports-mac.conf}
+NETPLAN=${IANPF_NETPLAN:-/etc/netplan/99-ianpf-pont.yaml}
+ROLES="PORT_WAN PORT_LAN PORT_CAM PORT_SRV"
+RE_IF='^[A-Za-z0-9_.-]{1,15}$'
+lire() { sed -n "s/^[[:space:]]*$1=//p" "$CONF" 2>/dev/null | tail -1 | sed -e 's/[[:space:]]#.*$//' -e 's/^["'\'']//' -e 's/["'\''][[:space:]]*$//' -e 's/[[:space:]]*$//'; }
+nom_role() { case $1 in PORT_WAN) echo "Internet";; PORT_LAN) echo "PC";; PORT_CAM) echo "caméras";; PORT_SRV) echo "serveurs";; esac; }
+detecter() {   # cartes Ethernet physiques (pas de wifi, pas de virtuelles), ordre naturel du système
+  local d n
+  for d in "$SYSNET"/*; do
+    n=${d##*/}
+    { [ -e "$d/device" ] || [ "${IANPF_PORTS_ESSAI_VIRTUEL:-}" = 1 ]; } && [ ! -e "$d/wireless" ] && [ "$(cat "$d/type" 2>/dev/null)" = 1 ] && echo "$n"
+  done | sort -V
+}
+existe() { [ -n "$1" ] && [ -e "$SYSNET/$1" ]; }
+mac_de() { tr 'A-F' 'a-f' < "$SYSNET/$1/address" 2>/dev/null; }
+alerte() {   # alerte <clé msg.ports_*> <détail> <texte> : journal système + journal de la box + courriel/ntfy ; jamais d'échec
+  logger -t ianpf-ports -p daemon.crit -- "$3" 2>/dev/null || true
+  echo "ALERTE : $3" >&2
+  [ -n "${IANPF_SYSNET:-}${IANPF_PORTS_ESSAI_VIRTUEL:-}" ] && return 0   # essai : ni journal de la box, ni courriel
+  [ -f /opt/ianpf/agent/ianpf_commun.py ] || return 0
+  env IANPF_CLE="$1" IANPF_DETAIL="$2" IANPF_TEXTE="$3" timeout 40 python3 -I - <<'PY' >/dev/null 2>&1 || true
+import os, re, sys
+sys.path.insert(0, "/opt/ianpf/agent")
+import ianpf_commun as C
+cle = os.environ["IANPF_CLE"] if re.fullmatch(r"msg\.ports_[a-z_]{1,30}", os.environ.get("IANPF_CLE", "")) else "msg.alerte"
+p = {"detail": os.environ.get("IANPF_DETAIL", "")[:200]}
+C.evenement("critique", "systeme", "box", cle, auteur="box", **p)
+C.prevenir("Cartes réseau", os.environ.get("IANPF_TEXTE", ""), cle=cle, params=p)
+PY
+}
+enregistrer() {
+  local r p m tmp
+  tmp=$(mktemp); : > "$tmp"
+  for r in $ROLES; do p=$(lire "$r"); existe "$p" || continue; m=$(mac_de "$p"); [ -n "$m" ] && echo "$r=$m" >> "$tmp"; done
+  install -m 600 "$tmp" "$MACS" 2>/dev/null || cp "$tmp" "$MACS"; rm -f "$tmp"
+}
+case "${1:-}" in
+  detecter) detecter; exit 0 ;;
+  enregistrer) enregistrer; exit 0 ;;
+  verifier) ;;
+  *) echo "usage : ianpf-ports detecter | enregistrer | verifier [--reparer]" >&2; exit 2 ;;
+esac
+REPARER=0; [ "${2:-}" = --reparer ] && REPARER=1
+MODE=$(lire MODE)
+if [ "$MODE" = banc ]; then
+  NS=$(lire NETNS); manq=""
+  for r in $ROLES; do p=$(lire "$r"); [ -z "$p" ] && continue
+    ip -n "$NS" link show "$p" >/dev/null 2>&1 || manq="$manq $r=$p"; done
+  [ -z "$manq" ] && { echo "banc : ports présents"; exit 0; }
+  echo "banc : ports absents de l'espace $NS :$manq (banc non démarré ?)" >&2; exit 0
+fi
+# attente courte des cartes au démarrage (pilotes lents) : jusqu'à 15 s tant qu'un port configuré manque
+for _ in $(seq 1 15); do
+  ok=1; for r in $ROLES; do p=$(lire "$r"); [ -n "$p" ] && ! existe "$p" && ok=0; done
+  [ $ok = 1 ] && break; [ -n "${IANPF_SYSNET:-}" ] && break; sleep 1
+done
+declare -A NOUV=(); manque=""; utilises=" "
+for r in $ROLES; do p=$(lire "$r"); existe "$p" && utilises="$utilises$p "; done
+# revue de sécurité n° 10 (15/12) : la carte d'administration (notée, ou portant la session en cours) n'est JAMAIS reprise
+# pour un rôle du pont : la réparation automatique la mettait dans le pont (réseau du bureau ponté avec les PC)
+for c in $(lire ADMIN_CARTE) $(python3 -I /opt/ianpf/agent/ianpf_ports.py admin 2>/dev/null); do
+  [[ $c =~ ^[A-Za-z0-9_.-]{1,15}$ ]] && utilises="$utilises$c "
+done
+for r in $ROLES; do
+  p=$(lire "$r"); [ -z "$p" ] && continue; existe "$p" && continue
+  manque="$manque $r"
+  # 1) même MAC sous un autre nom
+  m=$(sed -n "s/^$r=//p" "$MACS" 2>/dev/null | head -1)
+  if [ -n "$m" ]; then
+    for c in $(detecter); do [ "$(mac_de "$c")" = "$m" ] && [[ $utilises != *" $c "* ]] && { NOUV[$r]=$c; utilises="$utilises$c "; break; }; done
+  fi
+  # 2) première carte physique libre
+  if [ -z "${NOUV[$r]:-}" ]; then
+    # carte qui porte une adresse IPv4 globale hors pont = réseau d'administration ou autre usage : jamais reprise
+    for c in $(detecter); do
+      [[ $utilises != *" $c "* ]] || continue
+      [ -z "${IANPF_SYSNET:-}" ] && [ -n "$(ip -4 -o addr show dev "$c" scope global 2>/dev/null)" ] && continue
+      NOUV[$r]=$c; utilises="$utilises$c "; break
+    done
+  fi
+done
+[ -z "$manque" ] && { [ -s "$MACS" ] || enregistrer 2>/dev/null; echo "ports présents"; exit 0; }
+resume=""; grave=0
+for r in $manque; do
+  a=$(lire "$r"); n=${NOUV[$r]:-}
+  if [ -n "$n" ]; then resume="$resume $(nom_role "$r") : $a -> $n ;"
+  else resume="$resume $(nom_role "$r") : $a introuvable ;"; case $r in PORT_WAN|PORT_LAN) grave=1;; esac; fi
+done
+if [ $REPARER = 0 ]; then echo "ports à réparer :$resume" >&2; exit 1; fi
+TS=$(date +%Y%m%d_%H%M%S)
+cp -p "$CONF" "$CONF.ports-$TS" 2>/dev/null
+for r in $manque; do
+  a=$(lire "$r"); n=${NOUV[$r]:-}
+  [[ $n =~ $RE_IF ]] || n=""
+  sed -i "s/^\([[:space:]]*$r=\)[^#[:space:]]*/\1$n/" "$CONF"
+  if [ -n "$n" ] && [ -f "$NETPLAN" ] && [[ $a =~ $RE_IF ]]; then
+    cp -p "$NETPLAN" "$NETPLAN.ports-$TS" 2>/dev/null
+    sed -i -e "s/^\(    \)$a:/\1$n:/" -e "s/\([[ ,]\)$a\([],]\)/\1$n\2/g" "$NETPLAN"
+    CHANGE_NETPLAN=1
+  fi
+done
+enregistrer 2>/dev/null
+if [ "${CHANGE_NETPLAN:-0}" = 1 ] && [ -z "${IANPF_PORTS_SANS_APPLY:-}" ]; then
+  netplan generate >/dev/null 2>&1 || true
+  systemctl is-active -q systemd-networkd 2>/dev/null && netplan apply >/dev/null 2>&1 || true
+fi
+if [ $grave = 1 ]; then
+  alerte msg.ports_introuvables "${resume% ;}" "Carte Internet ou PC introuvable :${resume% ;}. Le pare-feu reste fermé : vérifiez les cartes et les câbles."
+  exit 1
+fi
+alerte msg.ports_redetectes "${resume% ;}" "Cartes réseau re-détectées :${resume% ;}. Réglages corrigés (copie : $CONF.ports-$TS) : vérifiez que chaque câble est sur le bon port."
+exit 3

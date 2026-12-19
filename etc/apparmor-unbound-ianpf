@@ -1,0 +1,14 @@
+# IA-N Pare-feu
+  /etc/ianpf/unbound.conf r,
+  /var/lib/ianpf/rpz-menaces.zone r,
+  # P17R : Unbound lit la zone des menaces en 16 parts (bin/ianpf-rpz-decouper, refaites par ianpf-unbound-conf)
+  /var/lib/ianpf/rpz-menaces-[0-9][0-9].zone r,
+  /var/log/ianpf/unbound.log rw,
+  /run/ianpf-unbound.pid rw,
+  # noms locaux <nom>.lan : inclus par motif (« include: …noms-locaux*.conf ») ; le motif exige de lister
+  # le dossier (noms de fichiers seulement, leur contenu reste refusé par AppArmor et par les droits Unix)
+  /etc/ianpf/ r,
+  /etc/ianpf/unbound-noms-locaux*.conf r,
+  /var/lib/ianpf/categories/ r,
+  /var/lib/ianpf/categories/** r,
+  /run/ianpf-unbound.ctl rw,

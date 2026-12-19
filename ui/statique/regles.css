@@ -1,0 +1,32 @@
+/* IA-N Pare-feu — compléments de style des pages Règles / Objets / Redirections (mêmes jetons que style.css).
+   Licence : GPL-3.0-or-later */
+.rg-table td{vertical-align:top}
+.rg-col-rang{width:56px;white-space:nowrap;color:var(--texte-3);font-variant-numeric:tabular-nums}
+.rg-poignee{display:none;cursor:grab;color:var(--texte-3);letter-spacing:-2px;margin-right:4px}
+.js .rg-glissable .rg-poignee{display:inline}
+.rg-tiree{opacity:.5}
+.rg-inactive td{color:var(--texte-3)}
+.rg-implicite td{background:var(--surface-2);color:var(--texte-2);font-size:.8125rem}
+.gravite.rg-autoriser{border-color:var(--bord);background:var(--ok-fond);color:var(--ok)}
+.rg-inline{display:inline-flex;gap:2px;margin:0}
+.rg-ordre .bouton{min-width:30px}
+.rg-danger{color:var(--al)}
+.rg-attente{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rg-choix{border:1px solid var(--bord);border-radius:var(--rayon);padding:12px 14px;max-height:360px;overflow:auto;margin:0}
+.rg-choix legend,.rg-actions legend,.rg-jours legend{font-weight:600;font-size:.875rem;padding:0 4px}
+.rg-actions,.rg-jours{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.rg-jours{flex-direction:row;flex-wrap:wrap}
+.rg-groupe-titre{margin:10px 0 4px;font-size:.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--texte-3)}
+.rg-case{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:.8125rem;cursor:pointer}
+.rg-case input{margin-top:3px}
+.rg-sim-ligne{gap:10px;flex-wrap:wrap}
+.rg-sim-ligne label{flex:1 1 130px;flex-direction:column;align-items:stretch;gap:4px;font-size:.75rem;font-weight:600;color:var(--texte-2)}
+.rg-resultat{margin-top:14px}
+.rg-modifier,.rg-ajouter{margin-top:6px}
+.rg-modifier>summary,.rg-ajouter>summary{list-style:none}
+.rg-modifier>summary::-webkit-details-marker,.rg-ajouter>summary::-webkit-details-marker{display:none}
+.rg-modifier[open],.rg-ajouter[open]{padding:12px;border:1px solid var(--bord);border-radius:var(--rayon);background:var(--surface-2)}
+.rg-objet-form{margin-top:10px}
+.rg-objet-form .ligne label{flex-direction:column;align-items:stretch;gap:4px;font-size:.75rem;font-weight:600;color:var(--texte-2)}
+.rg-journal td{font-size:.8125rem}
+@media (max-width:640px){.rg-col-rang{width:auto}.rg-choix{max-height:260px}}

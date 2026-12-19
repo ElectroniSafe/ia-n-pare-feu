@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titre %}{{ m.nom or _('fiche.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone %}
+<p class="fil"><a href="/appareils">{{ _('inv.titre') }}</a> <span aria-hidden="true">/</span> {{ _('fiche.titre') }}</p>
+<div class="tete-page">
+  <div>
+    <h1 class="fiche-nom">{{ m.nom or _('nom.inconnue') }}</h1>
+    <p class="sous-titre">{{ m.type }}{% if m.source %} · {{ _('nom.source.' + m.source) if m.source in ('admin', 'poste', 'reseau', 'fabricant') else '' }}{% endif %}</p>
+  </div>
+  <p class="fiche-etat {% if isolee %}ko{% else %}ok{% endif %}"><span class="pt {% if isolee %}pt-rouge{% else %}pt-vert{% endif %}" aria-hidden="true"></span>{% if isolee %}{{ _('fiche.isolee', depuis=isolee.depuis|date) }}{% else %}{{ _('fiche.non_isolee') }}{% endif %}</p>
+</div>
+{% if message %}<p class="message {% if message_ok %}ok{% else %}erreur{% endif %}">{{ _(message) }}</p>{% endif %}
+{% if not m.connue %}<p class="message attention">{{ _('fiche.inconnue') }}</p>{% endif %}
+
+<div class="grille-fiche">
+  <section class="carte">
+    <h2>{{ _('fiche.identite') }}</h2>
+    <table class="cle-valeur fiche-identite">
+      <tbody>
+        <tr><th scope="row">{{ _('fiche.ip') }}</th><td class="mono">{{ m.ip or '—' }}</td></tr>
+        <tr><th scope="row">{{ _('fiche.mac') }}</th><td class="mono">{{ m.mac or '—' }}</td></tr>
+        <tr><th scope="row">{{ _('fiche.fabricant') }}</th><td>{{ m.fabricant or '—' }}</td></tr>
+        {% if m.utilisateur %}<tr><th scope="row">{{ _('fiche.utilisateur') }}</th><td>{{ m.utilisateur }}</td></tr>{% endif %}
+        <tr><th scope="row">{{ _('inv.col.zone') }}</th><td>{{ m.zone or '—' }}</td></tr>
+        {% if m.port %}<tr><th scope="row">{{ _('fiche.port') }}</th><td>{{ m.port }}</td></tr>{% endif %}
+        <tr><th scope="row">{{ _('fiche.premiere') }}</th><td class="chiffres">{{ (m.premiere|date) or '—' }}</td></tr>
+        <tr><th scope="row">{{ _('fiche.derniere') }}</th><td class="chiffres">{{ (m.derniere|date) or '—' }}</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('inv.col.actions') }}</h2>
+    {% if m.mac %}
+    <form method="post" action="/machine/renommer" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ m.mac }}">
+      <input type="hidden" name="retour" value="/machine/{{ m.ip or m.mac }}">
+      <label>{{ _('renommer.champ') }}<input name="nom" maxlength="40" value="{{ m.nom if m.source == 'admin' else '' }}" placeholder="{{ m.nom }}"><small>{{ _('renommer.aide') }}</small></label>
+      <div class="form-actions"><button class="bouton">{{ _('renommer.bouton') }}</button></div>
+    </form>
+    {% endif %}
+    {% if m.ip %}
+    <div class="fiche-actions">
+      {% if isolee %}
+      <form method="post" action="/liberer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ m.ip }}"><input type="hidden" name="retour" value="/machine/{{ m.ip }}"><button class="bouton principal">{{ _('bouton.liberer') }}</button></form>
+      {% else %}
+      <form method="post" action="/isoler"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ m.ip }}"><input type="hidden" name="retour" value="/machine/{{ m.ip }}"><button class="bouton danger">{{ _('bouton.isoler') }}</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="carte sans-marge">
+  <div class="carte-tete"><h2>{{ _('fiche.historique') }}</h2></div>
+  <table class="evenements">
+    <tbody>
+    {% for e in lignes %}
+      <tr class="g-{{ e.gravite }}"><td class="chiffres doux nowrap col-heure col-date">{{ e.quand|date }}</td><td class="col-gravite"><span class="gravite g-{{ e.gravite }}">{{ e.gravite_txt }}</span></td><td class="col-quoi"><b>{{ e.type }}</b> <span class="cible">{{ e.texte }}</span></td></tr>
+    {% else %}
+      <tr><td class="vide">{{ _('fiche.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

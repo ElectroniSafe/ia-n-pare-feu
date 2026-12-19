@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guía antirrescate — lo que protege de verdad (07/12/2026)</h2>
+<p>El cortafuegos con IA-N Pare-feu <b>limita los daños</b> (desconecta un equipo que cifra, bloquea los servidores de mando conocidos, rechaza los archivos adjuntos con trampa). Pero lo que <b>salva a la empresa</b> son los 3 puntos siguientes. Si solo se puede hacer una cosa, que sea el punto 1.</p>
+<h3>1. Copias de seguridad que un pirata no pueda borrar ni cifrar</h3>
+<p>Regla <b>3-2-1-1</b>: 3 copias, en 2 soportes diferentes, de las cuales 1 fuera de la oficina y <b>1 desconectada o no modificable</b>.</p>
+<ul>
+<li><b>Disco USB desconectado</b>: una copia por semana en un disco que después se <b>desconecta y se guarda</b>. Mejor aún, dos discos que se alternan.</li>
+<li><b>O almacenamiento «no modificable»</b> (inmutabilidad): un NAS o un almacenamiento en línea con instantáneas bloqueadas (por ejemplo, instantáneas de solo lectura de un NAS Synology/QNAP, o almacenamiento de objetos europeo con «bloqueo de objetos» de 30 días). Ni siquiera con la contraseña de administrador se pueden borrar antes de la fecha.</li>
+<li><b>La cuenta que hace las copias no debe ser una cuenta del dominio/del PC</b>: si no, el ransomware la usará para borrar las copias.</li>
+<li><b>Probar una restauración cada trimestre</b>: una copia que nunca se comprueba no es una copia.</li>
+</ul>
+<h3>2. Defender bien configurado en cada PC con Windows</h3>
+<p>En <b>Seguridad de Windows</b> (menú Inicio → «Seguridad de Windows»):</p>
+<ol>
+<li><b>Protección antivirus y contra amenazas → Administrar la configuración</b>:</li>
+<li><b>Protección en tiempo real: Activado</b></li>
+<li><b>Protección basada en la nube: Activado</b></li>
+<li><b>Envío automático de muestras: Activado</b></li>
+<li><b>Protección contra alteraciones: Activado</b> (impide que un pirata desactive Defender)</li>
+<li><b>Protección antivirus y contra amenazas → Protección contra ransomware → Administrar la protección contra ransomware</b>:</li>
+<li><b>Acceso controlado a carpetas: Activado</b>. Así solo los programas de confianza pueden modificar Documentos, Imágenes, Escritorio… Si se bloquea un programa de trabajo legítimo, autorícelo con «Permitir una aplicación».</li>
+<li><b>Recuperación de datos de ransomware</b>: vincular OneDrive si se usa (versiones anteriores de los archivos).</li>
+<li><b>Control de aplicaciones y explorador → Protección basada en reputación</b>: activarlo todo (SmartScreen).</li>
+</ol>
+<p>En una red con un servidor Windows, los mismos ajustes se aplican mediante <b>directiva de grupo</b> (Configuración del equipo → Plantillas administrativas → Componentes de Windows → Antivirus de Microsoft Defender), además de las <b>reglas de reducción de la superficie expuesta a ataques</b> (ASR): bloquear las macros de Office que lanzan programas, bloquear los ejecutables descargados desde el correo, bloquear el robo de credenciales (LSASS).</p>
+<h3>3. Los gestos que cierran las puertas</h3>
+<ul>
+<li><b>Actualizaciones</b> de Windows, navegadores, NAS, cámaras, router de Internet: automáticas.</li>
+<li><b>Cuentas</b>: nadie trabaja a diario con una cuenta de administrador; <b>autenticación en dos pasos</b> en el correo y los accesos remotos.</li>
+<li><b>Escritorio remoto (RDP) nunca abierto a Internet</b>: usar una VPN (WireGuard del cortafuegos).</li>
+<li><b>Macros de Office bloqueadas</b> para los archivos que vienen de Internet (ajuste predeterminado reciente de Microsoft: mantenerlo).</li>
+<li><b>Carpetas compartidas</b>: cada persona solo accede a las carpetas que necesita.</li>
+</ul>
+<h3>4. Si el cortafuegos aísla un equipo</h3>
+<ol>
+<li><b>No apagarlo bruscamente</b> si es posible; <b>desconectarlo de la red</b> (cable y wifi).</li>
+<li>Avisar a la persona responsable de informática; anotar la hora y el mensaje del cortafuegos.</li>
+<li><b>No</b> pagar ningún rescate; declarar el incidente (presentar denuncia y notificar a la AEPD en un plazo de 72 h si hay datos personales afectados).</li>
+<li>Hacer limpiar o reinstalar el equipo y restaurar los archivos desde la copia desconectada.</li>
+<li>En la interfaz de IA-N Pare-feu: <b>Liberar</b> el equipo.</li>
+</ol></div>

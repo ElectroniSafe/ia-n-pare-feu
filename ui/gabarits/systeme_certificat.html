@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.onglet.certificat') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{% set v = saisie or c.certificat %}
+{% set ca = e.cert_actuel or {} %}
+{% set nom_ddns = (c.ddns.nom ~ ('.duckdns.org' if c.ddns.fournisseur == 'duckdns' and c.ddns.nom and not c.ddns.nom.endswith('.duckdns.org') else '')) if c.ddns.nom else '' %}
+<div class="colonne">
+{{ chapeau(_('sys.cert.intro')) }}
+<section class="carte">
+  <h2>{{ _('sys.cert.actuel') }}</h2>
+  <table>
+    <tr><th>{{ _('sys.cert.type') }}</th><td>{% if ca.autosigne %}{{ _('sys.cert.actuel_autosigne') }}{% elif ca.fin %}{{ _('sys.cert.actuel_public', noms=(ca.noms or [])|join(', ')) }}{% else %}—{% endif %}</td></tr>
+    {% if ca.emetteur %}<tr><th>{{ _('sys.cert.emetteur') }}</th><td class="mono petit-texte">{{ ca.emetteur }}</td></tr>{% endif %}
+    {% if ca.fin %}<tr><th>{{ _('sys.cert.fin') }}</th><td>{{ ca.fin|date(False) }}</td></tr>{% endif %}
+    {% if ca.sha256 %}<tr><th>{{ _('sys.cert.empreinte') }}</th><td class="mono petit-texte sys-empreinte">{{ ca.sha256 }}</td></tr>{% endif %}
+  </table>
+  {% if et.certificat and et.certificat.erreur %}<p class="message attention">{{ _('sys.cert.erreur_' + et.certificat.erreur) }}</p>{% endif %}
+  {% if c.certificat.actif %}
+  <form method="post" action="/systeme/certificat/maintenant" class="ligne barre-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('sys.cert.maintenant') }}</button>
+  </form>
+  {% endif %}
+  {% if not e.certbot and not e.indisponible %}<p class="message attention">{{ _('sys.cert.certbot_absent') }}</p>{% endif %}
+</section>
+<form method="post" action="/systeme/certificat" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="actif" value="oui" {% if v.actif %}checked{% endif %}><span><b>{{ _('sys.cert.activer') }}</b></span></label>
+    <label>{{ _('sys.cert.nom') }}<input name="nom" value="{{ v.nom or nom_ddns }}" maxlength="253" spellcheck="false" placeholder="firewall.example.com"><small>{{ _('sys.cert.nom_aide') }}</small></label>
+    <fieldset class="choix"><legend>{{ _('sys.cert.methode') }}</legend>
+      <label class="option"><input type="radio" name="methode" value="dns" {% if (v.methode or 'dns') == 'dns' %}checked{% endif %}><span><b>{{ _('sys.cert.dns') }}</b> — {{ _('sys.cert.dns_aide') }}</span></label>
+      <label class="option"><input type="radio" name="methode" value="http" {% if v.methode == 'http' %}checked{% endif %}><span><b>{{ _('sys.cert.http') }}</b> — {{ _('sys.cert.http_aide') }}</span></label>
+    </fieldset>
+    <label>{{ _('sys.cert.courriel') }}<input type="email" name="courriel" value="{{ v.courriel or '' }}" maxlength="254" autocomplete="email"><small>{{ _('sys.cert.courriel_aide') }}</small></label>
+  </section>
+  <details class="carte">
+    <summary>{{ _('reglages.avance') }}</summary>
+    <fieldset class="choix"><legend>{{ _('sys.cert.serveur') }}</legend>
+      <label class="option"><input type="radio" name="serveur" value="production" {% if (v.serveur or 'production') == 'production' %}checked{% endif %}><span>{{ _('sys.cert.serveur_production') }}</span></label>
+      <label class="option"><input type="radio" name="serveur" value="essai" {% if v.serveur == 'essai' %}checked{% endif %}><span>{{ _('sys.cert.serveur_essai') }}</span></label>
+    </fieldset>
+  </details>
+  <section class="carte">
+    <p class="message attention">{{ _('sys.cert.public') }}</p>
+    <p class="doux">{{ _('sys.cert.repli') }}</p>
+    <p class="doux">{{ _('sys.cert.acces') }}</p>
+    <label class="option"><input type="checkbox" name="conditions" value="oui" {% if c.certificat.conditions %}checked{% endif %}><span>{{ _('sys.cert.conditions') }}</span></label>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+</div>
+{% endblock %}

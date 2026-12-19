@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guide anti-rançon — ce qui protège vraiment (07/12/2026)</h2>
+<p>Le pare-feu IA-N <b>limite les dégâts</b> (il coupe une machine qui chiffre, bloque les serveurs de commande connus, refuse les pièces jointes piégées). Mais ce qui <b>sauve l&#x27;entreprise</b>, ce sont les 3 points ci-dessous. Si une seule chose doit être faite, c&#x27;est le point 1.</p>
+<h3>1. Des sauvegardes qu&#x27;un pirate ne peut ni effacer ni chiffrer</h3>
+<p>Règle <b>3-2-1-1</b> : 3 copies, sur 2 supports différents, dont 1 hors du bureau, et <b>1 hors ligne ou non modifiable</b>.</p>
+<ul>
+<li><b>Disque USB débranché</b> : une sauvegarde par semaine sur un disque qu&#x27;on <b>débranche et range</b> ensuite. Deux disques en alternance, c&#x27;est mieux.</li>
+<li><b>Ou stockage « non modifiable »</b> (immutabilité) : un NAS ou un stockage en ligne avec instantanés verrouillés (par ex. instantanés en lecture seule d&#x27;un NAS Synology/QNAP, ou stockage objet européen avec « verrouillage d&#x27;objet » de 30 jours). Même avec le mot de passe administrateur, personne ne peut les effacer avant la date.</li>
+<li><b>Le compte qui sauvegarde ne doit pas être un compte du domaine/du PC</b> : sinon le rançongiciel l&#x27;utilise pour effacer les sauvegardes.</li>
+<li><b>Tester une restauration chaque trimestre</b> : une sauvegarde jamais relue n&#x27;est pas une sauvegarde.</li>
+</ul>
+<h3>2. Defender bien réglé sur chaque PC Windows</h3>
+<p>Dans <b>Sécurité Windows</b> (menu Démarrer → « Sécurité Windows ») :</p>
+<ol>
+<li><b>Protection contre les virus et menaces → Gérer les paramètres</b> :</li>
+<li><b>Protection en temps réel : Activée</b></li>
+<li><b>Protection dans le cloud : Activée</b></li>
+<li><b>Envoi automatique d&#x27;échantillons : Activé</b></li>
+<li><b>Protection contre les falsifications : Activée</b> (empêche un pirate de couper Defender)</li>
+<li><b>Protection contre les virus et menaces → Protection contre les ransomware → Gérer la protection contre les ransomware</b> :</li>
+<li><b>Dispositif d&#x27;accès contrôlé aux dossiers : Activé</b>. Seuls les programmes de confiance peuvent alors modifier Documents, Images, Bureau… Si un logiciel métier légitime est bloqué, l&#x27;autoriser via « Autoriser une application ».</li>
+<li><b>Récupération de données en cas de ransomware</b> : relier OneDrive si utilisé (versions précédentes des fichiers).</li>
+<li><b>Contrôle des applications et du navigateur → Protection fondée sur la réputation</b> : tout activer (SmartScreen).</li>
+</ol>
+<p>Pour un parc avec un serveur Windows, les mêmes réglages se poussent par <b>stratégie de groupe</b> (Configuration ordinateur → Modèles d&#x27;administration → Composants Windows → Antivirus Microsoft Defender), plus les <b>règles de réduction de la surface d&#x27;attaque</b> (ASR) : bloquer les macros Office qui lancent des programmes, bloquer les exécutables téléchargés depuis les mails, bloquer le vol d&#x27;identifiants (LSASS).</p>
+<h3>3. Les gestes qui ferment les portes</h3>
+<ul>
+<li><b>Mises à jour</b> Windows, navigateurs, NAS, caméras, Freebox : automatiques.</li>
+<li><b>Comptes</b> : personne ne travaille au quotidien avec un compte administrateur ; <b>double authentification</b> sur les mails et les accès à distance.</li>
+<li><b>Bureau à distance (RDP) jamais ouvert sur Internet</b> : passer par un VPN (WireGuard du pare-feu).</li>
+<li><b>Macros Office bloquées</b> pour les fichiers venant d&#x27;Internet (réglage par défaut récent de Microsoft : le garder).</li>
+<li><b>Partages réseau</b> : chacun n&#x27;accède qu&#x27;aux dossiers dont il a besoin.</li>
+</ul>
+<h3>4. Si une machine est isolée par le pare-feu</h3>
+<ol>
+<li><b>Ne pas l&#x27;éteindre brutalement</b> si possible ; <b>la débrancher du réseau</b> (câble et Wi-Fi).</li>
+<li>Prévenir la personne responsable de l&#x27;informatique ; noter l&#x27;heure et le message du pare-feu.</li>
+<li>Ne <b>pas</b> payer de rançon ; déclarer l&#x27;incident (dépôt de plainte, et notification à la CNIL sous 72 h si des données personnelles sont touchées).</li>
+<li>Faire nettoyer ou réinstaller la machine, restaurer les fichiers depuis la sauvegarde hors ligne.</li>
+<li>Dans l&#x27;interface IA-N Pare-feu : <b>Libérer</b> la machine.</li>
+</ol></div>

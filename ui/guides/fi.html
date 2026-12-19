@@ -1,0 +1,40 @@
+<div class="carte"><h2>Kiristyshaittaohjelmaopas — mikä oikeasti suojaa (7.12.2026)</h2>
+<p>IA-N-palomuuri <b>rajoittaa vahinkoja</b> (se katkaisee salaavan laitteen yhteydet, estää tunnetut komentopalvelimet ja hylkää vaaralliset liitteet). Mutta <b>yrityksen pelastavat</b> alla olevat 3 kohtaa. Jos vain yksi asia tehdään, sen pitää olla kohta 1.</p>
+<h3>1. Varmuuskopiot, joita hyökkääjä ei voi poistaa eikä salata</h3>
+<p>Sääntö <b>3-2-1-1</b>: 3 kopiota, 2 eri tallennusvälineellä, joista 1 toimiston ulkopuolella ja <b>1 verkon ulkopuolella tai muuttumattomana</b>.</p>
+<ul>
+<li><b>Irrotettu USB-levy</b>: varmuuskopio kerran viikossa levylle, joka sen jälkeen <b>irrotetaan ja pannaan talteen</b>. Kaksi vuorottelevaa levyä on vielä parempi.</li>
+<li><b>Tai ”muuttumaton” tallennustila</b> (immutability): NAS tai verkkotallennus lukituilla tilannevedoksilla (esim. Synology/QNAP-NAS-laitteen vain luku -tilannevedokset tai eurooppalainen objektitallennus 30 päivän ”objektilukituksella”). Edes ylläpitäjän salasanalla kukaan ei voi poistaa niitä ennen määräpäivää.</li>
+<li><b>Varmuuskopioinnin tekevä tili ei saa olla toimialueen tai tietokoneen tili</b>: muuten kiristyshaittaohjelma käyttää sitä varmuuskopioiden poistamiseen.</li>
+<li><b>Testaa palautus joka neljännesvuosi</b>: varmuuskopio, jota ei koskaan ole palautettu, ei ole varmuuskopio.</li>
+</ul>
+<h3>2. Defender oikein määritettynä jokaisessa Windows-tietokoneessa</h3>
+<p>Avaa <b>Windowsin suojaus</b> (Käynnistä-valikko → ”Windowsin suojaus”):</p>
+<ol>
+<li><b>Virus- ja uhkasuojaus → Hallitse asetuksia</b>:</li>
+<li><b>Reaaliaikainen suojaus: Käytössä</b></li>
+<li><b>Pilvipalvelun suojaus: Käytössä</b></li>
+<li><b>Näytteiden automaattinen lähettäminen: Käytössä</b></li>
+<li><b>Peukaloinnin suojaus: Käytössä</b> (estää hyökkääjää poistamasta Defenderiä käytöstä)</li>
+<li><b>Virus- ja uhkasuojaus → Kiristyshaittaohjelmilta suojaus → Hallitse kiristyshaittaohjelmilta suojausta</b>:</li>
+<li><b>Hallittu kansioiden käyttö: Käytössä</b>. Silloin vain luotetut ohjelmat voivat muuttaa kansioita Tiedostot, Kuvat, Työpöytä… Jos luotettava yritysohjelma estyy, salli se kohdasta ”Salli sovellus”.</li>
+<li><b>Tietojen palautus kiristyshaittaohjelmahyökkäyksen jälkeen</b>: yhdistä OneDrive, jos se on käytössä (tiedostojen aiemmat versiot).</li>
+<li><b>Sovellusten ja selaimen hallinta → Maineeseen perustuva suojaus</b>: ota kaikki käyttöön (SmartScreen).</li>
+</ol>
+<p>Jos laitteistossa on Windows-palvelin, samat asetukset voi jakaa <b>ryhmäkäytännöllä</b> (Tietokoneen kokoonpano → Hallintamallit → Windows-osat → Microsoft Defender Virustorjunta), lisäksi <b>hyökkäyspinnan pienentämissäännöt</b> (ASR): estä Office-makrot, jotka käynnistävät ohjelmia, estä sähköpostista ladatut suoritettavat tiedostot ja estä tunnistetietojen varastaminen (LSASS).</p>
+<h3>3. Toimet, jotka sulkevat ovet</h3>
+<ul>
+<li><b>Päivitykset</b> Windowsiin, selaimiin, NAS-laitteisiin, kameroihin ja internetreitittimeen: automaattisiksi.</li>
+<li><b>Tilit</b>: kukaan ei tee päivittäistä työtä ylläpitäjän tilillä; <b>kaksivaiheinen tunnistautuminen</b> sähköpostiin ja etäyhteyksiin.</li>
+<li><b>Etätyöpöytää (RDP) ei koskaan avata internetiin</b>: käytä VPN:ää (palomuurin WireGuard).</li>
+<li><b>Office-makrot estetty</b> internetistä tulevista tiedostoista (Microsoftin uusi oletusasetus: pidä se).</li>
+<li><b>Verkkojaot</b>: kukin pääsee vain niihin kansioihin, joita tarvitsee.</li>
+</ul>
+<h3>4. Jos palomuuri eristää koneen</h3>
+<ol>
+<li><b>Älä sammuta konetta äkillisesti</b>, jos mahdollista; <b>irrota se verkosta</b> (kaapeli ja Wi-Fi).</li>
+<li>Ilmoita tietotekniikasta vastaavalle henkilölle; kirjaa ylös kellonaika ja palomuurin viesti.</li>
+<li><b>Älä</b> maksa lunnaita; ilmoita tapauksesta (rikosilmoitus sekä ilmoitus Tietosuojavaltuutetun toimistolle 72 tunnin kuluessa, jos henkilötietoja on vaarantunut).</li>
+<li>Puhdistuta tai asennuta kone uudelleen ja palauta tiedostot verkon ulkopuolisesta varmuuskopiosta.</li>
+<li>IA-N Pare-feu -käyttöliittymässä: <b>Vapauta</b> kone.</li>
+</ol></div>

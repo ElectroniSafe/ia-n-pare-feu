@@ -1,0 +1,40 @@
+<div class="carte"><h2>Gwida kontra r-ransomware — x&#x27;jipproteġi tassew (07/12/2026)</h2>
+<p>Il-firewall IA-N Pare-feu <b>jillimita l-ħsara</b> (jaqta&#x27; magna li qed tikkripta, jimblokka s-servers ta&#x27; kmand magħrufa, jirrifjuta l-attachments perikolużi). Iżda dak li <b>isalva lin-negozju</b> huma t-3 punti ta&#x27; hawn taħt. Jekk għandha ssir ħaġa waħda biss, hija l-punt 1.</p>
+<h3>1. Backups li hacker la jista&#x27; jħassar u lanqas jikkripta</h3>
+<p>Ir-regola <b>3-2-1-1</b>: 3 kopji, fuq 2 mezzi differenti, li minnhom 1 barra mill-uffiċċju, u <b>1 offline jew li ma jistax jinbidel</b>.</p>
+<ul>
+<li><b>Diska USB skonnettjata</b>: backup wieħed fil-ġimgħa fuq diska li mbagħad <b>tiskonnettjaha u twarrabha</b>. Żewġ diski li jinbidlu ma&#x27; xulxin huwa aħjar.</li>
+<li><b>Jew ħażna « li ma tistax tinbidel »</b> (immutabbiltà): NAS jew ħażna online b&#x27;snapshots imsakkra (eż. snapshots read-only fuq NAS Synology/QNAP, jew ħażna ta&#x27; oġġetti Ewropea b&#x27;« lock tal-oġġett » ta&#x27; 30 jum). Anki bil-password tal-amministratur, ħadd ma jista&#x27; jħassarhom qabel id-data.</li>
+<li><b>Il-kont li jagħmel il-backup m&#x27;għandux ikun kont tad-dominju jew tal-PC</b>: inkella r-ransomware jużah biex iħassar il-backups.</li>
+<li><b>Ittestja restore kull tliet xhur</b>: backup li qatt ma ġie ċċekkjat mhuwiex backup.</li>
+</ul>
+<h3>2. Defender issettjat sew fuq kull PC Windows</h3>
+<p>F&#x27;<b>Sigurtà tal-Windows (Windows Security)</b> (il-menu Start → « Windows Security »):</p>
+<ol>
+<li><b>Protezzjoni minn viruses u theddid (Virus &amp; threat protection) → Immaniġġja s-settings (Manage settings)</b>:</li>
+<li><b>Protezzjoni f&#x27;ħin reali (Real-time protection): Mixgħula</b></li>
+<li><b>Protezzjoni mill-cloud (Cloud-delivered protection): Mixgħula</b></li>
+<li><b>Bgħit awtomatiku ta&#x27; kampjuni (Automatic sample submission): Mixgħul</b></li>
+<li><b>Protezzjoni kontra t-tbagħbis (Tamper Protection): Mixgħula</b> (ma tħallix hacker jitfi lil Defender)</li>
+<li><b>Protezzjoni minn viruses u theddid → Protezzjoni kontra r-ransomware (Ransomware protection) → Immaniġġja l-protezzjoni kontra r-ransomware (Manage ransomware protection)</b>:</li>
+<li><b>Aċċess ikkontrollat għall-folders (Controlled folder access): Mixgħul</b>. Imbagħad programmi fdati biss jistgħu jibdlu Documents, Pictures, Desktop… Jekk programm leġittimu tax-xogħol jiġi mblukkat, ippermettih permezz ta&#x27; « Ippermetti app (Allow an app) ».</li>
+<li><b>Irkupru tad-data wara ransomware (Ransomware data recovery)</b>: qabbad OneDrive jekk jintuża (verżjonijiet preċedenti tal-fajls).</li>
+<li><b>Kontroll tal-apps u tal-browser (App &amp; browser control) → Protezzjoni bbażata fuq ir-reputazzjoni (Reputation-based protection)</b>: ixgħel kollox (SmartScreen).</li>
+</ol>
+<p>Għal netwerk b&#x27;server Windows, l-istess settings jistgħu jiġu applikati permezz ta&#x27; <b>Group Policy</b> (Computer Configuration → Administrative Templates → Windows Components → Microsoft Defender Antivirus), flimkien mar-<b>regoli għat-tnaqqis tas-superfiċje tal-attakk</b> (ASR): imblokka l-macros tal-Office li jniedu programmi, imblokka l-eżekutibbli mniżżla mill-emails, imblokka s-serq tal-kredenzjali (LSASS).</p>
+<h3>3. Il-passi li jagħlqu l-bibien</h3>
+<ul>
+<li><b>Aġġornamenti</b> tal-Windows, browsers, NAS, kameras, router tal-internet: awtomatiċi.</li>
+<li><b>Kontijiet</b>: ħadd ma jaħdem kuljum b&#x27;kont tal-amministratur; <b>awtentikazzjoni b&#x27;żewġ fatturi</b> fuq l-emails u l-aċċess mill-bogħod.</li>
+<li><b>Desktop remot (RDP) qatt miftuħ fuq l-Internet</b>: uża VPN (il-WireGuard tal-firewall).</li>
+<li><b>Macros tal-Office imblukkati</b> għall-fajls li ġejjin mill-Internet (setting awtomatiku riċenti ta&#x27; Microsoft: żommu).</li>
+<li><b>Folders kondiviżi fuq in-netwerk</b>: kulħadd għandu aċċess biss għall-folders li jeħtieġ.</li>
+</ul>
+<h3>4. Jekk magna tiġi iżolata mill-firewall</h3>
+<ol>
+<li><b>Titfihiex f&#x27;daqqa</b> jekk possibbli; <b>skonnettjaha min-netwerk</b> (kejbil u Wi-Fi).</li>
+<li>Avża lill-persuna responsabbli mill-IT; innota l-ħin u l-messaġġ tal-firewall.</li>
+<li><b>Tħallasx</b> fidwa; irrapporta l-inċident (ilment lill-Pulizija, u notifika lill-Kummissarju għall-Informazzjoni u l-Protezzjoni tad-Data fi żmien 72 siegħa jekk tkun affettwata data personali).</li>
+<li>Ħalli l-magna titnaddaf jew terġa&#x27; tiġi installata, u rrestawra l-fajls mill-backup offline.</li>
+<li>Fl-interfaċċja IA-N Pare-feu: <b>Erħi</b> il-magna.</li>
+</ol></div>

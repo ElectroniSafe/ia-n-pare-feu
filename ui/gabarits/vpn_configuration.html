@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.conf.titre') }}{% endblock %}
+{% block contenu %}
+{% from "vpn_macros.html" import onglets_vpn with context %}
+<h1>{{ _('vpn.conf.titre') }}</h1>
+{{ onglets_vpn() }}
+<p class="message attention">{% if cle_appareil %}{{ _('vpn.conf.cle_appareil') }}{% else %}{{ _('vpn.conf.une_fois') }}{% endif %}</p>
+<div class="grille-deux">
+  {% if qr %}<section class="carte"><h2>{{ _('vpn.conf.qr') }}</h2>
+    <div class="qr vpn-qr"><img src="data:image/svg+xml;base64,{{ qr }}" alt="{{ _('vpn.conf.qr') }}" width="260" height="260"></div></section>{% endif %}
+  <section class="carte"><h2>{{ _('vpn.conf.fichier') }}</h2>
+    <p><a class="bouton principal" href="data:application/octet-stream;base64,{{ data }}" download="{{ nom_fichier }}">{{ _('vpn.conf.telecharger') }}</a></p>
+    <pre class="mono vpn-conf">{{ conf }}</pre></section>
+</div>
+<p><a class="lien-fleche" href="/vpn/utilisateur/{{ utilisateur }}">{{ _('vpn.conf.retour') }}</a></p>
+{% endblock %}

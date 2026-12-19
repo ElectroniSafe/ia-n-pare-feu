@@ -1,0 +1,15 @@
+# IA-N Pare-feu — règles maison Suricata (GPL-3.0-or-later)
+# Plage de SID réservée : 9900000-9900999
+
+# Balayage réseau : une machine qui ouvre énormément de connexions en peu de temps
+alert tcp $HOME_NET any -> any any (msg:"IANPF balayage - rafale de connexions depuis une machine interne"; flags:S,12; threshold: type threshold, track by_src, count 80, seconds 10; classtype:attempted-recon; sid:9900010; rev:1; priority:2;)
+# Balayage : la machine reçoit beaucoup de refus (ports fermés visés un à un)
+alert tcp any any -> $HOME_NET any (msg:"IANPF balayage - nombreux ports fermés visés"; flags:R; threshold: type threshold, track by_dst, count 40, seconds 10; classtype:attempted-recon; sid:9900011; rev:1; priority:2;)
+# Balayage ICMP (ping de toutes les adresses)
+alert icmp $HOME_NET any -> any any (msg:"IANPF balayage - ping en rafale"; itype:8; threshold: type threshold, track by_src, count 30, seconds 10; classtype:attempted-recon; sid:9900012; rev:1; priority:2;)
+
+# Rançon : dépôt d'une note de rançon typique sur un partage
+alert smb any any -> any any (msg:"IANPF rançon - note de rançon déposée sur un partage"; flow:to_server; file.name; pcre:"/(readme|lisez|decrypt|restore|recover|how_to|instructions?).{0,20}\.(txt|html?|hta)$/i"; classtype:trojan-activity; sid:9900020; rev:1; priority:1;)
+
+# Essai de bout en bout : signature de test (EICAR-like) envoyée par l'attaquant simulé
+alert http any any -> $HOME_NET any (msg:"IANPF TEST attaque web simulée"; flow:to_server,established; http.uri; content:"/ianpf-test-attaque"; classtype:web-application-attack; sid:9900030; rev:1; priority:1;)

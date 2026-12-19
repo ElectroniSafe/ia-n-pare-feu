@@ -1,0 +1,187 @@
+#!/bin/bash
+# IA-N Pare-feu — mise à jour des signatures des éditeurs, qui n'échoue JAMAIS de façon bloquante (D-INSTALL-3, 09/12/2026)
+#   ianpf-signatures suricata   règles ET Open (suricata-update) ; règles présentes gardées si échec ; jamais zéro règle
+#   ianpf-signatures socle      dossier des règles + jeu de référence embarqué si aucun jeu ET (sans réseau)
+#   ianpf-signatures clamav     signatures ClamAV (freshclam, ou contrôle d'âge si le service clamav-freshclam tourne)
+#   ianpf-signatures etat       dernier succès de chaque source (JSON)
+# Échec (réseau coupé, éditeur injoignable, test des règles raté) : rien n'est remplacé, aucun service n'est arrêté ni
+# rechargé, un évènement « listes non à jour depuis <date du dernier succès> » est écrit ; code de sortie 0 toujours
+# (les unités et install.sh enchaînent la suite). Les listes de menaces (ianpf-listes) sont tenues par leur propre script.
+# Aucune donnée personnelle : seules des dates et le nom de la source sont écrits.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+ETAT=${IANPF_SIGNATURES_ETAT:-/var/lib/ianpf/signatures-etat.json}
+AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
+REGLES=${IANPF_SURICATA_REGLES:-/var/lib/ianpf/suricata-regles/suricata.rules}
+CLAMDB=${IANPF_CLAMAV_DB:-/var/lib/clamav}
+DELAI=${IANPF_SIGNATURES_DELAI:-600}
+# hors root, les chemins d'essai sont pris ; sous root, seulement au banc (même règle que ianpf-maj, MAJ-9)
+AV_CHOIX=${IANPF_ANTIVIRUS_MAJ:-/etc/ianpf/antivirus-maj}
+AV_LIMITE=${IANPF_ANTIVIRUS_AGE_MAX:-7}
+AV_ALERTE=${IANPF_ANTIVIRUS_ALERTE:-}
+if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
+  ETAT=/var/lib/ianpf/signatures-etat.json; AGENT=/opt/ianpf/agent
+  REGLES=/var/lib/ianpf/suricata-regles/suricata.rules; CLAMDB=/var/lib/clamav
+  AV_CHOIX=/etc/ianpf/antivirus-maj; AV_LIMITE=7; AV_ALERTE=
+fi
+
+py() { python3 -I -B - "$@" <<'PY'
+import json, os, sys, time
+cmd, etat, source = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
+try:
+    with open(etat, encoding="utf-8") as f:
+        e = json.load(f)
+    if not isinstance(e, dict):
+        e = {}
+except (OSError, ValueError):
+    e = {}
+if cmd == "succes":
+    quand = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else time.strftime("%Y-%m-%dT%H:%M:%S")
+    s = e.get(source) if isinstance(e.get(source), dict) else {}
+    if not s.get("dernier_succes") or quand > s["dernier_succes"]:
+        s["dernier_succes"] = quand
+    s["dernier_echec"] = None
+    e[source] = s
+elif cmd == "echec":
+    s = e.get(source) if isinstance(e.get(source), dict) else {}
+    s["dernier_echec"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    e[source] = s
+    print(s.get("dernier_succes") or "jamais")
+elif cmd == "etat":
+    print(json.dumps(e, ensure_ascii=False, sort_keys=True))
+    sys.exit(0)
+os.makedirs(os.path.dirname(etat) or ".", exist_ok=True)
+t = etat + ".tmp"
+with open(t, "w", encoding="utf-8") as f:
+    json.dump(e, f, ensure_ascii=False, sort_keys=True)
+os.chmod(t, 0o644)
+os.replace(t, etat)
+PY
+}
+
+evenement() {   # $1 source, $2 depuis, $3 motif
+  IANPF_AGENT_DIR=$AGENT python3 -I -B - "$1" "$2" "$3" <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+source, depuis, motif = sys.argv[1:4]
+C.evenement("important", "systeme", "box", "msg.listes_non_a_jour", auteur="signatures",
+            _cle_regroupement="listes_non_a_jour:" + source, source=source, depuis=depuis, motif=motif)
+PY
+}
+
+echec() {   # $1 source, $2 motif
+  local depuis
+  depuis=$(py echec "$ETAT" "$1" 2>/dev/null) || depuis=jamais
+  evenement "$1" "${depuis:-jamais}" "$2"
+  echo "$1 : listes non à jour depuis ${depuis:-jamais} ($2) ; signatures présentes gardées" >&2
+}
+
+DIR=$(dirname "$REGLES")
+REF=${IANPF_REGLES_REFERENCE:-/opt/ianpf/regles}
+MIN_ET=${IANPF_SIGNATURES_MIN_ET:-1000}   # jeu ET Open accepté s'il contient au moins 1000 règles ET : sids 2000000-2799999 SAUF
+# 2200000-2299999 (règles de décodage livrées avec Suricata : le fichier « hors ligne » du 09/12 n'avait QUE celles-là)
+GROUPE_SURI=ianpf-suricata
+poser() {   # poser <source> <nom> : copie ATOMIQUE dans le dossier des règles, lisible par Suricata (640, groupe)
+  local t="$DIR/.$2.tmp"
+  cp -f -- "$1" "$t" || return 1
+  chmod 640 "$t"; [ "$(id -u)" = 0 ] && getent group "$GROUPE_SURI" >/dev/null && chgrp "$GROUPE_SURI" "$t"
+  mv -f -- "$t" "$DIR/$2"
+}
+socle() {   # dossier des règles + jamais zéro règle (jeu ET existant gardé, sinon ancien jeu de la distribution, sinon référence)
+  mkdir -p "$DIR"; chmod 750 "$DIR"
+  [ "$(id -u)" = 0 ] && getent group "$GROUPE_SURI" >/dev/null && chgrp "$GROUPE_SURI" "$DIR"
+  local ancien=/var/lib/suricata/rules/suricata.rules n nous
+  # 09/12 (DÉBANNIR ET PPA) : notre jeu VIDÉ ou RÉDUIT (moins de MIN_ET règles ET : copie partielle, fichier remplacé à la
+  # main ou par un paquet) est traité comme absent : jamais une base de détection réduite gardée en silence
+  nous=$(grep -cE '^alert .*[; (]sid: ?2([01]|[3-7])[0-9]{5};' "$DIR/suricata.rules" 2>/dev/null); nous=${nous:-0}
+  if [ ! -s "$DIR/suricata.rules" ] || [ "$nous" -lt "$MIN_ET" ]; then
+    n=$(grep -cE '^alert .*[; (]sid: ?2([01]|[3-7])[0-9]{5};' "$ancien" 2>/dev/null); n=${n:-0}
+    if [ "$(id -u)" = 0 ] && [ "$REGLES" = /var/lib/ianpf/suricata-regles/suricata.rules ] && [ "$n" -ge "$MIN_ET" ]; then
+      poser "$ancien" suricata.rules             # migration : le jeu ET déjà téléchargé avant cette version
+    elif [ -s "$REF/reference-et-open.rules" ]; then
+      poser "$REF/reference-et-open.rules" suricata.rules
+    fi
+  fi
+  local f
+  for f in classification.config reference.config threshold.config; do
+    [ -s "$DIR/$f" ] || { [ -f "$REF/$f" ] && poser "$REF/$f" "$f"; }
+  done
+  # droits remis à chaque passage (un paquet ou une main qui les change ne rend pas Suricata aveugle) : 640, groupe Suricata
+  for f in suricata.rules classification.config reference.config threshold.config; do
+    [ -f "$DIR/$f" ] && [ ! -L "$DIR/$f" ] || continue
+    chmod 640 "$DIR/$f"
+    [ "$(id -u)" = 0 ] && getent group "$GROUPE_SURI" >/dev/null && chown root:"$GROUPE_SURI" "$DIR/$f"
+  done
+  return 0
+}
+
+case "${1:-}" in
+  suricata)
+    # Passage 10 (09/12/2026) : (1) les règles vivent dans un dossier À NOUS (le paquet du PPA referme /var/lib/suricata
+    # au compte « suricata » : Suricata, sous ianpf-suricata, n'y lisait plus rien) ; (2) suricata-update écrit dans un
+    # dossier TEMPORAIRE : hors ligne, il produisait un suricata.rules sans aucune règle ET (383 règles de décodage)
+    # qui REMPLAÇAIT le jeu complet malgré la promesse « règles présentes gardées » ; (3) jamais zéro règle : à défaut
+    # d'ET Open validé, le jeu de RÉFÉRENCE embarqué (regles/reference-et-open.rules, licence BSD d'ET) est posé.
+    socle
+    command -v suricata-update >/dev/null || { echec suricata absent; exit 0; }
+    NOUV=$(mktemp -d "$DIR/.maj.XXXXXX") || { echec suricata ecriture; exit 0; }
+    # suricata-update teste les règles (suricata -T) avant d'écrire. Prouvé au banc (09/12/2026, 1.3.7 et 1.3.8
+    # embarqué) : téléchargement impossible = « <Error> -- Failed to fetch … » mais code 0 -> compté comme un échec
+    sortie=$(timeout "$DELAI" suricata-update -q --no-reload -o "$NOUV" 2>&1 >/dev/null); r=$?
+    et=$(grep -cE '^alert .*[; (]sid: ?2([01]|[3-7])[0-9]{5};' "$NOUV/suricata.rules" 2>/dev/null); et=${et:-0}
+    if [ "$r" = 0 ] && ! grep -qE '<Error>|Failed to fetch' <<<"$sortie" && [ "$et" -ge "$MIN_ET" ]; then
+      poser "$NOUV/suricata.rules" suricata.rules
+      [ -s "$NOUV/classification.config" ] && poser "$NOUV/classification.config" classification.config
+      py succes "$ETAT" suricata ""
+    elif [ "$r" = 0 ] && ! grep -qE '<Error>|Failed to fetch' <<<"$sortie"; then
+      echec suricata "trop_peu_de_regles_et:$et"     # rien remplacé : règles présentes gardées
+    else
+      echec suricata telechargement
+    fi
+    rm -rf -- "$NOUV" ;;
+  clamav)
+    # signatures présentes : plus récente des bases (daily/main/bytecode, .cvd ou .cld)
+    recente() { find "$CLAMDB" -maxdepth 1 \( -name '*.cvd' -o -name '*.cld' \) -printf '%TY-%Tm-%TdT%TH:%TM:%TS\n' 2>/dev/null \
+                  | cut -c1-19 | sort | tail -1; }
+    # FRESHCLAM (10/12/2026) : mises à jour coupées par l'exploitant (bin/ianpf-antivirus-maj, réglage
+    # /etc/ianpf/antivirus-maj = non) : AUCUN téléchargement ; signatures figées ; au-delà de AV_LIMITE jours (7 : seuil
+    # où ClamAV signale lui-même « older than 7 days »), alerte « signatures antivirus anciennes », une fois par jour
+    if [ "$(head -c 8 "$AV_CHOIX" 2>/dev/null | tr -cd 'a-z')" = non ]; then
+      r=$(recente); age=""
+      [ -n "$r" ] && age=$(( ( $(date +%s) - $(date -d "${r/T/ } " +%s 2>/dev/null || date +%s) ) / 86400 ))
+      echo "clamav : mises à jour coupées par l'exploitant (signatures du ${r:-aucune base}, ${age:-?} jours)" >&2
+      if [ -z "$r" ] || [ "${age:-0}" -ge "$AV_LIMITE" ]; then
+        if [ -n "$AV_ALERTE" ]; then $AV_ALERTE "${age:-aucune_base}" "$AV_LIMITE"
+        else IANPF_AGENT_DIR=$AGENT python3 -I -B - "${age:-aucune_base}" "$AV_LIMITE" <<'PY' >/dev/null 2>&1 || true
+import os, sys
+sys.path.insert(0, os.environ["IANPF_AGENT_DIR"])
+import ianpf_commun as C
+C.evenement("important", "systeme", "box", "msg.antivirus_signatures_anciennes", auteur="signatures", _regrouper=86400,
+            _cle_regroupement="antivirus_signatures_anciennes", jours=sys.argv[1], limite=sys.argv[2])
+PY
+        fi
+      fi
+    elif systemctl is-active --quiet clamav-freshclam 2>/dev/null; then
+      # le service de la distribution télécharge lui-même : contrôle d'âge seulement (pas de second freshclam)
+      r=$(recente)
+      if [ -n "$r" ] && [ "$(date -d "${r/T/ } " +%s 2>/dev/null || echo 0)" -ge $(( $(date +%s) - 2*86400 )) ]; then
+        py succes "$ETAT" clamav "$r"
+      else
+        if [ -n "$r" ]; then echec clamav anciennes; else echec clamav aucune_base; fi
+      fi
+    elif command -v freshclam >/dev/null && timeout "$DELAI" freshclam --quiet >/dev/null 2>&1; then
+      py succes "$ETAT" clamav ""
+    else
+      echec clamav "$( [ -n "$(recente)" ] && echo telechargement || echo aucune_base)"
+    fi ;;
+  socle) socle ;;
+  etat) py etat "$ETAT" ;;
+  *) echo "usage : ianpf-signatures suricata|socle|clamav|etat" >&2; exit 2 ;;
+esac
+exit 0

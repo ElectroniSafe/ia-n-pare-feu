@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('qos.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('qos.titre') }}</h1>
+{{ chapeau(_('qos.intro')) }}
+{% if ok %}<p class="message ok">{{ _('qos.ok.' ~ ok) }}</p>{% endif %}
+{% if erreur %}<p class="message erreur">{{ _('qos.erreur.' ~ erreur) }}</p>{% endif %}
+{% if indisponible %}<p class="bandeau alerte">{{ _('qos.erreur.echec') }}</p>{% else %}
+
+<section class="carte">
+  <div class="carte-tete">
+    <h2>{{ _('qos.etat.titre') }}</h2>
+    {% if etat.actif %}<span class="etiquette"><span class="pastille vert"></span> {{ _('qos.etat.actif') }}</span>
+    {% else %}<span class="etiquette g-important">{{ _('qos.etat.inactif') }}</span>{% endif %}
+  </div>
+  {% if etat.retour_arriere %}<p class="bandeau alerte">{{ _('qos.etat.retour_arriere', raison=_('qos.erreur.' ~ raison_retour)) }}</p>{% endif %}
+  <p class="doux">{{ _('qos.etat.mode_' ~ mode_reseau) }}</p>
+  {% if etat.actif %}
+  <ul class="liste-faits">
+  {% for l in etat.liens %}
+    <li>{{ _('qos.etat.lien', iface=l.iface, montant=(l.montant / 1000)|nombre(1), descendant=(l.descendant / 1000)|nombre(1)) }}</li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/qos/activer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if etat.actif %}
+    <input type="hidden" name="oui" value="0"><button class="bouton">{{ _('qos.bouton.desactiver') }}</button>
+    {% else %}
+    <input type="hidden" name="oui" value="1"><button class="bouton principal">{{ _('qos.bouton.activer') }}</button>
+    {% endif %}
+    <small class="doux">{{ _('qos.etat.sans_coupure') }}</small>
+  </form>
+</section>
+
+{% if etat.actif and stats %}
+<section class="carte">
+  <h2>{{ _('qos.stats.titre') }}</h2>
+  <p class="doux">{{ _('qos.stats.aide') }}</p>
+  {% for l in stats %}
+  {% for sens in ('montant', 'descendant') %}{% set st = l[sens] %}{% if st %}
+  <h3>{{ _('qos.stats.' ~ sens, iface=l.iface, debit=(st.debit_octets_s * 8 / 1000000)|nombre(1)) }}</h3>
+  <div class="defilant"><table>
+    <thead><tr><th>{{ _('qos.col.classe') }}</th><th>{{ _('qos.col.paquets') }}</th><th>{{ _('qos.col.volume') }}</th>
+      <th>{{ _('qos.col.pertes') }}</th><th>{{ _('qos.col.delai') }}</th></tr></thead>
+    <tbody>
+    {% for t in st.classes|reverse %}
+    <tr><td>{{ _('qos.classe.' ~ t.classe) }}</td><td class="chiffres">{{ t.paquets|nombre }}</td>
+      <td class="chiffres">{{ (t.octets / 1000000)|nombre(1) }}</td><td class="chiffres">{{ (t.pertes + t.ecn)|nombre }}</td>
+      <td class="chiffres">{{ (t.delai_moyen_us / 1000)|nombre(1) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}{% endfor %}
+  {% endfor %}
+  {% if compteurs %}
+  <details><summary>{{ _('qos.stats.regles') }}</summary>
+    <table><tbody>{% for k, v in compteurs|dictsort %}<tr><td><code>{{ k }}</code></td><td class="chiffres">{{ v|nombre }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('qos.mesure.titre') }}</h2>
+  <p class="doux">{{ _('qos.mesure.aide') }}</p>
+  {% if not conf.mesure or not conf.mesure.cible_debit %}<p class="doux">{{ _('qos.mesure.sans_cible') }}</p>{% endif %}
+  <form method="post" action="/qos/mesurer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton principal" {% if mesure_en_cours %}disabled{% endif %}>{{ _('qos.bouton.mesurer') }}</button>
+    {% if mesure_en_cours %}<small class="doux">{{ _('qos.mesure.en_cours') }}</small>{% endif %}
+  </form>
+  {% if mesure and mesure.phases %}
+  <p>{{ _('qos.mesure.resultat', quand=mesure.quand|date, cible=mesure.cible_latence) }}
+    {% if mesure.qos_active %}{{ _('qos.mesure.avec_qos') }}{% else %}{{ _('qos.mesure.sans_qos') }}{% endif %}</p>
+  {% if mesure.latence_locale %}<p class="message attention">{{ _('qos.mesure.locale') }}</p>{% endif %}
+  <ul class="liste-faits">
+  {% for ph in mesure.phases %}
+    <li>{{ _('qos.phase.' ~ ph.nom) }} : {% if ph.mediane_ms is not none %}{{ _('qos.mesure.mediane', ms=ph.mediane_ms|nombre(1)) }}{% else %}—{% endif %}{% if ph.perdus %} · {{ _('qos.mesure.perdus', n=ph.perdus) }}{% endif %}</li>
+  {% endfor %}
+  {% if mesure.montant_kbit %}<li>{{ _('qos.mesure.debit_montant', mbit=(mesure.montant_kbit / 1000)|nombre(1)) }}</li>{% endif %}
+  {% if mesure.descendant_kbit %}<li>{{ _('qos.mesure.debit_descendant', mbit=(mesure.descendant_kbit / 1000)|nombre(1)) }}</li>{% endif %}
+  </ul>
+  {% if graphe %}
+  <div class="graphe-cadre">{{ graphe }}</div>
+  <p class="legende">
+    <span><span class="pt pt-neutre" aria-hidden="true"></span>{{ _('qos.phase.repos') }}</span>
+    <span><span class="pt pt-orange" aria-hidden="true"></span>{{ _('qos.mesure.sous_charge') }}</span>
+    <span><span class="pt pt-rouge" aria-hidden="true"></span>{{ _('qos.mesure.perte') }}</span>
+    <span>{{ _('qos.mesure.unite') }}</span>
+  </p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<form method="post" action="/qos/enregistrer" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lien_ids" value="{{ liens|map(attribute='id')|join(' ') }}">
+  <section class="carte">
+    <h2>{{ _('qos.debits.titre') }}</h2>
+    <p class="doux">{{ _('qos.debits.aide') }}</p>
+    <label class="option"><input type="checkbox" name="actif" value="1" {% if conf.actif %}checked{% endif %}><span>{{ _('qos.debits.actif') }}</span></label>
+    {% for l in liens %}
+    <fieldset>
+      <legend>{{ _('qos.debits.lien', id=l.id, iface=l.iface or '?') }}</legend>
+      <label>{{ _('qos.debits.descendant') }}<span class="champ-unite"><input name="descendant_{{ l.id }}" value="{{ '%g'|format(l.descendant) if l.descendant else '' }}" inputmode="decimal" maxlength="9"> Mbit/s</span></label>
+      <label>{{ _('qos.debits.montant') }}<span class="champ-unite"><input name="montant_{{ l.id }}" value="{{ '%g'|format(l.montant) if l.montant else '' }}" inputmode="decimal" maxlength="9"> Mbit/s</span></label>
+      <label>{{ _('qos.debits.type') }}
+        <select name="type_{{ l.id }}">{% for t in types_lien %}<option value="{{ t }}" {% if t == l.type_lien %}selected{% endif %}>{{ _('qos.lien.' ~ t) }}</option>{% endfor %}</select></label>
+      {% if mode_reseau == 'routeur' %}
+      <label>{{ _('qos.debits.interface') }}<input name="interface_{{ l.id }}" value="{{ l.interface }}" maxlength="15" pattern="[A-Za-z0-9_.\-]{0,15}"></label>
+      {% endif %}
+    </fieldset>
+    {% endfor %}
+    <label>{{ _('qos.debits.pourcentage') }}<span class="champ-unite"><input type="number" name="pourcentage" min="50" max="100" value="{{ conf.pourcentage or 90 }}"> %</span></label>
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('qos.apps.titre') }}</h2>
+    <p class="doux">{{ _('qos.apps.aide') }}</p>
+    {% for c in ('visio', 'interactif', 'gros') %}
+    <fieldset class="choix">
+      <legend>{{ _('qos.classe.' ~ c) }} — <small class="doux">{{ _('qos.classe.' ~ c ~ '.aide') }}</small></legend>
+      {% for k, v in par_classe[c] %}
+      <label class="option"><input type="checkbox" name="app_{{ k }}" value="1" {% if k in apps %}checked{% endif %}><span>{{ _('qos.app.' ~ k) }} <small class="doux mono">{{ v.ports }}</small></span></label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('qos.zones.titre') }}</h2>
+    <p class="doux">{{ _('qos.zones.aide') }}</p>
+    {% for z in zones %}{% set lib = _('qos.zone.' ~ z.id) %}
+    <label>{{ z.nom if lib.startswith('qos.zone.') else lib }}
+      <select name="zone_{{ z.id }}">
+        <option value="">{{ _('qos.zones.auto') }}</option>
+        {% for c in classes %}<option value="{{ c }}" {% if (conf.zones or {}).get(z.id) == c %}selected{% endif %}>{{ _('qos.classe.' ~ c) }}</option>{% endfor %}
+      </select></label>
+    {% else %}<p class="doux">{{ _('qos.zones.aucune') }}</p>{% endfor %}
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('qos.machines.titre') }}</h2>
+    <p class="doux">{{ _('qos.machines.aide') }}</p>
+    <label>{{ _('qos.machines.liste') }}<textarea name="machines" rows="4" maxlength="20000" class="mono">{{ machines }}</textarea></label>
+    <details><summary>{{ _('qos.perso.titre') }}</summary>
+      <p class="doux">{{ _('qos.perso.aide') }}</p>
+      <label>{{ _('qos.perso.ports') }}<textarea name="ports_perso" rows="3" maxlength="8000" class="mono">{{ ports_perso }}</textarea></label>
+      <label>{{ _('qos.perso.destinations') }}<textarea name="destinations" rows="3" maxlength="12000" class="mono">{{ destinations }}</textarea></label>
+    </details>
+  </section>
+
+  <section class="carte">
+    <details><summary>{{ _('qos.avance.titre') }}</summary>
+      {% for opt in ('priorites_dscp', 'marquer_dscp', 'nettoyer_dscp_entrant', 'filtre_ack') %}
+      <label class="option"><input type="checkbox" name="{{ opt }}" value="1" {% if conf[opt] %}checked{% endif %}><span>{{ _('qos.avance.' ~ opt) }}</span></label>
+      {% endfor %}
+      <label>{{ _('qos.avance.gros_transfert') }}<span class="champ-unite"><input type="number" name="gros_transfert_mo" min="0" max="100000" value="{{ conf.gros_transfert_mo or 0 }}"> {{ _('unite.mo') }}</span></label>
+      <p class="doux">{{ _('qos.avance.gros_transfert_aide') }}</p>
+      <h3>{{ _('qos.cibles.titre') }}</h3>
+      <p class="doux">{{ _('qos.cibles.aide') }}</p>
+      <label>{{ _('qos.cibles.debit') }}<input name="cible_debit" value="{{ (conf.mesure or {}).cible_debit or '' }}" maxlength="300" placeholder="iperf3:192.0.2.10:5201"></label>
+      <label>{{ _('qos.cibles.latence') }}<input name="cible_latence" value="{{ (conf.mesure or {}).cible_latence or '' }}" maxlength="253"></label>
+    </details>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('qos.bouton.enregistrer') }}</button></div>
+</form>
+
+<section class="carte">
+  <h2>{{ _('qos.limites.titre') }}</h2>
+  <p class="doux">{{ _('qos.limites.texte') }}</p>
+</section>
+{% endif %}
+{% endblock %}

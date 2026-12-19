@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('nav.alertes') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, machine %}
+<div class="tete-page">
+  <div>
+    <h1>{{ _('evt.journal') }}</h1>
+    <p class="sous-titre chiffres">{{ _('filtre.resultats', n=total) }}</p>
+  </div>
+</div>
+
+<form method="get" action="/alertes" class="filtres" aria-label="{{ _('filtre.titre') }}">
+  <label>{{ _('col.gravite') }}
+    <select name="g">
+      <option value="">{{ _('filtre.toutes') }}</option>
+      {% for g in gravites|reverse %}<option value="{{ g }}" {% if f_g == g %}selected{% endif %}>{{ _('gravite.' + g)|majuscule }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ _('col.type') }}
+    <select name="t">
+      <option value="">{{ _('filtre.tous') }}</option>
+      {% for code, nom in types %}<option value="{{ code }}" {% if f_t == code %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ _('filtre.periode') }}
+    <select name="p">
+      {% for v, cle in [('1', 'filtre.24h'), ('7', 'filtre.7j'), ('30', 'filtre.30j'), ('0', 'filtre.toutes')] %}<option value="{{ v }}" {% if f_p == v %}selected{% endif %}>{{ _(cle) }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if f_a %}<input type="hidden" name="a" value="1"><span class="puce">{{ _('filtre.auto') }} <a href="/alertes?p={{ f_p }}" aria-label="{{ _('filtre.reinit') }}">×</a></span>{% endif %}
+  <div class="filtres-actions">
+    {% if filtre %}<a class="bouton discret" href="/alertes">{{ _('filtre.reinit') }}</a>{% endif %}
+    <button class="bouton principal">{{ icone('filtre') }}{{ _('bouton.appliquer') }}</button>
+  </div>
+</form>
+
+<div class="carte sans-marge journal">
+  <table class="evenements">
+    <thead><tr><th class="col-heure">{{ _('col.quand') }}</th><th class="col-gravite">{{ _('col.gravite') }}</th><th class="col-quoi">{{ _('col.type') }} · {{ _('col.detail') }}</th><th class="col-machine">{{ _('col.source') }}</th></tr></thead>
+    {% for gr in groupes %}
+    <tbody>
+      <tr class="jour"><th colspan="4" scope="colgroup">{{ gr.titre }}{% if gr.titre != gr.date %} <span class="doux">· {{ gr.date }}</span>{% endif %}</th></tr>
+      {% for e in gr.lignes %}
+      <tr class="g-{{ e.gravite }}"><td class="chiffres doux nowrap col-heure">{{ e.heure }}</td><td class="col-gravite"><span class="gravite g-{{ e.gravite }}">{{ e.gravite_txt }}</span></td><td class="col-quoi"><b>{{ e.type }}</b> <span class="cible">{{ e.texte }}</span></td><td class="col-machine">{{ machine(e.machine) }}</td></tr>
+      {% endfor %}
+    </tbody>
+    {% else %}
+    <tbody><tr><td colspan="4" class="vide">{{ _('evt.rien') }}</td></tr></tbody>
+    {% endfor %}
+  </table>
+</div>
+
+{% if nb_pages > 1 %}
+<nav class="pagination" aria-label="{{ _('pagination.page', n=num_page, total=nb_pages) }}">
+  {% if num_page > 1 %}<a class="bouton" href="{{ base_pages }}page={{ num_page - 1 }}" rel="prev">{{ _('bouton.precedent') }}</a>{% else %}<span class="bouton" aria-disabled="true">{{ _('bouton.precedent') }}</span>{% endif %}
+  <span class="chiffres doux">{{ _('pagination.page', n=num_page, total=nb_pages) }}</span>
+  {% if num_page < nb_pages %}<a class="bouton" href="{{ base_pages }}page={{ num_page + 1 }}" rel="next">{{ _('bouton.suivant') }}</a>{% else %}<span class="bouton" aria-disabled="true">{{ _('bouton.suivant') }}</span>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

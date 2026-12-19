@@ -1,0 +1,80 @@
+#!/usr/bin/python3 -I
+# IA-N Pare-feu — verrous de la box hors de portée des services confinés qui n'en ont pas l'usage (Y-M1, vérification
+# de 30a9359, 17/12/2026). Un flock se pose sur un fichier ouvert en SIMPLE LECTURE : un service confiné compromis qui
+# peut lire un verrou peut le tenir sans fin (alertes muettes, agent figé, mises à jour refusées…).
+#
+# Règle, appliquée unité par unité (ProtectSystem=strict seulement ; les autres écrivent partout, usage légitime) :
+#   un verrou que l'unité ne peut PAS écrire (hors de ses ReadWritePaths) n'a pas d'usage légitime pour elle (le
+#   produit ouvre toujours ses verrous en écriture : « a » ou « > ») ; il lui est donc rendu INACCESSIBLE
+#   (InaccessiblePaths=-…). Un verrou qu'elle peut écrire reste visible (elle en a besoin).
+# Le masque « -chemin » est ignoré par systemd si le chemin n'existe pas au démarrage du service : chaque verrou est
+# donc CRÉÉ ici s'il manque (fichier vide 0600, propriétaire = celui de son dossier) et ceux de /run le sont à chaque
+# démarrage par tmpfiles.d (/etc/tmpfiles.d/ianpf-verrous.conf), avant tout service.
+#   ianpf-masquer-verrous [--creer] <unité.service>…      réécrit chaque unité (idempotent, bloc marqué)
+#   ianpf-masquer-verrous --liste                          liste des verrous de la box
+#   ianpf-masquer-verrous --tmpfiles                       lignes tmpfiles.d des verrous de /run
+#   ianpf-masquer-verrous --ajout <unité> [compléments…]   ligne du fichier d'ajout (box mise à jour : ianpf-adapter)
+# Licence : GPL-3.0-or-later
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"))
+from ianpf_verrous import VERROUS, appliquer, creer, masques, tmpfiles   # noqa: E402
+
+
+# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (sans l'importer :
+# les copies d'essai n'emportent que ianpf_verrous) : « --creer » et la réécriture d'unités écrivent (/var/lib/ianpf,
+# /run/ianpf, /etc/systemd) ; hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
+def exiger_root(programme):
+    if not hasattr(os, "geteuid") or os.geteuid() == 0 or any(k.startswith("IANPF_") for k in os.environ):
+        return
+    print('{"ok": false, "erreur": "root_exige"}')
+    print("%s : à lancer en root (aucune écriture faite)" % programme, file=sys.stderr)
+    sys.exit(77)
+
+
+def main(a):
+    if a == ["--liste"]:
+        print("\n".join(VERROUS))
+        return 0
+    if a[:1] == ["--ajout"]:
+        # --ajout <unité> [compléments…] : ligne « InaccessiblePaths=… » du fichier d'ajout ianpf-verrous.conf, calculée
+        # sur l'unité ET ses compléments (dans l'ordre de systemd), le nôtre exclu ; rien si aucun masque n'est dû
+        texte = ""
+        for f in a[1:]:
+            if os.path.basename(f) == "ianpf-verrous.conf":
+                continue
+            try:
+                with open(f, encoding="utf-8") as h:
+                    texte += h.read() + "\n"
+            except OSError:
+                pass
+        m = masques(texte)
+        if m:
+            print("InaccessiblePaths=" + " ".join("-" + v for v in m))
+        return 0
+    if a == ["--tmpfiles"]:
+        sys.stdout.write(tmpfiles())
+        return 0
+    exiger_root("ianpf-masquer-verrous")
+    creation = bool(a) and a[0] == "--creer"
+    if creation:
+        a = a[1:]
+        for v in VERROUS:
+            creer(v)
+    rc = 0
+    for f in a:
+        try:
+            with open(f, encoding="utf-8") as h:
+                avant = h.read()
+            apres = appliquer(avant)
+            if apres != avant:
+                with open(f + ".tmp", "w", encoding="utf-8") as h:
+                    h.write(apres)
+                os.replace(f + ".tmp", f)
+        except OSError as e:
+            print("ianpf-masquer-verrous : %s : %s" % (f, e), file=sys.stderr)
+            rc = 1
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

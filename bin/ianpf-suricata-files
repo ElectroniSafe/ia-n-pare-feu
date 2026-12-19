@@ -1,0 +1,38 @@
+#!/bin/bash
+# IA-N Pare-feu — nombre de files NFQUEUE d'inspection (= fils Suricata en mode « workers »), selon le matériel.
+#   ianpf-suricata-files            -> N            (ex. « 4 »)
+#   ianpf-suricata-files --plage    -> plage nft     (ex. « 0-3 », ou « 0 » s'il n'y a qu'une file)
+#   ianpf-suricata-files --q        -> options de Suricata (ex. « -q 0 -q 1 -q 2 -q 3 »)
+# SOURCE UNIQUE : la règle nft du pont (ianpf-pare-feu), celle du mode routeur (ianpf-reseau), la ligne de commande
+# de Suricata (unité ianpf-suricata) et la garde (ianpf-inspection-garde) l'appellent tous. Une règle qui viserait une
+# file sans lecteur laisserait passer ce trafic SANS inspection (drapeau « bypass ») : les deux côtés doivent concorder.
+#
+# Pourquoi plusieurs files (mesure du 08/12/2026, docs/MATERIEL.md § 4) : avec UNE file, un seul fil reçoit, inspecte et
+# rend le verdict de chaque paquet ; il plafonne à ≈ 25 000 paquets/s (≈ 0,2 Gb/s) sur un Xeon de 2010, quel que soit le
+# nombre de cœurs. Le noyau répartit les connexions entre les files par un hachage SYMÉTRIQUE des deux adresses IP
+# (les deux sens d'une connexion vont dans la même file : condition du suivi des flux par Suricata).
+#
+# Réglage facultatif dans /etc/ianpf/ianpf.conf : SURICATA_FILES=auto (défaut) ou un nombre (1 à 64).
+# auto = nombre de cœurs logiques en ligne (getconf, indépendant de l'affinité du service appelant), plafonné à 32 ;
+# chaque fil coûte ≈ 6 Mo de mémoire (mesuré) : aucune réduction nécessaire selon la mémoire.
+# Licence : GPL-3.0-or-later
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+. /opt/ianpf/bin/ianpf-conf.sh 2>/dev/null && ianpf_charger_conf "${IANPF_CONF:-/etc/ianpf/ianpf.conf}" 2>/dev/null
+v=${SURICATA_FILES:-auto}
+if [[ $v =~ ^[0-9]{1,2}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 64 ]; then
+  n=$v
+else
+  n=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
+  [[ $n =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=1
+  [ "$n" -gt 32 ] && n=32
+fi
+case "${1:-}" in
+  --plage) if [ "$n" = 1 ]; then echo 0; else echo "0-$((n-1))"; fi ;;
+  --q) q=""; for ((i = 0; i < n; i++)); do q="$q -q $i"; done; echo "${q# }" ;;
+  *) echo "$n" ;;
+esac

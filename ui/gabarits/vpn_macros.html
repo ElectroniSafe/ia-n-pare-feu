@@ -1,0 +1,47 @@
+{#- Macros du module VPN (importer « with context »). Licence : GPL-3.0-or-later -#}
+{%- macro onglets_vpn() -%}
+<link rel="stylesheet" href="/statique/vpn.css">
+<nav class="segment-liens vpn-onglets" aria-label="{{ _('vpn.titre') }}">
+  {% for lien, libelle in onglets %}<a href="{{ lien }}" {% if chemin == lien or (lien != '/vpn' and chemin.startswith(lien)) or (lien == '/vpn' and chemin.startswith('/vpn/utilisateur')) %}aria-current="page"{% endif %}>{{ libelle }}</a>{% endfor %}
+</nav>
+{%- endmacro -%}
+{%- macro messages() -%}
+{% if message_ok %}<p class="message ok" role="status">{{ _('vpn.ok.' + message_ok) }}</p>{% endif %}
+{% if message_erreur %}<p class="message erreur" role="alert">{{ _('vpn.e.' + message_erreur) }}</p>{% endif %}
+{%- endmacro -%}
+{#- Liste de droits + bouton « retirer » ; action = adresse du formulaire, champs = champs cachés en plus -#}
+{%- macro liste_droits(droits, action, champs={}, sens='entrant') -%}
+{% if droits %}
+<ul class="liste-faits vpn-droits">
+  {% for d in droits %}
+  <li><span>{% if sens == 'sortant' %}{{ _('vpn.droits.de') }} {{ lv(d.de) }}{% else %}{{ lv(d.vers) }}{% endif %} — <small class="doux">{{ ls(d.services) }}</small></span>
+    <form method="post" action="{{ action }}" class="en-ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="index" value="{{ loop.index0 }}">
+      {% for k, v in champs.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <button class="bouton petit">{{ _('vpn.droits.retirer') }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="doux">{{ _('vpn.droits.aucun') }}</p>{% endif %}
+{%- endmacro -%}
+{#- Ajout d'un droit : destination (ou source) choisie dans une liste, services à cocher -#}
+{%- macro ajout_droit(action, champs={}, sens='entrant', suffixe='') -%}
+<form method="post" action="{{ action }}" class="pile vpn-ajout-droit">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for k, v in champs.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label>{% if sens == 'sortant' %}{{ _('vpn.droits.de') }}{% else %}{{ _('vpn.droits.vers') }}{% endif %}
+    <select name="{{ 'de' if sens == 'sortant' else 'vers' }}" required>
+      {% for v, l in choix_vers(sens) %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      <option value="reseau">{{ _('vpn.droits.autre_reseau') }}</option>
+    </select>
+  </label>
+  <label>{{ _('vpn.droits.reseau') }}<input name="reseau" class="mono" maxlength="18" placeholder="10.99.0.30/32"></label>
+  <fieldset class="vpn-services"><legend>{{ _('vpn.droits.services') }}</legend>
+    {% for svc in etat.services %}<label class="option"><input type="checkbox" name="svc_{{ svc }}" value="1"> <span>{{ ls([svc]) }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <p class="petit-texte doux">{{ _('vpn.droits.services_aide') }}</p>
+  <button class="bouton">{{ _('vpn.droits.ajouter') }}</button>
+</form>
+{%- endmacro -%}

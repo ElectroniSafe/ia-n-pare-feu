@@ -1,0 +1,220 @@
+#!/bin/bash
+# IA-N Pare-feu — durcissement du SSH de la box (audit interne DUR-3, 09/12/2026). Licence : GPL-3.0-or-later
+#
+# Pose /etc/ssh/sshd_config.d/10-ianpf.conf (toujours) et 11-ianpf-cles-seules.conf (seulement si personne n'est
+# coupé), teste avec « sshd -t » AVANT tout rechargement et remet l'état d'avant si le test échoue.
+# Règle absolue : ce script ne coupe JAMAIS l'accès SSH d'un administrateur qui existe déjà.
+#   - le mot de passe n'est coupé que si chaque compte qui ouvre une session par mot de passe a une clé autorisée,
+#     ET qu'aucune session SSH en cours n'est entrée par mot de passe ou clavier interactif ;
+#   - doute (journal illisible, session dont la méthode est inconnue) = le mot de passe reste, avertissement ;
+#   - les sessions ouvertes ne sont jamais fermées (rechargement, pas de redémarrage).
+#
+# Usage : ianpf-ssh-durcir [--verifier] [--modeles DOSSIER] [--banc]
+#   --verifier : n'écrit rien dans /etc/ssh ; affiche l'état et met à jour /var/lib/ianpf/ssh-etat.json
+#   --banc     : autorise la pose quand MODE=banc (au banc, sshd est celui du SERVEUR : refusé sans ce drapeau)
+# Réglage (ianpf.conf) : SSH_CLES_SEULES=auto (défaut) | non (mot de passe gardé, fichier « clés seules » retiré)
+# Sortie : 0 posé ou déjà conforme ; 1 test sshd en échec (rien n'a changé) ; 2 usage ou prérequis manquant.
+set -u
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+_ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
+[ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
+umask 022
+export LC_ALL=C
+
+VERIFIER=non; BANC_OK=non; MODELES=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --verifier) VERIFIER=oui ;;
+    --banc) BANC_OK=oui ;;
+    --modeles) shift; MODELES=${1:-} ;;
+    *) echo "usage : ianpf-ssh-durcir [--verifier] [--modeles DOSSIER] [--banc]" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+ICI=$(cd "$(dirname "$0")" && pwd)
+if [ -z "$MODELES" ]; then
+  for d in /opt/ianpf/etc-modeles "$ICI/../etc-modeles" "$ICI/../etc"; do
+    [ -f "$d/sshd-ianpf.conf" ] && { MODELES=$d; break; }
+  done
+fi
+[ -n "$MODELES" ] && [ -f "$MODELES/sshd-ianpf.conf" ] && [ -f "$MODELES/sshd-ianpf-cles-seules.conf" ] \
+  || { echo "ianpf-ssh-durcir : modèles sshd-ianpf*.conf introuvables" >&2; exit 2; }
+
+CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
+DIR=${IANPF_SSHD_DIR:-/etc/ssh/sshd_config.d}
+BASE=$DIR/10-ianpf.conf
+CLES=$DIR/11-ianpf-cles-seules.conf
+ETAT=${IANPF_SSH_ETAT:-/var/lib/ianpf/ssh-etat.json}
+SSHD=${IANPF_SSHD:-$(command -v sshd || echo /usr/sbin/sshd)}
+SSHD_MAIN=${IANPF_SSHD_MAIN:-/etc/ssh/sshd_config}
+# essais seulement (banc/essai-ssh-durcir.py) : sources simulées des comptes, statuts, sessions et journal
+source_passwd() { if [ -n "${IANPF_ESSAI_PASSWD:-}" ]; then cat "$IANPF_ESSAI_PASSWD"; else getent passwd; fi; }
+statut_compte() { if [ -n "${IANPF_ESSAI_STATUTS:-}" ]; then awk -v n="$1" '$1==n{print $2}' "$IANPF_ESSAI_STATUTS"; else passwd -S "$1" 2>/dev/null | awk '{print $2}'; fi; }
+source_sessions() { if [ -n "${IANPF_ESSAI_SESSIONS:-}" ]; then cat "$IANPF_ESSAI_SESSIONS"; else ss -Htn state established 2>/dev/null; fi; }
+source_journal() {
+  if [ -n "${IANPF_ESSAI_JOURNAL:-}" ]; then cat "$IANPF_ESSAI_JOURNAL"; return; fi
+  # OpenSSH 9.8+ : « Accepted » vient de sshd-session (ou sshd-auth) ; repli sur auth.log sans journald
+  journalctl -q -o cat --since "-31 days" -t sshd -t sshd-session -t sshd-auth 2>/dev/null; cat /var/log/auth.log 2>/dev/null
+}
+TS=$(date +%Y%m%d_%H%M%S)
+# BAK-REGLE (10/12/2026) : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
+# + PID (+ « _N » si une copie du même fichier existe déjà dans la même seconde) ; copie par « cp -n » en plus.
+cp_n() {   # P29 : « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
+  cp --update=none "$@" 2>/dev/null || cp -n "$@"
+}
+bak_nom() {   # <fichier> : nom de copie libre
+  local b c n=0; b="$1.bak_$(date +%Y%m%d_%H%M%S)_$$"; c=$b
+  while [ -e "$c" ] || [ -L "$c" ]; do n=$((n + 1)); c="${b}_$n"; done
+  printf '%s\n' "$c"
+}
+
+lire_conf() {   # valeur d'une clé de ianpf.conf, jamais exécutée ; caractères sûrs seulement
+  local v
+  v=$(grep -E "^$1=" "$CONF" 2>/dev/null | tail -1 | cut -d= -f2- | sed -e 's/[[:space:]]*#.*$//' -e 's/^"//' -e 's/"$//')
+  [[ $v =~ ^[a-z]*$ ]] && echo "$v"
+}
+MODE=$(lire_conf MODE); POLITIQUE=$(lire_conf SSH_CLES_SEULES); POLITIQUE=${POLITIQUE:-auto}
+case "$POLITIQUE" in auto|non) ;; *) echo "SSH_CLES_SEULES=« $POLITIQUE » inconnu : « auto » retenu" >&2; POLITIQUE=auto ;; esac
+
+if [ "$VERIFIER" = non ] && [ "$MODE" = banc ] && [ "$BANC_OK" = non ]; then
+  echo "ianpf-ssh-durcir : MODE=banc, le sshd est celui du serveur du banc : rien posé (ajouter --banc pour forcer)"
+  exit 0
+fi
+[ -x "$SSHD" ] || { echo "ianpf-ssh-durcir : sshd absent (openssh-server non installé) : rien à durcir"; exit 0; }
+[ "$(id -u)" = 0 ] || { echo "ianpf-ssh-durcir : root requis" >&2; exit 2; }
+# « sshd -t » exige ce dossier ; absent quand sshd est lancé par ssh.socket et pas encore démarré (Ubuntu 22.10+)
+install -d -m 755 /run/sshd
+
+# ---------------------------------------------------------------- comptes qui ouvrent une session par mot de passe
+fichiers_cles() {   # $1 = compte, $2 = dossier personnel -> fichiers de clés autorisées (AuthorizedKeysFile de sshd)
+  local motifs m
+  motifs=$("$SSHD" -T -C "user=$1,host=localhost,addr=127.0.0.1" 2>/dev/null | awk '$1=="authorizedkeysfile"{$1="";print}')
+  [ -n "$motifs" ] || motifs=".ssh/authorized_keys .ssh/authorized_keys2"
+  for m in $motifs; do
+    [ "$m" = none ] && continue
+    m=${m//%%/%}; m=${m//%h/$2}; m=${m//%u/$1}
+    case "$m" in /*) echo "$m" ;; *) echo "$2/$m" ;; esac
+  done
+}
+a_une_cle() {
+  local f
+  while IFS= read -r f; do
+    [ -f "$f" ] && grep -qE '^[^#]*(ssh-(ed25519|rsa|dss)|ecdsa-sha2-|sk-(ssh-ed25519|ecdsa-sha2-))' "$f" 2>/dev/null && return 0
+  done < <(fichiers_cles "$1" "$2")
+  return 1
+}
+SANS_CLE=0; AVEC_CLE=0
+while IFS=: read -r nom _ uid _ _ home shell; do
+  [ "$uid" -ge 1000 ] 2>/dev/null && [ "$uid" -lt 60000 ] || continue        # root : mot de passe refusé par 10-ianpf.conf
+  case "$shell" in */nologin|*/false|*/sync|"") continue ;; esac
+  statut=$(statut_compte "$nom")
+  if a_une_cle "$nom" "$home"; then AVEC_CLE=$((AVEC_CLE + 1))
+  elif [ "$statut" = P ]; then SANS_CLE=$((SANS_CLE + 1))                    # entre aujourd'hui par mot de passe seulement
+  fi
+done < <(source_passwd)
+
+# ---------------------------------------------------------------- sessions SSH en cours : par quelle méthode ?
+SESS_MDP=0; SESS_INCONNUE=0
+JOURNAL=$(source_journal | grep -oE 'Accepted [a-z/-]+ for .*' | tail -n 5000)
+PORTS=$("$SSHD" -T -C "user=ianpf-essai,host=localhost,addr=127.0.0.1" 2>/dev/null | awk '$1=="port"{printf "%s|", $2}')
+PORTS=${PORTS%|}; PORTS=${PORTS:-22}
+while read -r pair; do
+  [ -n "$pair" ] || continue
+  port=${pair##*:}; ip=${pair%:*}; ip=${ip#[}; ip=${ip%]}; ip=${ip#::ffff:}
+  meth=$(printf '%s\n' "$JOURNAL" | grep -E " from ${ip//./\\.} port $port( |$)" | tail -1 | awk '{print $2}')
+  case "$meth" in
+    publickey) ;;
+    password|keyboard-interactive*) SESS_MDP=$((SESS_MDP + 1)) ;;
+    *) SESS_INCONNUE=$((SESS_INCONNUE + 1)) ;;
+  esac
+done < <(source_sessions | awk -v p=":($PORTS)\$" '$3 ~ p {print $4}')
+
+RAISON=""
+if [ "$POLITIQUE" = non ]; then RAISON="SSH_CLES_SEULES=non"
+elif [ "$AVEC_CLE" -eq 0 ]; then RAISON="aucun compte n'a de clé SSH autorisée"
+elif [ "$SANS_CLE" -gt 0 ]; then RAISON="$SANS_CLE compte(s) entrent par mot de passe sans clé autorisée"
+elif [ "$SESS_MDP" -gt 0 ]; then RAISON="$SESS_MDP session(s) en cours entrée(s) par mot de passe"
+elif [ "$SESS_INCONNUE" -gt 0 ]; then RAISON="$SESS_INCONNUE session(s) en cours de méthode inconnue (journal illisible)"
+fi
+
+ecrire_etat() {   # état pour « État de la box » : des NOMBRES seulement, jamais de nom de compte ni d'adresse (RGPD)
+  local mdp=$1 base=$2
+  [ -d "$(dirname "$ETAT")" ] || install -d -m 755 "$(dirname "$ETAT")" 2>/dev/null || return 0   # jamais retoucher un dossier existant (droits)
+  local tmp; tmp=$(mktemp "$(dirname "$ETAT")/.ssh-etat.XXXXXX") || return 0
+  printf '{"date": "%s", "durcissement": "%s", "mot_de_passe": "%s", "politique": "%s", "comptes_avec_cle": %d, "comptes_sans_cle": %d, "raison": "%s"}\n' \
+    "$(date -Iseconds)" "$base" "$mdp" "$POLITIQUE" "$AVEC_CLE" "$SANS_CLE" "${RAISON//\"/}" > "$tmp"
+  if getent group ianpf-ui >/dev/null; then chgrp ianpf-ui "$tmp"; chmod 640 "$tmp"; else chmod 600 "$tmp"; fi
+  mv -f "$tmp" "$ETAT"
+}
+effectif() { "$SSHD" -T -C "user=ianpf-essai,host=localhost,addr=127.0.0.1" 2>/dev/null | awk -v k="$1" '$1==k{print $2; exit}'; }
+
+if [ "$VERIFIER" = oui ]; then
+  base=absent; [ -f "$BASE" ] && cmp -s "$BASE" "$MODELES/sshd-ianpf.conf" && [ "$(effectif maxauthtries)" = 4 ] && base=actif
+  mdp=$(effectif passwordauthentication); mdp=${mdp:-inconnu}
+  ecrire_etat "$([ "$mdp" = no ] && echo coupe || echo actif)" "$base"
+  echo "durcissement SSH : $base ; mot de passe : $mdp ; comptes avec clé : $AVEC_CLE, sans clé : $SANS_CLE${RAISON:+ ; $RAISON}"
+  [ "$base" = actif ]; exit $?
+fi
+
+# ---------------------------------------------------------------- pose, test, retour arrière si besoin
+[ -d "$DIR" ] || install -d -m 755 "$DIR"
+awk -v d="$DIR/*.conf" 'tolower($1)=="include"{for(i=2;i<=NF;i++) if($i==d) f=1} END{exit !f}' "$SSHD_MAIN" 2>/dev/null \
+  || echo "  !! /etc/ssh/sshd_config n'inclut pas sshd_config.d/*.conf : les réglages IA-N ne seront pas lus (à ajouter en tête)" >&2
+"$SSHD" -t 2>/dev/null || { echo "ianpf-ssh-durcir : la configuration sshd ACTUELLE est déjà invalide : rien posé" >&2; exit 1; }
+
+POSES=()        # fichiers changés : « chemin|copie d'avant (vide = n'existait pas) »
+poser() {       # $1 modèle, $2 destination ; écrit à côté (nom hors motif *.conf) puis renomme
+  local av=""
+  cmp -s "$1" "$2" 2>/dev/null && return 0
+  if [ -e "$2" ]; then av=$(bak_nom "$2"); cp_n -a "$2" "$av"; fi
+  install -m 644 -o root -g root "$1" "$2.nouveau" && mv -f "$2.nouveau" "$2"
+  POSES+=("$2|$av")
+}
+retirer() {
+  [ -e "$1" ] || return 0
+  local b; b=$(bak_nom "$1"); cp_n -a "$1" "$b"; rm -f "$1"; POSES+=("$1|$b")
+}
+annuler() {
+  local p dst av
+  for p in "${POSES[@]+"${POSES[@]}"}"; do
+    dst=${p%%|*}; av=${p#*|}
+    if [ -n "$av" ]; then cp -a "$av" "$dst"; else rm -f "$dst"; fi
+  done
+}
+
+poser "$MODELES/sshd-ianpf.conf" "$BASE"
+if [ -z "$RAISON" ]; then
+  poser "$MODELES/sshd-ianpf-cles-seules.conf" "$CLES"
+elif [ "$POLITIQUE" = non ]; then
+  retirer "$CLES"
+fi
+# déjà posé avant et un nouveau compte sans clé est apparu : on NE rouvre PAS le mot de passe des autres comptes
+
+if ! ERR=$("$SSHD" -t 2>&1); then
+  echo "ianpf-ssh-durcir : « sshd -t » REFUSE la nouvelle configuration, retour à l'état d'avant :" >&2
+  printf '%s\n' "$ERR" | sed 's/^/    /' >&2
+  annuler
+  "$SSHD" -t 2>/dev/null || echo "  !! sshd -t échoue encore après retour arrière : vérifier /etc/ssh à la main" >&2
+  ecrire_etat inconnu echec
+  exit 1
+fi
+
+if [ ${#POSES[@]} -gt 0 ]; then
+  # rechargement seulement (les sessions ouvertes restent) ; service arrêté (ssh.socket) : lu à la prochaine connexion
+  for u in ssh.service sshd.service; do
+    systemctl is-active --quiet "$u" 2>/dev/null && { systemctl reload "$u" || echo "  !! rechargement de $u impossible" >&2; break; }
+  done
+fi
+mdp=$(effectif passwordauthentication)
+ecrire_etat "$([ "$mdp" = no ] && echo coupe || echo actif)" actif
+if [ "$mdp" = no ]; then
+  echo "SSH durci : clés seulement, root sans mot de passe, $(effectif maxauthtries) essais, $(effectif logingracetime) s pour s'authentifier"
+else
+  echo "SSH durci (root sans mot de passe, essais et délais bornés, algorithmes modernes)."
+  echo "  !! MOT DE PASSE SSH ENCORE ACCEPTÉ : ${RAISON:-réglage posé par un autre fichier sshd}."
+  echo "     Ajoutez votre clé (ssh-copy-id) puis relancez : /opt/ianpf/bin/ianpf-ssh-durcir"
+fi
+exit 0

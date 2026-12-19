@@ -1,0 +1,36 @@
+/* IA-N Pare-feu — rapport hebdomadaire / mensuel : page imprimable (A4), lisible à l'écran,
+   en courriel (styles recopiés en ligne par l'agent) et en PDF (WeasyPrint). Sans police externe.
+   Licence : GPL-3.0-or-later */
+@page{size:A4;margin:16mm 14mm}
+:root{color-scheme:light}
+body.rapport{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Liberation Sans",Arial,sans-serif;
+  color:#15181c;background:#fff;margin:0 auto;max-width:860px;padding:24px 20px;font-size:14px;line-height:1.5}
+.rap-outils{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:13px;margin:0 0 20px;padding:8px 12px;
+  border:1px solid #e1e4e8;border-radius:6px;background:#f5f6f7}
+.rap-outils a{color:#035e44}
+.rap-outils span{color:#4b535d;margin-left:auto}
+.rap-tete{border-bottom:3px solid #047857;padding-bottom:10px;margin-bottom:18px}
+.rap-marque{margin:0;color:#4b535d;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.rap-tete h1{margin:4px 0;font-size:24px}
+.rap-periode{margin:0;color:#4b535d}
+.rap-bloc{margin:0 0 18px;page-break-inside:avoid;break-inside:avoid}
+.rap-bloc h2{font-size:16px;margin:0 0 8px;border-bottom:1px solid #e1e4e8;padding-bottom:4px}
+.rap-deux{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.rap-feu{border:1px solid #e1e4e8;border-left:6px solid #047857;border-radius:6px;padding:10px 14px}
+.rap-feu.rap-orange{border-left-color:#d97706}
+.rap-feu.rap-rouge{border-left-color:#d92d20}
+.rap-feu-etat{font-size:18px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.rap-pastille{display:inline-block;width:14px;height:14px;border-radius:50%;background:#047857}
+.rap-orange .rap-pastille{background:#d97706}
+.rap-rouge .rap-pastille{background:#d92d20}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #eaedf0;vertical-align:top}
+thead th{background:#f0f2f4;font-weight:600}
+.rap-chiffres th{width:70%;font-weight:500}
+.rap-chiffres td,.rap-n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.rap-mono{font-family:ui-monospace,"Cascadia Mono","Liberation Mono",Menlo,Consolas,monospace;word-break:break-all}
+.rap-nowrap{white-space:nowrap}
+.rap-attention{color:#a14a07;font-weight:600}
+.rap-pied{margin-top:24px;border-top:1px solid #e1e4e8;padding-top:8px;color:#636b75;font-size:12px}
+@media (max-width:640px){.rap-deux{grid-template-columns:1fr}body.rapport{padding:16px}}
+@media print{.rap-outils{display:none}body.rapport{max-width:none;padding:0}}

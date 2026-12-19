@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpn.i.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import chapeau with context %}
+{% from "vpn_macros.html" import onglets_vpn, messages, liste_droits, ajout_droit with context %}
+<h1>{{ _('vpn.i.titre') }}</h1>
+{{ chapeau(_('vpn.i.intro')) }}
+{{ onglets_vpn() }}
+{{ messages() }}
+{% if psk_generee %}<section class="carte"><p class="message attention">{{ _('vpn.i.psk_generee') }}</p><p class="mono vpn-secret">{{ psk_generee }}</p></section>{% endif %}
+<section class="carte">
+  <p>{% if etat.ipsec.actif %}<b class="vert">{{ _('vpn.i.actif') }}</b>{% else %}<b>{{ _('vpn.i.inactif') }}</b>{% endif %}</p>
+  <form method="post" action="/vpn/ipsec/{{ 'desactiver' if etat.ipsec.actif else 'activer' }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton">{{ _('vpn.i.bouton.desactiver') if etat.ipsec.actif else _('vpn.i.bouton.activer') }}</button></form>
+  {% if sas %}<h3>{{ _('vpn.i.sas') }}</h3><pre class="mono vpn-conf">{{ sas }}</pre>{% endif %}
+</section>
+{% for x in etat.ipsec.pairs %}
+<section class="carte">
+  <h2>{{ x.nom }} <small class="doux mono">{{ x.id }}</small></h2>
+  <ul class="liste-faits">
+    <li>{{ _('vpn.i.champ.adresse') }} : <span class="mono">{{ x.adresse }}</span> · {{ _('vpn.i.auth.' + x.auth) }}</li>
+    <li>{{ _('vpn.i.champ.ike') }} : <span class="mono">{{ x.ike }}</span> · {{ _('vpn.i.champ.esp') }} : <span class="mono">{{ x.esp }}</span></li>
+    <li>{{ _('vpn.i.champ.reseaux_locaux') }} : <span class="mono">{{ x.reseaux_locaux|join(', ') }}</span> ↔ <span class="mono">{{ x.reseaux_distants|join(', ') }}</span></li>
+  </ul>
+  <h3>{{ _('vpn.s.droits_entrants') }}</h3>
+  {{ liste_droits(x.droits_entrants, '/vpn/ipsec/droit_retirer', {'id': x.id, 'sens': 'entrant'}) }}
+  <details><summary>{{ _('vpn.droits.ajouter') }}</summary>{{ ajout_droit('/vpn/ipsec/droit_ajouter', {'id': x.id, 'sens': 'entrant'}) }}</details>
+  <h3>{{ _('vpn.s.droits_sortants') }}</h3>
+  {{ liste_droits(x.droits_sortants, '/vpn/ipsec/droit_retirer', {'id': x.id, 'sens': 'sortant'}, 'sortant') }}
+  <details><summary>{{ _('vpn.droits.ajouter') }}</summary>{{ ajout_droit('/vpn/ipsec/droit_ajouter', {'id': x.id, 'sens': 'sortant'}, 'sortant') }}</details>
+  <form method="post" action="/vpn/ipsec/supprimer" class="en-ligne"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ x.id }}"><button class="bouton petit">{{ _('vpn.i.supprimer') }}</button></form>
+</section>
+{% else %}
+<p class="doux">{{ _('vpn.i.aucun') }}</p>
+{% endfor %}
+<section class="carte">
+  <h2>{{ _('vpn.i.ajouter') }}</h2>
+  <form method="post" action="/vpn/ipsec/enregistrer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpn.i.champ.id') }}<input name="id" required pattern="[a-z][a-z0-9_]{0,15}" maxlength="16"></label>
+    <label>{{ _('vpn.i.champ.nom') }}<input name="nom" maxlength="60"></label>
+    <label>{{ _('vpn.i.champ.adresse') }}<input name="adresse" required maxlength="253" class="mono"></label>
+    <label>{{ _('vpn.i.champ.reseaux_locaux') }}<input name="reseaux_locaux" required class="mono" maxlength="600"></label>
+    <label>{{ _('vpn.i.champ.reseaux_distants') }}<input name="reseaux_distants" required class="mono" maxlength="600"></label>
+    <label>{{ _('vpn.i.champ.ike') }}<select name="ike">{% for p in etat.ipsec.propositions_ike %}<option>{{ p }}</option>{% endfor %}</select></label>
+    <label>{{ _('vpn.i.champ.esp') }}<select name="esp">{% for p in etat.ipsec.propositions_esp %}<option>{{ p }}</option>{% endfor %}</select></label>
+    <fieldset><legend>{{ _('vpn.i.champ.auth') }}</legend>
+      <label class="option"><input type="radio" name="auth" value="psk" checked> <span>{{ _('vpn.i.auth.psk') }}</span></label>
+      <label class="option"><input type="radio" name="auth" value="certificat"> <span>{{ _('vpn.i.auth.certificat') }}</span></label>
+    </fieldset>
+    <label>{{ _('vpn.i.champ.psk') }}<input type="password" name="psk" maxlength="256" autocomplete="off"></label>
+    <details><summary>{{ _('vpn.i.auth.certificat') }}</summary>
+      <label>{{ _('vpn.i.champ.cert') }}<textarea name="cert" rows="4" class="mono"></textarea></label>
+      <label>{{ _('vpn.i.champ.cle') }}<textarea name="cle" rows="4" class="mono"></textarea></label>
+      <label>{{ _('vpn.i.champ.ca') }}<textarea name="ca" rows="4" class="mono"></textarea></label>
+    </details>
+    <label>{{ _('vpn.i.champ.id_local') }}<input name="id_local" maxlength="128" class="mono"></label>
+    <label>{{ _('vpn.i.champ.id_distant') }}<input name="id_distant" maxlength="128" class="mono"></label>
+    <button class="bouton principal">{{ _('vpn.i.bouton.enregistrer') }}</button>
+  </form>
+</section>
+{% endblock %}

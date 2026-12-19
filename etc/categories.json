@@ -1,0 +1,31 @@
+{
+ "version": 1,
+ "reponse": "nxdomain",
+ "journal_nominatif": {"actif": false, "jours": 7},
+ "politiques": [
+  {
+   "id": "defaut",
+   "nom": "Par défaut",
+   "zones": [],
+   "reseaux": [],
+   "categories": {"hameconnage": "toujours", "cryptominage": "toujours"},
+   "horaires": [],
+   "blanche": [],
+   "noire": []
+  },
+  {
+   "id": "invites",
+   "nom": "Invités",
+   "zones": ["invites"],
+   "reseaux": [],
+   "categories": {
+    "adulte": "toujours", "jeux_argent": "toujours", "telechargement": "toujours", "proxy": "toujours",
+    "dns_chiffre": "toujours", "cryptominage": "toujours", "hameconnage": "toujours", "drogue": "toujours",
+    "piratage": "toujours", "violence": "toujours"
+   },
+   "horaires": [],
+   "blanche": [],
+   "noire": []
+  }
+ ]
+}

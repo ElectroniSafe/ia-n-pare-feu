@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('abo.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import chapeau with context %}
+{% if suivi or en_cours %}<meta http-equiv="refresh" content="10;url=?auto=1">{% endif %}
+<h1>{{ _('abo.titre') }}</h1>
+{{ chapeau(_('abo.intro')) }}
+<p class="doux">{{ _('abo.gratuit') }}</p>
+{% if message and not (erreur_cle and message_classe != "attention") %}<p class="message {{ message_classe }}">{{ _("abo.m_" + message) }}</p>{% endif %}
+{% if erreur_cle %}<p class="message attention">{{ _(erreur_cle, code=erreur_code) }}</p>{% endif %}
+{% if en_cours %}<p class="message attention">{{ _('abo.en_cours') }}</p>{% endif %}
+
+{% if code %}
+<section class="bandeau alerte">
+  <p>{{ _('portail.code_titre') }}</p>
+  <p><code class="cle">{{ code }}</code></p>
+  <p class="doux">{{ _('portail.code_aide') }}</p>
+</section>
+{% endif %}
+
+{% if url_paiement %}
+<section class="carte">
+  <h2>{{ _('abo.paiement_titre') }}</h2>
+  <p>{{ _('abo.paiement_aide') }}</p>
+  <p><a class="bouton principal" href="{{ url_paiement }}" target="_blank" rel="noopener noreferrer">{{ _('abo.payer_stripe') }}</a></p>
+  <p class="doux">{{ _('abo.suivi') }}</p>
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('abo.etat') }}</h2>
+  {% if not ab.etat %}
+  <p>{{ _('abo.etat_inconnu') }}</p>
+  {% else %}
+  <p class="{{ 'vert' if ab.etat == 'active' else '' }}">{{ _('abo.etat_' + ab.etat) }}{% if ab.test %} — <b>{{ _('abo.test') }}</b>{% endif %}</p>
+  {% if ab.etat != 'aucune' %}
+  <table class="cle-valeur"><tbody>
+    {% if ab.offre %}<tr><th scope="row">{{ _('abo.offre') }}</th><td>{{ _('abo.offre_' + ab.offre) }}</td></tr>{% endif %}
+    {% if ab.echeance %}<tr><th scope="row">{{ _('abo.echeance') }}</th><td>{{ ab.echeance|date(False) }}{% if ab.jours_restants is number %} ({{ _('abo.jours', jours=ab.jours_restants) }}){% endif %}</td></tr>{% endif %}
+    <tr><th scope="row">{{ _('abo.renouvellement') }}</th><td>{{ _('portail.oui') if ab.renouvellement_auto else _('portail.non') }}</td></tr>
+    {% if ab.licence_fin %}<tr><th scope="row">{{ _('portail.licence') }}</th><td><code>…{{ ab.licence_fin }}</code> — {{ _('abo.signature_' + (ab.signature or 'sans_cle')) }}</td></tr>{% endif %}
+    {% if ab.derniere_commande %}<tr><th scope="row">{{ _('abo.commande') }}</th><td><code>{{ ab.derniere_commande.commande }}</code> — {{ _('abo.cmd_' + ab.derniere_commande.statut) }}</td></tr>{% endif %}
+  </tbody></table>
+  {% if liaison == 'ok' or relie %}<p class="vert">{{ _('abo.relie') }} <a href="/portail">{{ _('nav.portail') }}</a></p>
+  {% elif liaison == 'autre_licence' %}<p class="message attention">{{ _('abo.autre_licence') }} <a href="/portail">{{ _('nav.portail') }}</a></p>{% endif %}
+  {% if ab.etat in ('expiree', 'revoquee') %}<p class="message attention">{{ _('abo.expiree_aide') }}</p>{% endif %}
+  {% endif %}
+  {% endif %}
+  {% if maj %}<p class="doux">{{ _('abo.maj', quand=maj) }}</p>{% endif %}
+  <form method="post" action="/abonnement/actualiser" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton" {% if en_cours %}disabled{% endif %}>{{ _('abo.actualiser') }}</button>
+  </form>
+  {% if mensuel and ab.etat in ('active', 'resiliee') %}
+    {% if ab.resiliation_programmee or ab.etat == 'resiliee' %}
+    <p>{{ _('abo.resiliee_aide', date=(ab.echeance|date(False))) }}</p>
+    <form method="post" action="/abonnement/reprendre" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="bouton principal" {% if en_cours %}disabled{% endif %}>{{ _('abo.reprendre') }}</button>
+    </form>
+    {% else %}
+    <form method="post" action="/abonnement/resilier" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label><input type="checkbox" name="confirmer" value="oui" required> {{ _('abo.resilier_confirmer') }}</label>
+      <button class="bouton danger" {% if en_cours %}disabled{% endif %}>{{ _('abo.resilier') }}</button>
+    </form>
+    {% endif %}
+  {% elif ab.offre in ('an', '2ans', 'libre') %}
+  <p class="doux">{{ _('abo.unique') }}</p>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('abo.offres') }}</h2>
+  {% if not offres and not vente %}
+  <p>{{ _('abo.offres_aide') }}</p>
+  <form method="post" action="/abonnement/offres" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton principal" {% if en_cours %}disabled{% endif %}>{{ _('abo.voir_offres') }}</button>
+  </form>
+  {% else %}
+  {% if vente == 'fermee' %}<p class="message attention">{{ _('abo.vente_fermee') }}</p>{% endif %}
+  {% if vente == 'test' %}<p class="bandeau alerte">{{ _('abo.vente_test') }}</p>{% endif %}
+  <div class="grille">
+    {% for x in offres %}
+    <div class="carte chiffre">
+      <span>{{ _('abo.offre_' + x.code) }}{% if x.conseille %} — <b>{{ _('abo.conseille') }}</b>{% endif %}{% if x.meilleur_prix %} — <b>{{ _('abo.meilleur_prix') }}</b>{% endif %}</span>
+      <b class="petit">{{ x.prix_ttc }} {{ x.devise }} {{ _('abo.ttc') }}</b>
+      <small class="doux">{{ x.prix_ht }} {{ x.devise }} {{ _('abo.ht') }}{% if tva %} · {{ _('abo.tva', tva=tva) }}{% endif %} · {{ _('abo.renouvellement_auto') if x.renouvellement_auto else _('abo.paiement_unique') }}</small>
+      <form method="post" action="/abonnement/payer" class="ligne">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="offre" value="{{ x.code }}">
+        <button class="bouton {{ 'principal' if x.conseille else '' }}" {% if vente == 'fermee' or suivi or en_cours %}disabled{% endif %}>{{ _('abo.renouveler') if (renouveler and ab.etat == 'active') else _('abo.choisir') }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% if not offres and vente != 'fermee' %}<p class="doux">{{ _('abo.aucune_offre') }}</p>{% endif %}
+  <p class="doux">{{ _('abo.offres_quand', quand=offres_quand) }}</p>
+  <form method="post" action="/abonnement/offres" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton petit" {% if en_cours %}disabled{% endif %}>{{ _('abo.voir_offres') }}</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('abo.cle_titre') }}</h2>
+  <p>{{ _('abo.cle_aide') }}</p>
+  <form method="post" action="/abonnement/cle" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('portail.licence') }}<input name="licence" maxlength="64" autocomplete="off" spellcheck="false" required></label>
+    <button class="bouton" {% if en_cours %}disabled{% endif %}>{{ _('abo.cle_activer') }}</button>
+  </form>
+</section>
+
+<section class="carte">
+  <h2>{{ _('abo.envoye_titre') }}</h2>
+  <p>{{ _('abo.envoye') }}</p>
+  <p class="doux">{{ _('abo.jamais') }} <a href="/transparence">{{ _('tr.menu') }}</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('reglages.titre') }}{% endblock %}
+{% block contenu %}
+<h1>{{ _('reglages.titre') }}</h1>
+{% if ok %}<p class="message ok">{{ _('reglages.enregistre') }}</p>{% endif %}
+{% if erreur_conf %}<p class="message erreur" role="alert">{{ _('alerte.e.' + erreur_conf) }}</p>{% endif %}
+<form method="post" action="/reglages" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <h2>{{ _('reglages.simple') }}</h2>
+    <fieldset class="choix"><legend>{{ _('choix.isolement') }}</legend>
+      <label class="option"><input type="radio" name="isolement" value="oui" {% if c.ISOLEMENT_AUTO != 'non' %}checked{% endif %}><span>{{ _('choix.isolement_oui') }}</span></label>
+      <label class="option"><input type="radio" name="isolement" value="non" {% if c.ISOLEMENT_AUTO == 'non' %}checked{% endif %}><span>{{ _('choix.isolement_non') }}</span></label>
+    </fieldset>
+    <fieldset class="choix"><legend>{{ _('choix.zones') }}</legend>
+      <label class="option"><input type="radio" name="zones" value="oui" {% if c.ZONES_STRICTES != 'non' %}checked{% endif %}><span>{{ _('choix.zones_oui') }}</span></label>
+      <label class="option"><input type="radio" name="zones" value="non" {% if c.ZONES_STRICTES == 'non' %}checked{% endif %}><span>{{ _('choix.zones_non') }}</span></label>
+    </fieldset>
+    <label>{{ _('choix.alertes') }}<small class="doux">{{ _('choix.alertes_aide') }}</small>
+      <input type="email" name="courriel" value="{{ c.ALERTE_COURRIEL or '' }}" maxlength="200"></label>
+    <div id="alerte-detail">
+      <label class="option"><input type="checkbox" name="alerte_detail" value="oui" {% if c.ALERTE_DETAIL == 'oui' %}checked{% endif %}><span>{{ _('alerte.detail') }}</span></label>
+      <p class="doux petit-texte">{{ _('alerte.detail_mention') }}</p>
+    </div>
+  </section>
+  {% if mode == 'avance' %}
+  <details class="carte" open>
+    <summary>{{ _('reglages.seuils') }}</summary>
+    <input type="hidden" name="avance" value="1">
+    <p class="doux">{{ _('reglages.avance_aide') }}</p>
+    <label>{{ _('avance.seuil_fichiers') }}<span class="champ-unite"><input type="number" class="etroit" name="seuil_fichiers" min="5" max="1000" value="{{ c.SEUIL_FICHIERS_MINUTE or 40 }}"><span>{{ _('unite.fichiers') }}</span></span></label>
+    <label>{{ _('avance.seuil_balayage') }}<span class="champ-unite"><input type="number" class="etroit" name="seuil_balayage" min="5" max="1000" value="{{ c.SEUIL_BALAYAGE_CIBLES or 25 }}"><span>{{ _('unite.cibles') }}</span></span></label>
+    <label>{{ _('avance.liste_blanche') }}<input name="liste_blanche" value="{{ c.LISTE_BLANCHE or '' }}" maxlength="2000"></label>
+    <p>{{ _('avance.appats', prefixe=c.APPAT_PREFIXE or '?') }}</p>
+    <label>{{ _('avance.ntfy') }}<input type="url" name="ntfy" value="{{ c.ALERTE_NTFY or '' }}" maxlength="300" placeholder="https://"></label>
+    {% if ntfy_court %}<p class="message attention" id="ntfy-court">{{ _('alerte.ntfy_court') }}</p>{% endif %}
+  </details>
+  {% else %}
+  <p class="doux">{{ _('mode.plus_en_avance') }}</p>
+  {% endif %}
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button>
+    {% if mode == 'avance' and c.ALERTE_NTFY %}<button class="bouton" name="ntfy_generer" value="oui">{{ _('alerte.ntfy_generer') }}</button>{% endif %}</div>
+  {# passage 30 : DERNIER champ du formulaire = marque « formulaire complet » (revue de sécurité n° 8) ; un courriel vide n'est
+     pas envoyé par le lecteur de formulaires (champ vide écarté), il ne peut donc pas servir de marque #}
+  <input type="hidden" name="complet" value="1">
+</form>
+{# D-STATS-2 : compteurs anonymes = opt-in, état lu par « stats_anonymes etat », changement avec le code #}
+<form method="post" action="/reglages/stats" class="pile" id="form-stats">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte" id="stats-anonymes">
+    <h2>{{ _('choix.stats') }}</h2>
+    {% if erreur_stats %}<p class="message erreur" role="alert">{{ _('stats.e.' + erreur_stats) }}</p>{% endif %}
+    <label class="option"><input type="checkbox" name="stats" value="oui"{% if stats_choix == 'oui' %} checked{% endif %}><span>{{ _('stats.case') }}</span></label>
+    {% set stats_lien = true %}{% include "stats_detail.html" %}
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </section>
+</form>
+<form method="post" action="/reglages/crowdsec" class="pile" id="form-crowdsec">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    {% if capi_confirmer %}<p class="message attention">{{ _('capi.confirmer') }}</p>{% endif %}
+    {% if erreur_capi %}<p class="message erreur" role="alert">{{ _('capi.e.' + erreur_capi) }}</p>{% endif %}
+    <fieldset class="choix" id="crowdsec-capi"><legend>{{ _('capi.titre') }}</legend>
+      <label class="option"><input type="checkbox" name="capi" value="oui"{% if capi_choix == 'oui' or capi_confirmer %} checked{% endif %}><span>{{ _('capi.case') }}</span></label>
+      <details class="petit-texte"><summary>{{ _('capi.detail_lien') }}</summary><p class="doux">{{ _('capi.detail') }}</p></details>
+    </fieldset>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+{% if mode == 'avance' %}
+<form method="post" action="/reglages/ntfy-jeton" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte" id="ntfy-jeton">
+    <h2>{{ _('alerte.ntfy_jeton_titre') }}</h2>
+    <label>{{ _('alerte.ntfy_jeton') }}<input type="password" name="jeton" maxlength="128" autocomplete="new-password" spellcheck="false">
+      <small class="doux">{{ _('alerte.ntfy_jeton_aide') }}</small></label>
+  </section>
+  <div class="form-actions"><button class="bouton">{{ _('bouton.appliquer') }}</button></div>
+</form>
+<form method="post" action="/reglages/passerelle-mail" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte" id="passerelle-mail">
+    <h2>{{ _('pm.titre') }}</h2>
+    <p class="doux">{{ _('pm.aide') }}</p>
+    {% if erreur_mail %}<p class="message erreur">{{ _('pm.erreur') }}</p>{% endif %}
+    <fieldset class="choix"><legend>{{ _('pm.activer') }}</legend>
+      <label class="option"><input type="radio" name="passerelle" value="oui" {% if c.MAIL_PASSERELLE == 'oui' %}checked{% endif %}><span>{{ _('pm.oui') }}</span></label>
+      <label class="option"><input type="radio" name="passerelle" value="non" {% if c.MAIL_PASSERELLE != 'oui' %}checked{% endif %}><span>{{ _('pm.non') }}</span></label>
+    </fieldset>
+    <label>{{ _('pm.domaine') }}<input name="domaine" value="{{ c.DOMAINE_MAIL or '' }}" maxlength="253" autocomplete="off" spellcheck="false" placeholder="entreprise.fr"></label>
+    <label>{{ _('pm.serveur') }}<small class="doux">{{ _('pm.serveur_aide') }}</small>
+      <input list="machines-connues" name="serveur" value="{{ c.SERVEUR_MAIL or '' }}" maxlength="15" inputmode="decimal" placeholder="192.168.1.20"></label>
+    <datalist id="machines-connues">{% for mc in machines_connues() %}<option value="{{ mc.ip }}">{{ mc.nom }}</option>{% endfor %}</datalist>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+{% endif %}
+{% endblock %}

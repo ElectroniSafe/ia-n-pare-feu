@@ -1,0 +1,291 @@
+#!/bin/bash
+# IA-N Pare-feu — régénère /etc/ianpf/unbound.conf depuis le modèle de la version EN SERVICE
+# (appelé au démarrage d'Unbound : une mise à jour apporte donc aussi ses règles DNS, ex. blocage DoH).
+# Réseaux servis par la box : BOX_RESEAU, VPN et, en MODE ROUTEUR, le réseau de chaque zone de
+# /etc/ianpf/reseau.json (access-control Unbound ; en production, « allow » de chrony pour l'heure).
+# ianpf-reseau redémarre Unbound après tout changement de zones : DNS et heure suivent donc les zones.
+#   IANPF_CHRONY_SEUL=oui ianpf-unbound-conf   : seulement /etc/chrony/conf.d/ianpf.conf (installation)
+# Licence : GPL-3.0-or-later
+set -eu
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+. /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
+# FENÊTRE ET REDÉMARRAGES (10/12/2026) : chaque démarrage d'Unbound charge le programme à jour : un « redémarrage du
+# DNS prévu à 3 h » (bin/ianpf-relance-paquets) n'a plus d'objet (box éteinte à 3 h puis rallumée, par exemple)
+rm -f /var/lib/ianpf/dns-redemarrage.json 2>/dev/null
+[[ ${BOX_IP:-} =~ ^[0-9.]+$ && ${BOX_RESEAU:-} =~ ^[0-9./]+$ ]] || { echo "BOX_IP/BOX_RESEAU invalides" >&2; exit 1; }
+# réseau du VPN (RESEAU_VPN, écrit par la brique VPN dans ianpf.conf) : défaut 10.98.0.0/24, invalide = défaut
+RESEAU_VPN=${RESEAU_VPN:-10.98.0.0/24}
+[[ $RESEAU_VPN =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|30)$ ]] || { echo "RESEAU_VPN « $RESEAU_VPN » refusé : 10.98.0.0/24" >&2; RESEAU_VPN=10.98.0.0/24; }
+
+# IPv6 servi (durcissement 07/12) : lien local (modèle) + préfixes globaux / ULA relevés sur le pont (mode pont,
+# adresses de la box elle-même) + RESEAUX_INTERNES6 ; préfixes plus larges que /32, multidiffusion, bouclage refusés.
+# La liste est aussi écrite dans /var/lib/ianpf/dns-ipv6.txt : le filtrage web par catégories (étiquettes de la
+# politique par défaut, réseaux permis) s'y aligne.
+# réseaux des zones du mode routeur (vide en mode pont ou si reseau.json est absent / invalide)
+ZONES=$(python3 -I -B - 2>/dev/null <<'PY' || true
+import sys
+sys.path.insert(0, "/opt/ianpf/agent")
+import ianpf_reseau as R
+v = R.vue_routeur()
+print(" ".join(str(n) for n in (v or {}).get("reseaux", [])))
+PY
+)
+DETECTES6=""
+if [ -z "$ZONES" ] && [[ ${PONT:-} =~ ^[A-Za-z0-9_.-]{1,15}$ ]]; then
+  DETECTES6=$(ip -6 -o addr show dev "$PONT" scope global 2>/dev/null | awk '{print $4}' | tr '\n' ' ')
+fi
+RES6=$(python3 -I - "${RESEAUX_INTERNES6:-}" "$DETECTES6" <<'PY' 2>/dev/null || true
+import ipaddress, sys
+nets = []
+for i, arg in enumerate(sys.argv[1:3]):
+    for x in arg.replace(",", " ").split():
+        try:
+            n = ipaddress.IPv6Interface(x).network if "/" in x else ipaddress.IPv6Network(x)
+        except ValueError:
+            print(f"IPv6 « {x} » ignoré", file=sys.stderr); continue
+        if i == 1 and n.prefixlen > 64:      # adresse DHCPv6 /128 de la box : on sert son /64
+            n = n.supernet(new_prefix=64)
+        if n.prefixlen < 32 or n.is_multicast or n.is_loopback or n.is_unspecified or n.is_link_local:
+            print(f"IPv6 « {x} » refusé (trop large ou spécial)", file=sys.stderr); continue
+        nets.append(n)
+print(" ".join(str(n) for n in ipaddress.collapse_addresses(nets)))
+PY
+)
+RESEAUX=""
+for n in $ZONES; do
+  [[ $n =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])$ ]] || { echo "réseau de zone « $n » ignoré" >&2; continue; }
+  [ "$n" = "$BOX_RESEAU" ] || RESEAUX="$RESEAUX $n"
+done
+
+# heure servie au réseau local (production seulement ; le banc n'utilise pas chrony)
+if [ "${MODE:-}" = production ] && [ -d /etc/chrony ]; then
+  mkdir -p /etc/chrony/conf.d
+  CH=$( { echo "# IA-N Pare-feu — réseaux servis (généré par ianpf-unbound-conf)"; echo "allow $BOX_RESEAU"
+          for n in $RESEAUX; do echo "allow $n"; done; } )
+  if [ "$(cat /etc/chrony/conf.d/ianpf.conf 2>/dev/null)" != "$CH" ]; then
+    printf '%s\n' "$CH" > /etc/chrony/conf.d/ianpf.conf
+    [ "${IANPF_CHRONY_SEUL:-}" = oui ] || systemctl --no-block try-restart chrony >/dev/null 2>&1 || true
+  fi
+fi
+[ "${IANPF_CHRONY_SEUL:-}" = oui ] && exit 0
+
+M=/opt/ianpf/etc-modeles/unbound-ianpf.conf
+# fichier des noms locaux (.lan) : toujours présent, même vide, sinon l inclusion empêche Unbound de démarrer
+[ -e /etc/ianpf/unbound-noms-locaux.conf ] || install -m 644 /dev/null /etc/ianpf/unbound-noms-locaux.conf
+[ -f "$M" ] || exit 0                       # pas de modèle : on garde la configuration actuelle
+sed -e "s#@BOX_IP@#$BOX_IP#" -e "s#@BOX_RESEAU@#$BOX_RESEAU#" -e "s#@RESEAU_VPN@#$RESEAU_VPN#" "$M" > /etc/ianpf/unbound.conf.tmp
+[ "${MODE:-}" = banc ] || sed -i '/# --- banc/,/# --- fin banc/d' /etc/ianpf/unbound.conf.tmp
+if [ -n "$RESEAUX" ]; then
+  # access-control de chaque zone, juste après celui du VPN (section server:)
+  AC=""; for n in $RESEAUX; do AC="$AC  access-control: $n allow\n"; done
+  awk -v ac="$AC" -v rv="  access-control: $RESEAU_VPN allow" '{ print } $0 == rv && !fait { printf "  # zones du mode routeur (reseau.json)\n%s", ac; fait = 1 }' \
+    /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
+fi
+if [ -n "$RES6" ]; then
+  # préfixes IPv6 du réseau local, juste après le lien local
+  AC=""; for n in $RES6; do AC="$AC  access-control: $n allow\n"; done
+  awk -v ac="$AC" '{ print } $0 == "  access-control: fe80::/10 allow" && !fait { printf "  # IPv6 du réseau local (pont + RESEAUX_INTERNES6)\n%s", ac; fait = 1 }' \
+    /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
+fi
+# audit résilience RES-13 (D9) : débit DNS par adresse cliente. Un poste de bureau fait quelques requêtes par seconde
+# (pointes de 30 à 50 à l'ouverture d'un navigateur) : 200 requêtes/s par adresse ne gêne aucun poste normal mais un
+# poste infecté (tunnel DNS, inondation) ne prive plus tout le site de DNS. Au-delà, 1 requête sur 10 reste servie
+# (ip-ratelimit-factor : jamais coupure totale). DNS_DEBIT (requêtes/s, 0 = sans limite ; lu si ianpf-conf.sh le déclare), défaut 200.
+DNS_DEBIT=${DNS_DEBIT:-200}
+[[ $DNS_DEBIT =~ ^[0-9]{1,5}$ ]] || { echo "DNS_DEBIT « $DNS_DEBIT » refusé : 200" >&2; DNS_DEBIT=200; }
+if ! grep -q '^[[:space:]]*ip-ratelimit:' /etc/ianpf/unbound.conf.tmp; then
+  awk -v d="$DNS_DEBIT" '{ print } /^server:[[:space:]]*$/ && !fait { printf "  # débit DNS par adresse cliente (RES-13, ianpf-unbound-conf)\n  ip-ratelimit: %s\n  ip-ratelimit-factor: 10\n", d; fait = 1 }' \
+    /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
+fi
+# D15-ter (DUR-6, décision RGPD 09/12) : le Rspamd de la box ne joint plus les services en ligne de rspamd.com
+# (empreintes « fuzzy », listes, ASN, cartes). Vue limitée à la BOX elle-même (boucle locale : Rspamd interroge
+# 127.0.0.1) : les postes et un éventuel serveur de messagerie du client ne sont pas touchés. Zones listées
+# SEULEMENT : jamais « rspamd.com » en entier (dépôt des paquets Rspamd, D15). view-first : le reste suit la
+# configuration générale (RPZ, catégories).
+if ! grep -q '^[[:space:]]*name: "ianpf_box"' /etc/ianpf/unbound.conf.tmp; then
+  awk '{ print } /^server:[[:space:]]*$/ && !fait { printf "  # vue de la box elle-même (D15-ter : services en ligne de Rspamd coupés)\n  access-control-view: 127.0.0.0/8 ianpf_box\n  access-control-view: ::1/128 ianpf_box\n"; fait = 1 }' \
+    /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
+  { printf '\n# D15-ter : services en ligne de Rspamd coupés pour la box seule (jamais rspamd.com en entier)\nview:\n  name: "ianpf_box"\n  view-first: yes\n'
+    for z in email.rspamd.com uribl.rspamd.com asn.rspamd.com asn6.rspamd.com phishtank.rspamd.com _fuzzy._tcp.rspamd.com maps.rspamd.com; do
+      printf '  local-zone: "%s." always_nxdomain\n' "$z"
+    done; } >> /etc/ianpf/unbound.conf.tmp
+fi
+# BANC SEULEMENT (MODE=banc) : pendant la batterie, le seul résolveur amont est le FAUX DNS du banc (banc/faux-dns.py,
+# posé par banc/faux-dns-banc.sh dans /run/ianpf-banc/faux-dns) : aucune requête DNS vers le vrai Internet. Adresse de
+# documentation exigée (faux Internet du banc). Le faux Internet ne signe rien : validation DNSSEC levée (« . »
+# domain-insecure) pour la durée de la batterie ; aucun rejeu ne vérifie DNSSEC contre Internet. Fichier retiré
+# + redémarrage d'Unbound = configuration normale (DNS4EU / DNS.SB, validation).
+FAUX_DNS=${IANPF_FAUX_DNS:-/run/ianpf-banc/faux-dns}
+if [ "${MODE:-}" = banc ] && [ -s "$FAUX_DNS" ]; then
+  FD=$(head -c 64 "$FAUX_DNS" | tr -d '[:space:]')
+  if python3 -I -c 'import ipaddress, sys
+a = ipaddress.ip_address(sys.argv[1])
+sys.exit(0 if any(a in ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24", "2001:db8::/32")) else 1)' "$FD" 2>/dev/null; then
+    awk -v fd="$FD" '
+      /^forward-zone:/ { fz = 1; print; next }
+      fz && /^[^[:space:]#]/ { fz = 0 }
+      fz && /^[[:space:]]*forward-addr:/ { next }
+      # DNS4EU-ELECTRONISAFE (19/12) : CHAQUE zone de renvoi (« . » et electronisafe.cloud) passe au faux DNS
+      fz && /^[[:space:]]*name:/ { print; printf "  # BANC : faux DNS du banc (banc/faux-dns.py) seul, aucune requête vers le vrai Internet\n  forward-addr: %s\n", fd; next }
+      # BANC (faux DNS) : réponses non signées du faux Internet -> validation DNSSEC levée en RETIRANT l ancre de la
+      # racine (sans ancre, rien n est validé). Passage 6 (09/12/2026) : « domain-insecure: "." » à côté de
+      # auto-trust-anchor-file est refusé par unbound-checkconf 1.24 (« trust anchor for . presented twice ») ->
+      # modèle refusé, ANCIENS résolveurs gardés (DNS4EU / Quad9 en 2026-12) pendant toute la batterie.
+      /^[[:space:]]*(auto-trust-anchor-file|trust-anchor-file|trust-anchor|domain-insecure):/ { print "  # BANC (faux DNS) : ancre DNSSEC de la racine retirée pendant la batterie"; next }
+      { print }
+    ' /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
+    echo "BANC : résolveur amont = faux DNS $FD (validation DNSSEC levée)" >&2
+  else
+    echo "faux DNS du banc « $FD » refusé (adresse de documentation attendue) : résolveurs normaux" >&2
+  fi
+fi
+# liste partagée avec le filtrage web (étiquettes de la politique par défaut) ; changement = recompilation différée
+D6=/var/lib/ianpf/dns-ipv6.txt
+N6=$(printf '%s\n' fe80::/10 $RES6)
+if [ "$(cat "$D6" 2>/dev/null)" != "$N6" ]; then
+  printf '%s\n' "$N6" > "$D6.tmp" && chmod 644 "$D6.tmp" && mv -f "$D6.tmp" "$D6"
+  if [ -s /etc/ianpf/categories.json ] && command -v systemd-run >/dev/null; then
+    systemd-run --quiet --collect --on-active=30 --unit="ianpf-categories-ipv6-$$" \
+      /usr/bin/python3 -I /opt/ianpf/agent/ianpf_categories.py appliquer >/dev/null 2>&1 || true
+  fi
+  # audit FIL-2 : HOME_NET de Suricata suit les préfixes IPv6 du réseau local (rechargement à chaud USR2 : la
+  # configuration, variables d'adresses comprises, est relue sans couper l'inspection)
+  if systemctl -q is-active ianpf-suricata 2>/dev/null && command -v systemd-run >/dev/null; then
+    systemd-run --quiet --collect --on-active=40 --unit="ianpf-suricata-home6-$$" \
+      /bin/sh -c '/opt/ianpf/bin/ianpf-suricata-conf && systemctl reload ianpf-suricata' >/dev/null 2>&1 || true
+  fi
+fi
+# audit filtrage H3 / FIL-1 : zone des menaces validée AVANT chaque démarrage, ligne par ligne avec les limites
+# d'Unbound (nom complet <= 255 octets) ; refusée -> dernière zone valide (.ok), sinon zone minimale (en-tête seul) :
+# Unbound ne reste JAMAIS arrêté. Audit FIL-1 : .ok n'est PLUS écrite ici (une zone piégée acceptée par l'ancien
+# validateur l'écrasait avant même le contrôle d'Unbound) : seul ianpf-listes la pose, après un démarrage réussi ET une
+# réponse d'essai. (unbound-checkconf 1.24 LIT les fichiers de zone RPZ : il est utilisé plus bas comme second contrôle.)
+Z=/var/lib/ianpf/rpz-menaces.zone
+ZONE_MIN='$TTL 300\n@ SOA localhost. root.localhost. 1 3600 600 86400 300\n  NS localhost.\n'
+zone_evenement() {   # [écartées total] : ZONE-CIBLES-RÉSEAU, alerte AVEC le compte quand il est connu
+  python3 -I - "${1:-}" "${2:-}" <<'PY' >/dev/null 2>&1 || true
+import sys
+sys.path.insert(0, "/opt/ianpf/agent")
+import ianpf_commun as C
+e, t = sys.argv[1], sys.argv[2]
+if e.isdigit() and t.isdigit():
+    C.evenement("critique", "dns", "box", "msg.dns_zone_refusee_compte", auteur="box", ecartees=e, total=t)
+else:
+    C.evenement("critique", "dns", "box", "msg.dns_zone_refusee", auteur="box")
+PY
+}
+# P17R : Unbound lit les PARTS de la zone (rpz-menaces-NN.zone, etc/unbound-ianpf.conf) : refaites depuis $Z à chaque
+# démarrage et après chaque zone de secours (seules les parts différentes sont réécrites)
+decouper_zone() { python3 -I /opt/ianpf/bin/ianpf-rpz-decouper "$Z" /var/lib/ianpf >/dev/null || echo "zone des menaces : parts NON refaites" >&2; }
+zone_de_secours() {   # met de côté la zone en place, pose .ok (si valide et différente), sinon la zone minimale
+  cp -f "$Z" "$Z.refusee.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+  ls -1t "$Z".refusee.* 2>/dev/null | tail -n +4 | xargs -r rm -f
+  if [ "${1:-}" != minimale ] && [ -s "$Z.ok" ] && ! cmp -s "$Z" "$Z.ok" && /opt/ianpf/bin/ianpf-rpz-valider "$Z.ok" >/dev/null 2>&1; then
+    install -m 644 "$Z.ok" "$Z.tmp" && mv -f "$Z.tmp" "$Z"; ZONE_SECOURS=ok
+    /opt/ianpf/bin/ianpf-rpz-valider --nettoyer "$Z" >/dev/null 2>&1 || true   # .ok acceptée avec quelques lignes écartées
+    echo "zone des menaces refusée (ligne mal formée ou nom trop long) : dernière zone valide remise" >&2
+  else
+    printf "$ZONE_MIN" > "$Z.tmp" && chmod 644 "$Z.tmp" && mv -f "$Z.tmp" "$Z"
+    echo "zone des menaces refusée et AUCUNE zone valide de secours : filtrage DNS des menaces INACTIF" >&2
+  fi
+  decouper_zone
+}
+ZONE_SECOURS=""
+# ZONE-CIBLES-RÉSEAU (10/12/2026) : commentaires ignorés quel que soit leur encodage, lignes invalides ÉCARTÉES et
+# comptées, zone réécrite propre ; refus seulement au-delà de 1 % de lignes écartées : la dernière zone valide est
+# alors GARDÉE (zone vide seulement s'il n'en a jamais existé, avec l'alerte « filtrage DNS des menaces inactif »)
+RV=$(/opt/ianpf/bin/ianpf-rpz-valider --nettoyer "$Z" 2>&1 >/dev/null); rv=$?
+ec=$(sed -n 's/^écartées : \([0-9]*\) sur \([0-9]*\)$/\1 \2/p' <<<"$RV" | tail -1)
+[ -n "$ec" ] && echo "zone des menaces : ${ec% *} ligne(s) écartée(s) sur ${ec#* }" >&2
+# compteur lisible (interface, preuves) : dernier contrôle de la zone posée au démarrage ; écrit à côté puis renommé
+ecj=${ec:-0 0}
+printf '{"ts": %s, "source": "demarrage", "ecartees": %s, "total": %s, "acceptee": %s}\n' "$(date +%s)" "${ecj%% *}" "${ecj##* }" \
+  "$([ $rv = 0 ] && echo true || echo false)" > /var/lib/ianpf/rpz-ecartees.json.tmp 2>/dev/null \
+  && mv -f /var/lib/ianpf/rpz-ecartees.json.tmp /var/lib/ianpf/rpz-ecartees.json
+if [ $rv != 0 ]; then
+  zone_de_secours
+  # « la dernière liste valide reste en service » : seulement si elle a VRAIMENT été remise ; sinon alerte « filtrage
+  # DNS des menaces inactif » (ianpf-dns-menaces-etat, plus bas)
+  [ "$ZONE_SECOURS" = ok ] && zone_evenement $ec
+fi
+# LISTES-RÉFÉRENCE (passage 13 bis, 10/12/2026) : zone refusée ET .ok refusée -> zone minimale (0 domaine) posée EN
+# SILENCE, « dernière zone valide remise » annoncée à tort ; plus rien n'était bloqué. Désormais : état tenu dans
+# /var/lib/ianpf/dns-menaces.json (lu par l'interface : feu ROUGE « Filtrage DNS des menaces inactif ») et alerte
+# critique msg.dns_menaces_inactif dès que la zone en service ne bloque AUCUN domaine (calculé en fin de script,
+# après le second contrôle par unbound-checkconf qui peut lui aussi poser une zone de secours).
+decouper_zone
+# filtrage web : le fichier inclus doit exister ; s'il était refusé, Unbound démarre sans lui
+install -d -m 755 /var/lib/ianpf/categories
+C=/var/lib/ianpf/categories/unbound-categories.conf
+[ -s "$C" ] || printf 'server:\n' > "$C"
+# une seule vérification dans le cas normal : unbound-checkconf relit toutes les zones (≈ 10 s avec les listes de
+# menaces et de catégories) ; elle n'est refaite que si le fichier des catégories a dû être écarté
+# P8 (passage 10, 10/12/2026) : chaque démarrage d'Unbound coûtait ~23 s SANS DNS au banc (journal : « Starting » ->
+# « Started » 20:50:41 -> 20:51:04, 21:04:00 -> 21:04:23, 22:41:25 -> 22:41:48… ; 34 s de CPU sur 37 s) : ~2 s de
+# ianpf-rpz-valider, ~10 s d'unbound-checkconf (relit les 260 000 lignes de la zone des menaces), puis ~10 s de
+# chargement par Unbound lui-même. Une mise à jour en redémarre deux fois (P8 : retour arrière à 90 s). Or la
+# configuration et les zones sont le plus souvent IDENTIQUES octet pour octet à celles qu'unbound-checkconf vient
+# d'accepter : même entrée, même verdict. Empreinte (SHA-256) de la configuration, de CHAQUE fichier qu'elle lit (zones,
+# inclusions, deux niveaux) et du programme de contrôle ; identique à la dernière acceptée -> contrôle sauté. Toute
+# différence (zone mise à jour, catégories, nouvelle version d'Unbound) -> contrôle complet, comme avant. L'empreinte
+# n'est notée que si les fichiers n'ont pas changé PENDANT le contrôle. Fichier root 600 (variables : essais).
+CHECKCONF=${IANPF_CHECKCONF:-/usr/sbin/unbound-checkconf}
+MEMO=${IANPF_UNBOUND_MEMO:-/var/lib/ianpf/unbound-checkconf.ok}
+fichiers_lus() {   # chemins lus par une configuration Unbound (zonefile, include, include-toplevel), motifs développés
+  local f g
+  for f in "$@"; do
+    [ -r "$f" ] || continue
+    sed -n 's/^[[:space:]]*\(zonefile\|include\|include-toplevel\):[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\2/p' "$f"
+  done | while read -r g; do for f in $g; do echo "$f"; done; done | sort -u
+}
+empreinte_conf() {   # empreinte de la configuration $1, des fichiers qu'elle lit (2 niveaux) et du programme de contrôle
+  local n1 n2 f
+  n1=$(fichiers_lus "$1"); n2=$(fichiers_lus $n1)
+  { sha256sum "$1" "$CHECKCONF" 2>&1
+    for f in $(printf '%s\n%s\n' "$n1" "$n2" | sort -u); do sha256sum "$f" 2>/dev/null || echo "absent $f"; done
+  } | sha256sum | cut -d' ' -f1
+}
+checkconf_memo() {   # 0 = configuration acceptée (contrôle fait, ou empreinte identique à la dernière acceptée)
+  local e e2
+  e=$(empreinte_conf "$1")
+  if [ -s "$MEMO" ] && [ "$(head -c 64 "$MEMO")" = "$e" ]; then
+    echo "configuration Unbound identique à la dernière acceptée par unbound-checkconf : contrôle non refait" >&2
+    return 0
+  fi
+  "$CHECKCONF" "$1" >/dev/null 2>&1 || { rm -f "$MEMO"; return 1; }
+  e2=$(empreinte_conf "$1")
+  if [ "$e" = "$e2" ]; then (umask 077; echo "$e" > "$MEMO.tmp" && mv -f "$MEMO.tmp" "$MEMO") || true; fi
+  return 0
+}
+OKC=0
+if ! checkconf_memo /etc/ianpf/unbound.conf.tmp; then
+  # audit filtrage H3 : les catégories ne sont écartées QUE si la configuration passe sans elles (test séparé) ; un
+  # refus déjà gardé n'est jamais écrasé (nom daté)
+  R=$C.refuse.$(date +%Y%m%d%H%M%S); mv -f "$C" "$R"; printf 'server:\n' > "$C"
+  if /usr/sbin/unbound-checkconf /etc/ianpf/unbound.conf.tmp >/dev/null 2>&1; then
+    echo "filtrage web : fichier de catégories refusé, Unbound démarre sans lui ($R)" >&2
+  else
+    mv -f "$R" "$C"; OKC=1   # les catégories n'y étaient pour rien : remises
+  fi
+fi
+if [ $OKC = 1 ]; then
+  # audit FIL-1 : refus qui ne vient pas des catégories -> la zone des menaces est essayée en dernière zone valide
+  # (.ok), puis en zone minimale ; la première qui passe démarre, avec alerte. Aucune ne passe : le modèle est en
+  # cause, la zone d'origine est remise et la configuration actuelle gardée (comportement précédent).
+  cp -f "$Z" "$Z.essai-origine" 2>/dev/null || true
+  for essai in ok minimale; do
+    [ "$essai" = ok ] && { [ -s "$Z.ok" ] && ! cmp -s "$Z" "$Z.ok" || continue; }
+    zone_de_secours "$essai"
+    if /usr/sbin/unbound-checkconf /etc/ianpf/unbound.conf.tmp >/dev/null 2>&1; then
+      OKC=0; echo "zone des menaces refusée par unbound-checkconf : zone de secours ($essai) en service" >&2
+      [ "$essai" = ok ] && zone_evenement; break
+    fi
+  done
+  if [ $OKC = 1 ] && [ -s "$Z.essai-origine" ]; then mv -f "$Z.essai-origine" "$Z"; decouper_zone; else rm -f "$Z.essai-origine"; fi
+fi
+if [ $OKC = 0 ]; then
+  chmod 644 /etc/ianpf/unbound.conf.tmp; mv -f /etc/ianpf/unbound.conf.tmp /etc/ianpf/unbound.conf
+else
+  rm -f /etc/ianpf/unbound.conf.tmp; echo "modèle Unbound refusé par unbound-checkconf : configuration actuelle gardée" >&2
+fi
+/opt/ianpf/bin/ianpf-dns-menaces-etat "$Z" >&2 || true   # LISTES-RÉFÉRENCE : zone sans aucun domaine = rouge + alerte

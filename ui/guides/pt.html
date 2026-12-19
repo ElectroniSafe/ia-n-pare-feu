@@ -1,0 +1,40 @@
+<div class="carte"><h2>Guia anti-resgate — o que protege realmente (07/12/2026)</h2>
+<p>A firewall com IA-N Pare-feu <b>limita os danos</b> (corta um computador que esteja a cifrar, bloqueia os servidores de comando conhecidos, recusa os anexos armadilhados). Mas o que <b>salva a empresa</b> são os 3 pontos abaixo. Se só puder fazer uma coisa, faça o ponto 1.</p>
+<h3>1. Cópias de segurança que um pirata não consiga apagar nem cifrar</h3>
+<p>Regra <b>3-2-1-1</b>: 3 cópias, em 2 suportes diferentes, das quais 1 fora do escritório e <b>1 desligada ou não modificável</b>.</p>
+<ul>
+<li><b>Disco USB desligado</b>: uma cópia por semana num disco que depois se <b>desliga e guarda</b>. Dois discos em alternância é ainda melhor.</li>
+<li><b>Ou armazenamento «não modificável»</b> (imutabilidade): um NAS ou um armazenamento online com instantâneos bloqueados (por ex. instantâneos só de leitura de um NAS Synology/QNAP, ou armazenamento de objetos europeu com «bloqueio de objetos» de 30 dias). Mesmo com a palavra-passe de administrador, ninguém os pode apagar antes da data.</li>
+<li><b>A conta que faz as cópias não deve ser uma conta do domínio/do PC</b>: caso contrário, o ransomware usa-a para apagar as cópias.</li>
+<li><b>Testar um restauro todos os trimestres</b>: uma cópia nunca verificada não é uma cópia.</li>
+</ul>
+<h3>2. Defender bem configurado em cada PC Windows</h3>
+<p>Em <b>Segurança do Windows</b> (menu Iniciar → «Segurança do Windows»):</p>
+<ol>
+<li><b>Proteção contra vírus e ameaças → Gerir definições</b>:</li>
+<li><b>Proteção em tempo real: Ativada</b></li>
+<li><b>Proteção fornecida pela cloud: Ativada</b></li>
+<li><b>Submissão automática de amostras: Ativada</b></li>
+<li><b>Proteção contra adulteração: Ativada</b> (impede um pirata de desligar o Defender)</li>
+<li><b>Proteção contra vírus e ameaças → Proteção contra ransomware → Gerir a proteção contra ransomware</b>:</li>
+<li><b>Acesso controlado a pastas: Ativado</b>. Assim, só os programas de confiança podem alterar Documentos, Imagens, Ambiente de trabalho… Se um programa de trabalho legítimo ficar bloqueado, autorize-o em «Permitir uma aplicação».</li>
+<li><b>Recuperação de dados de ransomware</b>: ligar o OneDrive se for usado (versões anteriores dos ficheiros).</li>
+<li><b>Controlo de aplicações e browser → Proteção baseada na reputação</b>: ativar tudo (SmartScreen).</li>
+</ol>
+<p>Numa rede com um servidor Windows, as mesmas definições são aplicadas por <b>política de grupo</b> (Configuração do Computador → Modelos Administrativos → Componentes do Windows → Antivírus do Microsoft Defender), mais as <b>regras de redução da superfície de ataque</b> (ASR): bloquear as macros do Office que lançam programas, bloquear os executáveis transferidos a partir do e-mail, bloquear o roubo de credenciais (LSASS).</p>
+<h3>3. Os gestos que fecham as portas</h3>
+<ul>
+<li><b>Atualizações</b> do Windows, browsers, NAS, câmaras, router de Internet: automáticas.</li>
+<li><b>Contas</b>: ninguém trabalha no dia a dia com uma conta de administrador; <b>autenticação de dois fatores</b> no e-mail e nos acessos remotos.</li>
+<li><b>Ambiente de trabalho remoto (RDP) nunca aberto à Internet</b>: usar uma VPN (WireGuard da firewall).</li>
+<li><b>Macros do Office bloqueadas</b> para os ficheiros vindos da Internet (definição predefinida recente da Microsoft: mantê-la).</li>
+<li><b>Pastas partilhadas</b>: cada pessoa só acede às pastas de que precisa.</li>
+</ul>
+<h3>4. Se a firewall isolar um computador</h3>
+<ol>
+<li><b>Não o desligar bruscamente</b> se possível; <b>desligá-lo da rede</b> (cabo e Wi-Fi).</li>
+<li>Avisar a pessoa responsável pela informática; anotar a hora e a mensagem da firewall.</li>
+<li><b>Não</b> pagar resgate; comunicar o incidente (apresentar queixa e notificar a CNPD no prazo de 72 h se houver dados pessoais afetados).</li>
+<li>Mandar limpar ou reinstalar o computador e restaurar os ficheiros a partir da cópia desligada.</li>
+<li>Na interface IA-N Pare-feu: <b>Libertar</b> o computador.</li>
+</ol></div>

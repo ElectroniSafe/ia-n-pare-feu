@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{{ chapeau(_('sys.intro')) }}
+
+{% macro statut(actif) %}{% if actif %}<span class="etiquette g-important">{{ _('sys.actif') }}</span>{% else %}<span class="etiquette">{{ _('sys.coupe') }}</span>{% endif %}{% endmacro %}
+
+{# GEL-SURICATA (10/12/2026) : inspection stricte, DÉSACTIVÉE par défaut ; avertissement ; code exigé ; choix journalisé #}
+{% set inspection_strict = inspection_strict if inspection_strict is defined and inspection_strict else {} %}
+<section class="carte" id="systeme-inspection-strict">
+  <h2>{{ _('sys.strict.titre') }}</h2>
+  {% if strict_msg == 'ok' %}<p class="message succes">{{ _('sys.strict.ok') }}</p>{% elif strict_msg == 'echec' %}<p class="message erreur">{{ _('sys.strict.echec') }}</p>{% endif %}
+  <form method="post" action="/systeme/inspection-strict" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="doux">{{ _('sys.strict.defaut') }}</p>
+    <label class="option"><input type="checkbox" name="inspection_strict" value="oui"{% if inspection_strict.strict == 'oui' %} checked{% endif %}><span>{{ _('sys.strict.case') }}</span></label>
+    <p class="message attention" id="inspection-strict-avertissement">{{ _('sys.strict.avertissement') }}</p>
+    <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+  </form>
+</section>
+
+<section class="grille sys-cartes">
+  <div class="carte">
+    <div class="carte-tete"><h2>{{ _('sys.onglet.journaux') }}</h2>{{ statut(c.syslog.actif) }}</div>
+    <p class="doux">{{ _('sys.syslog.resume') }}</p>
+    {% if c.syslog.actif %}
+    <p>{{ _('sys.syslog.vers', hote=c.syslog.hote, port=c.syslog.port, transport=_('sys.syslog.tr.' + c.syslog.transport)) }}</p>
+    {% if et.syslog and et.syslog.relayees %}<p class="doux petit-texte">{{ _('sys.syslog.relayees', n=et.syslog.relayees) }}{% if et.syslog.derniere %} — {{ et.syslog.derniere|date }}{% endif %}</p>{% endif %}
+    {% if et.syslog and et.syslog.erreur %}<p class="message attention">{{ _('sys.err.' + et.syslog.erreur) }}</p>{% endif %}
+    {% endif %}
+    <a class="lien-fleche" href="/systeme/journaux">{{ _('sys.regler') }}</a>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2>{{ _('sys.onglet.snmp') }}</h2>{{ statut(c.snmp.actif) }}</div>
+    <p class="doux">{{ _('sys.snmp.resume') }}</p>
+    {% if c.snmp.actif %}<p>{{ _('sys.snmp.ecoute', adresse=c.snmp.adresse, reseau=c.snmp.reseau_admin) }}</p>{% endif %}
+    <a class="lien-fleche" href="/systeme/snmp">{{ _('sys.regler') }}</a>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2>{{ _('sys.onglet.ddns') }}</h2>{{ statut(c.ddns.actif) }}</div>
+    <p class="doux">{{ _('sys.ddns.resume') }}</p>
+    {% if c.ddns.actif %}
+    <p class="mono">{{ c.ddns.nom }}{% if c.ddns.fournisseur == 'duckdns' and not c.ddns.nom.endswith('.duckdns.org') %}.duckdns.org{% endif %}</p>
+    {% if et.ddns and et.ddns.maj %}<p class="doux petit-texte">{{ _('sys.ddns.derniere_maj') }} : {{ et.ddns.maj|date }}</p>{% endif %}
+    {% if et.ddns and et.ddns.erreur %}<p class="message attention">{{ _('sys.err.' + et.ddns.erreur) }}</p>{% endif %}
+    {% endif %}
+    <a class="lien-fleche" href="/systeme/ddns">{{ _('sys.regler') }}</a>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2>{{ _('sys.onglet.certificat') }}</h2>{{ statut(c.certificat.actif) }}</div>
+    <p class="doux">{{ _('sys.cert.resume') }}</p>
+    {% set ca = e.cert_actuel or {} %}
+    {% if ca.fin %}<p>{% if ca.autosigne %}{{ _('sys.cert.actuel_autosigne') }}{% else %}{{ _('sys.cert.actuel_public', noms=(ca.noms or [])|join(', ')) }}{% endif %}</p>
+    <p class="doux petit-texte">{{ _('sys.cert.fin') }} : {{ ca.fin|date(False) }}</p>{% endif %}
+    <a class="lien-fleche" href="/systeme/certificat">{{ _('sys.regler') }}</a>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2>{{ _('sys.onglet.rapports') }}</h2>{{ statut(c.rapports.hebdo or c.rapports.mensuel) }}</div>
+    <p class="doux">{{ _('sys.rap.resume') }}</p>
+    {% if et.rapports and et.rapports.dernier %}<p class="doux petit-texte">{{ _('sys.rap.dernier') }} : {{ et.rapports.quand|date }}</p>{% endif %}
+    <a class="lien-fleche" href="/systeme/rapports">{{ _('sys.regler') }}</a>
+  </div>
+</section>
+
+<section class="carte" id="envoye">
+  <h2>{{ _('sys.envoye.titre') }}</h2>
+  <p>{{ _('sys.envoye.intro') }}</p>
+  {% set ns = namespace(cats='') %}{% for x in c.syslog.categories %}{% set ns.cats = ns.cats ~ (', ' if not loop.first else '') ~ _('sys.cat.' + x) %}{% endfor %}
+  {% set cats = ns.cats %}
+  <ul class="liste-faits">
+    <li>{% if c.syslog.actif %}{{ _('sys.envoye.syslog_actif', hote=c.syslog.hote, categories=cats) }}{% if c.syslog.suricata %} {{ _('sys.envoye.syslog_suricata') }}{% endif %} {% if c.syslog.pseudonymiser %}{{ _('sys.envoye.pseudo_oui') }}{% else %}{{ _('sys.envoye.pseudo_non') }}{% endif %}{% else %}{{ _('sys.envoye.syslog_coupe') }}{% endif %}</li>
+    <li>{% if c.snmp.actif %}{{ _('sys.envoye.snmp_actif', reseau=c.snmp.reseau_admin) }}{% else %}{{ _('sys.envoye.snmp_coupe') }}{% endif %}</li>
+    <li>{% if c.ddns.actif %}{{ _('sys.envoye.ddns_actif', fournisseur=_('sys.ddns.f.' + c.ddns.fournisseur)) }}{% if c.ddns.detection != 'interface' %} {{ _('sys.envoye.ddns_detection') }}{% endif %}{% else %}{{ _('sys.envoye.ddns_coupe') }}{% endif %}</li>
+    <li>{% if c.certificat.actif %}{{ _('sys.envoye.cert_actif', nom=c.certificat.nom) }}{% else %}{{ _('sys.envoye.cert_coupe') }}{% endif %}</li>
+    <li>{% if c.rapports.envoyer and (c.rapports.hebdo or c.rapports.mensuel) %}{{ _('sys.envoye.rap_actif', courriel=c.rapports.courriel or _('sys.rap.courriel_alertes')) }}{% else %}{{ _('sys.envoye.rap_coupe') }}{% endif %}</li>
+  </ul>
+  <h3>{{ _('sys.envoye.derniers') }}</h3>
+  {% if e.envois %}
+  <div class="defilant"><table class="sys-envois">
+    <thead><tr><th>{{ _('sys.envoye.col_quand') }}</th><th>{{ _('sys.envoye.col_fonction') }}</th><th>{{ _('sys.envoye.col_vers') }}</th><th>{{ _('sys.envoye.col_contenu') }}</th><th>{{ _('sys.envoye.col_resultat') }}</th></tr></thead>
+    <tbody>{% for v in e.envois[:30] %}<tr><td class="nowrap">{{ v.t|date }}</td><td>{{ _('sys.onglet.' + {'ddns': 'ddns', 'certificat': 'certificat', 'rapports': 'rapports'}.get(v.fonction, 'journaux')) }}</td><td class="mono">{{ v.adresse }}</td><td class="mono petit-texte">{% for k, x in (v.champs or {}).items() %}{{ k }}={{ x }}{% if not loop.last %}, {% endif %}{% endfor %}</td><td>{{ v.resultat }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="doux">{{ _('sys.envoye.aucun') }}</p>{% endif %}
+  {% if c.syslog.actif %}
+  <h3>{{ _('sys.envoye.syslog_lignes') }}</h3>
+  {% if e.syslog_envoi %}<pre class="sys-lignes">{% for l in e.syslog_envoi %}{{ l }}
+{% endfor %}</pre>{% else %}<p class="doux">{{ _('sys.envoye.aucun') }}</p>{% endif %}
+  {% endif %}
+  <p class="doux">{{ _('sys.envoye.transparence') }} <a href="/transparence">{{ _('sys.envoye.transparence_lien') }}</a></p>
+</section>
+{% endblock %}

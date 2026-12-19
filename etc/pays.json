@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "actif": false,
+ "entrant": {
+  "bloques": [],
+  "seulement": [],
+  "services": []
+ },
+ "sortant": {
+  "bloques": [],
+  "zones": [],
+  "journal": true
+ },
+ "liste_blanche": []
+}

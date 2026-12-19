@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.onglet.ddns') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{% set v = saisie or c.ddns %}
+<div class="colonne">
+{{ chapeau(_('sys.ddns.intro')) }}
+{% if c.ddns.actif and et.ddns %}
+<section class="carte">
+  <h2>{{ _('sys.ddns.etat') }}</h2>
+  <table>
+    <tr><th>{{ _('sys.ddns.nom') }}</th><td class="mono">{{ c.ddns.nom }}{% if c.ddns.fournisseur == 'duckdns' and not c.ddns.nom.endswith('.duckdns.org') %}.duckdns.org{% endif %}</td></tr>
+    <tr><th>{{ _('sys.ddns.ip_publique') }}</th><td class="mono">{{ et.ddns.ip or '—' }}</td></tr>
+    <tr><th>{{ _('sys.ddns.derniere_maj') }}</th><td>{{ (et.ddns.maj|date) if et.ddns.maj else '—' }}</td></tr>
+    <tr><th>{{ _('sys.ddns.derniere_verif') }}</th><td>{{ (et.ddns.verifie|date) if et.ddns.verifie else '—' }}</td></tr>
+    <tr><th>{{ _('sys.ddns.nb_maj') }}</th><td>{{ et.ddns.envois or 0 }}</td></tr>
+  </table>
+  {% if et.ddns.erreur %}<p class="message attention">{{ _('sys.err.' + et.ddns.erreur) }}</p>{% endif %}
+  <form method="post" action="/systeme/ddns/maintenant" class="ligne barre-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('sys.ddns.maintenant') }}</button>
+  </form>
+</section>
+{% endif %}
+<form method="post" action="/systeme/ddns" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="actif" value="oui" {% if v.actif %}checked{% endif %}><span><b>{{ _('sys.ddns.activer') }}</b></span></label>
+    <fieldset class="choix"><legend>{{ _('sys.ddns.fournisseur') }}</legend>
+      {% for f in fournisseurs %}
+      <label class="option"><input type="radio" name="fournisseur" value="{{ f }}" {% if (v.fournisseur or 'duckdns') == f %}checked{% endif %}><span>{{ _('sys.ddns.f.' + f) }}{% if f in hors_ue %} <span class="etiquette">{{ _('sys.hors_ue') }}</span>{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label>{{ _('sys.ddns.nom') }}<input name="nom" value="{{ v.nom or '' }}" maxlength="253" spellcheck="false" autocomplete="off" placeholder="{{ _('sys.ddns.exemple_nom') }}"><small>{{ _('sys.ddns.nom_aide') }}</small></label>
+    <label>{{ _('sys.ddns.utilisateur') }}<input name="utilisateur" value="{{ v.utilisateur or '' }}" maxlength="128" spellcheck="false" autocomplete="off"><small>{{ _('sys.ddns.utilisateur_aide') }}</small></label>
+    <label>{{ _('sys.ddns.zone') }}<input name="zone" value="{{ v.zone or '' }}" maxlength="253" spellcheck="false" autocomplete="off" placeholder="example.com"><small>{{ _('sys.ddns.zone_aide') }}</small></label>
+    <label>{{ _('sys.ddns.secret') }}<input type="password" name="secret" maxlength="200" autocomplete="new-password" placeholder="{% if c.secrets.ddns %}{{ _('sys.secret_enregistre') }}{% endif %}"><small>{{ _('sys.ddns.secret_aide') }}</small></label>
+  </section>
+  <section class="carte">
+    <fieldset class="choix"><legend>{{ _('sys.ddns.detection') }}</legend>
+      {% for d in detections %}
+      <label class="option"><input type="radio" name="detection" value="{{ d }}" {% if (v.detection or 'interface') == d %}checked{% endif %}><span>{{ _('sys.ddns.det.' + d) }}{% if d in hors_ue or d == 'cloudflare' %} <span class="etiquette">{{ _('sys.hors_ue') }}</span>{% endif %}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label>{{ _('sys.ddns.url_detection') }}<input name="url_detection" value="{{ v.url_detection or '' }}" maxlength="300" placeholder="https://" spellcheck="false"></label>
+    <p class="doux">{{ _('sys.ddns.une_fois') }}</p>
+    <p class="message attention">{{ _('sys.ddns.hors_ue_texte') }}</p>
+    <label class="option"><input type="checkbox" name="hors_ue" value="oui" {% if c.ddns.hors_ue %}checked{% endif %}><span>{{ _('sys.ddns.hors_ue_case') }}</span></label>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+</div>
+{% endblock %}

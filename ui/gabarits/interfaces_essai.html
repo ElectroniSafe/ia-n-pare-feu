@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{#- IA-N Pare-feu — « Interfaces et ports » : nouvelle configuration à l'essai (90 s), consigne de reconnexion
+    et confirmation. Sans script : le temps restant au chargement est affiché ; avec statique/interfaces.js,
+    il décompte. Licence : GPL-3.0-or-later -#}
+{% from "_macros.html" import icone, chapeau with context %}
+{% block titre %}{{ _('itf.essai.titre') }}{% endblock %}
+{% block contenu %}
+<link rel="stylesheet" href="/statique/interfaces.css">
+<script src="/statique/interfaces.js" defer></script>
+<h1>{{ _('itf.essai.titre') }}</h1>
+{% if err %}<p class="message erreur">{{ icone('alerte') }}<span>{{ _('itf.e.confirmer') }}</span></p>{% endif %}
+{% if fin == 'en_cours' %}
+<section class="carte itf-essai" id="essai">
+  <p class="itf-compte"><span data-reste="{{ reste }}">{{ reste }} s</span></p>
+  <p data-fin hidden class="message erreur">{{ _('itf.essai.depasse') }}</p>
+  <ol class="itf-etapes">
+    <li>{{ _('itf.essai.etape1') }}</li>
+    <li>{% if nouvelle_adresse %}{{ _('itf.essai.etape2', adresse=nouvelle_adresse) }}<br><a class="mono" href="{{ nouvelle_adresse }}">{{ nouvelle_adresse }}</a>{% else %}{{ _('itf.essai.etape2_sans') }}{% endif %}</li>
+    <li>{{ _('itf.essai.etape3') }}</li>
+  </ol>
+  <form method="post" action="/interfaces/confirmer" class="form-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton principal large">{{ icone('ok') }}{{ _('itf.essai.bouton') }}</button>
+  </form>
+  <p class="doux petit-texte">{{ _('itf.essai.retour_auto', delai=delai) }}</p>
+</section>
+{% elif fin == 'reussi' %}
+<p class="message ok">{{ icone('ok') }}<span>{{ _('itf.essai.reussi') }}</span></p>
+{% elif fin == 'annule' %}
+<p class="message erreur">{{ icone('alerte') }}<span>{{ _('itf.essai.annule') }}</span></p>
+{% else %}
+<p class="doux">{{ _('itf.essai.aucun') }}</p>
+{% endif %}
+<p class="ligne"><a class="bouton" href="/interfaces">{{ _('itf.p.retour') }}</a></p>
+{% endblock %}

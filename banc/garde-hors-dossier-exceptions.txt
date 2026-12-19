@@ -1,0 +1,148 @@
+# IA-N Pare-feu — exceptions de la garde « hors dossier » (banc/garde-hors-dossier.sh, 17/12/2026).
+# Dossiers relevés avant/après chaque essai lancé en root : /etc/systemd /etc/tmpfiles.d /etc/ianpf /etc/apparmor.d
+# /var/lib/ianpf /var/lib/ianpf-adapter /var/lib/ianpf-restauration (X-B12 : + /etc/apparmor.d et /var/lib/ianpf).
+# Toute exception est NOMMÉE et JUSTIFIÉE, jamais un motif :
+#   chemin <chemin absolu précis> <raison>   l'entrée ignorée (ni dossier relevé entier, ni parent, ni joker)
+#   sous <dossier> <raison>                  tout ce qui est SOUS ce dossier ignoré ; le dossier lui-même reste
+#                                            comparé (créé ou retiré par un essai = vu), hors sa trace
+#   dossier-vivant <dossier> <raison>        seule la trace (mtime, ctime, liens) du dossier ignorée : le produit y
+#                                            écrit par renommage ; chaque entrée reste comparée une à une
+#   trace-vivante <fichier> <raison>         seule la trace d'un FICHIER ignorée (verrou : flock change le ctime)
+#   serie <série de la batterie> <raison>    série NON gardée ; au plus 3 séries par raison (X-B13)
+# Toute série de la batterie absente d'ici est gardée : niveau « contenu » (elle doit remettre EXACTEMENT type,
+# droits, propriétaire et contenu de ce qu'elle a changé). Les essais de la porte : niveau « trace ».
+# p32n1 (18/12) : une série de la batterie est gardée HORS PRODUIT seulement (niveau « hors-produit ») : l'état du
+# produit installé (/etc/ianpf, /var/lib/ianpf…, unités ianpf-* hors ianpf-banc*) n'est pas relevé pour elle ; les
+# exceptions ci-dessous servent donc à la PORTE (et aux relevés pleins), plus aux preuves.
+#
+# /var/lib/ianpf : ÉTAT DU PRODUIT INSTALLÉ sur le serveur de banc (agent, interface, minuteurs écrivent ces fichiers
+# en marche normale, à toute heure : un essai innocent ne doit pas s'en voir imputer l'écriture). Chaque nom vient du
+# code (agent/, bin/, ui/, install.sh). NE SONT PAS exceptés : le dossier portail/ lui-même (l'adaptateur le crée),
+# portail-envoyes.jsonl (l'adaptateur le retire), .verrou n'est excepté que pour sa trace (créé une fois).
+# Y-B7 (vérification de 30a9359, 17/12) : une exception ne laisse varier que le CONTENU et la PRÉSENCE (type, droits et
+# propriétaire restent comparés) ; chaque raison nomme le programme qui écrit (« écrit par … ») ; produit arrêté
+# (ianpf-agent inactif) : AUCUNE exception de /var/lib/ianpf ne vaut. Jamais exceptés (écrits sur un geste ou une
+# fois, refusés par la garde) : maj/, vpn/, sauvegardes-avant-restauration/ (ni dossier ni « sous »), portail/ (fichiers
+# nommés seulement), auth-verrou.json, ia-sel, vpn-utilisateurs.json. Z-H2 : etat.json et .secours sont réécrits toutes les
+# 5 minutes par l'agent : exceptés pour leur contenu seulement.
+# AA-B5 (vérification de 9646e3b) : « chemin » = contenu seulement : création, suppression, type, droits, propriétaire
+# et nombre de liens VUS ; etat.json et .secours : sens comparé (isolées, bannies, exceptions). « passager <chemin>
+# <raison> » : fichier que le produit crée et retire lui-même (présence libre). portail/ : 3 noms seulement.
+dossier-vivant /var/lib/ianpf état du produit installé : fichiers d'état réécrits par renommage (mtime du dossier)
+chemin /var/lib/ianpf/etat.json écrit par ianpf_agent.py (reappliquer puis sauver_etat, toutes les 5 min ; Z-H2)
+chemin /var/lib/ianpf/etat.json.secours écrit par ianpf_agent.py (sauver_etat : copie de secours, toutes les 5 min ; Z-H2)
+chemin /var/lib/ianpf/alertes-envoyees.json écrit par ianpf_commun.py (_autoriser_envoi, à chaque alerte envoyée)
+chemin /var/lib/ianpf/purge.json écrit par ianpf_commun.py (purge quotidienne du journal)
+chemin /var/lib/ianpf/qos-etat.json écrit par ianpf_qos.py (état de la QoS, à chaque relevé)
+chemin /var/lib/ianpf/qos-mesure.json écrit par ianpf_qos.py (mesure du débit)
+chemin /var/lib/ianpf/qos-applique.json écrit par ianpf_qos.py (dernière configuration QoS posée)
+chemin /var/lib/ianpf/reseau-interfaces.json écrit par ianpf-reseau (relevé des interfaces)
+chemin /var/lib/ianpf/portail/etat.json écrit par ianpf_portail.py (service relié : boucle de 30 s)
+chemin /var/lib/ianpf/portail/envoyes.jsonl écrit par ianpf_portail.py (journal des envois du service relié)
+passager /var/lib/ianpf/portail/evenements-service.jsonl écrit par ianpf_portail.py (service) et retiré par ianpf_agent.py (import) : AA-B5, présence libre
+passager /var/lib/ianpf/isolements-attente.jsonl écrit par ianpf_commun.py (isolement posé, état non écrit) et vidé par sauver_etat : AA-B3
+chemin /var/lib/ianpf/.inventaire-mdp écrit par ianpf_inventaire.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/admin-adresses.json écrit par ianpf_commun.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/adresses-detections.json écrit par ianpf_adresses.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/adresses-protegees-noms.json écrit par ianpf_listes_protegees.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/adresses.json écrit par ianpf_adresses.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/agent-battement.json écrit par ianpf_resilience.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/antivirus-garde.json écrit par ianpf_antivirus_garde.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/apres-paquets.empreinte écrit par ianpf-apres-paquets en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/balayage-arp.jsonl écrit par ianpf_inventaire.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/crowdsec-protegees.empreinte écrit par ianpf_listes_protegees.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/disque.json écrit par ianpf_resilience.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/dns-ipv6.txt écrit par ianpf-unbound-conf en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/dns-menaces.json écrit par ianpf-dns-menaces-etat en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+passager /var/lib/ianpf/dns-redemarrage.json écrit par ianpf-relance-paquets (retiré à chaque démarrage d'Unbound par ianpf-unbound-conf) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+chemin /var/lib/ianpf/dns-releve.json écrit par ianpf-dns-releve en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/doh-ip-publiques.txt écrit par ianpf-listes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/evenements.jsonl écrit par ianpf_commun.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/evenements.jsonl.1 écrit par ianpf_commun.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-autodefense.jsonl écrit par ianpf_ia.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-envoyes.jsonl écrit par ianpf_ia.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-etat.json écrit par ianpf_ia.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-locale-etat.json écrit par ianpf_ia_locale.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-materiel.json écrit par ianpf_ia.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ia-propositions.json écrit par ianpf_ia.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/inspection-files.json écrit par ianpf-inspection-garde en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/inspection-gel.json écrit par ianpf_inspection_gel.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/inventaire.json écrit par ianpf_inventaire.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/listes-ecartees.json écrit par ianpf_listes_protegees.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/listes-echec.json écrit par ianpf-listes-echec en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/menaces-feodo.txt écrit par ianpf-listes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/menaces-publiques.txt écrit par ianpf_listes_protegees.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/menaces-publiques6.txt écrit par ianpf_listes_protegees.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/noms.json écrit par ianpf_commun.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/postes-surveillant.json écrit par ianpf_postes.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/postes.json écrit par ianpf_postes.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/reseau-a-valider.json écrit par ianpf_action.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+passager /var/lib/ianpf/reseau-en-cours.json écrit par ianpf-reseau (témoin d'une bascule réseau, posé puis retiré) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+chemin /var/lib/ianpf/reseau-propose.json écrit par ianpf_action.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/resilience-garde.json écrit par ianpf_resilience.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-ecartees.json écrit par ianpf-rpz-recharger en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-00.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-01.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-02.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-03.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-04.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-05.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-06.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-07.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-08.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-09.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-10.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-11.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-12.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-13.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-14.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces-15.zone écrit par ianpf-rpz-decouper en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/rpz-menaces.zone écrit par ianpf-listes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/sauvegardes-cumul écrit par ianpf-sauvegardes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/sauvegardes-derniere-purge écrit par ianpf-sauvegardes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+passager /var/lib/ianpf/sauvegardes-gel écrit par ianpf-sauvegardes (témoin posé et retiré) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+passager /var/lib/ianpf/sauvegardes-gel-rappel écrit par ianpf-sauvegardes (témoin posé et retiré) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+chemin /var/lib/ianpf/sauvegardes-index écrit par ianpf-sauvegardes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+passager /var/lib/ianpf/sauvegardes-plein écrit par ianpf-sauvegardes (témoin posé et retiré) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+passager /var/lib/ianpf/sauvegardes-rate écrit par ianpf-sauvegardes (témoin posé et retiré) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+chemin /var/lib/ianpf/sauvegardes-reference-ignorer écrit par ianpf-sauvegardes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/sauvegardes.img écrit par ianpf-sauvegardes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/signatures-etat.json écrit par ianpf-listes en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/ssh-etat.json écrit par ianpf-ssh-durcir en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/stats-oui écrit par ianpf_action.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/suricata-compteurs.json écrit par ianpf_resilience.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+passager /var/lib/ianpf/switch-garde.demande écrit par ianpf_switch.py (demande posée puis retirée par la garde des switchs) en marche normale : AB-B4, témoin que le produit pose ET retire seul (présence libre)
+chemin /var/lib/ianpf/switch-ports.json écrit par ianpf_switch.py en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/unbound-checkconf.ok écrit par ianpf-unbound-conf en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/videur-etat.json écrit par ianpf-videur-conf en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+chemin /var/lib/ianpf/wan-etat.json écrit par ianpf-reseau en marche normale (fichier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/acme écrit par ianpf_systeme.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/assistance écrit par ianpf_assistance.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/categories écrit par ianpf_categories.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/ia écrit par ianpf_ia.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/listes-maj écrit par ianpf-listes en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/pays écrit par ianpf_pays.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/postes écrit par ianpf_postes.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/rapports écrit par ianpf_systeme.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/regles écrit par ianpf_regles.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/reseau-sauvegardes écrit par ianpf-reseau en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/smb-sauvegardes écrit par ianpf-sauvegardes-smb (samba) en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/snmp écrit par ianpf_switch.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/suricata-regles écrit par ianpf-signatures en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/syslog-file écrit par ianpf_systeme.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/systeme écrit par ianpf_systeme.py en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/paquets-courrier-ianpf écrit par install.sh en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+sous /var/lib/ianpf/services-courrier-avant écrit par install.sh en marche normale (contenu du dossier d'état du produit installé, réécrit à toute heure)
+trace-vivante /var/lib/ianpf/.verrou verrou global : trace seule (flock ne change pas le contenu)
+#
+# Séries NON gardées : chacune change DURABLEMENT le produit installé, c'est son objet (raison propre à chacune).
+serie installation installe le produit : écrit /etc/ianpf, ses unités, fichiers d'ajout et tmpfiles.d (état voulu, contrôlé par droits_verifier et services)
+serie preuve-maj installe une AUTRE version du produit par ianpf-maj (unités, fichiers d'ajout, /opt/ianpf) : changement durable contrôlé par la preuve
+serie preuve-maj-ppa met à jour les paquets du PPA sur le serveur (crochets apt, unités des paquets) : changement durable contrôlé par la preuve
+serie rejeu-passerelle-rspamd4 règle la passerelle mail IPv4 du produit installé pour le rejeu (réglage durable, objet du rejeu)
+serie rejeu-passerelle-rspamd4-v6 règle la passerelle mail IPv6 du produit installé pour le rejeu (réglage durable, objet du rejeu)
+# X-B13 (vérification de 1c4adb8, 17/12) : les 43 autres séries (preuves EN LIGNE et mesures « puis les remet » /
+# « posées puis retirées ») sont désormais GARDÉES au niveau « contenu » : leur affirmation « avant = après » est
+# exactement ce que la garde vérifie.
+chemin /var/lib/ianpf/reseaux-internes.json écrit par ianpf_commun.py (reappliquer : relevé des sous-réseaux internes, toutes les 5 min ; Z-M2)
+sous /var/lib/ianpf/stats écrit par ianpf_stats.py en marche normale (AA-B4 : état et journal des envois des statistiques dans leur dossier)

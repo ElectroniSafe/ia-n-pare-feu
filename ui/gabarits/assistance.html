@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('as.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('as.titre') }}</h1>
+{{ chapeau(_('as.intro')) }}
+{% if message %}<p class="message {{ message_classe }}">{{ _('as.m_' + message) }}</p>{% endif %}
+
+<section class="carte">
+  <h2>{{ _('as.etat') }}</h2>
+  {% if not configure %}
+  <p>{{ _('as.non_configure') }}</p>
+  {% elif not portail %}
+  <p>{{ _('as.portail_requis') }} <a href="/portail">{{ _('nav.portail') }}</a></p>
+  {% elif session.etat == 'paiement' %}
+  <p class="message attention">{{ _('ap.attente_paiement', montant=((session.prix or {}).get('montant', 0) / 100)|round(2), mention=(session.prix or {}).get('mention', mention)) }}</p>
+  {% if session.url_paiement %}<p><a class="bouton principal" href="{{ session.url_paiement }}" rel="noopener noreferrer" target="_blank">{{ _('ap.payer_lien') }}</a></p>{% endif %}
+  {% elif session.etat == 'inscription' %}
+  <p class="message attention">{{ _('as.inscription') }}</p>
+  {% elif session.etat == 'active' %}
+  <p class="message attention">{{ _('as.active', niveau=_('as.niveau_' ~ session.niveau), fin=fin) }}</p>
+  {% elif session.etat == 'cloture' %}
+  <p>{{ _('as.cloture') }}</p>
+  {% else %}
+  <p class="vert">{{ _('as.aucune') }}</p>
+  {% endif %}
+  {% if session.etat in ('inscription', 'active') %}
+  <form method="post" action="/assistance/revoquer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton danger">{{ _('as.revoquer') }}</button>
+  </form>
+  <p class="doux">{{ _('as.revoquer_aide') }}</p>
+  {% endif %}
+</section>
+
+{% if attente %}
+<section class="carte carte-alerte">
+  <h2>{{ _('as.attente_titre') }}</h2>
+  {% for d in attente %}
+  <div class="pile">
+    <p><b>{{ _('as.action_' ~ d.action, service=(d.p or {}).get('service', '')) }}</b> — {{ _('as.col_technicien') }} : <code>{{ d.technicien }}</code></p>
+    <form method="post" action="/assistance/decision" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ d.id }}">
+      <button class="bouton principal" name="choix" value="accorder">{{ _('as.accorder') }}</button>
+      <button class="bouton" name="choix" value="refuser">{{ _('as.refuser') }}</button>
+    </form>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if session.ia and session.etat in ('active', 'cloture') %}
+<section class="carte">
+  <h2>{{ _('ap.conversation') }}</h2>
+  <p class="doux">{{ _('ap.ia') if session.modele_ia else _('ap.sans_ia') }}</p>
+  {% for m in conversation %}
+  <div class="pile"><p><b>{% if m.de == 'client' %}{{ _('ap.de_client') }}{% elif m.de == 't-ia' %}{{ _('ap.de_ia') }}{% else %}{{ _('ap.de_tech') }} <code>{{ m.de }}</code>{% endif %}</b> — {{ heure(m.t) }}</p>
+    <p>{{ m.texte }}</p></div>
+  {% endfor %}
+  {% if session.etat == 'active' %}
+  <form method="post" action="/assistance/message" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('ap.repondre') }}<textarea name="texte" maxlength="2000" rows="3"></textarea></label>
+    <div class="ligne"><button class="bouton principal">{{ _('ap.envoyer') }}</button>
+      <button class="bouton" name="humain" value="oui">{{ _('ap.humain') }}</button></div>
+  </form>
+  {% if conversation and conversation[-1].genre == 'prolongation' and not (session.prolongation or {}).get('url') %}
+  <form method="post" action="/assistance/prolonger" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton">{{ _('ap.prolonger') }}</button>
+  </form>
+  {% endif %}
+  {% if (session.prolongation or {}).get('url') %}<p><a class="bouton principal" href="{{ session.prolongation.url }}" rel="noopener noreferrer" target="_blank">{{ _('ap.prolongation_lien') }}</a></p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if session.etat in ('active', 'cloture') %}
+<section class="carte sans-marge">
+  <div class="carte-tete"><h2>{{ _('as.demandes_titre') }}</h2></div>
+  {% if demandes %}
+  <table>
+    <thead><tr><th>{{ _('as.col_quand') }}</th><th>{{ _('as.col_action') }}</th><th>{{ _('as.col_technicien') }}</th><th>{{ _('as.col_statut') }}</th></tr></thead>
+    <tbody>
+    {% for d in demandes|reverse %}
+    <tr>
+      <td>{{ heure(d.recu) }}</td>
+      <td>{% if d.raison == 'hors_liste' %}{{ _('as.action_inconnue', action=d.action) }}{% else %}{{ _('as.action_' ~ d.action, service=(d.p or {}).get('service', '')) }}{% endif %}</td>
+      <td><code>{{ d.technicien }}</code></td>
+      <td>{{ _('as.statut_' ~ d.statut) }}{% if d.donnees %}<details><summary>{{ _('as.voir') }}</summary><pre>{{ d.donnees|tojson(indent=1) }}</pre></details>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="doux">{{ _('as.aucune_demande') }}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if configure and session.etat not in ('paiement', 'inscription', 'active', 'cloture') %}
+<section class="carte">
+  <h2>{{ _('ap.titre') }}</h2>
+  <p>{{ _('ap.tarifs', mention=mention) }}</p>
+  <p class="doux">{{ _('ap.pourquoi') }}</p>
+  <p class="doux">{{ _('ap.ia') }}</p>
+  <p class="doux">{{ _('ap.perimetre', lien=github) }}</p>
+  {% if integrite.officielle %}<p class="vert">{{ _('ap.officielle') }}</p>
+  {% elif integrite.raison == 'sans_manifeste' %}<p class="message attention">{{ _('ap.sans_manifeste') }}</p>
+  {% else %}<p class="message attention">{{ _('ap.modifiee', n=(integrite.modifies or 0) + (integrite.ajoutes or 0)) }}</p>{% endif %}
+  <form method="post" action="/assistance/ticket" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="empreinte" value="{{ empreinte }}">
+    <fieldset class="pile"><legend>{{ _('ap.ia_titre') }}</legend>
+      {% if fournisseur.nom %}<p>{{ _('ap.ia_fournisseur', fournisseur=fournisseur.nom, pays=_('ap.pays_' ~ (fournisseur.pays if fournisseur.pays in ('us', 'fr', 'ue') else 'us'))) }}</p>{% endif %}
+      <p class="doux">{{ _('ap.ia_donnees') }}</p>
+      {% if fournisseur.hebergement == 'ue' %}<p>{{ _('ap.ia_hebergement') }}</p>{% endif %}
+      {% if fournisseur.cle == 'mistral' %}<p class="doux">{{ _('ap.ia_sous_traitant') }}</p>{% endif %}
+      <p class="doux">{{ _('ap.ia_base') }}{% if fournisseur.hors_ue %} {{ _('ap.ia_transfert') }}{% endif %}</p>
+      <p><b>{{ _('ap.ia_choix') }}</b></p>
+      <label class="option"><input type="radio" name="ia" value="oui" required><span>{{ _('ap.ia_oui') }}</span></label>
+      <label class="option"><input type="radio" name="ia" value="non" required><span>{{ _('ap.ia_non') }}</span></label>
+      <p class="doux">{{ _('ap.ia_conseil') }}</p>
+    </fieldset>
+    <label>{{ _('ap.probleme') }}<textarea name="texte" minlength="10" maxlength="4000" rows="5" required></textarea></label>
+    {% if apercu is not none %}<label class="option"><input type="checkbox" name="joindre" value="oui"><span>{{ _('ap.joindre') }}</span></label>{% endif %}
+    {% if not portail %}
+    <p><b>{{ _('ap.non_abonne_titre') }}</b> {{ _('ap.non_abonne') }}{% if page_publique %} <a href="{{ page_publique }}" rel="noopener noreferrer" target="_blank">{{ _('ap.page_publique') }}</a>{% endif %}</p>
+    <label>{{ _('ap.code') }}<input name="code" maxlength="14" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required></label>
+    {% endif %}
+    <label class="option"><input type="checkbox" name="cgv" value="oui" required><span>{{ _('ap.cgv') }}</span></label>
+    <div class="form-actions"><button class="bouton principal">{{ _('ap.payer') if portail else _('ap.ouvrir') }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if configure and portail and session.etat not in ('paiement', 'inscription', 'active', 'cloture') and apercu is not none %}
+<section class="carte">
+  <h2>{{ _('as.autoriser_titre') }}</h2>
+  <form method="post" action="/assistance/autoriser" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="empreinte" value="{{ empreinte }}">
+    <fieldset class="pile"><legend>{{ _('as.niveau') }}</legend>
+      <label class="option"><input type="radio" name="niveau" value="1" checked><span><b>{{ _('as.niveau_1') }}</b><br><small>{{ _('as.niveau_1_aide') }}</small></span></label>
+      <label class="option"><input type="radio" name="niveau" value="2"><span><b>{{ _('as.niveau_2') }}</b><br><small>{{ _('as.niveau_2_aide') }}</small></span></label>
+    </fieldset>
+    <label>{{ _('as.duree') }}
+      <select name="duree">{% for d in (3600, 14400, 86400) %}<option value="{{ d }}">{{ _('as.duree_' ~ d) }}</option>{% endfor %}</select>
+    </label>
+    <fieldset class="pile"><legend>{{ _('as.accord') }}</legend>
+      <label class="option"><input type="radio" name="accord" value="chaque" checked><span>{{ _('as.accord_chaque') }}</span></label>
+      <label class="option"><input type="radio" name="accord" value="auto"><span>{{ _('as.accord_auto') }}</span></label>
+    </fieldset>
+    <details open><summary><b>{{ _('as.apercu_titre') }}</b></summary>
+      <p class="doux">{{ _('as.apercu_aide', empreinte=empreinte) }}</p>
+      <p class="{{ 'vert' if not controle else 'message erreur' }}">{{ _('as.apercu_controle', resultat=(_('as.controle_ok') if not controle else _('as.controle_ko') ~ ' : ' ~ controle|join(', '))) }}</p>
+      <pre>{{ apercu_json }}</pre>
+    </details>
+    <label class="option"><input type="checkbox" name="lu" value="oui" required><span>{{ _('as.lu') }}</span></label>
+    <div class="form-actions"><button class="bouton principal" {% if controle %}disabled{% endif %}>{{ _('as.autoriser') }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+<section class="carte">
+  <h2>{{ _('as.garanties_titre') }}</h2>
+  <p>{{ _('as.garanties') }}</p>
+  <p class="doux">{{ _('as.rgpd') }}</p>
+</section>
+
+<section class="carte">
+  <h2>{{ _('as.journal_titre') }}</h2>
+  {% if journal.ok %}<p class="vert">{{ _('as.journal_ok', n=journal.n) }}</p>{% else %}<p class="message erreur">{{ _('as.journal_ko', n=journal.erreur) }}</p>{% endif %}
+</section>
+
+{% if rapports %}
+<section class="carte">
+  <h2>{{ _('as.rapports_titre') }}</h2>
+  {% for r in rapports %}
+  <details><summary>{{ _('as.rapport_ligne', debut=heure(r.debut), fin=heure(r.fin_reelle), raison=_('as.raison_' ~ r.raison), n=(r.demandes or [])|length) }}</summary>
+    {% if not (r.bastion or {}).get('recu') %}<p class="doux">{{ _('as.rapport_bastion_absent') }}</p>{% endif %}
+    <pre>{{ r|tojson(indent=1) }}</pre>
+  </details>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if envoyes %}
+<section class="carte">
+  <h2>{{ _('as.envoyes_titre') }}</h2>
+  <p class="doux">{{ _('as.envoyes_aide') }}</p>
+  {% for e in envoyes[:10] %}<pre>{{ e }}</pre>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

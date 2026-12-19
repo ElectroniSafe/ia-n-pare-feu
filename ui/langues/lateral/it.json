@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Scansione della rete locale: {n} indirizzi richiesti in un minuto",
+ "msg.indice_balayage_interne": "Scansione della rete locale: {n} indirizzi richiesti in un minuto — indizio singolo, nessun isolamento per ora"
+}

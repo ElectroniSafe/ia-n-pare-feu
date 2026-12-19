@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('co.ajouter') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{#- Une seule méthode mise en avant (mot de passe d'application, IMAP) ; les méthodes par API (Google, Microsoft Graph)
+    sont dans un volet replié, fermé par défaut et absent en mode simple. statique/courrier.js (facultatif) remplit le
+    serveur pendant la saisie : sans lui, le serveur est rempli à l'envoi, d'après la même table. -#}
+<script src="/statique/courrier.js" defer></script>
+{%- set saisie = saisie or {} -%}
+{%- set erreurs = erreurs or {} -%}
+{%- macro texte_erreur(code) -%}
+  {%- set cle = 'co.' + code if code.startswith('m.') else 'co.champ.' + code -%}
+  {{- _(cle) if _(cle) != cle else _('co.m.erreur', code=code.replace('m.', '')) -}}
+{%- endmacro -%}
+{%- macro erreur(champ) -%}
+  {%- if erreurs[champ] -%}
+  <small class="erreur-champ" id="err-{{ champ }}">{{ icone('alerte') }} {{ texte_erreur(erreurs[champ]) }}</small>
+  {%- endif -%}
+{%- endmacro -%}
+<h1>{{ _('co.ajouter') }}</h1>
+{{ chapeau(_('co.aj.intro_simple')) }}
+{% if message %}<p class="message erreur">{{ _('co.m.' + message) if _('co.m.' + message) != 'co.m.' + message else _('co.m.erreur', code=message) }}</p>{% endif %}
+{% if resultat == 'test_ok' %}<p class="message ok">{{ icone('bouclier-ok') }} {{ _('co.aj.test_ok') }}</p>{% endif %}
+{% if erreurs.general %}<p class="message erreur">{{ texte_erreur(erreurs.general) }}</p>
+{% elif erreurs %}<p class="message erreur">{{ _('co.aj.corriger') }}</p>{% endif %}
+
+{% if attente %}
+<section class="bandeau alerte">
+  {% if attente.fournisseur == 'microsoft' %}
+  <p>{{ _('co.aj.ms_code', adresse=attente.adresse_verification) }}</p>
+  <p><code class="cle">{{ attente.code_utilisateur }}</code></p>
+  <p class="doux">{{ _('co.aj.ms_attente') }}</p>
+  <p><a class="bouton" href="/courrier">{{ _('co.aj.termine') }}</a></p>
+  {% else %}
+  <p>{{ _('co.aj.g_etape1') }}</p>
+  <p><a class="bouton principal" href="{{ attente.url }}" target="_blank" rel="noopener noreferrer">{{ _('co.aj.g_ouvrir') }}</a></p>
+  <p class="doux">{{ _('co.aj.g_etape2') }}</p>
+  <form method="post" action="/courrier/oauth-code" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="compte" value="{{ attente.compte }}">
+    <label>{{ _('co.aj.g_coller') }}<input name="url" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:47321/?state=…&amp;code=…" required></label>
+    <button class="bouton principal">{{ _('co.aj.relier') }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="carte carte-recommandee" id="imap">
+  <p class="etiquette-reco">{{ _('co.aj.recommande') }}</p>
+  <h2>{{ _('co.aj.reco_titre') }}</h2>
+  <p class="doux">{{ _('co.aj.reco_aide') }}</p>
+  <ol class="etapes">
+    <li>{{ _('co.aj.r_e1') }}</li>
+    <li>{{ _('co.aj.r_e2') }}</li>
+    <li>{{ _('co.aj.r_e3') }}</li>
+    <li>{{ _('co.aj.r_e4') }}</li>
+  </ol>
+  <ul class="liens-fournisseurs">
+    <li><b>{{ _('co.aj.l_google_nom') }}</b> — <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a><br>
+      <small class="doux">{{ _('co.aj.l_google') }} <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">{{ _('co.aj.l_google_2sv') }}</a></small></li>
+    <li><b>{{ _('co.aj.l_ms_nom') }}</b> — <small class="doux">{{ _('co.aj.l_ms') }}</small></li>
+    <li><b>{{ _('co.aj.l_autre_nom') }}</b> — <small class="doux">{{ _('co.aj.l_autre') }}</small></li>
+  </ul>
+
+  <form method="post" action="/courrier/imap" class="pile" id="form-imap" data-serveurs="{{ serveurs_json or '{}' }}" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('co.aj.adresse') }}
+      <input type="email" name="adresse" maxlength="254" autocomplete="email" spellcheck="false" value="{{ saisie.adresse or '' }}"{% if erreurs.adresse %} aria-invalid="true" aria-describedby="err-adresse"{% endif %}>
+      {{ erreur('adresse') }}
+      {%- if erreurs.hote != 'microsoft' %}<small class="doux" id="info-microsoft" hidden>{{ _('co.champ.microsoft') }}</small>{% endif %}</label>
+    <label>{{ _('co.aj.mdp_appli') }}
+      <input type="password" name="mot_de_passe" maxlength="300" autocomplete="new-password" spellcheck="false" placeholder="xxxx xxxx xxxx xxxx"{% if erreurs.mot_de_passe %} aria-invalid="true" aria-describedby="err-mot_de_passe"{% endif %}>
+      {{ erreur('mot_de_passe') }}
+      {%- if erreurs.mot_de_passe in ('m.gmail_identifiants', 'm.gmail_mdp_application') %}
+      <small><a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> · <a href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener noreferrer">{{ _('co.aj.l_google_2sv') }}</a></small>
+      {%- endif %}
+      <small>{{ _('co.aj.mdp_espaces') }}</small></label>
+    <label>{{ _('co.aj.serveur') }}
+      <input name="hote" maxlength="300" placeholder="imap.example.com" autocomplete="off" spellcheck="false" value="{{ saisie.hote or '' }}"{% if erreurs.hote %} aria-invalid="true" aria-describedby="err-hote"{% endif %}>
+      {{ erreur('hote') }}
+      <small>{{ _('co.aj.serveur_auto') }}</small></label>
+    <details class="repli"{% if erreurs.port or erreurs.tls or erreurs.identifiant %} open{% endif %}><summary>{{ _('co.aj.autres_reglages') }}</summary>
+      <div class="pile">
+      <label>{{ _('co.aj.port') }}<input type="number" name="port" min="1" max="65535" value="{{ saisie.port or 993 }}"{% if erreurs.port %} aria-invalid="true"{% endif %}>{{ erreur('port') }}</label>
+      <label>{{ _('co.aj.tls') }}<select name="tls"><option value="ssl">{{ _('co.aj.tls_ssl') }}</option><option value="starttls"{% if saisie.tls == 'starttls' %} selected{% endif %}>{{ _('co.aj.tls_starttls') }}</option></select>{{ erreur('tls') }}</label>
+      <label>{{ _('co.aj.identifiant') }}<input name="identifiant" maxlength="254" autocomplete="off" spellcheck="false" placeholder="{{ _('co.aj.identifiant_vide') }}" value="{{ saisie.identifiant if saisie.identifiant and saisie.identifiant != saisie.adresse else '' }}"{% if erreurs.identifiant %} aria-invalid="true"{% endif %}>{{ erreur('identifiant') }}</label>
+      </div>
+    </details>
+    <p class="doux">{{ _('co.aj.mdp_chiffre') }} {{ _('co.aj.consentement') }}</p>
+    <div class="boutons-ligne">
+      <button class="bouton" name="action" value="tester">{{ _('co.aj.tester') }}</button>
+      <button class="bouton principal" name="action" value="relier">{{ _('co.aj.relier') }}</button>
+    </div>
+  </form>
+</section>
+
+{% if mode == 'avance' %}
+<details class="carte volet-avance" id="avancees">
+  <summary>{{ _('co.aj.avancees_titre') }}</summary>
+  <p class="doux">{{ _('co.aj.avancees_aide') }}</p>
+
+  <h2>{{ _('co.aj.gmail_titre') }}</h2>
+  <p class="doux">{{ _('co.aj.gmail_realite') }}</p>
+  <ol class="etapes">
+    <li>{{ _('co.aj.gmail_g1') }}</li><li>{{ _('co.aj.gmail_g2') }}</li><li>{{ _('co.aj.gmail_g3') }}</li>
+    <li>{{ _('co.aj.gmail_g4') }}</li><li>{{ _('co.aj.gmail_g5') }}</li>
+  </ol>
+  <form method="post" action="/courrier/oauth" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fournisseur" value="gmail">
+    <label>{{ _('co.aj.adresse') }}<input type="email" name="adresse" maxlength="254" required autocomplete="off"></label>
+    <label>{{ _('co.aj.client_id') }}<input name="client_id" maxlength="200" required autocomplete="off" spellcheck="false"></label>
+    <label>{{ _('co.aj.client_secret') }}<input type="password" name="client_secret" maxlength="200" required autocomplete="off"></label>
+    <button class="bouton principal">{{ _('co.aj.autoriser') }}</button>
+  </form>
+
+  <h2 class="espace-haut">{{ _('co.aj.ms_titre') }}</h2>
+  <p class="doux">{{ _('co.aj.ms_realite') }}</p>
+  <ol class="etapes">
+    <li>{{ _('co.aj.ms_g1') }}</li><li>{{ _('co.aj.ms_g2') }}</li><li>{{ _('co.aj.ms_g3') }}</li><li>{{ _('co.aj.ms_g4') }}</li>
+  </ol>
+  <form method="post" action="/courrier/oauth" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fournisseur" value="microsoft">
+    <label>{{ _('co.aj.adresse') }}<input type="email" name="adresse" maxlength="254" required autocomplete="off"></label>
+    <label>{{ _('co.aj.client_id') }}<input name="client_id" maxlength="200" required autocomplete="off" spellcheck="false"></label>
+    <label>{{ _('co.aj.tenant') }}<input name="tenant" maxlength="200" placeholder="common" autocomplete="off" spellcheck="false"></label>
+    <label><input type="checkbox" name="envoi" value="oui"> {{ _('co.aj.ms_envoi') }}</label>
+    <button class="bouton principal">{{ _('co.aj.autoriser') }}</button>
+  </form>
+</details>
+{% else %}
+<section class="carte">
+  <p class="doux">{{ _('co.aj.avancees_simple') }}</p>
+  <form method="post" action="/mode" class="ligne">
+    <input type="hidden" name="retour" value="/courrier/ajouter#avancees">
+    <button class="bouton petit" name="mode" value="avance">{{ _('co.aj.voir_avancees') }}</button>
+  </form>
+</section>
+{% endif %}
+<p><a class="lien-fleche" href="/courrier">{{ _('co.retour') }}</a></p>
+{% endblock %}

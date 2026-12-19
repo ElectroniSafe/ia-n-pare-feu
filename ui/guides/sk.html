@@ -1,0 +1,40 @@
+<div class="carte"><h2>Príručka ochrany pred ransomvérom — čo skutočne chráni (7. 12. 2026)</h2>
+<p>Firewall s IA-N Pare-feu <b>obmedzuje škody</b> (odpojí počítač, ktorý šifruje súbory, blokuje známe riadiace servery, odmieta nebezpečné prílohy). To, čo <b>zachráni firmu</b>, sú však 3 nižšie uvedené body. Ak sa dá urobiť iba jedna vec, nech je to bod 1.</p>
+<h3>1. Zálohy, ktoré útočník nemôže vymazať ani zašifrovať</h3>
+<p>Pravidlo <b>3-2-1-1</b>: 3 kópie na 2 rôznych médiách, z toho 1 mimo kancelárie a <b>1 offline alebo nemenná</b>.</p>
+<ul>
+<li><b>Odpojený disk USB</b>: jedna záloha týždenne na disk, ktorý sa potom <b>odpojí a uloží</b>. Ešte lepšie je striedať dva disky.</li>
+<li><b>Alebo „nemenné“ úložisko</b> (nemennosť): NAS alebo online úložisko so zamknutými snímkami (napr. snímky iba na čítanie na NAS Synology/QNAP alebo európske objektové úložisko s 30-dňovým „zámkom objektov“). Ani s heslom správcu ich nikto nemôže vymazať pred stanoveným dátumom.</li>
+<li><b>Účet, ktorý zálohuje, nesmie byť účtom domény ani počítača</b>: inak ho ransomvér použije na vymazanie záloh.</li>
+<li><b>Každý štvrťrok vyskúšajte obnovenie</b>: záloha, ktorá sa nikdy neoverila, nie je záloha.</li>
+</ul>
+<h3>2. Správne nastavený Defender na každom počítači s Windows</h3>
+<p>V aplikácii <b>Zabezpečenie Windows</b> (ponuka Štart → „Zabezpečenie Windows“):</p>
+<ol>
+<li><b>Ochrana pred vírusmi a hrozbami → Spravovať nastavenia</b>:</li>
+<li><b>Ochrana v reálnom čase: Zapnuté</b></li>
+<li><b>Ochrana poskytovaná z cloudu: Zapnuté</b></li>
+<li><b>Automatické odosielanie vzoriek: Zapnuté</b></li>
+<li><b>Ochrana pred neoprávnenými zmenami: Zapnuté</b> (zabráni útočníkovi vypnúť Defender)</li>
+<li><b>Ochrana pred vírusmi a hrozbami → Ochrana pred ransomvérom → Spravovať ochranu pred ransomvérom</b>:</li>
+<li><b>Riadený prístup k priečinkom: Zapnuté</b>. Priečinky Dokumenty, Obrázky, Pracovná plocha… potom môžu meniť iba dôveryhodné programy. Ak sa zablokuje legitímny firemný program, povoľte ho cez „Povoliť aplikáciu prostredníctvom riadeného prístupu k priečinkom“.</li>
+<li><b>Obnovenie údajov po útoku ransomvéru</b>: ak používate OneDrive, prepojte ho (predchádzajúce verzie súborov).</li>
+<li><b>Ovládanie aplikácií a prehliadača → Ochrana na základe reputácie</b>: zapnite všetko (SmartScreen).</li>
+</ol>
+<p>V sieti so serverom Windows sa rovnaké nastavenia zavádzajú pomocou <b>skupinovej politiky</b> (Konfigurácia počítača → Šablóny na správu → Súčasti systému Windows → Antivírusový program Microsoft Defender), navyše <b>pravidlá na zmenšenie možností útoku</b> (ASR): blokovať makrá Office, ktoré spúšťajú programy, blokovať spustiteľné súbory stiahnuté z e-mailov, blokovať krádež prihlasovacích údajov (LSASS).</p>
+<h3>3. Kroky, ktoré zatvárajú dvere</h3>
+<ul>
+<li><b>Aktualizácie</b> Windows, prehliadačov, NAS, kamier, internetového smerovača: automatické.</li>
+<li><b>Účty</b>: nikto bežne nepracuje pod účtom správcu; <b>dvojfázové overenie</b> pre e-mail a vzdialený prístup.</li>
+<li><b>Vzdialená pracovná plocha (RDP) nikdy otvorená do internetu</b>: používajte VPN (WireGuard vo firewalle).</li>
+<li><b>Makrá Office zablokované</b> pri súboroch z internetu (nové predvolené nastavenie Microsoftu: ponechajte ho).</li>
+<li><b>Zdieľané priečinky</b>: každý má prístup iba k priečinkom, ktoré potrebuje.</li>
+</ul>
+<h3>4. Ak firewall izoluje počítač</h3>
+<ol>
+<li><b>Nevypínajte ho natvrdo</b>, ak je to možné; <b>odpojte ho od siete</b> (kábel aj Wi-Fi).</li>
+<li>Upozornite osobu zodpovednú za IT; zapíšte si čas a správu firewallu.</li>
+<li><b>Ne</b>plaťte výkupné; incident nahláste (trestné oznámenie a do 72 h oznámenie ÚOOÚ SR, ak sa to týka osobných údajov).</li>
+<li>Dajte počítač vyčistiť alebo preinštalovať, obnovte súbory zo zálohy offline.</li>
+<li>V rozhraní IA-N Pare-feu: <b>Uvoľniť</b> počítač.</li>
+</ol></div>

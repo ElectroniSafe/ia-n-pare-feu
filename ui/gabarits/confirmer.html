@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('elev.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone %}
+<section class="carte etroite">
+  <p class="carte-icone">{{ icone('cadenas') }}</p>
+  <h1>{{ _('elev.titre') }}</h1>
+  {% if erreur %}<p class="message erreur">{{ _(erreur) }}</p>{% endif %}
+  {% if chemin_action %}
+  <p>{{ _('elev.texte') }}</p>
+  <form method="post" action="{{ chemin_action }}" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="reprise" value="1">
+    <label>{{ _('connexion.code') }}<input name="code_elevation" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" class="code" autofocus></label>
+    <p class="doux petit-texte">{{ _('elev.duree') }}</p>
+    <div class="ligne">
+      <button class="bouton principal">{{ _('elev.bouton') }}</button>
+      <a class="bouton discret" href="{{ retour }}">{{ _('bouton.annuler') }}</a>
+    </div>
+  </form>
+  {% else %}
+  <p><a class="bouton" href="{{ retour }}">{{ _('nav.tableau') }}</a></p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('inv.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('inv.titre') }}</h1>
+{{ chapeau(_('inv.intro', jours=jours)) }}
+{% if message_ok %}<p class="message ok">{{ _(message_ok) }}</p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ _(message_erreur) }}</p>{% endif %}
+
+<div class="carte sans-marge">
+  <div class="defilant">
+  <table class="appareils">
+    <thead><tr>
+      <th>{{ _('inv.col.appareil') }}</th>{% if mode == 'avance' %}<th>{{ _('inv.col.mac') }}</th>{% endif %}
+      <th>{{ _('inv.col.zone') }}</th><th>{{ _('inv.col.categorie') }}</th><th>{{ _('inv.col.vu') }}</th>
+      <th>{{ _('inv.col.etat') }}</th><th><span class="invisible">{{ _('inv.col.actions') }}</span></th>
+    </tr></thead>
+    <tbody>
+    {% for a in appareils %}
+      <tr class="{% if a.etat in ('mdp', 'isolee') %}g-critique{% elif a.etat in ('nouveau', 'regarder') %}g-important{% endif %}">
+        <td class="nowrap"><span class="machine">{% if a.lien %}<a class="machine-nom" href="{{ a.lien }}">{{ a.titre }}</a>{% else %}<span class="machine-nom">{{ a.titre }}</span>{% endif %}<small class="machine-adr">{{ a.ip or a.mac }}{% if a.sous %} · {{ a.sous }}{% endif %}</small></span></td>
+        {% if mode == 'avance' %}<td class="mono nowrap">{{ a.mac }}</td>{% endif %}
+        <td class="nowrap">{{ a.zone }}{% if a.objets %}<br><small class="doux">{{ _('inv.objets.dedans') }}</small>{% endif %}</td>
+        <td class="nowrap">{{ a.categorie }}{% if a.par_nom %}<br><small class="doux">{{ _('inv.par_nom') }}</small>{% endif %}</td>
+        <td class="doux chiffres nowrap">{{ a.vu }}</td>
+        <td class="col-etat">
+          <span class="gravite {% if a.etat in ('mdp', 'isolee') %}g-critique{% elif a.etat != 'normal' %}g-important{% endif %}">{{ a.etat_txt }}</span>
+          {% if a.conseil %}<br><small class="doux">{{ _('inv.conseil.port') }}</small>{% endif %}
+          {% if a.mdp_txt %}<br><small>{{ a.mdp_txt }}</small>{% if a.mdp_quand %} <small class="doux">({{ a.mdp_quand }})</small>{% endif %}{% endif %}
+        </td>
+        <td class="col-menu">
+          <details class="deroulant menu-actions">
+            <summary class="bouton-icone" title="{{ _('inv.col.actions') }}" aria-label="{{ _('inv.col.actions') }} : {{ a.titre }}">{{ icone('points') }}</summary>
+            <div class="deroulant-panneau">
+              {% if a.lien %}<a class="menu-item" href="{{ a.lien }}">{{ _('fiche.ouvrir') }}</a>{% endif %}
+              <form method="post" action="/machine/renommer" class="panneau-renommer">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ a.mac }}">
+                <input type="hidden" name="retour" value="/appareils">
+                <label class="invisible" for="nom-{{ loop.index }}">{{ _('renommer.champ') }}</label>
+                <input id="nom-{{ loop.index }}" name="nom" maxlength="40" value="{{ a.titre if a.nom_donne else '' }}" placeholder="{{ a.titre }}">
+                <button class="bouton petit">{{ _('renommer.bouton') }}</button>
+              </form>
+              <form method="post" action="/appareils/objets">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ a.mac }}">
+                {% if a.objets %}<input type="hidden" name="action" value="retirer"><button class="menu-item">{{ _('inv.bouton.retirer') }}</button>
+                {% else %}<input type="hidden" name="action" value="mettre"><button class="menu-item">{{ _('inv.bouton.objets') }}</button>{% endif %}
+              </form>
+              {% if a.verifiable %}
+              <form method="post" action="/appareils/mdp" class="pile panneau-mdp">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ a.mac }}">
+                <p class="petit-texte"><b>{{ _('inv.mdp.cible', ip=a.titre ~ ' (' ~ (a.ip or a.mac) ~ ')', fabricant=a.fabricant or '—', port=a.port or '—', depuis=a.premiere or '—') }}</b></p>
+                <p class="petit-texte">{{ _('inv.mdp.avertissement') }}</p>
+                <label class="option"><input type="checkbox" name="comprends" value="oui" required> <span>{{ _('inv.mdp.comprends') }}</span></label>
+                <button class="bouton petit">{{ _('inv.bouton.mdp') }}</button>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="vide">{{ _('inv.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="grille-deux">
+  <section class="carte">
+    <h2>{{ _('inv.objets.titre') }}</h2>
+    <p>{{ _('inv.objets.explication') }}</p>
+  </section>
+  <section class="carte">
+    <h2>{{ _('inv.mdp.titre') }}</h2>
+    <p>{{ _('inv.mdp.explication') }}</p>
+    <p class="message attention">{{ _('inv.mdp.micrologiciel') }}</p>
+  </section>
+</div>
+{% endblock %}

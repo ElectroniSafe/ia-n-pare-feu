@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{#- Blocage par pays (géo-filtrage). Attribution DB-IP obligatoire (CC BY 4.0) : lien visible sur la page.
+    Sans script, tout fonctionne (recherche par le serveur) ; statique/pays.js ajoute le filtrage immédiat
+    et « tout cocher » par continent. Licence : GPL-3.0-or-later -#}
+{% from "_macros.html" import icone, chapeau with context %}
+{% block titre %}{{ _('pays.titre') }}{% endblock %}
+{% block contenu %}
+<link rel="stylesheet" href="/statique/pays.css">
+<script src="/statique/pays.js" defer></script>
+<h1>{{ _('pays.titre') }}</h1>
+{{ chapeau(_('pays.intro')) }}
+
+{% if ok == 'enregistre' %}<p class="message ok">{{ icone('ok') }}<span>{{ _('pays.ok.enregistre') }}</span></p>{% endif %}
+{% if ok == 'retire' %}<p class="message ok">{{ icone('ok') }}<span>{{ _('pays.ok.retire') }}</span></p>{% endif %}
+{% if ok == 'maj' %}<p class="message ok">{{ icone('ok') }}<span>{{ _('pays.ok.maj') }}</span></p>{% endif %}
+{% if ok == 'base' %}<p class="message attention">{{ icone('triangle') }}<span>{{ _('pays.ok.base') }}</span></p>{% endif %}
+{% if erreur %}<p class="message erreur">{{ icone('alerte') }}<span>{{ _('pays.erreur.' ~ erreur) if erreur != 'echec' else _('pays.erreur') }}</span></p>{% endif %}
+{% if indisponible %}<p class="bandeau alerte">{{ _('pays.erreur') }}</p>{% else %}
+
+<section class="carte">
+  <div class="carte-tete"><h2>{{ _('pays.etat.titre') }}</h2>
+    {% if r.applique %}<span class="etiquette"><span class="pastille vert"></span> {{ _('pays.etat.applique') }}</span>
+    {% else %}<span class="etiquette">{{ _('pays.etat.inactif') }}</span>{% endif %}
+  </div>
+  {% if base.quand %}
+  <p>{{ _('pays.base.etat', date=base.quand|date(false), pays=r.nb_pays_base, plages=base.plages|nombre) }}
+    {% if base.essai %}<span class="etiquette g-important">{{ _('pays.base.essai') }}</span>{% endif %}</p>
+  {% else %}<p class="doux">{{ _('pays.base.absente') }}</p>{% endif %}
+  {% if r.depuis %}<p class="doux">{{ _('pays.total', date=r.depuis|date(false), entrant=compteurs_total[0]|nombre, sortant=compteurs_total[1]|nombre) }}
+    {% if r.seul %}· {{ _('pays.total.seul', n=r.seul|nombre) }}{% endif %}{% if r.blanche %} · {{ _('pays.total.blanche', n=r.blanche|nombre) }}{% endif %}</p>{% endif %}
+  {% if r.sans_donnees %}<p class="message attention">{{ icone('triangle') }}<span>{{ _('pays.sans_donnees.liste', liste=r.sans_donnees|join(', ')) }}</span></p>{% endif %}
+  <p class="pays-attribution">{{ _('pays.attribution') }} <a href="{{ r.attribution.url }}" rel="noopener noreferrer" target="_blank">{{ r.attribution.texte }}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer license" target="_blank">{{ r.attribution.licence }}</a></p>
+  <form method="post" action="/pays/maj" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton" {% if r.maj_en_cours %}disabled{% endif %}>{{ icone('maj') }}<span>{{ _('pays.maj.en_cours') if r.maj_en_cours else _('pays.bouton.maj') }}</span></button>
+  </form>
+</section>
+
+<section class="carte">
+  <h2>{{ _('pays.pre.titre') }}</h2>
+  <p class="doux">{{ _('pays.pre.aide') }}</p>
+  {% if pre %}<p class="message attention">{{ icone('triangle') }}<span>{{ _('pays.pre.charge') }}</span></p>{% endif %}
+  <div class="grille">
+    {% for nom in ('ue_vpn', 'pays_risque') %}{% if nom in prereglages %}
+    <form method="get" action="/pays" class="pays-pre">
+      <input type="hidden" name="pre" value="{{ nom }}">
+      <p><b>{{ _('pays.pre.' ~ nom) }}</b></p>
+      <p class="doux">{{ _('pays.pre.' ~ nom ~ '.aide')|sans_jargon }}</p>
+      <button class="bouton petit">{{ _('pays.bouton.charger') }}</button>
+    </form>
+    {% endif %}{% endfor %}
+  </div>
+</section>
+
+<form method="get" action="/pays" id="f-recherche" class="pays-recherche" role="search">
+  {% if pre %}<input type="hidden" name="pre" value="{{ pre }}">{% endif %}
+  <label for="pays-recherche" class="invisible">{{ _('pays.recherche') }}</label>
+  <input type="search" id="pays-recherche" name="q" value="{{ recherche }}" maxlength="40" placeholder="{{ _('pays.recherche') }}" autocomplete="off">
+  <button class="bouton petit sans-js">{{ icone('filtre') }}<span>{{ _('pays.bouton.chercher') }}</span></button>
+</form>
+
+<form method="post" action="/pays/politique" id="f-pays">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% set e = pol.entrant or {} %}{% set so = pol.sortant or {} %}
+
+  <section class="carte">
+    <h2>{{ _('pays.entrant.titre') }}</h2>
+    <p class="doux">{{ _('pays.entrant.aide') }}</p>
+    {% if mode == 'avance' %}<h3 class="pays-sous-titre">{{ _('pays.seulement.titre') }}</h3>
+    <p class="doux">{{ _('pays.seulement.aide') }}</p>
+    <label class="pays-champ">{{ _('pays.services.libelle') }}
+      <input name="services" value="{{ (e.services or [])|join(' ') }}" maxlength="400" placeholder="udp/51820" pattern="[a-z0-9/\- ,;]*"></label>
+    {% else %}<input type="hidden" name="services" value="{{ (e.services or [])|join(' ') }}">{% endif %}
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('pays.sortant.titre') }}</h2>
+    <p class="doux">{{ _('pays.sortant.aide') }}</p>
+    <fieldset class="pays-zones"><legend>{{ _('pays.zones') }}</legend>
+      {% for z in zones %}
+      <label class="option"><input type="checkbox" name="z_{{ z }}" value="1" {% if z in (so.zones or []) %}checked{% endif %}> <span>{{ _('pays.zone.' ~ z) if _('pays.zone.' ~ z) != 'pays.zone.' ~ z else z }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <label class="option"><input type="checkbox" name="journal" value="1" {% if so.journal is not defined or so.journal %}checked{% endif %}> <span>{{ _('pays.journal') }}</span></label>
+  </section>
+
+  <section class="carte">
+    <h2>{{ _('pays.blanche.titre') }}</h2>
+    <p class="doux">{{ _('pays.blanche.aide') }}</p>
+    <label for="pays-blanche" class="invisible">{{ _('pays.blanche.titre') }}</label>
+    <textarea id="pays-blanche" name="blanche" rows="4" maxlength="8000" spellcheck="false" placeholder="203.0.113.10&#10;2001:db8::/48">{{ (pol.liste_blanche or [])|join('\n') }}</textarea>
+  </section>
+
+  <section class="carte sans-marge">
+    <div class="carte-tete"><h2>{{ _('pays.liste.titre') }}</h2></div>
+    <p class="pays-vide doux" hidden>{{ _('pays.vide') }}</p>
+    {% for g in groupes %}
+    <details class="pays-continent" data-continent="{{ g.code }}" {% if recherche or g.choisis %}open{% endif %} {% if not g.visibles %}hidden{% endif %}>
+      <summary><b>{{ _('pays.continent.' ~ g.code) }}</b> <small class="doux">{{ _('pays.choisis', n=g.choisis, total=g.pays|length) }}</small></summary>
+      <div class="pays-outils" hidden>
+        {% for col in ('e', 's', 'o') %}
+        <button type="button" class="bouton petit discret" data-cocher="{{ col }}" data-valeur="1">{{ _('pays.tout') }} : {{ _('pays.col.' ~ col) }}</button>
+        <button type="button" class="bouton petit discret" data-cocher="{{ col }}" data-valeur="0">{{ _('pays.rien') }} : {{ _('pays.col.' ~ col) }}</button>
+        {% endfor %}
+      </div>
+      <div class="defilant">
+      <table class="pays-table">
+        <thead><tr><th>{{ _('pays.col.pays') }}</th><th class="case">{{ _('pays.col.e') }}</th><th class="case">{{ _('pays.col.s') }}</th>
+          <th class="case">{{ _('pays.col.o') }}</th><th class="nombre">{{ _('pays.col.compte') }}</th></tr></thead>
+        <tbody>
+        {% for p in g.pays %}
+        <tr data-cle="{{ p.cle }}" {% if not p.visible %}hidden{% endif %} class="{% if p.e or p.s %}pays-choisi{% endif %}">
+          <th scope="row"><span class="pays-nom">{{ p.nom }}</span> <small class="doux">{{ p.cc }}</small>
+            {% if not p.donnees and base.quand %}<br><small class="doux">{{ _('pays.sans_donnees') }}</small>{% endif %}</th>
+          <td class="case"><input type="checkbox" name="e_{{ p.cc }}" value="1" {% if p.e %}checked{% endif %} aria-label="{{ _('pays.col.e') }} : {{ p.nom }}"></td>
+          <td class="case"><input type="checkbox" name="s_{{ p.cc }}" value="1" {% if p.s %}checked{% endif %} aria-label="{{ _('pays.col.s') }} : {{ p.nom }}"></td>
+          <td class="case"><input type="checkbox" name="o_{{ p.cc }}" value="1" {% if p.o %}checked{% endif %} aria-label="{{ _('pays.col.o') }} : {{ p.nom }}"></td>
+          <td class="nombre">{% if p.ne or p.ns %}{{ p.ne|nombre }} / {{ p.ns|nombre }}{% else %}<span class="doux">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {% endfor %}
+  </section>
+
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="actif" value="1" {% if pol.actif %}checked{% endif %}> <span><b>{{ _('pays.actif') }}</b><br><small class="doux">{{ _('pays.actif.aide') }}</small></span></label>
+    <div class="ligne"><button class="bouton principal">{{ _('pays.bouton.enregistrer') }}</button></div>
+  </section>
+</form>
+
+<section class="carte">
+  <h2>{{ _('pays.limites.titre') }}</h2>
+  <p>{{ _('pays.limites') }}</p>
+  <form method="post" action="/pays/retirer" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton danger" {% if not r.applique %}disabled{% endif %}>{{ _('pays.bouton.retirer') }}</button>
+    <small class="doux">{{ _('pays.retirer.aide') }}</small>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

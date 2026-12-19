@@ -1,0 +1,11 @@
+#!/bin/bash
+# IA-N Pare-feu — règles de pare-feu lisibles (outil en ligne de commande, root).
+#   ianpf-regles verifier [fichier]   valide /etc/ianpf/regles.json (ou le fichier donné)
+#   ianpf-regles compiler [fichier]   affiche le nft produit (rien n'est chargé)
+#   ianpf-regles recharger            recompile et charge (démarrage, rechargement du pare-feu, VPN, changement d'heure)
+#   ianpf-regles simuler src_zone=pc src_ip=… dst_zone=… dst_ip=… proto=tcp port=443 [jour=lun heure=10:00]
+#   ianpf-regles utilise zone|vpn|vpngroupe|wan <id>   code 1 si une règle l'utilise (avant de le supprimer)
+#   ianpf-regles retour | confirmer <jeton> | compteurs | journal [n]
+# Licence : GPL-3.0-or-later
+[ "$(id -u)" = 0 ] || { echo "Lancer avec sudo."; exit 1; }
+exec /usr/bin/python3 -I /opt/ianpf/agent/ianpf_regles.py "$@"

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.onglet.rapports') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{% set v = saisie or c.rapports %}
+<div class="colonne">
+{{ chapeau(_('sys.rap.intro')) }}
+<section class="carte">
+  <div class="carte-tete"><h2>{{ _('sys.rap.liste') }}</h2>
+    <form method="post" action="/systeme/rapports/generer"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton petit">{{ _('sys.rap.generer') }}</button></form>
+  </div>
+  {% if rapports %}
+  <div class="defilant"><table class="sys-rapports">
+    <thead><tr><th>{{ _('sys.rap.col_periode') }}</th><th>{{ _('sys.rap.col_type') }}</th><th>{{ _('sys.rap.col_feu') }}</th><th><span class="invisible">{{ _('sys.rap.col_ouvrir') }}</span></th></tr></thead>
+    <tbody>
+    {% for r in rapports %}
+      <tr>
+        <td class="nowrap">{{ r.debut|date(False) }} → {{ r.fin|date(False) }}</td>
+        <td>{{ _('sys.rap.type_' + r.type) if r.type else '—' }}</td>
+        <td>{% if r.feu %}<span class="pt pt-{{ r.feu }}" aria-hidden="true"></span> {{ _('sys.rap.feu_' + r.feu) }}{% endif %}</td>
+        <td class="nowrap"><a href="/systeme/rapports/voir/{{ r.id }}">{{ _('sys.rap.ouvrir') }}</a>{% if lang != 'fr' %} · <a href="/systeme/rapports/voir/{{ r.id }}?lang=fr">{{ _('sys.rap.en_francais') }}</a>{% endif %}
+          {% for l in r.pdf %} · <a href="/systeme/rapports/pdf/{{ r.id }}/{{ l }}">PDF ({{ l }})</a>{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="doux">{{ _('sys.rap.aucun') }}</p>{% endif %}
+  <p class="doux petit-texte">{{ _('sys.rap.conservation') }}{% if not e.pdf_possible and not e.indisponible %} {{ _('sys.rap.sans_pdf') }}{% endif %}</p>
+</section>
+<form method="post" action="/systeme/rapports" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="hebdo" value="oui" {% if v.hebdo %}checked{% endif %}><span><b>{{ _('sys.rap.hebdo') }}</b> — {{ _('sys.rap.hebdo_aide') }}</span></label>
+    <label class="option"><input type="checkbox" name="mensuel" value="oui" {% if v.mensuel %}checked{% endif %}><span><b>{{ _('sys.rap.mensuel') }}</b> — {{ _('sys.rap.mensuel_aide') }}</span></label>
+    <label class="option"><input type="checkbox" name="envoyer" value="oui" {% if v.envoyer %}checked{% endif %}><span><b>{{ _('sys.rap.envoyer') }}</b></span></label>
+    <label>{{ _('sys.rap.courriel') }}<input type="email" name="courriel" value="{{ v.courriel or '' }}" maxlength="254" autocomplete="email"><small>{{ _('sys.rap.courriel_aide') }}</small></label>
+    <p class="doux">{{ _('sys.rap.contenu') }}</p>
+    <p class="doux">{{ _('sys.rap.rgpd') }}</p>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+</div>
+{% endblock %}

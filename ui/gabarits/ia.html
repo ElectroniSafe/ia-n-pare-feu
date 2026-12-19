@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('ia.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau, machine with context %}
+{% set avance = mode == 'avance' %}
+<div class="colonne">
+<h1>{{ _('ia.titre') }}</h1>
+{{ chapeau(_('il.intro')) }}
+{% if ok %}<p class="message ok">{{ _('reglages.enregistre') }}</p>{% endif %}
+{% if erreur == 'consentement' %}<p class="message erreur">{{ _('ia.consentement_requis') }}</p>{% endif %}
+{% if erreur == 'adresse' %}<p class="message erreur">{{ _('ia.erreur_adresse') }}</p>{% endif %}
+{% if erreur == 'cle' %}<p class="message erreur">{{ _('is.test_cle_refusee') }}</p>{% endif %}
+{% if erreur == 'ia_absente' %}<p class="message erreur">{{ _('ad.ia_absente') }}</p>{% endif %}
+{% if erreur in ('ad', 'reglage') %}<p class="message erreur">{{ _('ad.erreur') }}</p>{% endif %}
+{% if erreur.startswith('il_') %}{% set code = erreur[3:] %}
+<p class="message erreur">{{ _('il.err_' + code) if code in ('architecture', 'memoire', 'disque', 'epingle', 'non_epingle', 'occupe') else _('il.err_interne') }}</p>{% endif %}
+
+{# ---------- IA LOCALE EN UN CLIC : le pare-feu télécharge, vérifie (empreintes épinglées), installe, teste.
+     Rien ne part sans le clic « Installer » ; tout est revérifié côté root (agent/ianpf_ia_locale.py). #}
+{% if locale %}
+{% set l = locale %}{% set v = l.verdict or {} %}
+{% set en_cours = l.en_cours or l.etape in ('materiel', 'telechargement', 'verification', 'installation', 'demarrage', 'test') %}
+<section class="carte" id="ia-locale"{% if en_cours %} data-rafraichir="3"{% endif %}>
+  <div class="carte-tete">
+    <h2>{{ _('il.titre') }}</h2>
+    {% if l.etape == 'pret' or l.installee %}<span class="etiquette">{{ _('il.etat_prete') }}</span>
+    {% elif en_cours %}<span class="etiquette">{{ _('il.etat_en_cours') }}</span>{% endif %}
+  </div>
+  {% if en_cours %}
+    <p><b>{{ _('il.etape_' + (l.etape if l.etape in ('materiel', 'telechargement', 'verification', 'installation', 'demarrage', 'test') else 'materiel')) }}</b></p>
+    <progress class="jauge" max="100" value="{{ l.pourcent or 0 }}" aria-label="{{ _('il.progression') }}">{{ l.pourcent or 0 }} %</progress>
+    <p class="doux petit-texte">{% if l.etape == 'telechargement' and l.total_mo %}{{ _('il.progres_mo', pourcent=l.pourcent, fait=l.fait_mo, total=l.total_mo) }}{% else %}{{ _('il.patience') }}{% endif %}</p>
+    <div class="form-actions">
+      <form method="post" action="/ia/locale"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="annuler"><button class="bouton discret">{{ _('il.annuler') }}</button></form>
+    </div>
+  {% elif l.etape == 'pret' or l.installee %}
+    <p>{{ _('il.prete', nom=l.nom or l.modele) }}</p>
+    {% if avance %}<p class="doux petit-texte">{{ _('il.details_techniques', version=l.version or v.version, modele=l.modele) }}</p>{% endif %}
+    <div class="form-actions">
+      <form method="post" action="/ia/locale"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="desinstaller"><button class="bouton discret">{{ _('il.desinstaller') }}</button></form>
+    </div>
+  {% else %}
+    {% if l.etape == 'echec' %}
+    <p class="message erreur">{{ _('il.err_' + l.erreur) if l.erreur else _('il.err_interne') }}</p>
+    {% elif l.etape == 'annule' %}
+    <p class="message attention">{{ _('il.annulee') }}</p>
+    {% endif %}
+    {% if v.possible %}
+    <p>{{ _('il.possible', nom=v.nom, taille=(v.a_telecharger_mo / 1024)|round(1)) }}</p>
+    {% if v.lent %}<p class="doux">{{ _('il.lent') }}</p>{% endif %}
+    <p class="doux petit-texte">{{ _('il.rien_sans_clic') }}</p>
+    <div class="form-actions">
+      <form method="post" action="/ia/locale"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="installer">
+        <button class="bouton principal">{{ _('il.reessayer') if l.etape in ('echec', 'annule') else _('il.installer') }}</button></form>
+    </div>
+    {% else %}
+    <p class="message attention">{{ _('il.err_' + v.raison) if v.raison in ('architecture', 'memoire', 'disque', 'epingle', 'non_epingle') else _('il.err_interne') }}</p>
+    {% if v.raison == 'disque' %}<p class="doux">{{ _('il.disque_detail', libre=(v.libre_mo / 1024)|round(1), besoin=(v.necessaire_mo / 1024)|round(1)) }}</p>{% endif %}
+    <p class="doux">{{ _('il.sinon_en_ligne') }}</p>
+    {% endif %}
+    {% if avance and v.version %}<p class="doux petit-texte">{{ _('il.details_techniques', version=v.version, modele=v.modele or '—') }}</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{# ---------- quelle IA utiliser, et ce qu'elle a le droit de faire #}
+<form method="post" action="/ia" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    {% set actuel = c.fournisseur or 'aucune' %}
+    {% set locale_dispo = locale and (locale.installee or locale.etape == 'pret') %}
+    <fieldset class="choix"><legend>{{ _('il.ia_utilisee') }}</legend>
+      <label class="option"><input type="radio" name="fournisseur" value="aucune" {% if actuel == 'aucune' %}checked{% endif %}><span>{{ _('il.choix_aucune') }}</span></label>
+      {% if locale_dispo or actuel == 'locale' %}
+      <label class="option"><input type="radio" name="fournisseur" value="locale" {% if actuel == 'locale' %}checked{% endif %}><span>{{ _('il.choix_locale') }}</span></label>
+      {% endif %}
+      {% if actuel not in ('aucune', 'locale') %}
+      <label class="option"><input type="radio" name="fournisseur" value="{{ actuel }}" checked><span>{{ _('il.choix_en_ligne', nom=_('ia.' + actuel)) }}</span></label>
+      {% endif %}
+    </fieldset>
+    {% if actuel == 'aucune' and not locale_dispo %}<p class="doux">{{ _('il.choisir_apres_installation') }}</p>{% endif %}
+    <fieldset class="choix"><legend>{{ _('ia.droits') }}</legend>
+      <label class="option"><input type="radio" name="droits" value="lecture" {% if c.droits != 'agir' %}checked{% endif %}><span>{{ _('ia.droits_lecture') }}</span></label>
+      <label class="option"><input type="radio" name="droits" value="agir" {% if c.droits == 'agir' %}checked{% endif %}><span>{{ _('ia.droits_agir') }}</span></label>
+    </fieldset>
+    <p class="doux">{{ _('ia.garde_fous') }}</p>
+    {% if avance and actuel != 'aucune' %}
+    <details>
+      <summary>{{ _('il.reglages_techniques') }}</summary>
+      <label>{{ _('ia.adresse') }}<input name="adresse" value="{{ c.adresse or '' }}" maxlength="200" placeholder="https://"></label>
+      <label>{{ _('ia.modele') }}<input name="modele" value="{{ c.modele or '' }}" maxlength="100"></label>
+      <p class="doux">{{ _('ia.mcp') }}</p>
+    </details>
+    {% endif %}
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+
+{# ---------- autodéfense autonome : tout est revérifié côté root (agent/ianpf_action.py, a_autodefense) #}
+{% if ad %}
+<section class="carte" id="autodefense">
+  <div class="carte-tete">
+    <h2>{{ _('ad.titre') }}</h2>
+    {% if ad.suspendue %}<span class="etiquette">{{ _('ad.etat_suspendue') }}</span>
+    {% elif ad.active %}<span class="etiquette">{{ _('ad.etat_active') }}</span>
+    {% else %}<span class="etiquette">{{ _('ad.etat_desactivee') }}</span>{% endif %}
+  </div>
+  <p>{{ _('ad.intro') }}</p>
+  <p class="doux petit-texte">{{ _('ad.garde_fous') }}</p>
+  {% if ad.fournisseur == 'aucune' %}<p class="message attention">{{ _('ad.ia_absente') }}</p>{% endif %}
+  <div class="form-actions">
+    {# interrupteur humain prioritaire : toujours visible, sans code, effet immédiat #}
+    {% if not ad.suspendue %}
+    <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="suspendre"><button class="bouton danger">{{ _('ad.suspendre') }}</button></form>
+    {% else %}
+    <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="reprendre"><button class="bouton">{{ _('ad.reprendre') }}</button></form>
+    {% endif %}
+    {% if ad.conf.actif %}
+    <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="desactiver"><button class="bouton discret">{{ _('ad.desactiver') }}</button></form>
+    {% elif ad.fournisseur != 'aucune' %}
+    <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="activer"><button class="bouton principal">{{ _('ad.activer') }}</button></form>
+    {% endif %}
+    {% if ad.en_cours %}
+    <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="annuler"><button class="bouton discret">{{ _('ad.annuler_tout') }}</button></form>
+    {% endif %}
+  </div>
+  <p class="doux petit-texte">{{ _('ad.activer_aide') }} {{ _('ad.suspendre_aide') if avance else _('il.suspendre_simple') }}</p>
+
+  <h3>{{ _('ad.compteurs') }}</h3>
+  {% set k = ad.compteurs %}
+  <ul class="liste-faits">
+    <li>{{ _('ad.isolements_heure', n=k.isolements_heure, max=k.max_isolements_heure) }}</li>
+    <li>{{ _('ad.isolements_jour', n=k.isolements_jour, max=k.max_isolements_jour) }}</li>
+    <li>{{ _('ad.blocages_heure', n=k.blocages_heure, max=k.max_blocages_heure) }}</li>
+  </ul>
+  {% if k.isolements_heure >= k.max_isolements_heure or k.isolements_jour >= k.max_isolements_jour or k.blocages_heure >= k.max_blocages_heure %}
+  <p class="message attention">{{ _('ad.plafond_atteint') }}</p>{% endif %}
+
+  <h3>{{ _('ad.actions') }}</h3>
+  <ul class="liste-props">
+  {% for a in ad.en_cours %}
+    <li>
+      <div class="prop-texte">
+        <span class="etiquette">{{ _('ad.type_' + a.type) }}</span>
+        <p class="prop-titre">{% if a.machine %}{{ machine(a.machine) }}{% else %}<span class="mono">{{ a.cible }}</span>{% endif %}</p>
+        <p class="doux">{% if a.confirme %}{{ _('ad.confirmee') }}{% elif a.jusqu %}{{ _('ad.echeance', heure=a.jusqu|date) }}{% endif %}{% if a.raison %} — {{ a.raison }}{% endif %}</p>
+      </div>
+      <div class="prop-actions">
+        <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="annuler_un"><input type="hidden" name="cible" value="{{ a.cible }}"><button class="bouton discret petit">{{ _('ad.annuler') }}</button></form>
+        {% if a.type == 'isoler' and not a.confirme %}
+        <form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="confirmer"><input type="hidden" name="cible" value="{{ a.cible }}"><button class="bouton petit">{{ _('ad.confirmer') }}</button></form>
+        {% endif %}
+      </div>
+    </li>
+  {% else %}
+    <li class="vide">{{ _('ad.aucune_action') }}</li>
+  {% endfor %}
+  </ul>
+
+  {% if ad.journal %}
+  <details>
+    <summary>{{ _('ad.journal') }}</summary>
+    <ul class="liste-faits petit-texte">
+    {% for j in ad.journal %}
+      <li><span class="doux">{{ j.t|date }}</span> — {{ _('ad.type_' + j.action) if j.action in ('isoler', 'bloquer_ip', 'bloquer_domaine', 'alerter', 'proposer') else '—' }}
+        {% if j.cible %}<span class="mono">{{ j.cible }}</span>{% endif %} :
+        {{ _('ad.res_' + j.resultat) if j.resultat in ('applique', 'refuse', 'plafond', 'propose', 'invalide', 'suspendue') else j.resultat }}{% if j.motif and j.motif in ('interdite', 'suspendue', 'invalide', 'protegee', 'passerelle', 'pc_parefeu', 'dns', 'serveur_critique', 'poste_admin', 'domaine_protege', 'non_source') %} ({{ _('ad.m_' + j.motif) }}){% endif %}
+        {% if j.raison %}<br><span class="doux">{{ j.raison }}</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  <h3>{{ _('ad.materiel') }}</h3>
+  {% set m = ad.materiel or {} %}
+  <p>{{ _('ad.processeur', n=m.coeurs or '?', ram=((m.ram_mo or 0) / 1024)|round(1)) }}</p>
+  {% for g in m.gpus or [] %}
+  <p>{{ _('ad.carte', nom=g.nom, mem=((g.vram_mo or 0) / 1024)|round(1)) }}{% if g.accel == 'aucune' %} — {{ _('ad.carte_sans_accel') }}{% endif %}</p>
+  {% else %}
+  <p class="doux">{{ _('ad.aucune_carte') }}</p>
+  {% endfor %}
+  {% if not (ad.conseil and ad.conseil.modele) %}<p class="message attention">{{ _('ad.trop_petit') }}</p>{% endif %}
+
+  <h3>{{ _('ad.proteges') }}</h3>
+  {# postes administrateur : bouton « Ajouter mon poste » (adresse du navigateur), liste avec « Retirer » ;
+     serveurs critiques : choix dans les machines connues ; saisie libre seulement en mode avancé #}
+  <h4>{{ _('ad.postes_admin') }}</h4>
+  <ul class="liste-props">
+  {% for p in postes %}
+    <li><div class="prop-texte"><p class="prop-titre">{{ machine(p) }}{% if p.ip == mon_ip %} <span class="etiquette">{{ _('il.ce_poste') }}</span>{% endif %}</p></div>
+      <div class="prop-actions"><form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="poste_retirer"><input type="hidden" name="cible" value="{{ p.ip }}"><button class="bouton discret petit">{{ _('il.retirer') }}</button></form></div></li>
+  {% else %}
+    <li class="vide">{{ _('il.aucun_poste') }}</li>
+  {% endfor %}
+  </ul>
+  {% if mon_ip_valable and mon_ip not in postes|map(attribute='ip')|list %}
+  <form method="post" action="/ia/autodefense" class="form-actions"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="poste_ajouter">
+    <button class="bouton">{{ _('il.ajouter_mon_poste', ip=mon_poste or mon_ip) }}</button></form>
+  {% elif not mon_ip_valable %}
+  <p class="doux petit-texte">{{ _('il.poste_non_detecte') }}</p>
+  {% endif %}
+
+  <h4>{{ _('ad.serveurs_critiques') }}</h4>
+  <ul class="liste-props">
+  {% for p in serveurs %}
+    <li><div class="prop-texte"><p class="prop-titre">{{ machine(p) }}</p></div>
+      <div class="prop-actions"><form method="post" action="/ia/autodefense"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="serveur_retirer"><input type="hidden" name="cible" value="{{ p.ip }}"><button class="bouton discret petit">{{ _('il.retirer') }}</button></form></div></li>
+  {% else %}
+    <li class="vide">{{ _('il.aucun_serveur') }}</li>
+  {% endfor %}
+  </ul>
+  {% if choix_serveurs %}
+  <form method="post" action="/ia/autodefense" class="pile"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="serveur_ajouter">
+    <label>{{ _('il.choisir_machine') }}<select name="cible">{% for mc in choix_serveurs %}<option value="{{ mc.ip }}">{{ mc.nom }} ({{ mc.ip }})</option>{% endfor %}</select></label>
+    <div class="form-actions"><button class="bouton">{{ _('il.ajouter_serveur') }}</button></div></form>
+  {% endif %}
+
+  {% if avance %}
+  <details>
+    <summary>{{ _('il.saisie_manuelle') }}</summary>
+    <form method="post" action="/ia/autodefense" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="reglages">
+      <label>{{ _('ad.postes_admin') }}<input name="POSTES_ADMIN" value="{{ ad.reglages.POSTES_ADMIN or '' }}" maxlength="1100"></label>
+      <label>{{ _('ad.postes_admin_mac') }}<input name="POSTES_ADMIN_MAC" value="{{ ad.reglages.POSTES_ADMIN_MAC or '' }}" maxlength="1500" spellcheck="false" placeholder="192.168.1.10=aa:bb:cc:dd:ee:ff">
+        <small class="doux">{{ _('ad.postes_admin_mac_aide') }}</small></label>
+      <label>{{ _('ad.serveurs_critiques') }}<input name="SERVEURS_CRITIQUES" value="{{ ad.reglages.SERVEURS_CRITIQUES or '' }}" maxlength="1100"></label>
+      <p class="doux petit-texte">{{ _('ad.adresses_aide') }}</p>
+      <div class="form-actions"><button class="bouton">{{ _('bouton.appliquer') }}</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="carte sans-marge">
+  <div class="carte-tete">
+    <h2>{{ _('ia.propositions') }}</h2>
+    {% if branchee %}<span class="petit-texte doux">{{ _('ia.texte_ia') }}</span>{% endif %}
+  </div>
+  {% if not branchee %}
+  <p class="etat-vide">{{ _('ia.vide') }}</p>
+  {% else %}
+  <div class="carte-corps">
+    {% if etat_ia.derniere %}<p class="doux petit-texte">{{ _('ia.derniere_analyse') }} : {{ etat_ia.derniere|date }}{% if etat_ia.erreur %} — {{ _('ia.test_ko', erreur=etat_ia.erreur) }}{% endif %}</p>{% endif %}
+    {% if etat_ia.analyse %}<p>{{ etat_ia.analyse }}</p>{% endif %}
+  </div>
+  <ul class="liste-props">
+  {% for p in props %}
+    <li>
+      <div class="prop-texte">
+        <span class="etiquette">{{ _('ia.type_' + p.type) }}</span>
+        <p class="prop-titre">{% if p.titre %}<b>{{ p.titre }}</b>{% endif %}{% if p.machine %} {{ machine(p.machine) }}{% elif p.cible %} <span class="mono">{{ p.cible }}</span>{% endif %}</p>
+        <p class="doux">{{ p.detail }}</p>
+        {% if p.regle %}{% if avance %}<pre>{{ p.regle }}</pre>{% else %}<p class="doux petit-texte">{{ _('il.regle_technique') }}</p>{% endif %}{% endif %}
+      </div>
+      <div class="prop-actions">
+        <form method="post" action="/ia/proposition"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="decision" value="refuser"><button class="bouton discret petit">{{ _('bouton.refuser') }}</button></form>
+        <form method="post" action="/ia/proposition"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="decision" value="accepter"><button class="bouton petit">{{ _('bouton.accepter') }}</button></form>
+      </div>
+    </li>
+  {% else %}
+    <li class="vide">{{ _('ia.aucune_proposition') }}</li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+{# ---------- services en ligne : MODE AVANCÉ seulement (une clé est nécessaire) #}
+{% if avance %}
+<section class="carte" id="services-en-ligne">
+  <h2>{{ _('is.titre') }}</h2>
+  <p>{{ _('is.intro') }}</p>
+  <p class="doux petit-texte">{{ _('is.hors_pc') }} <a href="/transparence">{{ _('is.voir_envoye') }}</a></p>
+  {% for f in ['mistral', 'claude', 'chatgpt', 'autre'] %}
+  {% set hors_ue = f != 'mistral' %}
+  <section class="carte" id="service-{{ f }}">
+    <div class="carte-tete">
+      <h3>{{ _('ia.' + f) }}</h3>
+      {% if c.fournisseur == f %}<span class="etiquette">{{ _('is.utilise') }}</span>
+      {% elif f in cles_presentes %}<span class="etiquette">{{ _('is.cle_enregistree') }}</span>{% endif %}
+    </div>
+    {% if test and test_four == f %}<p class="message {{ 'ok' if test == 'ok' else 'erreur' }}">{{ _('is.test_' + test) }}</p>{% endif %}
+    {% if hors_ue %}<p class="message attention">{{ _('ia.avertissement_hors_ue') }}</p>{% else %}<p class="doux petit-texte">{{ _('is.ue') }}</p>{% endif %}
+    {% if liens_cles[f] %}<p><a class="bouton discret" href="{{ liens_cles[f] }}" target="_blank" rel="noopener noreferrer">{{ _('is.obtenir_cle') }}</a></p>{% endif %}
+    <form method="post" action="/ia/service" class="pile">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fournisseur" value="{{ f }}">
+      {% if f == 'autre' %}
+      <label>{{ _('ia.adresse') }}<input name="adresse" value="{{ c.adresse if c.fournisseur == 'autre' else '' }}" maxlength="200" placeholder="https://"></label>
+      <label>{{ _('ia.modele') }}<input name="modele" value="{{ c.modele if c.fournisseur == 'autre' else '' }}" maxlength="100"></label>
+      {% endif %}
+      <label>{{ _('is.coller_cle') }}<input type="password" name="cle" autocomplete="off" maxlength="300" placeholder="{{ _('is.cle_deja') if f in cles_presentes else '' }}"></label>
+      {% if hors_ue %}<label class="option"><input type="checkbox" name="consentement" value="oui" {% if c.fournisseur == f and c.consentement %}checked{% endif %}><span>{{ _('ia.consentement') }}</span></label>{% endif %}
+      <div class="form-actions">
+        <button class="bouton" name="op" value="tester">{{ _('is.tester') }}</button>
+        <button class="bouton principal" name="op" value="utiliser">{{ _('is.utiliser') }}</button>
+      </div>
+    </form>
+  </section>
+  {% endfor %}
+</section>
+{% else %}
+<p class="doux petit-texte">{{ _('is.en_mode_avance') }}</p>
+{% endif %}
+</div>
+{% endblock %}

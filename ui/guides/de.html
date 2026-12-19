@@ -1,0 +1,40 @@
+<div class="carte"><h2>Ratgeber gegen Ransomware — was wirklich schützt (07.12.2026)</h2>
+<p>Die Firewall mit IA-N Pare-feu <b>begrenzt den Schaden</b> (sie trennt ein Gerät, das Dateien verschlüsselt, blockiert bekannte Steuerungsserver und weist präparierte Anhänge ab). Was aber <b>das Unternehmen rettet</b>, sind die 3 folgenden Punkte. Wenn nur eine Sache erledigt wird, dann Punkt 1.</p>
+<h3>1. Sicherungen, die ein Angreifer weder löschen noch verschlüsseln kann</h3>
+<p><b>3-2-1-1</b>-Regel: 3 Kopien, auf 2 verschiedenen Datenträgern, davon 1 außerhalb des Büros und <b>1 offline oder unveränderbar</b>.</p>
+<ul>
+<li><b>Abgesteckte USB-Festplatte</b>: eine Sicherung pro Woche auf eine Festplatte, die anschließend <b>abgesteckt und weggeräumt</b> wird. Zwei Festplatten im Wechsel sind noch besser.</li>
+<li><b>Oder „unveränderbarer“ Speicher</b> (Unveränderlichkeit): ein NAS oder Online-Speicher mit gesperrten Snapshots (z. B. schreibgeschützte Snapshots auf einem Synology-/QNAP-NAS oder europäischer Objektspeicher mit 30-tägiger „Objektsperre“). Selbst mit dem Administratorpasswort kann niemand sie vor Ablauf des Datums löschen.</li>
+<li><b>Das Konto, das die Sicherung ausführt, darf kein Domänen- oder PC-Konto sein</b>: sonst nutzt die Ransomware es, um die Sicherungen zu löschen.</li>
+<li><b>Jedes Quartal eine Wiederherstellung testen</b>: Eine Sicherung, die nie geprüft wird, ist keine Sicherung.</li>
+</ul>
+<h3>2. Defender auf jedem Windows-PC richtig einstellen</h3>
+<p>In <b>Windows-Sicherheit</b> (Startmenü → „Windows-Sicherheit“):</p>
+<ol>
+<li><b>Viren- &amp; Bedrohungsschutz → Einstellungen verwalten</b>:</li>
+<li><b>Echtzeitschutz: Ein</b></li>
+<li><b>Über die Cloud bereitgestellter Schutz: Ein</b></li>
+<li><b>Automatische Übermittlung von Beispielen: Ein</b></li>
+<li><b>Manipulationsschutz: Ein</b> (verhindert, dass ein Angreifer Defender abschaltet)</li>
+<li><b>Viren- &amp; Bedrohungsschutz → Ransomware-Schutz → Ransomware-Schutz verwalten</b>:</li>
+<li><b>Überwachter Ordnerzugriff: Ein</b>. Dann können nur vertrauenswürdige Programme Dokumente, Bilder, Desktop… ändern. Wird eine legitime Fachanwendung blockiert, erlauben Sie sie über „App durch überwachten Ordnerzugriff zulassen“.</li>
+<li><b>Ransomware-Datenwiederherstellung</b>: OneDrive verknüpfen, falls genutzt (frühere Dateiversionen).</li>
+<li><b>App- &amp; Browsersteuerung → Zuverlässigkeitsbasierter Schutz</b>: alles aktivieren (SmartScreen).</li>
+</ol>
+<p>In einer Umgebung mit Windows-Server lassen sich dieselben Einstellungen per <b>Gruppenrichtlinie</b> verteilen (Computerkonfiguration → Administrative Vorlagen → Windows-Komponenten → Microsoft Defender Antivirus), dazu die <b>Regeln zur Verringerung der Angriffsfläche</b> (ASR): Office-Makros blockieren, die Programme starten, aus E-Mails heruntergeladene ausführbare Dateien blockieren, Diebstahl von Anmeldeinformationen (LSASS) blockieren.</p>
+<h3>3. Maßnahmen, die die Türen schließen</h3>
+<ul>
+<li><b>Updates</b> für Windows, Browser, NAS, Kameras, Internet-Router: automatisch.</li>
+<li><b>Konten</b>: Niemand arbeitet im Alltag mit einem Administratorkonto; <b>Zwei-Faktor-Authentifizierung</b> für E-Mail und Fernzugriffe.</li>
+<li><b>Remotedesktop (RDP) niemals zum Internet hin öffnen</b>: über ein VPN gehen (WireGuard der Firewall).</li>
+<li><b>Office-Makros blockiert</b> für Dateien aus dem Internet (aktuelle Standardeinstellung von Microsoft: beibehalten).</li>
+<li><b>Netzwerkfreigaben</b>: Jeder hat nur Zugriff auf die Ordner, die er braucht.</li>
+</ul>
+<h3>4. Wenn die Firewall ein Gerät isoliert hat</h3>
+<ol>
+<li><b>Nicht hart ausschalten</b>, wenn möglich; <b>vom Netzwerk trennen</b> (Kabel und WLAN).</li>
+<li>Die für die IT zuständige Person informieren; Uhrzeit und Meldung der Firewall notieren.</li>
+<li><b>Kein</b> Lösegeld zahlen; den Vorfall melden (Strafanzeige erstatten und, wenn personenbezogene Daten betroffen sind, Meldung an die Datenschutzbehörde innerhalb von 72 Stunden).</li>
+<li>Das Gerät bereinigen oder neu installieren lassen, die Dateien aus der Offline-Sicherung wiederherstellen.</li>
+<li>In der Oberfläche von IA-N Pare-feu: das Gerät <b>freigeben</b>.</li>
+</ol></div>

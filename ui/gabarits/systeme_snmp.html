@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('sys.onglet.snmp') }} — {{ _('sys.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+{% include "systeme_onglets.html" %}
+{% set v = saisie or c.snmp %}
+<div class="colonne">
+{{ chapeau(_('sys.snmp.intro')) }}
+{% if secrets %}
+<section class="carte sys-secrets" aria-live="polite">
+  <h2>{{ _('sys.snmp.secrets_titre') }}</h2>
+  <p class="message attention">{{ _('sys.snmp.secrets_attention') }}</p>
+  <table>
+    <tr><th>{{ _('sys.snmp.version') }}</th><td>SNMPv3 — authPriv</td></tr>
+    <tr><th>{{ _('sys.snmp.utilisateur') }}</th><td class="mono">{{ secrets.utilisateur }}</td></tr>
+    <tr><th>{{ _('sys.snmp.auth') }}</th><td class="mono">SHA-256 — {{ secrets.auth }}</td></tr>
+    <tr><th>{{ _('sys.snmp.priv') }}</th><td class="mono">AES (128) — {{ secrets.priv }}</td></tr>
+    <tr><th>{{ _('sys.snmp.adresse') }}</th><td class="mono">{{ secrets.adresse }}:161 (UDP)</td></tr>
+  </table>
+  <p class="doux">{{ _('sys.snmp.exemple') }}</p>
+  <pre>snmpwalk -v3 -l authPriv -u {{ secrets.utilisateur }} -a SHA-256 -A '…' -x AES -X '…' {{ secrets.adresse }} system</pre>
+</section>
+{% endif %}
+<form method="post" action="/systeme/snmp" class="pile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="carte">
+    <label class="option"><input type="checkbox" name="actif" value="oui" {% if v.actif %}checked{% endif %}><span><b>{{ _('sys.snmp.activer') }}</b></span></label>
+    <label>{{ _('sys.snmp.adresse') }}
+      <select name="adresse">
+        {% set choisie = v.adresse or e.box_ip %}
+        {% for a in (e.adresses or [e.box_ip]) if a %}<option value="{{ a }}" {% if a == choisie %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <small>{{ _('sys.snmp.adresse_aide') }}</small></label>
+    <label>{{ _('sys.snmp.reseau') }}<input name="reseau_admin" value="{{ v.reseau_admin or '' }}" maxlength="18" placeholder="192.168.1.0/24" spellcheck="false"><small>{{ _('sys.snmp.reseau_aide') }}</small></label>
+  </section>
+  <details class="carte">
+    <summary>{{ _('reglages.avance') }}</summary>
+    <label>{{ _('sys.snmp.utilisateur') }}<input name="utilisateur" value="{{ v.utilisateur or 'ianpf-supervision' }}" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" spellcheck="false"></label>
+    <label>{{ _('sys.snmp.lieu') }}<input name="lieu" value="{{ v.lieu or '' }}" maxlength="64"></label>
+    <label>{{ _('sys.snmp.contact') }}<input name="contact" value="{{ v.contact or '' }}" maxlength="64"></label>
+  </details>
+  <section class="carte">
+    <h2>{{ _('sys.snmp.vue_titre') }}</h2>
+    <ul class="liste-technique">
+      {% for k in ['systeme', 'interfaces', 'charge'] %}<li>{{ _('sys.snmp.vue.' + k) }}</li>{% endfor %}
+    </ul>
+    <p class="doux">{{ _('sys.snmp.securite') }}</p>
+  </section>
+  <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button></div>
+</form>
+{% if c.secrets.snmp %}
+<section class="carte">
+  <h2>{{ _('sys.snmp.secrets_titre') }}</h2>
+  <p class="doux">{{ _('sys.snmp.secrets_aide') }}</p>
+  <div class="ligne">
+    <form method="post" action="/systeme/snmp/secrets"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="bouton">{{ _('sys.snmp.voir') }}</button></form>
+    <form method="post" action="/systeme/snmp/secrets" class="ligne">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="nouveaux" value="oui">
+      <label class="option"><input type="checkbox" name="confirmer" value="oui" required><span>{{ _('sys.snmp.nouveaux_confirmer') }}</span></label>
+      <button class="bouton danger">{{ _('sys.snmp.nouveaux') }}</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

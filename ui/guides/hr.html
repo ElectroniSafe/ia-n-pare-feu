@@ -1,0 +1,40 @@
+<div class="carte"><h2>Vodič protiv ucjenjivačkog softvera — što stvarno štiti (7. 12. 2026.)</h2>
+<p>Vatrozid IA-N Pare-feu <b>ograničava štetu</b> (isključuje računalo koje šifrira podatke, blokira poznate zapovjedne poslužitelje, odbija zaražene privitke). No ono što <b>spašava tvrtku</b> jesu 3 točke u nastavku. Ako se smije učiniti samo jedna stvar, neka to bude točka 1.</p>
+<h3>1. Sigurnosne kopije koje napadač ne može ni izbrisati ni šifrirati</h3>
+<p>Pravilo <b>3-2-1-1</b>: 3 kopije, na 2 različita medija, od kojih 1 izvan ureda i <b>1 izvan mreže ili nepromjenjiva</b>.</p>
+<ul>
+<li><b>Isključeni USB disk</b>: jedna sigurnosna kopija tjedno na disk koji se zatim <b>isključi i spremi</b>. Još je bolje imati dva diska koji se izmjenjuju.</li>
+<li><b>Ili „nepromjenjiva“ pohrana</b> (nepromjenjivost): NAS ili mrežna pohrana sa zaključanim snimkama stanja (npr. snimke stanja samo za čitanje na NAS-u Synology/QNAP ili europska objektna pohrana sa „zaključavanjem objekata“ na 30 dana). Čak ni s administratorskom lozinkom nitko ih ne može izbrisati prije tog datuma.</li>
+<li><b>Račun koji izrađuje sigurnosne kopije ne smije biti račun domene/računala</b>: inače ga ucjenjivački softver koristi za brisanje sigurnosnih kopija.</li>
+<li><b>Svako tromjesečje isprobajte vraćanje podataka</b>: sigurnosna kopija koja se nikad ne provjerava nije sigurnosna kopija.</li>
+</ul>
+<h3>2. Dobro podešen Defender na svakom računalu sa sustavom Windows</h3>
+<p>U aplikaciji <b>Sigurnost sustava Windows</b> (izbornik Start → „Sigurnost sustava Windows“):</p>
+<ol>
+<li><b>Zaštita od virusa i prijetnji → Upravljanje postavkama</b>:</li>
+<li><b>Zaštita u stvarnom vremenu: Uključeno</b></li>
+<li><b>Zaštita u oblaku: Uključeno</b></li>
+<li><b>Automatsko slanje uzoraka: Uključeno</b></li>
+<li><b>Zaštita od neovlaštenih promjena: Uključeno</b> (sprječava napadača da isključi Defender)</li>
+<li><b>Zaštita od virusa i prijetnji → Zaštita od ucjenjivačkog softvera → Upravljanje zaštitom od ucjenjivačkog softvera</b>:</li>
+<li><b>Kontrolirani pristup mapama: Uključeno</b>. Tada samo pouzdani programi mogu mijenjati Dokumente, Slike, Radnu površinu… Ako je blokiran legitimni poslovni program, dopustite ga putem „Dopusti aplikaciju“.</li>
+<li><b>Oporavak podataka nakon napada ucjenjivačkog softvera</b>: povežite OneDrive ako ga koristite (prethodne verzije datoteka).</li>
+<li><b>Kontrola aplikacija i preglednika → Zaštita na temelju ugleda</b>: uključite sve (SmartScreen).</li>
+</ol>
+<p>Za mrežu s poslužiteljem Windows iste se postavke primjenjuju putem <b>pravila grupe</b> (Konfiguracija računala → Administrativni predlošci → Komponente sustava Windows → Microsoft Defender Antivirus), uz <b>pravila za smanjenje površine napada</b> (ASR): blokirajte makronaredbe sustava Office koje pokreću programe, blokirajte izvršne datoteke preuzete iz e-pošte, blokirajte krađu vjerodajnica (LSASS).</p>
+<h3>3. Navike koje zatvaraju vrata</h3>
+<ul>
+<li><b>Ažuriranja</b> sustava Windows, preglednika, NAS-a, kamera i internetskog usmjerivača: automatska.</li>
+<li><b>Računi</b>: nitko svakodnevno ne radi s administratorskim računom; <b>dvofaktorska autentifikacija</b> za e-poštu i udaljeni pristup.</li>
+<li><b>Udaljena radna površina (RDP) nikad otvorena prema internetu</b>: koristite VPN (WireGuard na vatrozidu).</li>
+<li><b>Blokirane makronaredbe sustava Office</b> za datoteke s interneta (novija zadana postavka tvrtke Microsoft: zadržite je).</li>
+<li><b>Dijeljene mape na mreži</b>: svatko pristupa samo mapama koje su mu potrebne.</li>
+</ul>
+<h3>4. Ako vatrozid izolira računalo</h3>
+<ol>
+<li>Ako je moguće, <b>nemojte ga naglo gasiti</b>; <b>isključite ga iz mreže</b> (kabel i Wi-Fi).</li>
+<li>Obavijestite osobu odgovornu za informatiku; zabilježite vrijeme i poruku vatrozida.</li>
+<li><b>Nemojte</b> plaćati otkupninu; prijavite incident (kaznena prijava te obavijest AZOP-u u roku od 72 sata ako su pogođeni osobni podaci).</li>
+<li>Dajte računalo očistiti ili ponovno instalirati, a datoteke vratite iz izvanmrežne sigurnosne kopije.</li>
+<li>U sučelju IA-N Pare-feu: <b>Oslobodite</b> računalo.</li>
+</ol></div>

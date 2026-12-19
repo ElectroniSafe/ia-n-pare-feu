@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{#- Redirections de ports (NAT de destination), mode routeur seulement. Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('rg.nat.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<link rel="stylesheet" href="/statique/regles.css">
+<script src="/statique/regles.js" defer></script>
+<div class="tete-page">
+  <div><h1>{{ _('rg.nat.titre') }}</h1></div>
+  <nav class="segment segment-liens" aria-label="{{ _('rg.onglets') }}">
+    <a class="segment-btn" href="/regles">{{ _('rg.nav') }}</a>
+    <a class="segment-btn" href="/objets">{{ _('rg.nav_objets') }}</a>
+    <a class="segment-btn" href="/nat" aria-current="page">{{ _('rg.nav_nat') }}</a>
+  </nav>
+</div>
+{{ chapeau(_('rg.nat.intro')) }}
+
+{% if message_ok %}<p class="message ok">{{ icone('ok') }}<span>{{ _('rg.ok.' + message_ok) }}</span></p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ icone('triangle') }}<span>{{ _('rg.e.' + message_erreur) }}{% if detail %} <code>{{ detail }}</code>{% endif %}</span></p>{% endif %}
+{% if attente %}
+<form method="post" action="/regles/confirmer" class="message attention rg-attente" data-confirmer-auto>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="jeton" value="{{ attente.jeton }}">
+  <input type="hidden" name="retour" value="/nat">
+  <span>{{ _('rg.attente', s=attente.reste) }} <b class="rg-decompte" data-reste="{{ attente.reste }}"></b></span>
+  <button class="bouton principal petit">{{ _('rg.bouton.garder') }}</button>
+</form>
+{% endif %}
+
+{% if etat %}
+{% if mode_reseau != 'routeur' %}<p class="message attention">{{ icone('info') }}<span>{{ _('rg.nat.pont') }}</span></p>{% endif %}
+<p class="message attention">{{ icone('triangle') }}<span>{{ _('rg.nat.prudence') }}</span></p>
+
+<div class="carte sans-marge">
+  <div class="defilant">
+  <table class="rg-table">
+    <thead><tr><th>{{ _('rg.col.nom') }}</th><th>{{ _('rg.nat.wan') }}</th><th>{{ _('rg.nat.externe') }}</th><th>{{ _('rg.nat.interne') }}</th>
+      <th>{{ _('rg.nat.sources') }}</th><th class="chiffres">{{ _('rg.col.touchee') }}</th><th><span class="invisible">{{ _('rg.col.actions') }}</span></th></tr></thead>
+    <tbody>
+    {% for n in lignes %}
+      <tr class="{% if not n.actif %}rg-inactive{% endif %}">
+        <td><b>{{ n.nom or n.id }}</b>{% if not n.actif %} <span class="etiquette">{{ _('rg.inactive') }}</span>{% endif %}{% if n.commentaire %}<br><small class="doux">{{ n.commentaire }}</small>{% endif %}</td>
+        <td class="mono">{{ n.wan }}</td>
+        <td class="mono nowrap">{% if mode == 'avance' %}{{ n.proto|replace('tcpudp', 'tcp+udp') }}/{% endif %}{{ n.port_ext }}</td>
+        <td class="mono nowrap">{{ n.ip_int }}{% if n.port_int %}:{{ n.port_int }}{% endif %}</td>
+        <td>{{ n.sources|join(', ') }}</td>
+        <td class="chiffres nowrap">{% if n.touchee is none %}—{% else %}{{ _('rg.touchee', n=n.touchee) }}{% endif %}</td>
+        <td class="col-menu">
+          <details class="deroulant menu-actions">
+            <summary class="bouton-icone" title="{{ _('rg.col.actions') }}" aria-label="{{ _('rg.col.actions') }} : {{ n.nom or n.id }}">{{ icone('points') }}</summary>
+            <div class="deroulant-panneau">
+              <a class="menu-item" href="/nat?id={{ n.id }}#formulaire">{{ _('rg.bouton.modifier') }}</a>
+              <form method="post" action="/nat/basculer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ n.id }}">
+                <button class="menu-item">{% if n.actif %}{{ _('rg.bouton.desactiver') }}{% else %}{{ _('rg.bouton.activer') }}{% endif %}</button></form>
+              <form method="post" action="/nat/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ n.id }}">
+                <button class="menu-item rg-danger">{{ _('rg.bouton.supprimer') }}</button></form>
+            </div>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="vide">{{ _('rg.nat.aucune') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{% set m = modif or {'id': '', 'nom': '', 'actif': True, 'wan': (wans[0] if wans else ''), 'proto': 'tcp', 'port_ext': '', 'ip_int': '', 'port_int': '', 'source_autorisee': ['tout'], 'commentaire': ''} %}
+<form method="post" action="/nat/enregistrer" class="carte pile" id="formulaire">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="base" value="{{ base }}"><input type="hidden" name="id" value="{{ m.id }}">
+  <h2>{% if m.id %}{{ _('rg.modifier_titre', id=m.id) }}{% else %}{{ _('rg.nat.nouvelle') }}{% endif %}</h2>
+  <label>{{ _('rg.champ.nom') }}<input name="nom" maxlength="80" value="{{ m.nom }}" required></label>
+  <div class="ligne">
+    <label>{{ _('rg.nat.wan') }}<select name="wan">{% for w in wans %}<option value="{{ w }}" {% if m.wan == w %}selected{% endif %}>{{ w }}</option>{% else %}<option value="">—</option>{% endfor %}</select></label>
+    {% if mode == 'avance' %}<label>{{ _('rg.nat.proto') }}<select name="proto">{% for p, lib in [('tcp', 'TCP'), ('udp', 'UDP'), ('tcpudp', 'TCP + UDP')] %}<option value="{{ p }}" {% if m.proto == p %}selected{% endif %}>{{ lib }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="proto" value="{{ m.proto or 'tcp' }}">{% endif %}
+    <label>{{ _('rg.nat.port_ext') }}<input name="port_ext" value="{{ m.port_ext }}" maxlength="11" required placeholder="8080"></label>
+  </div>
+  <div class="ligne">
+    <label>{{ _('rg.nat.ip_int') }}<input list="machines-connues" name="ip_int" value="{{ m.ip_int }}" maxlength="15" required inputmode="decimal" placeholder="192.168.2.30"></label>
+    <label>{{ _('rg.nat.port_int') }}<input name="port_int" value="{{ m.port_int }}" maxlength="5" inputmode="numeric" placeholder="80"></label>
+  </div>
+  <small class="doux">{{ _('rg.nat.ports_aide') }}</small>
+  <fieldset class="rg-choix"><legend>{{ _('rg.nat.sources') }}</legend>
+    <p class="petit-texte doux">{{ _('rg.nat.sources_aide') }}</p>
+    {% for titre, options in choix %}
+    <p class="rg-groupe-titre">{{ titre }}</p>
+    {% for ref, lib in options %}<label class="rg-case"><input type="checkbox" name="s:{{ ref }}" value="1" {% if ref in m.source_autorisee %}checked{% endif %}> <span>{{ lib }}</span></label>{% endfor %}
+    {% endfor %}
+  </fieldset>
+  <label class="option"><input type="checkbox" name="actif" value="oui" {% if m.actif %}checked{% endif %}> <span>{{ _('rg.champ.actif') }}</span></label>
+  <label>{{ _('rg.champ.commentaire') }}<textarea name="commentaire" maxlength="300" rows="2">{{ m.commentaire }}</textarea></label>
+  <div class="form-actions">{% if m.id %}<a class="bouton discret" href="/nat">{{ _('rg.bouton.annuler') }}</a>{% endif %}<button class="bouton principal">{{ _('rg.bouton.appliquer') }}</button></div>
+</form>
+{% endif %}
+<datalist id="machines-connues">{% for mc in machines_connues() %}<option value="{{ mc.ip }}">{{ mc.nom }}</option>{% endfor %}</datalist>
+{% endblock %}

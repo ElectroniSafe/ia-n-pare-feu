@@ -1,0 +1,26 @@
+# IA-N Agent - ziņojumi (latviešu). Formāts: atslēga=teksts; {0}, {1} = parametri.
+service.demarre=IA-N Agent {0} palaists (dators {1}).
+service.arrete=IA-N Agent apturēts. IA-N ugunsmūris par to ir informēts: ja šis dators paliks pieslēgts bez aģenta, ugunsmūris to izolēs.
+appairage.ok=Dators savienots ar IA-N ugunsmūri (identifikators {0}).
+appairage.preuve_fausse=Savienošana atteikta: IA-N ugunsmūris nepierādīja, ka zina kodu (nepareizs kods vai viltots starpnieks). Kods netika nosūtīts.
+empreinte.refusee=Savienojums atteikts: IA-N ugunsmūra sertifikāts neatbilst tam, kas reģistrēts savienošanas laikā.
+jeton.refuse=IA-N ugunsmūris vairs neatpazīst šo datoru (noņemts vai pārinstalēts). Savienojiet atkārtoti ar jaunu kodu.
+defender.tiers=Darbojas cita pretvīrusu programma: Microsoft Defender netiek mainīts (tikai lasīšana).
+defender.strategie=Microsoft Defender pārvalda grupas politika vai Intune: aģents neko nemaina, tikai ziņo stāvokli.
+defender.falsification_off=Defender aizsardzība pret manipulācijām ir izslēgta. Windows neļauj to ieslēgt ar skriptu: ieslēdziet to sadaļā Windows drošība > Aizsardzība pret vīrusiem un apdraudējumiem > Iestatījumi.
+defender.applique=Microsoft Defender izlabots: {0}.
+parefeu.applique=Kaimiņdatoru izolēšana aktīva: SMB, RPC, WinRM un Attālā darbvirsma tiek atteikti, izņemot no atļautajām adresēm (to skaits: {0}).
+parefeu.echec=Windows ugunsmūra noteikumi nav iestatīti: {0}
+parefeu.doublon=Ir arī „IA-N isolement” noteikumi (skripts outils/isolement-postes.ps1): noteicošs ir jebkura no tiem bloķējums.
+incident.titre=IA-N: izspiedējprogrammatūras uzbrukums apturēts
+incident.texte=Programma ({0}) mainīja slazdu failu šajā datorā: tā rīkojas izspiedējprogrammatūra. {1} IA-N ugunsmūris ir atvienojis šo datoru no tīkla. Neizslēdziet datoru un informējiet savu IT speciālistu.
+incident.non_identifie=nav identificēta
+incident.arret_fait=Programma ir apturēta.
+incident.arret_echec=Programmu neizdevās apturēt.
+incident.arret_systeme=Tā ir sistēmas programma: tā netika apturēta.
+incident.arret_liste_blanche=Tā ir attālās piekļuves programma: tā netika apturēta.
+incident.arret_inconnu=Programmu neizdevās identificēt.
+incident.arret_non_tente=Apturēšana netika mēģināta (testa režīms).
+incident.acquitte=Incidentu ir apstrādājis administrators: dators atkal tiek uzskatīts par veselu.
+dossier.refuse=Datu mape noraidīta: {0} ({1}). Aģents nestartē. Administratoram jāizdzēš mape un jāpārinstalē aģents.
+config.refusee=Aģenta konfigurācija noraidīta (nederīga IA-N ugunsmūra adrese, ports vai nospiedums): dators jāsapāro no jauna.

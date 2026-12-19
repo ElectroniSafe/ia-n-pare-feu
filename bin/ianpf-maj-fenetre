@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# IA-N Pare-feu — FENÊTRE DE CONTRÔLE d'une mise à jour (FENÊTRE ET REDÉMARRAGES, 10/12/2026, décision de la session
+# principale). Un seul plantage pendant le contrôle de santé de ianpf-maj déclenche le retour arrière : il faut donc
+# qu'AUCUN autre composant ne redémarre de service pendant cette fenêtre. Ce gardien, lancé par ianpf-maj :
+#   1. prend les verrous de dpkg (/var/lib/dpkg/lock-frontend puis /var/lib/dpkg/lock, verrous fcntl, ceux d'apt et
+#      de dpkg) : apt, unattended-upgrades, dpkg à la main et donc needrestart (appelé par apt) et notre crochet
+#      ianpf-apres-paquets (DPkg::Post-Invoke) attendent ou renoncent ; aucun paquet ne relance de service ;
+#   2. masque pour la durée (« mask --runtime », disparaît au redémarrage) apt-daily.service et
+#      apt-daily-upgrade.service : la minuterie ne les lance pas pendant la fenêtre ;
+#   3. à la fin (ordre de ianpf-maj, SIGTERM, ou mort de ianpf-maj, même tué) : démasque, libère les verrous et, si la
+#      minuterie de l'un d'eux s'est déclenchée PENDANT la fenêtre, le relance (« start --no-block ») : la mise à jour
+#      retenue reprend aussitôt.
+# Si dpkg travaille déjà (verrou pris), attente bornée (--attente s) puis refus : « refus <raison> » sur la sortie.
+# Sinon « ok » sur la sortie, puis attente de la fin. Journal : sortie d'erreur (journal de ianpf-maj).
+#   ianpf-maj-fenetre --parent <pid> [--attente <s>]
+# Variables (essais hors ligne) : IANPF_DPKG_VERROUS (chemins séparés par « : »), IANPF_SYSTEMCTL, IANPF_UPTIME.
+# Licence : GPL-3.0-or-later
+import fcntl, os, signal, subprocess, sys, time
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
+import ianpf_variables  # noqa: E402,F401
+del sys.path[:2]
+
+VERROUS = os.environ.get("IANPF_DPKG_VERROUS", "/var/lib/dpkg/lock-frontend:/var/lib/dpkg/lock").split(":")
+SC = os.environ.get("IANPF_SYSTEMCTL", "systemctl")
+UPTIME = os.environ.get("IANPF_UPTIME", "/proc/uptime")
+APT = ("apt-daily.service", "apt-daily-upgrade.service")
+fin = False
+
+
+def journal(m):
+    print("fenêtre de contrôle : " + m, file=sys.stderr, flush=True)
+
+
+def sc(*a):
+    try:
+        return subprocess.run([SC, *a], capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def monotone_us():
+    try:
+        return int(float(open(UPTIME).read().split()[0]) * 1e6)
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def arreter(*_):
+    global fin
+    fin = True
+
+
+def main():
+    a = sys.argv[1:]
+    parent = int(a[a.index("--parent") + 1]) if "--parent" in a else os.getppid()
+    attente = float(a[a.index("--attente") + 1]) if "--attente" in a else 300.0
+    signal.signal(signal.SIGTERM, arreter)
+    signal.signal(signal.SIGINT, arreter)
+    fds, limite = [], time.monotonic() + attente
+    for chemin in VERROUS:
+        try:
+            fd = os.open(chemin, os.O_RDWR | os.O_CREAT, 0o640)
+        except OSError as x:
+            print(f"refus verrou {chemin} illisible ({x.strerror})", flush=True)
+            return 1
+        while True:
+            try:
+                fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= limite or fin:
+                    print(f"refus dpkg occupé (verrou {chemin} pris depuis plus de {attente:.0f} s)", flush=True)
+                    return 1
+                time.sleep(0.2)
+        fds.append(fd)
+    t0 = monotone_us()
+    for u in APT:
+        sc("mask", "--runtime", u)
+    journal("verrous de dpkg pris, " + " ".join(APT) + " masqués pour la durée du contrôle")
+    print("ok", flush=True)
+    try:
+        while not fin:
+            try:
+                os.kill(parent, 0)
+            except ProcessLookupError:
+                journal(f"ianpf-maj (pid {parent}) terminé : fin de la fenêtre")
+                break
+            except PermissionError:
+                pass
+            time.sleep(0.5)
+    finally:
+        for u in APT:
+            sc("unmask", "--runtime", u)
+        for fd in fds:
+            os.close(fd)   # verrous fcntl libérés
+        for u in APT:
+            minuterie = u.replace(".service", ".timer")
+            try:
+                dern = int(sc("show", "-p", "LastTriggerUSecMonotonic", "--value", minuterie) or 0)
+            except ValueError:
+                dern = 0
+            if dern and dern >= t0:
+                sc("start", "--no-block", u)
+                journal(f"{u} retenu pendant la fenêtre : relancé maintenant")
+        journal("verrous libérés, " + " ".join(APT) + " démasqués")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

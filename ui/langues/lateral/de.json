@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Scan des lokalen Netzwerks: {n} Adressen in einer Minute abgefragt",
+ "msg.indice_balayage_interne": "Scan des lokalen Netzwerks: {n} Adressen in einer Minute abgefragt — einzelnes Indiz, vorerst keine Isolierung"
+}

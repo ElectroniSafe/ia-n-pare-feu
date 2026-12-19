@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{#- IA-N Pare-feu — page « Adresses IP » (module ui/modules/adresses.py). Licence : GPL-3.0-or-later -#}
+{% block titre %}{{ _('adr.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<script src="/statique/adresses.js" defer></script>
+<h1>{{ _('adr.titre') }}</h1>
+{{ chapeau(_('adr.intro_routeur') if mode_reseau == 'routeur' else _('adr.intro_pont')) }}
+{% if message_ok %}<p class="message ok">{{ _(message_ok) }}</p>{% endif %}
+{% if message_erreur %}<p class="message erreur">{{ _(message_erreur) }}</p>{% endif %}
+
+{% if integre %}
+<nav class="segment-liens" aria-label="{{ _('adr.sommaire') }}">
+  <a href="#machines">{{ _('adr.s.machines') }}</a> · <a href="#dhcp">{{ _('adr.s.dhcp') }}</a> ·
+  <a href="#reservations">{{ _('adr.s.reservations') }}</a> · <a href="#zones">{{ _('adr.s.zones') }}</a> ·
+  <a href="#dns">{{ _('adr.s.dns') }}</a> · <a href="#csv">{{ _('adr.s.csv') }}</a>
+</nav>
+
+{# ------------------------------------------------------------ alertes en clair #}
+{% set nb_alertes = det.conflits|length + det.pirates|length + det.box_internet|length %}
+{% if nb_alertes or det.fixes %}
+<section class="carte" id="alertes">
+  <h2>{{ icone('alerte') }} {{ _('adr.alertes.titre') }}</h2>
+  <ul class="liste-faits">
+    {% for ip, c in det.conflits.items() %}
+    <li class="g-critique"><span class="gravite g-critique">{{ _('adr.etat.conflit') }}</span>
+      {{ _('adr.alertes.conflit', ip=ip, nom1=(c.noms or ['?','?'])[0], nom2=(c.noms or ['?','?'])[1]) }}</li>
+    {% endfor %}
+    {% for mac, p in det.pirates.items() %}
+    <li><span class="gravite g-critique">{{ _('adr.alertes.pirate_titre') }}</span>
+      {{ _('adr.alertes.pirate', nom=p.nom or mac, mac=mac, ip=p.ip or '?', port=p.port or '?') }}</li>
+    {% endfor %}
+    {% for ip, b in det.box_internet.items() %}
+    <li><span class="gravite g-critique">{{ _('adr.alertes.deux_titre') }}</span> {{ _('adr.alertes.deux', ip=ip) }}</li>
+    {% endfor %}
+    {% for mac, x in det.fixes.items() %}
+    <li><span class="gravite {% if x.dans_plage %}g-important{% endif %}">{{ _('adr.alertes.fixe_titre') }}</span>
+      {{ _('adr.alertes.fixe_dans' if x.dans_plage else 'adr.alertes.fixe_hors', nom=x.nom or mac, ip=x.ip) }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ machines vues #}
+<section class="carte sans-marge" id="machines">
+  <div class="carte-tete">
+    <h2>{{ _('adr.machines.titre') }}</h2>
+    <form method="get" action="/adresses#machines" class="filtres">
+      <label class="invisible" for="adr-q">{{ _('adr.machines.chercher') }}</label>
+      <input id="adr-q" name="q" value="{{ q }}" maxlength="64" placeholder="{{ _('adr.machines.chercher') }}">
+      <button class="bouton petit">{{ icone('filtre') }}<span class="invisible">{{ _('adr.machines.chercher') }}</span></button>
+    </form>
+  </div>
+  <p class="doux petit-texte">{{ _('adr.machines.aide') }}</p>
+  <div class="defilant">
+  <table class="appareils">
+    <thead><tr>
+      <th>{{ _('adr.col.nom') }}</th><th>{{ _('adr.col.ip') }}</th>{% if mode == 'avance' %}<th>{{ _('adr.col.mac') }}</th>{% endif %}
+      <th>{{ _('adr.col.zone') }}</th><th>{{ _('adr.col.port') }}</th><th>{{ _('adr.col.vu') }}</th>
+      <th>{{ _('adr.col.etat') }}</th><th><span class="invisible">{{ _('adr.col.actions') }}</span></th>
+    </tr></thead>
+    <tbody>
+    {% for m in machines %}
+      <tr class="{% if m.etats and m.etats[0][0] == 'g-critique' %}g-critique{% endif %}">
+        <td class="nowrap"><b>{{ m.titre }}</b>{% if m.sous %}<br><small class="doux">{{ m.sous }}</small>{% endif %}
+          {% if m.dns %}<br><small class="mono doux">{{ m.dns }}</small>{% endif %}</td>
+        <td class="mono nowrap">{{ m.ip or '—' }}{% if m.reservation and m.reservation != m.ip %}<br><small class="doux">→ {{ m.reservation }}</small>{% endif %}</td>
+        {% if mode == 'avance' %}<td class="mono nowrap">{{ m.mac }}</td>{% endif %}
+        <td class="nowrap">{{ m.zone }}</td>
+        <td class="nowrap">{{ m.port or '—' }}{% if m.port_switch %}<br><small class="doux">{{ _('adr.col.switch') }} {{ m.port_switch }}</small>{% endif %}</td>
+        <td class="doux chiffres nowrap">{{ m.vu }}</td>
+        <td class="col-etat">{% for cl, t in m.etats %}<span class="gravite {{ cl }}">{{ t }}</span> {% endfor %}</td>
+        <td class="col-menu">
+          {% if not m.internet %}
+          <details class="deroulant menu-actions">
+            <summary class="bouton-icone" title="{{ _('adr.col.actions') }}" aria-label="{{ _('adr.col.actions') }} : {{ m.titre }}">{{ icone('points') }}</summary>
+            <div class="deroulant-panneau">
+              <form method="post" action="/adresses/renommer" class="pile">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ m.mac }}">
+                <label>{{ _('adr.action.nom') }}<input name="nom" value="{{ m.nom }}" maxlength="40" autocomplete="off"></label>
+                <button class="bouton petit">{{ _('adr.bouton.renommer') }}</button>
+              </form>
+              <form method="post" action="/adresses/reserver" class="pile">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ m.mac }}">
+                <input type="hidden" name="nom" value="{{ m.nom }}">
+                <label>{{ _('adr.action.ip_fixe') }}<input name="ip" value="{{ m.reservation or m.ip }}" maxlength="15" inputmode="decimal" class="mono" required></label>
+                <button class="bouton petit">{{ _('adr.bouton.reserver') }}</button>
+              </form>
+              {% if m.ip %}
+              <form method="post" action="/adresses/isoler" class="pile">
+                <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ m.ip }}">
+                <input type="hidden" name="action" value="{{ 'liberer' if m.isolee else 'isoler' }}">
+                <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('adr.action.liberer_conf' if m.isolee else 'adr.action.isoler_conf') }}</span></label>
+                <button class="bouton petit">{{ _('adr.bouton.liberer' if m.isolee else 'adr.bouton.isoler') }}</button>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="vide">{{ _('adr.machines.aucune') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{# ------------------------------------------------------------ serveur DHCP #}
+<section class="carte" id="dhcp">
+  <h2>{{ _('adr.dhcp.titre') }}</h2>
+  {% if mode_reseau == 'routeur' %}
+    <p>{{ _('adr.dhcp.routeur_aide') }}</p>
+    <div class="defilant">
+    <table>
+      <thead><tr><th>{{ _('adr.col.zone') }}</th><th>{{ _('adr.dhcp.reseau') }}</th><th>{{ _('adr.dhcp.plage') }}</th><th>{{ _('adr.col.etat') }}</th><th></th></tr></thead>
+      <tbody>
+      {% for z in e.zones_routeur %}
+      <tr>
+        <td><b>{{ z.nom }}</b><br><small class="doux mono">{{ z.iface }}{% if z.vlan %} · VLAN {{ z.vlan }}{% endif %}</small></td>
+        <td class="mono">{{ z.reseau or '—' }}<br><small class="doux">{{ _('adr.dhcp.passerelle_box', ip=z.box) }}</small></td>
+        <td>
+          <form method="post" action="/adresses/dhcp" class="ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="regler"><input type="hidden" name="zone" value="{{ z.id }}">
+            <input name="debut" value="{{ z.dhcp.debut }}" maxlength="15" class="mono" aria-label="{{ _('adr.dhcp.debut') }}" required>
+            <input name="fin" value="{{ z.dhcp.fin }}" maxlength="15" class="mono" aria-label="{{ _('adr.dhcp.fin') }}" required>
+            <input type="number" name="bail_h" min="{{ e.bail_min_max[0] }}" max="{{ e.bail_min_max[1] }}" value="{{ z.dhcp.bail_h }}" aria-label="{{ _('adr.dhcp.bail') }}">
+            <button class="bouton petit">{{ _('bouton.appliquer') }}</button>
+          </form>
+        </td>
+        <td>{% if z.dhcp.actif %}<span class="gravite">{{ _('adr.dhcp.etat_oui') }}</span>{% else %}<span class="doux">{{ _('adr.dhcp.etat_non') }}</span>{% endif %}</td>
+        <td>
+          <form method="post" action="/adresses/dhcp">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="zone" value="{{ z.id }}">
+            {% if z.dhcp.actif %}<input type="hidden" name="op" value="desactiver"><input type="hidden" name="confirmer" value="oui"><button class="bouton petit">{{ _('adr.bouton.couper') }}</button>
+            {% else %}<input type="hidden" name="op" value="activer"><button class="bouton petit principal">{{ _('adr.bouton.activer') }}</button>{% endif %}
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="vide">{{ _('adr.dhcp.aucune_zone') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% else %}
+    {% set etat = d.etat or 'non' %}
+    <p class="statut">{% if etat == 'oui' %}<span class="gravite">{{ _('adr.dhcp.etat_oui') }}</span> {{ _('adr.dhcp.oui_aide', debut=d.debut, fin=d.fin, passerelle=e.passerelle, box=e.box_ip) }}
+      {% elif etat == 'arme' %}<span class="gravite g-important">{{ _('adr.dhcp.etat_arme') }}</span> {{ _('adr.dhcp.arme_aide') }}
+      {% else %}<span class="doux">{{ _('adr.dhcp.etat_non') }}</span> {{ _('adr.dhcp.non_aide') }}{% endif %}</p>
+    {% if etat == 'oui' and not d.service %}<p class="message attention">{{ _('adr.dhcp.service_arrete') }}</p>{% endif %}
+
+    {% if etat != 'oui' %}
+    <ol class="etapes">
+      <li><b>{{ _('adr.assistant.e1') }}</b> — {{ _('adr.assistant.e1_aide') }}
+        <form method="post" action="/adresses/dhcp"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="sonder">
+          <button class="bouton petit">{{ _('adr.bouton.sonder') }}</button></form></li>
+      <li><b>{{ _('adr.assistant.e2') }}</b> — {{ _('adr.assistant.e2_aide') }}
+        {% set prop = d.proposition or {} %}
+        <form method="post" action="/adresses/dhcp" class="pile">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="activer">
+          <div class="ligne">
+            <label>{{ _('adr.dhcp.debut') }}<input name="debut" value="{{ d.debut or prop.debut or '' }}" maxlength="15" class="mono" required></label>
+            <label>{{ _('adr.dhcp.fin') }}<input name="fin" value="{{ d.fin or prop.fin or '' }}" maxlength="15" class="mono" required></label>
+            <label>{{ _('adr.dhcp.bail') }}<input type="number" name="bail_h" min="{{ e.bail_min_max[0] }}" max="{{ e.bail_min_max[1] }}" value="{{ d.bail_h or 12 }}"></label>
+          </div>
+          {% if prop.debut %}<p class="doux petit-texte">{{ _('adr.dhcp.proposition', debut=prop.debut, fin=prop.fin, n=prop.n) }}</p>{% endif %}
+          <p class="doux petit-texte">{{ _('adr.dhcp.fixe_aide', passerelle=e.passerelle, box=e.box_ip) }}</p>
+          <label class="option"><input type="checkbox" name="reprendre" value="oui" checked> <span>{{ _('adr.dhcp.reprendre') }}</span></label>
+          <label class="option"><input type="checkbox" name="attendre" value="oui" checked> <span>{{ _('adr.dhcp.attendre') }}</span></label>
+          <button class="bouton principal">{{ _('adr.bouton.activer') }}</button>
+        </form></li>
+      <li><b>{{ _('adr.assistant.e3') }}</b> — {{ _('adr.assistant.e3_aide') }}
+        <ul class="petit-texte">
+          <li>{{ _('adr.box.freebox') }}</li><li>{{ _('adr.box.livebox') }}</li><li>{{ _('adr.box.bbox') }}</li>
+          <li>{{ _('adr.box.sfr') }}</li><li>{{ _('adr.box.autre') }}</li>
+        </ul>
+        <p class="doux petit-texte">{{ _('adr.assistant.e3_verifier') }}</p></li>
+    </ol>
+    {% endif %}
+
+    {% if etat == 'oui' or etat == 'arme' %}
+    <div class="grille-deux">
+      <form method="post" action="/adresses/dhcp" class="pile">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="regler">
+        <div class="ligne">
+          <label>{{ _('adr.dhcp.debut') }}<input name="debut" value="{{ d.debut }}" maxlength="15" class="mono" required></label>
+          <label>{{ _('adr.dhcp.fin') }}<input name="fin" value="{{ d.fin }}" maxlength="15" class="mono" required></label>
+          <label>{{ _('adr.dhcp.bail') }}<input type="number" name="bail_h" min="{{ e.bail_min_max[0] }}" max="{{ e.bail_min_max[1] }}" value="{{ d.bail_h or 12 }}"></label>
+        </div>
+        <button class="bouton petit">{{ _('bouton.appliquer') }}</button>
+      </form>
+      <form method="post" action="/adresses/dhcp" class="pile">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="desactiver">
+        <p class="petit-texte">{{ _('adr.dhcp.couper_aide') }}</p>
+        <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('adr.dhcp.couper_conf') }}</span></label>
+        <button class="bouton petit">{{ _('adr.bouton.couper') }}</button>
+      </form>
+    </div>
+    <form method="post" action="/adresses/dhcp"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="sonder">
+      <button class="bouton petit">{{ _('adr.bouton.sonder') }}</button></form>
+    {% endif %}
+  {% endif %}
+
+  {% if sonde %}
+  <div class="carte-corps" role="status">
+    <h3>{{ _('adr.sonde.titre', quand=sonde.quand) }}</h3>
+    {% if not sonde.serveurs %}<p class="message ok">{{ _('adr.sonde.aucun') }}</p>
+    {% else %}
+    <ul class="liste-faits">
+      {% for x in sonde.serveurs %}
+      <li><b>{{ x.nom or x.mac }}</b> <span class="mono">{{ x.serveur }}</span> — {{ _('adr.sonde.port', port=x.port) }} —
+        {% if x.declare %}{{ _('adr.sonde.declare') }}{% elif x.cote == 'internet' %}{{ _('adr.sonde.box_internet') }}{% else %}<span class="gravite g-critique">{{ _('adr.sonde.interne') }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if sonde.refus %}<p class="message attention">{{ _('adr.sonde.refus') }}</p>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------ réservations #}
+<section class="carte" id="reservations">
+  <h2>{{ _('adr.res.titre') }}</h2>
+  {% if mode_reseau == 'pont' and d.etat != 'oui' %}<p class="message attention">{{ _('adr.res.conseil') }}</p>{% endif %}
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('adr.col.nom') }}</th><th>{{ _('adr.col.ip') }}</th>{% if mode == 'avance' %}<th>{{ _('adr.col.mac') }}</th>{% endif %}<th>{{ _('adr.col.dns') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for r in reservations %}
+      <tr><td>{{ r.titre }}</td><td class="mono">{{ r.ip }}</td>{% if mode == 'avance' %}<td class="mono">{{ r.mac }}</td>{% endif %}
+        <td class="mono doux">{{ r.dns or '—' }}</td>
+        <td><form method="post" action="/adresses/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ r.mac }}">
+          <button class="bouton petit">{{ _('adr.bouton.supprimer') }}</button></form></td></tr>
+    {% else %}
+      <tr><td colspan="5" class="vide">{{ _('adr.res.aucune') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{# ------------------------------------------------------------ zones et ports #}
+<section class="carte" id="zones">
+  <h2>{{ _('adr.zones.titre') }}</h2>
+  {% if mode_reseau == 'routeur' %}
+    <p>{{ _('adr.zones.routeur_aide') }}</p>
+    <ul class="liste-faits">{% for z in e.zones_routeur %}<li><b>{{ z.nom }}</b> — <span class="mono">{{ z.iface }}</span>{% if z.vlan %} (VLAN {{ z.vlan }}){% endif %} — <span class="mono">{{ z.reseau }}</span></li>{% endfor %}</ul>
+  {% else %}
+  <p>{{ _('adr.zones.pont_aide') }}</p>
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('adr.zones.port') }}</th><th>{{ _('adr.zones.lien') }}</th><th>{{ _('adr.col.zone') }}</th><th>{{ _('adr.zones.machines') }}</th><th>{{ _('adr.zones.nom') }}</th></tr></thead>
+    <tbody>
+    {% for p in e.ports %}
+      <tr><td class="mono">{{ p.iface }}</td>
+        <td>{{ _('adr.zones.lien_' + (p.etat if p.etat in ('up', 'down') else 'absent')) }}</td>
+        <td>{{ p.nom_zone or _('adr.zone.' + p.zone) }}</td><td class="chiffres">{{ p.n }}</td>
+        <td>{% if p.zone != 'autre' %}<form method="post" action="/adresses/zones" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="nom"><input type="hidden" name="zone" value="{{ p.zone }}">
+          <input name="nom" value="{{ p.nom_zone }}" maxlength="32" placeholder="{{ _('adr.zone.' + p.zone) }}" aria-label="{{ _('adr.zones.nom') }}">
+          <button class="bouton petit">{{ _('adr.bouton.renommer') }}</button></form>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if mode == 'avance' %}
+  {% set internes = e.ports|rejectattr('cle', 'equalto', 'PORT_WAN')|list %}
+  <form method="post" action="/adresses/zones" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="op" value="ports">
+    <h3>{{ _('adr.zones.affecter') }}</h3>
+    <div class="ligne">
+    {% for role, cle, z in [('lan', 'PORT_LAN', 'pc'), ('cam', 'PORT_CAM', 'cameras'), ('srv', 'PORT_SRV', 'serveurs')] %}
+      <label>{{ _('adr.zone.' + z) }}
+        <select name="{{ role }}">
+          {% if role != 'lan' %}<option value="">{{ _('adr.zones.aucun') }}</option>{% endif %}
+          {% for p in internes %}<option value="{{ p.iface }}" {% if p.cle == cle %}selected{% endif %}>{{ p.iface }}</option>{% endfor %}
+        </select></label>
+    {% endfor %}
+    </div>
+    <p class="doux petit-texte">{{ _('adr.zones.affecter_aide') }}</p>
+    <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('adr.zones.affecter_conf') }}</span></label>
+    <button class="bouton petit">{{ _('bouton.appliquer') }}</button>
+  </form>
+  {% else %}<p class="doux">{{ _('mode.plus_en_avance') }}</p>{% endif %}
+  {% endif %}
+  <details class="carte-corps"><summary>{{ _('adr.vlan.titre') }}</summary><p class="petit-texte">{{ _('adr.vlan.texte') }}</p></details>
+</section>
+
+{# ------------------------------------------------------------ noms DNS locaux #}
+<section class="carte" id="dns">
+  <h2>{{ _('adr.dns.titre') }}</h2>
+  <p>{{ _('adr.dns.aide', domaine=e.domaine) }}</p>
+  {% set nommes = machines|selectattr('dns')|list %}
+  {% if nommes %}<ul class="liste-faits">{% for m in nommes %}<li><span class="mono">{{ m.dns }}</span> → <span class="mono">{{ m.reservation or m.ip }}</span> ({{ m.titre }})</li>{% endfor %}</ul>
+  {% else %}<p class="doux">{{ _('adr.dns.aucun') }}</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------ import / export #}
+<section class="carte" id="csv">
+  <h2>{{ _('adr.csv.titre') }}</h2>
+  <p>{{ _('adr.csv.aide') }}</p>
+  <p><a class="bouton petit" href="/adresses/export.csv" download>{{ _('adr.bouton.exporter') }}</a></p>
+  <form method="post" action="/adresses/importer" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" accept=".csv,text/csv" data-csv-vers="adr-csv" hidden aria-label="{{ _('adr.csv.fichier') }}">
+    <label for="adr-csv">{{ _('adr.csv.coller') }}</label>
+    <textarea id="adr-csv" name="csv" rows="6" maxlength="18000" class="mono" spellcheck="false" placeholder="adresse_materielle;adresse_ip;nom;zone"></textarea>
+    <label class="option"><input type="checkbox" name="remplacer" value="oui"> <span>{{ _('adr.csv.remplacer') }}</span></label>
+    <button class="bouton petit">{{ _('adr.bouton.importer') }}</button>
+  </form>
+  {% if import_erreurs %}
+  <div class="message erreur"><p>{{ _('adr.csv.rien_applique') }}</p>
+    <ul>{% for x in import_erreurs %}<li>{{ _('adr.csv.ligne', n=x.ligne) }} : {{ _('adr.e.' + x.code) }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

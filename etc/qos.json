@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "actif": false,
+ "pourcentage": 90,
+ "liens": [
+  {"id": "wan", "montant_kbit": 0, "descendant_kbit": 0, "type_lien": "fibre", "interface": ""}
+ ],
+ "filtre_ack": false,
+ "priorites_dscp": true,
+ "marquer_dscp": false,
+ "nettoyer_dscp_entrant": true,
+ "gros_transfert_mo": 0,
+ "applications": ["bureau_distant", "dns_heure", "icmp", "maj_pair_a_pair", "meet", "pair_a_pair", "prise_en_main",
+                  "sauvegardes", "sip", "ssh", "teams", "transferts", "webex", "zoom"],
+ "zones": {},
+ "machines": [],
+ "ports_perso": [],
+ "destinations": [],
+ "mesure": {"cible_debit": "", "cible_latence": ""}
+}

@@ -1,0 +1,310 @@
+# IA-N Pare-feu
+
+**Français** · [English](README.en.md)
+
+> Code source : https://github.com/ElectroniSafe/ia-n-pare-feu — logiciel libre (GPL-3.0), édité par ElectroniSafe SAS — https://electronisafe.cloud
+
+**IA-N Pare-feu protège le réseau d'une petite entreprise contre les attaques venues d'Internet : il est libre, gratuit (GPL-3.0) et conçu en France par ElectroniSafe.**
+
+> 🌍 **Langues** : l'interface existe en 24 langues. Le **français** est la langue de référence ; les **23 autres langues sont des traductions automatiques, relues seulement en partie**. Les corrections par des locuteurs natifs sont les bienvenues : voir [CONTRIBUTING.md](CONTRIBUTING.md) (« Corriger une traduction »).
+
+### 🛡️ Ce qu'il protège
+
+- **Les rançongiciels** : un PC qui se met à chiffrer ou renommer des fichiers en masse est **isolé automatiquement** du réseau.
+- **Les intrusions** : les attaques connues sont repérées et bloquées, et l'attaquant est banni.
+- **Les sites dangereux** : hameçonnage, logiciels malveillants et domaines piégés sont bloqués pour tous les appareils.
+- **Les pays** dont vous ne voulez pas recevoir de connexions.
+- **Les PC compromis** : ils sont mis à l'écart sans couper le reste du réseau.
+- **Les caméras et objets connectés** : ils sont privés d'Internet et séparés des PC.
+- **Le courrier** : virus, pièces jointes piégées et faux expéditeurs sont arrêtés.
+- **Vos fichiers** : une copie de sauvegarde est prise toutes les 15 min, hors de portée d'un pirate.
+
+### ⚙️ Ce qu'il fait, ce que vous pouvez faire
+
+| | |
+|---|---|
+| 🌐 **Filtrage web** | par catégories et listes de domaines dangereux |
+| 👥 **CrowdSec** | défense collaborative : les attaquants sont bannis |
+| 🔎 **Suricata** | détection et blocage d'intrusion |
+| 🔐 **VPN** | WireGuard pour téléphones et portables, avec un QR code |
+| 📶 **Bande passante** | priorité aux usages importants (QoS) |
+| ✉️ **Courrier** | antivirus et filtre de la messagerie |
+| 💻 **Agent Windows** | surveille chaque PC et peut l'isoler |
+| 🚦 **Deux modes** | simple (un feu tricolore) ou avancé (tous les réglages) |
+| 🤖 **Assistant IA** | local de préférence ; il ne peut **jamais** couper une protection |
+| 🌍 **24 langues** | toutes les langues de l'Union européenne |
+
+### 🧩 Deux briques
+
+| | Brique | Où | Comment l'installer |
+|---|---|---|---|
+| 🛡️ | **Le pare-feu central** (100 % Linux) | une petite box, un mini-PC ou un vieux PC sous Linux, placé entre la box Internet et le réseau de l'entreprise | **une seule commande** ; un assistant de configuration s'ouvre ensuite dans le navigateur |
+| 💻 | **L'agent de protection** (facultatif) | chaque poste Windows de l'entreprise | depuis le menu **« Postes Windows »** du pare-feu, qui donne la commande à lancer sur le poste (un installateur `.msi` en double-clic est prévu, pas encore livré) |
+
+```
+   Internet
+      │
+ ┌────┴─────┐
+ │ box      │   (votre box Internet, inchangée)
+ │ Internet │
+ └────┬─────┘
+      │
+ ┌────┴──────────────┐
+ │ 🛡️ IA-N Pare-feu   │   filtre, détecte, bloque, sauvegarde
+ └──┬──────┬──────┬──┘
+    │      │      │
+   PC 💻  PC 💻  caméras, serveurs, imprimantes…
+ (agent) (agent)
+```
+
+Il se glisse entre la box Internet et le réseau **sans changer aucune adresse** (pont transparent).
+
+### 🎬 En 30 secondes
+
+![IA-N Pare-feu en 30 secondes](docs/video/ianpf-demo-0.4.0.gif)
+
+[Vidéo MP4 (31 s, sous-titres français et anglais)](docs/video/ianpf-demo-0.4.0.mp4). Elle montre le journal réel d'une installation sur le banc d'essai, puis l'interface 0.4.0 installée, avec des données de démonstration.
+
+| Tableau de bord | Que s'est-il passé ? |
+|---|---|
+| ![Tableau de bord](docs/captures/v3_fr_tableau.png) | ![Que s'est-il passé ?](docs/captures/v3_fr_recit.png) |
+| **Postes Windows** | **Assistant de mise en service** |
+| ![Postes Windows](docs/captures/v3_fr_postes.png) | ![Assistant](docs/captures/v3_fr_assistant.png) |
+
+Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes](docs/captures/v3_fr_sauvegardes.png) · [Mises à jour](docs/captures/v3_fr_mises-a-jour.png) · [Assistant IA](docs/captures/v3_fr_ia.png)
+
+### 💶 Gratuit ou abonnement
+
+| | Gratuit | Abonnement (facultatif) |
+|---|:---:|:---:|
+| Toutes les protections (pare-feu, intrusions, filtrage web, CrowdSec, VPN, courrier, anti-rançon, sauvegardes, agent Windows, assistant IA) | ✅ | ✅ |
+| Mises à jour de sécurité signées | ✅ à la main (un bouton ou une commande) | ✅ automatiques |
+| Licence signée par l'éditeur | — | ✅ |
+| Console multi-sites (espace client) | — | ✅ |
+| Sauvegarde chiffrée de la configuration par le portail (illisible pour lui) | — | ✅ |
+| Alertes locales (courriel, ntfy sur le téléphone) | ✅ | ✅ |
+| Alertes du portail sur le téléphone (application ntfy, serveur ElectroniSafe dans l'UE, courriel de secours) | — | ✅ |
+| Espace client (licences, factures, réinstallation) | — | ✅ |
+| Aide | communauté | communauté |
+| Assistance à distance (à l'acte) | bientôt | bientôt |
+
+**Aucune fonction de sécurité ne dépend de l'abonnement.** Il ajoute les mises à jour automatiques, la sauvegarde par le portail, les alertes du portail et la console multi-sites. Les prix sont sur la page **[Tarifs](https://parefeu.electronisafe.cloud/)**.
+
+### ⚡ Installation en une commande
+
+Sur un PC sous Ubuntu 26.04 (testé), avec 2 ports réseau au moins :
+
+```
+V=0.4.0; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+```
+
+La commande importe la clé de l'éditeur livrée dans le dépôt et refuse de continuer si l'étiquette n'est pas signée **par la clé d'empreinte** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (empreinte du signataire réel, pas seulement sa présence dans le trousseau). Comparez cette empreinte avec celle publiée sur [parefeu.electronisafe.cloud](https://parefeu.electronisafe.cloud/). Rien ne change sur le réseau tant que vous n'activez pas le pont. Ouvrez ensuite l'adresse affichée : l'assistant vous guide. Détails plus bas, dans [Installation](#installation).
+
+### 🔬 Sécurité et méthode
+
+> **Statut : prototype prouvé sur banc, pas encore en production.**
+
+- **Banc d'essai** : la version 0.4.0 a réussi sa **batterie d'essais complète** (104 séries, 0 échec, le 18/12/2026), puis une preuve de bout en bout avec le vrai portail d'abonnement (13 contrôles sur 13, le 19/12/2026) ; la batterie a été rejouée en entier les 19 et 20/12/2026, et les 18 séries touchées par les derniers changements ont été rejouées sur la version finale (0 échec). Une installation sur une machine neuve a ensuite révélé un défaut (la première mise en route des sauvegardes échouait) : il est corrigé, couvert par un nouvel essai, et les 9 séries concernées ont été rejouées le 20/12/2026 sans échec. Le banc est un réseau entièrement virtuel et isolé, sur un serveur de test, et aucun paquet n'est sorti vers Internet pendant ces essais.
+- **Vrai navigateur** : chaque formulaire de l'interface installée a été essayé dans un vrai navigateur (737 essais sur 737).
+- **Revue de sécurité** : une revue complète a été faite avant cette version. Ses corrections et les limites connues sont dans [SECURITY.md](SECURITY.md).
+- **Mises à jour** : chaque version est signée par l'éditeur, et le pare-feu refuse toute archive modifiée.
+- **Déploiement** : IA-N Pare-feu n'est encore installé chez aucun client.
+
+### 🙋 Testeurs bienvenus
+
+**Vous avez un vieux PC et une petite structure ? Essayez-le et dites-nous ce qui manque ou ce qui casse** (onglet *Issues*). Si le projet vous plaît, une ⭐ **Star** l'aide à se faire connaître, et **Watch** vous prévient des nouvelles versions.
+
+---
+
+## En détail
+
+- **Pare-feu** (nftables) en pont transparent à 4 ports : Internet, PC, caméras, serveurs. Les caméras sont privées d'Internet et séparées des PC. En IPv6, aucune connexion nouvelle venue d'Internet n'atteint le réseau local (PC, serveurs, caméras) : seules passent les réponses aux connexions ouvertes de l'intérieur, et ce que l'administrateur ouvre lui-même dans les règles. En IPv4, la box opérateur fait déjà ce travail (NAT) : seuls les ports qu'on y a redirigés arrivent.
+- **Détection et blocage d'intrusion** (Suricata, règles ET Open + règles maison) et **défense collaborative** (CrowdSec : un attaquant venu d'Internet est banni 1 h, pour la box comme pour les machines derrière elle).
+- **Filtrage DNS** des domaines malveillants (Unbound, environ 135 000 domaines de listes publiques). Les questions DNS sont interceptées même si un PC change de résolveur. Le DNS chiffré est freiné : port 853 bloqué, `use-application-dns.net` et une vingtaine de serveurs DoH connus bloqués. Limite : un DoH joint directement par son adresse IP reste possible.
+- **Passerelle mail** : virus (ClamAV), pièces jointes exécutables ou déguisées refusées, usurpation SPF / DKIM / DMARC (Rspamd).
+- **VPN** WireGuard pour téléphones et portables (QR code).
+- **Anti-rançon** : une machine est **isolée automatiquement** sur un indice **fort** :
+  - elle renomme en masse des fichiers d'un partage vers une extension inhabituelle ;
+  - elle renomme ou chiffre un fichier appât ;
+  - elle échange réellement (aller et retour) avec un serveur de commande confirmé.
+
+  Les indices **faibles**, falsifiables (note de rançon, balayage du réseau, demande DNS ou contact vers une adresse de commande, écriture sur un appât), donnent d'abord une alerte ; **deux sortes différentes en 10 min** isolent la machine pour **4 h**.
+
+  L'isolement se libère d'un clic. Il peut aussi être réglé sur « me prévenir seulement ».
+  Pour qu'un attaquant ne puisse pas faire couper des machines saines avec de faux paquets : un isolement déclenché par une **signature seule** dure **4 h** (sans limite seulement si le serveur de commande est confirmé par la liste Feodo), il y a **au plus 3 isolements « faibles » en même temps**, et la passerelle comme le pare-feu ne peuvent **jamais** être mis en quarantaine par une réponse ARP mensongère.
+- **Sauvegardes intouchables** : partage de sauvegarde sur le pare-feu, instantané en lecture seule toutes les 15 min, hors de portée du réseau ; « Versions précédentes » de Windows ; restauration en un clic ; purge gelée si un chiffrement massif est détecté, y compris un chiffrement **lent** (cumul sur 24 h : plus de 10 % des fichiers, à partir de 200 fichiers ; réglage `SAUVEGARDE_GEL_JOUR_POURCENT`).
+- **Inventaire du réseau** : liste des appareils, nouvel appareil signalé, zone « objets » en un clic, vérification à la demande des mots de passe d'usine.
+- **Assistant IA au choix** (IA locale recommandée, Mistral, Claude, ChatGPT ou autre), avec garde-fous codés dans le pare-feu : l'IA ne peut ni couper une protection, ni ouvrir un port, ni changer un réglage.
+- **Interface simple en 24 langues** de l'UE : feu tricolore, page « Que s'est-il passé ? », page « Ce qui est envoyé ».
+- **Mises à jour signées** (Ed25519), bascule A/B avec retour automatique, SBOM CycloneDX. Si la clé principale est perdue ou compromise, elle peut être révoquée et remplacée sur ordre signé par une **clé de secours** gardée hors ligne.
+
+Le détail, face à Sophos XGS et Fortinet FortiGate : [docs/COMPARATIF.md](docs/COMPARATIF.md). **Notice pas à pas** (installation, VPN, agent Windows, sauvegardes, dépannage), avec captures : [docs/notice/NOTICE-fr.md](docs/notice/NOTICE-fr.md) ou en PDF : [docs/notice/NOTICE-fr.pdf](docs/notice/NOTICE-fr.pdf). En anglais : [docs/notice/NOTICE-en.md](docs/notice/NOTICE-en.md).
+
+## Matériel
+
+Aucun modèle de processeur n'est imposé : n'importe quel **PC x86-64** convient. Minimum **mesuré** sur le
+banc (détail, méthode et limites : [docs/MATERIEL.md](docs/MATERIEL.md)) :
+
+- **Processeur** : **2 cœurs x86-64 de 2010 ou plus récents**. Suricata (mode IPS, règles ET Open complètes) a
+  **un fil d'inspection par cœur** : un cœur de 2010 (Xeon L5639, 2,13 GHz) inspecte en entier **≈ 0,12 Gb/s**, et le
+  débit **monte avec les cœurs** (mesuré : 0,25 Gb/s avec 2 cœurs, 0,5 avec 4, 0,9 avec 12, **1,4 Gb/s avec 24 cœurs
+  logiques**). Le trafic **chiffré** (HTTPS, SSH) n'est inspecté que pendant sa poignée de main, puis il est
+  **contourné** (liste blanche, preuves et limites : [docs/MATERIEL.md § 4.3](docs/MATERIEL.md)) ; menaces, pays, DNS
+  et quarantaines restent appliqués à chaque paquet. Au-delà de la capacité d'inspection, le trafic **ralentit** :
+  il ne passe **jamais** sans inspection, et la box le signale. Mini-PC Core i5 récent : **≈ 1 Gb/s inspecté en
+  entier, estimé, non mesuré**. Aucune carte graphique n'est nécessaire.
+- **Mémoire** : **4 Go** sans le nettoyeur mail, **8 Go** avec (mesuré : 2,6 Go utilisés par les services, tout
+  actif ; 2,9 Go avec 13 catégories web).
+- **Ports réseau** : **2 au minimum** (Internet + réseau local) ; **4 ou 8** pour séparer des zones (PC, caméras,
+  serveurs, invités). Les cartes sont **détectées seules** à l'installation, dans l'ordre du système : 1re = Internet,
+  2e = PC, 3e = caméras, 4e = serveurs. Si l'ordre ne convient pas, le corriger dans `/etc/ianpf/ianpf.conf`
+  (`PORT_WAN`, `PORT_LAN`, `PORT_CAM`, `PORT_SRV`) avant d'activer le pont.
+- **Exemples de matériel** : mini-PC Core i3/i5 à 2 ports 2,5 G (petit bureau) ; PC de bureau recyclé + carte
+  réseau 4 ports (PME) ; serveur 8 ports (zones nombreuses).
+- **Profils** : petit bureau (2 ports, 100 à 300 Mb/s) : couvert par la mesure dès 2 cœurs ; PME (4 ports, 1 Gb/s) :
+  ≥ 1 Gb/s inspecté en entier **mesuré** avec 24 cœurs logiques de 2010 (1,4 Gb/s ; 0,9 avec 12), **estimé** sur 4 à 6
+  cœurs récents ;
+  plus gros (8 ports, 2,5 à 10 Gb/s) : à mesurer sur le matériel visé.
+- **Système** : Ubuntu 26.04 LTS (testé). Debian 13 et Ubuntu 24.04 sont annoncés compatibles par l'installateur,
+  sans essai complet.
+- **Sauvegardes intouchables** : un **disque dédié** (renseigné dans `SAUVEGARDE_DISQUE`). Sans lui, le module reste en attente.
+
+## Installation
+
+Dépôt public : **https://github.com/ElectroniSafe/ia-n-pare-feu**. Testé sur Ubuntu 26.04 :
+
+```
+V=0.4.0   # numéro de la version voulue (jamais lu dans l'arbre cloné)
+F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production   # prépare le pare-feu sans rien changer au réseau
+sudo /opt/ianpf/bin/ianpf-activer-pont   # le jour du branchement (retour automatique en 2 min si échec)
+```
+
+- `install.sh` installe les paquets **officiels de la distribution** (aucun binaire redistribué) et prépare les services. En mode `--production`, **le pont n'est pas activé** : rien ne change sur le réseau. L'installation affiche à la fin le **code de mise en service** et l'empreinte du certificat, dans le terminal **et** sur l'écran de la machine du pare-feu.
+- **Signature liée au code installé** : les commandes sont enchaînées par `&&` (une signature invalide arrête tout) et `git checkout --detach` place l'arbre EXACTEMENT sur l'étiquette vérifiée. En `--production`, `install.sh` le contrôle lui-même (`outils/verifier-arbre-signe.sh` : HEAD = étiquette `v<VERSION>` signée, aucun fichier modifié ou ajouté) et refuse sinon, sans rien toucher. La clé de l'éditeur doit être dans votre trousseau ; comparez son empreinte à celle publiée **hors du dépôt** (site electronisafe, notice papier). À la fin, l'installation affiche l'empreinte de la clé des versions qu'elle a posée : elle doit être identique à l'empreinte publiée.
+- `--production` est **refusé sans la clé publique des versions** (`etc/cle-versions.pem`) : sans elle, le pare-feu ne pourrait jamais recevoir de correctif signé. Pour un simple essai : `sudo IANPF_SANS_CLE=oui IANPF_SANS_VERIFICATION=oui ./install.sh --production`.
+- `sudo ./install.sh --banc` monte le **banc d'essai** isolé (réseaux virtuels, aucune carte physique touchée). Sans option, `install.sh` refuse : le mode banc n'est jamais pris par défaut.
+
+## Branchement : le pont transparent
+
+Le pare-feu se comporte comme un **câble intelligent** : tout passe, sauf ce qui est dangereux. Aucune adresse ne change, aucun réglage sur les PC ou les caméras.
+
+```
+ Box Internet ──câble── [port 1  PORT_WAN  INTERNET]
+                         IA-N Pare-feu (pont br0, garde l'adresse qu'avait la carte Internet)
+                        [port 2  PORT_LAN  PC]        ──câble── commutateur des PC
+                        [port 3  PORT_CAM  CAMÉRAS]   ──câble── commutateur des caméras (facultatif)
+                        [port 4  PORT_SRV  SERVEURS]  ──câble── serveurs, NAS, enregistreurs (facultatif)
+```
+
+- Les cartes de chaque port sont lues dans `/etc/ianpf/ianpf.conf`.
+- Sans câble sur les ports 3 et 4 (ou sans 3e et 4e carte), tout reste sur le port 2 et fonctionne, simplement sans séparation caméras / PC / serveurs.
+- **Ne jamais relier entre eux deux commutateurs branchés sur deux ports différents du pare-feu** : cela ferait une boucle. Le protocole anti-boucle (STP) est coupé sur le pont, et les trames STP venant des ports internes sont jetées, pour qu'un poste ne puisse pas faire bloquer un port du pare-feu.
+- Seuls **IPv4, IPv6 et ARP** traversent le pare-feu. Pour un autre type de trame (par exemple `0x0842`, réveil réseau), l'ajouter dans `ETHERTYPES_PERMIS`. Les autres réglages réseau sont dans la [notice](docs/notice/NOTICE-fr.md).
+- `ianpf-activer-pont` **revient tout seul à l'ancienne configuration au bout de 2 minutes** s'il ne retrouve pas la box Internet. En cas de réussite, il redémarre tous les services du pare-feu avec la nouvelle adresse et met à jour l'écran de la machine du pare-feu.
+- **Retour arrière en 10 secondes** : remettre le câble de la box Internet directement dans le commutateur.
+
+## Premier démarrage
+
+1. Ouvrir `https://<adresse du pare-feu>:8443` depuis un PC du réseau local. L'administration est **fermée côté Internet**.
+2. Comparer l'**empreinte du certificat** affichée par le navigateur avec celle affichée par le pare-feu.
+3. Saisir le **code de mise en service** à usage unique (12 caractères). Il s'affiche à la fin de l'installation et sur l'écran de la machine du pare-feu, et il est effacé (y compris de l'écran) après la mise en service.
+4. Choisir un **mot de passe** (12 caractères minimum).
+5. Activer la **double authentification (TOTP)**, obligatoire : scanner le QR code avec FreeOTP, Aegis, Google Authenticator ou Microsoft Authenticator.
+6. Choisir les **protections** : isolement automatique, caméras séparées ; statistiques anonymes **seulement si vous cochez la case** (non cochée par défaut).
+
+**Il n'existe aucun mot de passe par défaut.**
+
+## Statistiques anonymes : exactement ce qui est envoyé
+
+**Désactivé par défaut.** Rien n'est envoyé tant que l'administrateur n'a pas coché la case « statistiques anonymes » (code exigé ; le choix est daté dans `STATS_CHOIX`). S'il la coche, le pare-feu envoie **une fois par jour** ces 8 champs, et **rien d'autre** :
+
+```json
+{
+  "id": "uuid4 tiré au hasard, renouvelé tous les 13 mois",
+  "evenement": "installation | actif | maj | desinstallation",
+  "jour": "AAAA-MM-JJ",
+  "version": "0.4.0",
+  "langue": "fr",
+  "offre": "gratuit | payant",
+  "alertes_traitees": 12,
+  "menaces_bloquees": 340
+}
+```
+
+`alertes_traitees` et `menaces_bloquees` sont des **totaux depuis l'installation** (le serveur ne garde que la différence d'un jour à l'autre). `jour` est la date en temps universel (UTC).
+
+- **Jamais** : adresse IP du réseau, adresse matérielle, nom de machine, nom de domaine, nom de fichier, numéro de licence, identité du client.
+- L'identifiant **n'est lié ni à la machine, ni à la personne, ni à l'adresse**. Il sert seulement à compter les installations actives.
+- L'adresse IP du pare-feu est vue au moment de l'envoi mais jamais enregistrée.
+- Côté serveur (France) : Seuls des totaux par jour sont gardés, plus une empreinte salée de l'identifiant pour compter les installations actives. Tout est effacé au bout de 13 mois.
+- **Changer d'avis** à tout moment : décocher (ou cocher) la case dans **Réglages** ou sur la page **Transparence** (« Ce qui est envoyé »), code exigé. Décocher **efface** aussi l'identifiant et le journal des envois gardés sur le pare-feu (un refus écrit à la main dans `ianpf.conf` est nettoyé au passage suivant, et à toute mise à jour) ; un nouvel accord tire un nouvel identifiant, compté par le serveur comme une nouvelle installation.
+- Pour voir le message avant envoi : `sudo python3 /opt/ianpf/agent/ianpf_stats.py apercu`.
+- Le code est court et lisible : `agent/ianpf_stats.py`.
+
+**Pourquoi une case à cocher.** Rien ne part sans le choix explicite de l'administrateur : même anonymes, les compteurs ne sont envoyés que s'il les accepte, et il peut changer d'avis à tout moment.
+
+## Sécurité
+
+- **Administration** : code de mise en service à usage unique, mot de passe haché (scrypt), double authentification obligatoire, verrouillage d'une adresse après 5 échecs (15 min, puis 30 min, 1 h… jusqu'à 4 h en cas de récidive), compte verrouillé après 10 mots de passe faux ou 5 seconds facteurs faux toutes adresses confondues (dernier recours : 300 échecs en 15 min) **sauf pour l'accès de secours** — console de la box, postes d'administration déclarés (« Ajouter mon poste ») et adresses des connexions réussies des 30 derniers jours —, motif « trop d'essais, X min » affiché, déblocage et compte oublié en console : `sudo /opt/ianpf/bin/ianpf-secours deverrouiller` ou `reinitialiser` (nouveau code de mise en service, toutes les sessions fermées), HTTPS avec certificat propre au pare-feu, port 8443 fermé côté Internet, aucun script dans les pages.
+- **Séparation des privilèges** : l'interface tourne **sans droits root**, sous un compte dédié (`ianpf-ui`). Ce qui exige root passe par un petit service (`ianpf-action`) qui n'accepte qu'une **liste fermée** d'actions, chacune vérifiée. Suricata abandonne lui aussi les droits root après son démarrage (compte `ianpf-suricata`).
+- **Vie privée** : rien n'est déchiffré ; les questions DNS ne sont pas journalisées (seulement les blocages) ; journaux gardés 30 jours au plus ; alertes par courriel désactivées par défaut. La page « Ce qui est envoyé » de chaque pare-feu montre tout ce qui sort.
+- **Audit** : trois relectures offensives indépendantes ont été faites (interface web, assistant IA, réseau et scripts), puis un audit de sécurité contradictoire pour la 0.4.0. Les failles trouvées ont été corrigées dans cette version.
+
+### Signaler une faille
+
+`security@electronisafe.fr`. Voir aussi `/.well-known/security.txt` et la page « Politique de sécurité » de chaque pare-feu.
+
+Première réponse sous 5 jours ouvrés. Divulgation coordonnée ; aucune poursuite contre une recherche de bonne foi. Il n'y a pas de prime.
+
+## CrowdSec : comment le pare-feu s'en sert (et ce que nous ne vendons pas)
+
+« CrowdSec », « CrowdSec Console » et « Hub » (CrowdSec Hub) sont des marques de leur titulaire, CrowdSec SAS (France), citées ici pour décrire une compatibilité. IA-N Pare-feu n'est ni affilié à CrowdSec SAS ni approuvé par elle.
+
+- **API locale (LAPI).** Le moteur CrowdSec tourne sur le pare-feu et lit ses journaux (alertes Suricata, SSH…). Ses décisions (« bannir cette adresse ») sont rangées par son API locale, qui n'écoute que sur le pare-feu (dans l'espace réseau de la box quand il y en a un). L'interface ne lui parle jamais directement : elle passe par le service d'actions root, qui lance `cscli` (lire les décisions, lever un bannissement, lier la Console).
+- **Videur nftables** (`crowdsec-firewall-bouncer-nftables`). Il lit les décisions de l'API locale et les pose dans des ensembles nft (IPv4 et IPv6) que le pare-feu consulte : une adresse bannie est jetée, pour le pare-feu comme pour les machines derrière lui. Une garde (`agent/ianpf_listes_protegees.py`) retire toute décision qui viserait une adresse protégée (passerelle, DNS amont, réseau local, portail…) et l'écrit au journal.
+- **CAPI (communauté CrowdSec) : coupée par défaut.** Le paquet ne s'inscrit jamais seul (réglage debconf). Si l'administrateur coche « Partager avec la communauté CrowdSec » (Réglages, code demandé), le pare-feu s'inscrit chez CrowdSec SAS, envoie pour chaque attaque l'adresse IP de l'attaquant, le scénario, l'heure et l'identifiant de machine, et reçoit la liste communautaire. Décocher coupe l'envoi et purge les décisions reçues (`bin/ianpf-crowdsec-capi`).
+- **Console CrowdSec : liée par VOTRE clé.** Page Système > Sécurité : vous collez la clé d'enrôlement de votre compte app.crowdsec.net, et le pare-feu lance `cscli console enroll`. La Console exige la CAPI : si elle est coupée, la page l'explique et demande votre accord (case non cochée par défaut) et votre code avant tout envoi. Les listes de blocage de votre compte, gratuites ou payantes chez CrowdSec, arrivent ensuite d'elles-mêmes par l'API locale. « Délier » lance `cscli console disable --all`. La clé n'est écrite ni sur disque ni dans un journal, et l'ouverture de la page ne contacte pas CrowdSec (`bin/ianpf-crowdsec-console`).
+- **Hub CrowdSec.** Les scénarios et analyseurs viennent du Hub (index téléchargé par le paquet ; détail et coupure : notice § 11).
+
+**Nous ne vendons ni ne redistribuons les listes de CrowdSec.** La liste communautaire et les listes de votre compte viennent directement de CrowdSec, selon votre compte et vos conditions chez CrowdSec ; un abonnement à leurs listes se règle chez CrowdSec. L'abonnement facultatif d'ElectroniSafe décrit ci-dessous ne contient aucune liste CrowdSec.
+
+## Gratuit, et un abonnement facultatif
+
+Le logiciel complet **et ses mises à jour de sécurité** sont gratuits pour tous, avec les alertes locales (courriel, ntfy) et les sauvegardes locales. En version gratuite, on met à jour à la main, avec une commande ou un bouton.
+
+ElectroniSafe vend un **abonnement facultatif** (mensuel, 1 an ou 2 ans), payé par Stripe depuis la page Abonnement du pare-feu (tarifs affichés dans cette page) :
+- mises à jour automatiques ;
+- sauvegarde chiffrée de la configuration par le portail, qui ne peut pas la lire (AES-GCM, clé tirée du code de récupération montré une fois à la liaison ; datée et authentifiée : une sauvegarde plus ancienne que la dernière envoyée est refusée ; 7 sauvegardes gardées au plus, effacées après 30 jours et à la déliaison ; elle ne contient ni le compte administrateur, ni les clés des versions, ni les accès VPN, à recréer après une restauration) ;
+- alertes du portail sur le téléphone : notification dans l'application gratuite ntfy, reliée au serveur ntfy d'ElectroniSafe hébergé dans l'UE (rien à régler sur le pare-feu), et courriel de secours facultatif ; événements critiques seulement, 20 par heure au plus, gardés 30 jours ;
+- console multi-sites dans l'espace client : état de chaque pare-feu relié, nom du site, dernier rapport.
+
+Une option n'agit que si le portail la propose **et** si l'administrateur l'accepte sur le pare-feu. À l'expiration ou à la résiliation, seules ces options s'arrêtent : la protection reste identique.
+
+L'**espace client** (`https://portail.electronisafe.cloud/pare-feu/espace/`, compte créé à l'achat, double authentification obligatoire) regroupe les licences, la résiliation et le renouvellement, la libération pour réinstallation, les factures, les sauvegardes, les alertes, la console et le compte (mot de passe, export, suppression).
+
+**L'abonnement n'inclut pas de support** : l'aide passe par la communauté, comme pour la version gratuite ; l'assistance à distance payante sera vendue à part (bientôt). **Aucune fonction de sécurité n'en dépend.** Le connecteur est désactivé par défaut et son code est ici, sous GPL.
+
+## Licence
+
+GPL-3.0-or-later. Les briques utilisées (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) gardent leurs propres licences. Elles sont installées depuis les dépôts officiels de la distribution, et aucun binaire n'est redistribué.
+
+---
+
+## English summary
+
+IA-N Pare-feu is a **free and open-source firewall** (GPL-3.0-or-later) designed in France by ElectroniSafe. It sits as a **transparent bridge** between the Internet router and the LAN, so no IP address changes. It provides:
+- a zone firewall, intrusion prevention (Suricata), DNS filtering, a mail gateway and a WireGuard VPN;
+- automatic isolation of ransomware-like machines, with no agent on the PCs;
+- immutable 15-minute backup snapshots and a network inventory;
+- an optional AI assistant with hard-coded guardrails;
+- a 24-language admin UI and signed A/B updates.
+
+**Status: prototype proven on an isolated test bench, not yet in production. Version 0.4.0 passed its full test suite (104 series, 0 failures) and a real-browser test of every form (737/737).** Hardware: any x86-64 firewall, no CPU model required. Measured minimum: 2 x86-64 cores from 2010 or later, 4 GB RAM (8 GB with the mail cleaner), 2 network ports (4 or 8 for zones); one inspection thread per core: a 2010 core fully inspects about 0.12 Gb/s, 1.4 Gb/s measured with 24 logical cores; encrypted traffic (HTTPS, SSH) is inspected during its handshake only (details: docs/MATERIEL.md). The admin UI runs without root privileges.
+
+Install: `sudo ./install.sh --production` (refused without the release public key, `etc/cle-versions.pem`), then `sudo /opt/ianpf/bin/ianpf-activer-pont` (automatic rollback after 2 minutes on failure). First login uses a one-time code shown in the terminal and on the firewall machine's screen, then mandatory TOTP.
+
+**Anonymous statistics**: off by default. Nothing is sent unless the administrator ticks the box (code required, choice dated in `STATS_CHOIX`). Then, once a day, only the 8 fields shown above are sent: a random ID rotated every 13 months and no personal data. The firewall's IP address is seen when sending but never recorded. Change your mind at any time in Settings or on the Transparency page.
+
+The software and its security updates are free. An optional subscription (prices shown on the Subscription page) adds automatic updates, an encrypted configuration backup the portal cannot read, portal alerts on the phone and a multi-site console, **without support** (paid remote support: coming soon, sold separately).
+
+Report vulnerabilities to `security@electronisafe.fr`.

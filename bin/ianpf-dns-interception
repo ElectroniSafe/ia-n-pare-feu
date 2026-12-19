@@ -1,0 +1,56 @@
+#!/bin/bash
+# IA-N Pare-feu — active ou retire l'interception DNS (appelé par le service du DNS filtrant).
+# « on » : toute question DNS vers l'extérieur est servie par la box (même si le PC change de DNS).
+# « off » : retrait immédiat, pour que le réseau garde le DNS si le filtre DNS tombe.
+# Les serveurs DNS internes (contrôleur de domaine…) ne sont jamais détournés.
+# Mode routeur (reseau.json) : les machines des zones envoient déjà leurs paquets à la box (passerelle) ;
+# seule la redirection de niveau 3 (inet ianpf dnat_dns) sert, la chaîne bridge dns_redir reste vide.
+# Licence : GPL-3.0-or-later
+set -u
+# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+. /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf "${IANPF_CONF:-/etc/ianpf/ianpf.conf}"
+X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
+X nft list table bridge ianpf >/dev/null 2>&1 || exit 0
+# FENÊTRE ET REDÉMARRAGES (10/12/2026) : pendant une relève sans coupure (bin/ianpf-dns-releve), l'instance
+# temporaire répond pendant que l'unité principale redémarre : l'interception est GARDÉE (sinon un poste qui a
+# changé de DNS sortirait sans filtre pendant ~14 s).
+if [ "${1:-}" != on ] && systemctl -q is-active ianpf-unbound-releve.service 2>/dev/null; then
+  echo "relève du DNS en cours : interception DNS gardée" >&2; exit 0
+fi
+if [ "${1:-}" != on ]; then
+  X nft -f - <<EOF
+flush chain bridge ianpf dns_redir
+flush chain inet ianpf dnat_dns
+EOF
+  exit $?
+fi
+MODE_RESEAU=pont
+if [ -e "${IANPF_RESEAU:-/etc/ianpf/reseau.json}" ]; then
+  MODE_RESEAU=$(/opt/ianpf/bin/ianpf-reseau mode 2>/dev/null) || MODE_RESEAU=inconnu
+fi
+if [ "$MODE_RESEAU" = routeur ]; then
+  BOXES=$(/opt/ianpf/bin/ianpf-reseau adresses-box 2>/dev/null | tr -d ',')
+  DNSI=$(echo "${DNS_INTERNES:-} ${BOX_IP:-} $BOXES" | tr ' ' '
+' | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -u | paste -sd, -)
+  [ -n "$BOXES" ] && [ -n "$DNSI" ] || { echo "mode routeur : adresses de la box introuvables (reseau.json)" >&2; exit 1; }
+  X nft -f - <<EOF
+flush chain bridge ianpf dns_redir
+flush chain inet ianpf dnat_dns
+add rule inet ianpf dnat_dns meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0 ip daddr != { $DNSI } meta l4proto { tcp, udp } th dport 53 redirect to :53
+add rule inet ianpf dnat_dns meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0 meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 redirect to :53
+EOF
+  exit $?
+fi
+[ "$MODE_RESEAU" = pont ] || { echo "reseau.json illisible : interception DNS inchangée" >&2; exit 1; }
+DNSI=$(echo "${DNS_INTERNES:-} $BOX_IP" | tr ' ' '
+' | grep -E '^[0-9]+(\.[0-9]+){3}$' | sort -u | paste -sd, -)
+BRMAC=$(cat "/sys/class/net/$PONT/address" 2>/dev/null || X cat "/sys/class/net/$PONT/address")
+# vidage + remplissage en UNE transaction : jamais de moment sans interception (ni de double règle)
+X nft -f - <<EOF
+flush chain bridge ianpf dns_redir
+flush chain inet ianpf dnat_dns
+add rule bridge ianpf dns_redir iifname != "$PORT_WAN" ip daddr != { $DNSI } meta l4proto { tcp, udp } th dport 53 meta pkttype set host ether daddr set $BRMAC
+add rule bridge ianpf dns_redir iifname != "$PORT_WAN" ether type ip6 meta l4proto { tcp, udp } th dport 53 meta pkttype set host ether daddr set $BRMAC
+add rule inet ianpf dnat_dns meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0 ip daddr != { $DNSI } meta l4proto { tcp, udp } th dport 53 redirect to :53
+add rule inet ianpf dnat_dns meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0 meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 redirect to :53
+EOF

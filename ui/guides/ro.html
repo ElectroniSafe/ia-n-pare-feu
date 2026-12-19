@@ -1,0 +1,40 @@
+<div class="carte"><h2>Ghid anti-ransomware — ce protejează cu adevărat (07.12.2026)</h2>
+<p>Firewallul cu IA-N Pare-feu <b>limitează pagubele</b> (deconectează un calculator care criptează, blochează serverele de comandă cunoscute, refuză atașamentele capcană). Dar ceea ce <b>salvează compania</b> sunt cele 3 puncte de mai jos. Dacă se poate face un singur lucru, acesta este punctul 1.</p>
+<h3>1. Copii de siguranță pe care un atacator nu le poate nici șterge, nici cripta</h3>
+<p>Regula <b>3-2-1-1</b>: 3 copii, pe 2 suporturi diferite, dintre care 1 în afara biroului și <b>1 offline sau nemodificabilă</b>.</p>
+<ul>
+<li><b>Disc USB deconectat</b>: o copie pe săptămână pe un disc care apoi se <b>deconectează și se pune deoparte</b>. Două discuri folosite alternativ este și mai bine.</li>
+<li><b>Sau stocare „nemodificabilă”</b> (imutabilitate): un NAS sau o stocare online cu instantanee blocate (de ex. instantanee doar în citire ale unui NAS Synology/QNAP, sau stocare de obiecte europeană cu „blocare a obiectelor” de 30 de zile). Nici cu parola de administrator nu le poate șterge nimeni înainte de dată.</li>
+<li><b>Contul care face copiile nu trebuie să fie un cont al domeniului/al PC-ului</b>: altfel ransomware-ul îl folosește pentru a șterge copiile.</li>
+<li><b>Testați o restaurare în fiecare trimestru</b>: o copie niciodată verificată nu este o copie.</li>
+</ul>
+<h3>2. Defender bine configurat pe fiecare PC cu Windows</h3>
+<p>În <b>Securitate Windows</b> (meniul Start → „Securitate Windows”):</p>
+<ol>
+<li><b>Protecție împotriva virușilor și amenințărilor → Gestionați setările</b>:</li>
+<li><b>Protecție în timp real: Activat</b></li>
+<li><b>Protecție livrată în cloud: Activat</b></li>
+<li><b>Remitere automată de mostre: Activat</b></li>
+<li><b>Protecție împotriva modificărilor neautorizate: Activat</b> (împiedică un atacator să oprească Defender)</li>
+<li><b>Protecție împotriva virușilor și amenințărilor → Protecție ransomware → Gestionați protecția ransomware</b>:</li>
+<li><b>Acces controlat la foldere: Activat</b>. Astfel, doar programele de încredere pot modifica Documente, Imagini, Desktop… Dacă un program de lucru legitim este blocat, autorizați-l prin „Permiteți o aplicație”.</li>
+<li><b>Recuperare date ransomware</b>: conectați OneDrive dacă îl folosiți (versiunile anterioare ale fișierelor).</li>
+<li><b>Control aplicații și browser → Protecție bazată pe reputație</b>: activați tot (SmartScreen).</li>
+</ol>
+<p>Într-o rețea cu un server Windows, aceleași setări se aplică prin <b>politică de grup</b> (Configurare computer → Șabloane administrative → Componente Windows → Antivirus Microsoft Defender), plus <b>regulile de reducere a suprafeței de atac</b> (ASR): blocați macrocomenzile Office care lansează programe, blocați executabilele descărcate din e-mailuri, blocați furtul de date de autentificare (LSASS).</p>
+<h3>3. Gesturile care închid ușile</h3>
+<ul>
+<li><b>Actualizări</b> pentru Windows, browsere, NAS, camere, routerul de internet: automate.</li>
+<li><b>Conturi</b>: nimeni nu lucrează zilnic cu un cont de administrator; <b>autentificare în doi pași</b> pentru e-mail și accesul de la distanță.</li>
+<li><b>Desktop la distanță (RDP) niciodată deschis spre internet</b>: folosiți un VPN (WireGuard al firewallului).</li>
+<li><b>Macrocomenzi Office blocate</b> pentru fișierele venite de pe internet (setare implicită recentă a Microsoft: păstrați-o).</li>
+<li><b>Foldere partajate</b>: fiecare persoană accesează doar folderele de care are nevoie.</li>
+</ul>
+<h3>4. Dacă firewallul izolează un calculator</h3>
+<ol>
+<li><b>Nu îl opriți brusc</b> dacă este posibil; <b>deconectați-l de la rețea</b> (cablu și Wi-Fi).</li>
+<li>Anunțați persoana responsabilă de informatică; notați ora și mesajul firewallului.</li>
+<li><b>Nu</b> plătiți nicio răscumpărare; declarați incidentul (depunerea unei plângeri și notificarea ANSPDCP în 72 h dacă sunt afectate date personale).</li>
+<li>Dați calculatorul la curățat sau reinstalat, restaurați fișierele din copia offline.</li>
+<li>În interfața IA-N Pare-feu: <b>Eliberați</b> calculatorul.</li>
+</ol></div>

@@ -1,0 +1,18 @@
+# Fins de ligne figées (incident du 10/12/2026 : sed global qui retirait les CR)
+* text=auto
+*.sh   text eol=lf
+*.py   text eol=lf
+*.service text eol=lf
+*.timer text eol=lf
+*.conf text eol=lf
+*.rules text eol=lf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+*.reg  text eol=crlf
+*.inf  text eol=crlf
+*.exe  binary
+*.msi  binary
+*.png  binary
+*.pdf  binary
+*.tgz  binary
+*.gz   binary

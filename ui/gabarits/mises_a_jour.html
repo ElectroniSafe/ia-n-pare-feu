@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('maj.titre') }}{% endblock %}
+{% block contenu %}
+{% from "_macros.html" import icone, chapeau with context %}
+<h1>{{ _('maj.titre') }}</h1>
+{% if message %}<p class="message {{ message_classe }}">{{ _('maj.m.' + message) }}</p>{% endif %}
+{% if en_cours %}<p class="message attention">{{ _('maj.en_cours') }}</p>{% endif %}
+{{ chapeau(_('maj.garantie')) }}
+
+<section class="carte">
+  <div class="grille">
+    <div class="chiffre"><span>{{ _('maj.courante') }}</span><b class="petit">{{ courante or _('maj.inconnue') }}</b></div>
+    <div class="chiffre"><span>{{ _('maj.precedente') }}</span><b class="petit">{{ precedente or '—' }}</b></div>
+    <div class="chiffre"><span>{{ _('maj.date') }}</span><b class="petit">{{ (date|date) or '—' }}</b></div>
+    <div class="chiffre"><span>{{ _('maj.plancher') }}</span><b class="petit">{{ plancher or '—' }}</b></div>
+  </div>
+  {% if op.type %}
+  <p>{{ _('maj.derniere_op') }} :
+    <span class="etiquette {% if op.statut in ('retour_auto', 'echec') %}g-critique{% elif op.statut == 'refusee' %}g-important{% endif %}">{% set lib_op = _('maj.op.' + op.type) %}{% set lib_st = _('maj.statut.' + op.statut) if op.statut else '' %}{{ op.type if lib_op.startswith('maj.op.') else lib_op }} {{ op.version }}{% if lib_st %} — {{ op.statut if lib_st.startswith('maj.statut.') else lib_st }}{% endif %}</span>
+    <small class="doux">{{ (op.fin or op.debut or '')|date }}</small></p>
+  {% if op.raison %}<pre>{{ op.raison }}</pre>{% endif %}
+  {% endif %}
+  {% if retour_possible %}
+  <form method="post" action="/mises-a-jour/retour" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="bouton danger" {% if en_cours %}disabled{% endif %}>{{ _('maj.retour_bouton') }}</button>
+    <small class="doux">{{ _('maj.retour_aide', version=precedente) }}</small>
+  </form>
+  {% else %}
+  <p class="doux petit-texte">{% if precedente %}{{ _('maj.retour_absente', version=precedente) }}{% else %}{{ _('maj.retour_impossible') }}{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('maj.depot_titre') }}</h2>
+  {% if fichiers %}
+  <div class="defilant"><table>
+    <thead><tr><th>{{ _('maj.col_fichier') }}</th><th>{{ _('maj.col_taille') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for f in fichiers %}
+      <tr><td><code>{{ f.nom }}</code>{% if not f.signee %}<br><small class="rouge">{{ _('maj.signature_manquante') }}</small>{% endif %}</td>
+        <td>{{ f.taille|taille }}</td>
+        <td class="actions">
+          <form method="post" action="/mises-a-jour/installer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fichier" value="{{ f.nom }}">
+            <button class="bouton principal" {% if not f.signee or en_cours %}disabled{% endif %}>{{ _('maj.installer_bouton', version=f.version) }}</button></form>
+          <form method="post" action="/mises-a-jour/supprimer"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fichier" value="{{ f.nom }}">
+            <button class="bouton discret">{{ _('maj.supprimer_bouton') }}</button></form>
+        </td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="doux">{{ _('maj.depot_vide') }}</p>{% endif %}
+  {% if mode == 'avance' %}{# commandes à taper : mode avancé seulement #}
+  <details>
+    <summary>{{ _('maj.ssh_titre') }}</summary>
+    <p class="doux">{{ _('maj.depot_aide', dossier=dossier_depot) }}</p>
+    <pre>scp ianpf-X.Y.Z.tar.gz ianpf-X.Y.Z.tar.gz.sig admin@pc-pare-feu:/tmp/
+sudo install -m 600 /tmp/ianpf-X.Y.Z.tar.gz* {{ dossier_depot }}/</pre>
+  </details>
+  {% endif %}
+</section>
+
+<section class="carte">
+  <h2>{{ _('maj.envoi_titre') }}</h2>
+  <p class="doux">{{ _('maj.envoi_aide', taille=taille_max) }}</p>
+  <form method="post" action="/mises-a-jour/envoyer" enctype="multipart/form-data" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('maj.archive') }}<input type="file" name="archive" accept=".gz,application/gzip" required></label>
+    <label>{{ _('maj.signature') }}<input type="file" name="signature" accept=".sig" required></label>
+    <div><button class="bouton principal" {% if en_cours %}disabled{% endif %}>{{ _('maj.envoyer_bouton') }}</button></div>
+  </form>
+</section>
+
+<section class="carte">
+  <h2>{{ _('maj.cle_titre') }}</h2>
+  {% if cle %}<p><code class="cle">{{ cle }}</code></p>
+  <p class="doux">{{ _('maj.cle_aide') }}</p>
+  {% if cle_secours %}<p>{{ _('maj.cle_secours') }} : <code class="cle">{{ cle_secours }}</code></p>{% endif %}
+  {% else %}<p class="message erreur">{{ _('maj.cle_absente', chemin=chemin_cle) }}</p>{% endif %}
+</section>
+{% endblock %}

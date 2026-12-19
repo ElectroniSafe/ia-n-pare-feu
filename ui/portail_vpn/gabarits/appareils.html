@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titre %}{{ _('vpnp.app.titre') }}{% endblock %}
+{% block large %} large{% endblock %}
+{% block contenu %}
+<h1>{{ _('vpnp.app.titre') }}</h1>
+<p>{{ _('vpnp.app.intro') }}</p>
+{% if ok == 'supprime' %}<p class="message ok" role="status">{{ _('vpnp.app.supprime') }}</p>{% endif %}
+{% if ok == 'mdp' %}<p class="message ok" role="status">{{ _('vpnp.app.bienvenue') }}</p>{% endif %}
+{% if erreur %}<p class="message erreur" role="alert">{{ _('vpnp.e.' + erreur) }}</p>{% endif %}
+{% if tunnel_complet %}<p class="message attention">{{ _('vpnp.app.tunnel_complet') }}</p>{% endif %}
+<section class="carte sans-marge">
+  <div class="defilant">
+  <table>
+    <thead><tr><th>{{ _('vpnp.app.col.nom') }}</th><th>{{ _('vpnp.app.col.ip') }}</th><th>{{ _('vpnp.app.col.derniere') }}</th><th>{{ _('vpnp.app.col.etat') }}</th><th><span class="invisible">{{ _('vpnp.app.col.actions') }}</span></th></tr></thead>
+    <tbody>
+    {% for a in appareils %}
+      <tr>
+        <td><b>{{ a.nom }}</b><br><small class="doux">{{ _('vpnp.app.cree', date=a.cree|date) }}</small></td>
+        <td class="mono nowrap">{{ a.ip }}</td>
+        <td class="nowrap doux">{% if a.dernier %}{{ a.dernier|date }}{% else %}{{ _('vpnp.app.jamais') }}{% endif %}</td>
+        <td>{% if a.actif %}<span class="gravite g-ok">{{ _('vpnp.app.connecte') }}</span>{% elif a.attente %}<span class="gravite g-important">{{ _('vpnp.app.attente') }}</span>{% else %}<span class="doux">{{ _('vpnp.app.deconnecte') }}</span>{% endif %}</td>
+        <td class="nowrap">
+          {% if a.origine == 'appareil' or a.attente %}
+          <form method="post" action="/appareils/configuration" class="en-ligne">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="nom" value="{{ a.nom }}">
+            <button class="bouton petit">{{ _('vpnp.app.config') }}</button>
+          </form>
+          {% endif %}
+          <details class="deroulant portail-supprimer">
+            <summary class="bouton petit">{{ _('vpnp.app.supprimer') }}</summary>
+            <form method="post" action="/appareils/supprimer" class="pile deroulant-panneau">
+              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ a.id }}">
+              <label class="option"><input type="checkbox" name="confirmer" value="oui" required> <span>{{ _('vpnp.app.supprimer.confirmer') }}</span></label>
+              <button class="bouton petit danger">{{ _('vpnp.app.supprimer') }}</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="vide">{{ _('vpnp.app.aucun') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="carte">
+  <h2>{{ _('vpnp.app.ajouter.titre') }}</h2>
+  {% if appareils|length >= maxi %}
+  <p class="message attention">{{ _('vpnp.app.max', n=maxi) }}</p>
+  {% else %}
+  <form method="post" action="/appareils/ajouter" class="pile">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('vpnp.app.nom') }}<input name="nom" required maxlength="40"></label>
+    <fieldset class="pile">
+      <legend>{{ _('vpnp.app.mode') }}</legend>
+      <label class="option"><input type="radio" name="mode" value="box" checked> <span>{{ _('vpnp.app.mode.box') }}</span></label>
+      <label class="option"><input type="radio" name="mode" value="appareil"> <span>{{ _('vpnp.app.mode.appareil') }}</span></label>
+    </fieldset>
+    <label>{{ _('vpnp.app.pub') }}<input name="pub" maxlength="44" class="mono" spellcheck="false" autocapitalize="none" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx="></label>
+    <p class="petit-texte doux">{{ _('vpnp.app.pub_aide') }} <a href="/guide">{{ _('vpnp.nav.guide') }}</a></p>
+    <button class="bouton principal">{{ _('vpnp.app.bouton.ajouter') }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# IA-N Pare-feu — validation STRICTE d'une zone RPZ des menaces avant qu'Unbound ne la charge (audit filtrage H3, FIL-1).
+# Une seule ligne mal formée (« a..b.example », étiquette de 70 caractères, point initial, ligne tronquée, nom trop
+# long) empêchait Unbound de démarrer (« auth_zones could not be setup ») : DNS filtrant coupé, interception retirée,
+# panne qui s'entretient seule. Ce contrôle relit la zone ligne par ligne AVEC LES LIMITES D'UNBOUND, puis (--unbound)
+# la fait charger à l'essai par unbound-checkconf (qui, en 1.24, lit bien les fichiers de zone RPZ).
+#   ianpf-rpz-valider <zone>              code 0 = valide (le nombre de règles est écrit sur la sortie), 1 = refusée
+#   ianpf-rpz-valider --unbound <zone>    idem, PUIS chargement d'essai par unbound-checkconf sur une configuration
+#                                         minimale (rpz « menaces.ianpf » + cette zone, dossier temporaire) ;
+#                                         unbound-checkconf absent = contrôle ligne par ligne seul
+#   ianpf-rpz-valider --filtrer           lit des noms de domaine sur l'entrée, n'écrit que les noms VALIDES
+#   ianpf-rpz-valider --nettoyer <zone>   même contrôle ; acceptée avec des lignes écartées (ou des commentaires) :
+#                                         zone RÉÉCRITE propre (écrite à côté puis renommée) avant tout chargement
+#   [--origine <nom>] en tête : nom de la zone rpz: (défaut « menaces.ianpf », etc/unbound-ianpf.conf)
+# ZONE-CIBLES-RÉSEAU (décision de l'éditeur, 10/12/2026 ; passage 13 bis : un commentaire accentué faisait
+# refuser TOUTE la zone, UnicodeDecodeError) :
+#   - commentaires (« ; ») ignorés QUEL QUE SOIT leur encodage ; seuls les NOMS doivent être en ASCII (punycode) ;
+#   - une ligne invalide est ÉCARTÉE et COMPTÉE (sortie d'erreur : « écartées : k sur t ») ;
+#   - le lot n'est refusé (code 1) que si les lignes écartées dépassent SEUIL_ECARTEES = 1 % des lignes de règles
+#     (ou si l'en-tête manque). Justification : la sortie d'ianpf-listes passe déjà par --filtrer et n'en contient
+#     AUCUNE ; quelques lignes = fichier retouché ou tronqué en fin ; au-delà de 1 %, ce n'est plus la bonne liste
+#     (mauvais format, fichier corrompu) : on garde l'ancienne zone et on alerte avec le compte.
+# Formes admises : en-tête ($TTL, SOA localhost, NS localhost), commentaires « ; », lignes vides, et
+# « [*.]nom CNAME . » avec nom = 2 à 127 étiquettes [a-z0-9-] de 1 à 63 caractères (sans tiret en tête ni en fin).
+# audit FIL-1 : la limite porte sur le nom COMPLET chargé par Unbound, « *. » + nom + « . » + origine + « . » final :
+# 255 octets au format DNS, soit 254 caractères avec le point final. Avec « menaces.ianpf » : 237 caractères au plus
+# pour le nom (238 à 253 passaient l'ancien contrôle et Unbound refusait toute la zone).
+# Licence : GPL-3.0-or-later
+import os, re, subprocess, sys, tempfile
+# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
+import ianpf_variables  # noqa: E402,F401
+del sys.path[:2]
+
+ORIGINE = "menaces.ianpf"
+CHECKCONF = os.environ.get("IANPF_CHECKCONF", "/usr/sbin/unbound-checkconf")
+ETIQ = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+RE_NOM = re.compile(rf"(?=.{{4,253}}$){ETIQ}(?:\.{ETIQ})+")
+RE_TLD = re.compile(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}")
+RE_REGLE = re.compile(r"(\*\.)?(\S+) CNAME \.")
+SEUIL_ECARTEES = 0.01
+ENTETE = (re.compile(r"\$TTL \d{1,7}"), re.compile(r"@ SOA localhost\. root\.localhost\.( \d{1,10}){5}"),
+          re.compile(r"\s+NS localhost\."))
+
+
+def longueur_max(origine=ORIGINE):
+    """Plus long nom admis : len("*." + nom + "." + origine + ".") <= 254 (255 octets au format DNS)."""
+    return 254 - 2 - 1 - len(origine.rstrip(".")) - 1
+
+
+def nom_valide(n, origine=ORIGINE):
+    return len(n) <= longueur_max(origine) and bool(RE_NOM.fullmatch(n)) \
+        and bool(RE_TLD.fullmatch(n.rsplit(".", 1)[-1]))
+
+
+def essai_unbound(chemin, origine=ORIGINE):
+    """Chargement d'essai par unbound-checkconf : configuration minimale dans un dossier temporaire (rien de la
+    configuration en service n'est lu ni modifié). 0 = chargée (ou checkconf absent), 1 = refusée."""
+    if not os.access(CHECKCONF, os.X_OK):
+        return 0
+    with tempfile.TemporaryDirectory(prefix="ianpf-rpz-essai-") as d:
+        conf = os.path.join(d, "essai.conf")
+        with open(conf, "w", encoding="ascii") as f:
+            f.write('server:\n  username: ""\n  chroot: ""\n'
+                    f'  directory: "{d}"\n  pidfile: "{d}/pid"\n  use-syslog: no\n'
+                    '  module-config: "respip iterator"\n'
+                    f'rpz:\n  name: "{origine}"\n  zonefile: "{os.path.abspath(chemin)}"\n')
+        try:
+            r = subprocess.run([CHECKCONF, conf], capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"unbound-checkconf : {type(e).__name__}", file=sys.stderr)
+            return 1
+        if r.returncode != 0:
+            print("zone refusée par unbound-checkconf : " + (r.stdout + r.stderr).strip()[-300:], file=sys.stderr)
+            return 1
+    return 0
+
+
+COMMENTAIRE, ECARTEE = object(), object()
+
+
+def lignes_zone(f):
+    """LISTES-MÉMOIRE (10/12/2026) : lecture EN FLUX, ligne par ligne, en OCTETS. ZONE-CIBLES-RÉSEAU : un commentaire
+    (« ; ») NON ASCII est rendu comme COMMENTAIRE (ignoré, retiré à la réécriture) ; un commentaire ASCII est gardé
+    tel quel (une zone sans ligne écartée n'est donc jamais réécrite) ; une autre ligne non ASCII : ECARTEE."""
+    for b in f:
+        b = b[:-1] if b.endswith(b"\n") else b
+        b = b[:-1] if b.endswith(b"\r") else b
+        if b.lstrip().startswith(b";") and not b.isascii():
+            yield COMMENTAIRE   # commentaire non ASCII : retiré (Unbound n'en a pas besoin) ; ASCII : gardé tel quel
+            continue
+        try:
+            yield b.decode("ascii")
+        except UnicodeDecodeError:
+            yield ECARTEE
+
+
+def valider(chemin, origine=ORIGINE, sortie=None):
+    """0 = acceptée (nombre de règles sur la sortie) ; 1 = refusée. sortie : fichier où écrire la zone PROPRE."""
+    try:
+        f = open(chemin, "rb")
+    except OSError as e:
+        print(f"zone illisible : {type(e).__name__}", file=sys.stderr)
+        return 1
+    with f:
+        try:
+            return valider_lignes(lignes_zone(f), origine, sortie)
+        except OSError as e:
+            print(f"zone illisible : {type(e).__name__}", file=sys.stderr)
+            return 1
+
+
+def valider_lignes(lignes, origine, sortie=None):
+    n = ecartees = commentaires = 0
+    vus = set()
+    for i, l in enumerate(lignes, 1):
+        if l is COMMENTAIRE:
+            commentaires += 1
+            continue
+        if l is ECARTEE:
+            ecartees += 1
+            if ecartees <= 5:
+                print(f"ligne {i} écartée : caractères non ASCII hors commentaire", file=sys.stderr)
+            continue
+        if not l.strip() or l.lstrip().startswith(";") or any(e.fullmatch(l) for e in ENTETE):
+            vus.update(k for k, e in enumerate(ENTETE) if e.fullmatch(l))
+            if sortie is not None and l.strip():
+                sortie.write(l + "\n")
+            continue
+        m = RE_REGLE.fullmatch(l)
+        if not m or not nom_valide(m.group(2), origine):
+            ecartees += 1
+            if ecartees <= 5:
+                print(f"ligne {i} écartée : {l[:80]!r}", file=sys.stderr)
+            continue
+        n += 1
+        if sortie is not None:
+            sortie.write(l + "\n")
+    if vus != {0, 1, 2}:
+        print("en-tête de zone incomplet ($TTL, SOA, NS)", file=sys.stderr)
+        return 1
+    total = n + ecartees
+    if ecartees:
+        print(f"écartées : {ecartees} sur {total}", file=sys.stderr)
+    if ecartees > SEUIL_ECARTEES * total:
+        print(f"zone refusée : {ecartees} lignes écartées sur {total} (plus de {SEUIL_ECARTEES:.0%})", file=sys.stderr)
+        return 1
+    print(n)
+    return 0
+
+
+def nettoyer(chemin, origine=ORIGINE):
+    """Acceptée avec des lignes écartées ou des commentaires : réécrite propre À CÔTÉ puis renommée ; sinon intacte."""
+    tmp = chemin + ".nettoyage.tmp"
+    try:
+        with open(tmp, "w", encoding="ascii") as out:
+            r = valider(chemin, origine, out)
+        if r == 0:
+            with open(chemin, "rb") as a, open(tmp, "rb") as b:
+                pareil = a.read() == b.read()
+            if not pareil:
+                os.chmod(tmp, os.stat(chemin).st_mode & 0o777)
+                os.replace(tmp, chemin)
+        return r
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+if __name__ == "__main__":
+    a, origine = sys.argv[1:], ORIGINE
+    if len(a) >= 2 and a[0] == "--origine":
+        origine, a = a[1].strip().lower().rstrip("."), a[2:]
+        if not RE_NOM.fullmatch(origine) or len(origine) > 200:
+            print("origine invalide", file=sys.stderr)
+            sys.exit(2)
+    if a == ["--filtrer"]:
+        # ZONE-CIBLES-RÉSEAU : lu en OCTETS ; une ligne non UTF-8 (commentaire Latin-1 d'une source) ne fait plus
+        # échouer tout le filtre (UnicodeDecodeError = liste tronquée) : elle donne un nom invalide, donc écarté
+        for b in sys.stdin.buffer:
+            l = b.decode("utf-8", "replace")
+            n = l.strip().lower()
+            if nom_valide(n, origine):
+                sys.stdout.write(n + "\n")
+        sys.exit(0)
+    if len(a) == 2 and a[0] in ("--unbound", "--nettoyer"):
+        # AB-B3 (vérification de c7475cb) : ces deux modes RÉÉCRIVENT la zone (à côté, puis renommage) : root exigé
+        ianpf_variables.exiger_root("ianpf-rpz-valider")
+    if len(a) == 2 and a[0] == "--unbound":   # nettoyée d'abord : unbound-checkconf ne voit que des lignes valides
+        sys.exit(nettoyer(a[1], origine) or essai_unbound(a[1], origine))
+    if len(a) == 2 and a[0] == "--nettoyer":
+        sys.exit(nettoyer(a[1], origine))
+    if len(a) != 1:
+        print("usage : ianpf-rpz-valider [--origine <nom>] <zone> | --unbound <zone> | --nettoyer <zone> | --filtrer", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(valider(a[0], origine))

@@ -1,0 +1,40 @@
+<div class="carte"><h2>Rokasgrāmata pret izspiedējvīrusiem — kas patiešām aizsargā (07.12.2026.)</h2>
+<p>IA-N ugunsmūris <b>ierobežo kaitējumu</b> (tas atvieno datoru, kas šifrē failus, bloķē zināmus vadības serverus, noraida bīstamus pielikumus). Taču <b>uzņēmumu izglābj</b> tālāk minētie 3 punkti. Ja var izdarīt tikai vienu lietu, tam jābūt 1. punktam.</p>
+<h3>1. Rezerves kopijas, kuras uzbrucējs nevar ne izdzēst, ne šifrēt</h3>
+<p>Noteikums <b>3-2-1-1</b>: 3 kopijas, 2 dažādos datu nesējos, no kurām 1 ārpus biroja un <b>1 bezsaistē vai nemaināma</b>.</p>
+<ul>
+<li><b>Atvienots USB disks</b>: viena rezerves kopija nedēļā uz disku, kuru pēc tam <b>atvieno un noliek glabāšanā</b>. Divi diski pārmaiņus ir vēl labāk.</li>
+<li><b>Vai „nemaināma” krātuve</b> (nemainīgums): NAS vai tiešsaistes krātuve ar bloķētiem momentuzņēmumiem (piem., Synology/QNAP NAS tikai lasāmi momentuzņēmumi vai Eiropas objektu krātuve ar 30 dienu „objektu bloķēšanu”). Pat ar administratora paroli neviens tos nevar izdzēst pirms termiņa.</li>
+<li><b>Kontam, kas veido rezerves kopijas, nevajadzētu būt domēna vai datora kontam</b>: pretējā gadījumā izspiedējvīruss to izmanto, lai izdzēstu rezerves kopijas.</li>
+<li><b>Pārbaudiet atjaunošanu katru ceturksni</b>: rezerves kopija, kas nekad nav atjaunota, nav rezerves kopija.</li>
+</ul>
+<h3>2. Pareizi iestatīts Defender katrā Windows datorā</h3>
+<p>Atveriet <b>Windows drošība</b> (izvēlne Sākt → „Windows drošība”):</p>
+<ol>
+<li><b>Aizsardzība pret vīrusiem un apdraudējumiem → Pārvaldīt iestatījumus</b>:</li>
+<li><b>Reāllaika aizsardzība: Ieslēgta</b></li>
+<li><b>Mākoņa nodrošināta aizsardzība: Ieslēgta</b></li>
+<li><b>Automātiska paraugu iesniegšana: Ieslēgta</b></li>
+<li><b>Aizsardzība pret manipulācijām: Ieslēgta</b> (neļauj uzbrucējam izslēgt Defender)</li>
+<li><b>Aizsardzība pret vīrusiem un apdraudējumiem → Aizsardzība pret izspiedējprogrammatūru → Pārvaldīt aizsardzību pret izspiedējprogrammatūru</b>:</li>
+<li><b>Kontrolēta piekļuve mapēm: Ieslēgta</b>. Tad mapes Dokumenti, Attēli, Darbvirsma… var mainīt tikai uzticamas programmas. Ja kāda likumīga darba programma tiek bloķēta, atļaujiet to, izmantojot „Atļaut programmu”.</li>
+<li><b>Datu atkopšana izspiedējprogrammatūras uzbrukuma gadījumā</b>: pievienojiet OneDrive, ja to izmantojat (failu iepriekšējās versijas).</li>
+<li><b>Programmu un pārlūkprogrammas kontrole → Uz reputāciju balstīta aizsardzība</b>: ieslēdziet visu (SmartScreen).</li>
+</ol>
+<p>Datoru parkā ar Windows serveri tos pašus iestatījumus var izplatīt ar <b>grupas politiku</b> (Datora konfigurācija → Administratīvās veidnes → Windows komponenti → Microsoft Defender pretvīrusu programma), kā arī <b>uzbrukuma virsmas samazināšanas kārtulas</b> (ASR): bloķējiet Office makrosus, kas palaiž programmas, bloķējiet no e-pasta lejupielādētus izpildāmos failus, bloķējiet akreditācijas datu zādzību (LSASS).</p>
+<h3>3. Darbības, kas aizver durvis</h3>
+<ul>
+<li><b>Atjauninājumi</b> Windows, pārlūkprogrammām, NAS, kamerām, interneta maršrutētājam: automātiski.</li>
+<li><b>Konti</b>: neviens ikdienā nestrādā ar administratora kontu; <b>divpakāpju autentifikācija</b> e-pastam un attālinātai piekļuvei.</li>
+<li><b>Attālo darbvirsmu (RDP) nekad neatver internetam</b>: izmantojiet VPN (ugunsmūra WireGuard).</li>
+<li><b>Office makrosi bloķēti</b> failiem no interneta (jaunais Microsoft noklusējuma iestatījums: saglabājiet to).</li>
+<li><b>Tīkla koplietojumi</b>: katrs piekļūst tikai tām mapēm, kas viņam vajadzīgas.</li>
+</ul>
+<h3>4. Ja ugunsmūris ir izolējis datoru</h3>
+<ol>
+<li><b>Ja iespējams, neizslēdziet datoru pēkšņi</b>; <b>atvienojiet to no tīkla</b> (kabelis un Wi-Fi).</li>
+<li>Brīdiniet par IT atbildīgo personu; pierakstiet laiku un ugunsmūra ziņojumu.</li>
+<li><b>Nemaksājiet</b> izpirkuma maksu; ziņojiet par incidentu (iesniegums policijā un paziņojums Datu valsts inspekcijai 72 stundu laikā, ja skarti personas dati).</li>
+<li>Nododiet datoru tīrīšanai vai pārinstalēšanai, atjaunojiet failus no bezsaistes rezerves kopijas.</li>
+<li>IA-N Pare-feu saskarnē: <b>Atbrīvojiet</b> datoru.</li>
+</ol></div>

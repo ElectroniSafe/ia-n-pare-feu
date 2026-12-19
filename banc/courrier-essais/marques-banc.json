@@ -1,0 +1,7 @@
+{
+ "_doc": "BANC SEULEMENT : domaine de TEST ajouté à la marque Doctolib (les vrais mails Doctolib du banc sont signés DKIM avec une clé de test pour doctolib.test). Copié dans /etc/ianpf/courrier-marques-local.json par banc/preuve-courrier.sh, retiré à la fin. Licence : GPL-3.0-or-later",
+ "version": 1,
+ "marques": [
+  {"id": "doctolib", "domaines": ["doctolib.test"]}
+ ]
+}

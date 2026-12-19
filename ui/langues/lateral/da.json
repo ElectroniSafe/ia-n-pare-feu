@@ -1,0 +1,4 @@
+{
+ "motif.balayage_interne": "Scanning af det lokale netværk: {n} adresser forespurgt på ét minut",
+ "msg.indice_balayage_interne": "Scanning af det lokale netværk: {n} adresser forespurgt på ét minut — enkelt indicium, ingen isolering foreløbig"
+}
