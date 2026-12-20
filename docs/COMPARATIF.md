@@ -3,7 +3,7 @@
 Ce comparatif dit **ce qu'IA-N Pare-feu égale et ce qui lui manque**. Il ne dénigre personne : Sophos XGS et Fortinet FortiGate sont des produits complets, éprouvés et soutenus par de grandes équipes.
 
 **À lire d'abord.**
-- IA-N Pare-feu 0.4.0 est un **prototype prouvé sur un banc d'essai** : 121 essais réussis sur 121 pour la 0.3.0, dans un réseau virtuel isolé ; la 0.4.0 ajoute les corrections d'un audit de sécurité contradictoire (son résultat complet sur le banc n'est pas encore reporté ici). Il **n'est pas encore en service** chez un client.
+- IA-N Pare-feu 0.4.0 est un **prototype prouvé sur un banc d'essai** : batterie d'essais complète réussie (104 séries, 0 échec, le 18/12/2026, rejouée les 19 et 20/12/2026) dans un réseau virtuel isolé, après un audit de sécurité contradictoire. Il **n'est pas encore en service** chez un client.
 - Les fonctions des concurrents sont décrites en termes généraux. Elles **varient selon le modèle, la version et l'abonnement choisis** ; vérifiez toujours sur le site du fabricant.
 - Aucun prix de concurrent n'est donné : il dépend du modèle, du revendeur et de l'offre.
 
@@ -18,7 +18,7 @@ Légende : **oui** = présent ; **partiel** = présent avec des limites ; **non*
 | **IPS** (détection et blocage d'intrusion) | partiel (Suricata 8, règles gratuites ET Open + règles maison) | oui | oui | Le moteur Suricata est reconnu. Les règles gratuites sont **moins fraîches** que des règles commerciales payantes. |
 | **Défense collaborative** (bannir les attaquants connus) | oui (CrowdSec, bannissement 1 h) | oui (renseignement maison) | oui (renseignement maison) | Listes publiques et communautaires chez IA-N, mises à jour chaque nuit ; listes propriétaires mises à jour en continu chez les autres. |
 | **Filtrage DNS des menaces** | oui (Unbound + environ 135 000 domaines) | oui | oui | Chez IA-N, le DNS est intercepté même si un PC change de résolveur. Le DNS chiffré vers l'extérieur (port 853) est bloqué, ainsi que `use-application-dns.net` et une vingtaine de serveurs DoH connus. Limite : un DoH joint directement par son adresse IP reste possible. |
-| **Filtrage web par catégories** (réseaux sociaux, jeux…) | non | oui | oui | Pas fait. Possible plus tard avec des listes libres. |
+| **Filtrage web par catégories** (réseaux sociaux, jeux…) | oui (listes libres UT1 de l'université Toulouse Capitole, en option) | oui | oui | Listes libres, moins fines que des bases commerciales tenues à jour en continu. |
 | **Inspection TLS** (déchiffrement HTTPS) | non (choix volontaire) | oui | oui | Choix assumé : intrusif pour la vie privée (RGPD) et source de pannes d'applications. Contrepartie : IA-N ne voit pas l'intérieur des connexions chiffrées. |
 | **Passerelle mail** | partiel (Postfix + Rspamd + ClamAV) | selon l'offre | selon l'offre | Prouvé sur banc : virus refusé, pièce jointe déguisée (`.pdf.exe`) refusée, usurpation DMARC refusée, relais ouvert refusé. ClamAV détecte moins qu'un moteur commercial. |
 | **Bac à sable** des pièces jointes | non | selon l'offre | selon l'offre | Compensé en partie : les exécutables et les doubles extensions sont refusés d'office. |
@@ -28,10 +28,10 @@ Légende : **oui** = présent ; **partiel** = présent avec des limites ; **non*
 | **Sauvegardes intouchables** | oui (partage du pare-feu, instantané en lecture seule toutes les 15 min) | non (pas leur rôle) | non (pas leur rôle) | Sophos et Fortinet ne sont pas des produits de sauvegarde. Chez IA-N : restauration en un clic et purge gelée si un chiffrement massif est vu, même lent (cumul sur 24 h). Il faut un **disque dédié**. |
 | **Inventaire des appareils** | oui (fabricant, zone, nouvel appareil signalé, zone « objets », essai des mots de passe d'usine à la demande) | selon l'offre | selon l'offre | IA-N ne vérifie **pas** si le micrologiciel d'une caméra a des failles connues. |
 | **Console multi-sites** | oui, avec l'abonnement facultatif (espace client) | oui (console en ligne) | oui (console en ligne ou serveur dédié, selon l'offre) | Chez IA-N, la console de l'espace client montre l'état de chaque pare-feu relié, le nom du site et le dernier rapport. Elle ne sert pas à administrer les pare-feu à distance. |
-| **Mises à jour** | oui, signées, bascule A/B, retour automatique (52 s sur banc) | oui | oui | Gratuites pour tous, installées **à la main**. Automatiques seulement avec l'abonnement facultatif. Clé principale révocable et remplaçable sur ordre signé par une clé de secours gardée hors ligne. La clé de signature des versions **n'est pas encore créée** : aucune mise à jour signée n'est encore publiée. |
+| **Mises à jour** | oui, signées, bascule A/B, retour automatique (52 s sur banc) | oui | oui | Gratuites pour tous, installées **à la main**. Automatiques seulement avec l'abonnement facultatif. Clé principale révocable et remplaçable sur ordre signé par une clé de secours gardée hors ligne. La version 0.4.0 est signée par la clé des versions. |
 | **SD-WAN** (plusieurs accès Internet) | non | oui | oui | Pas prévu à ce jour. |
 | **Haute disponibilité** (deux pare-feu en secours) | non | oui | oui | Si le pare-feu s'arrête, on remet un seul câble (box Internet → commutateur). Si l'inspection s'arrête, Internet continue (prouvé sur banc). |
-| **Débit garanti** | non mesuré | annoncé par modèle | annoncé par modèle | Le débit dépend de la machine du client. Il n'a pas été mesuré. |
+| **Débit garanti** | non (mesuré sur banc : 0,25 Gb/s inspectés avec 2 cœurs, 1,4 Gb/s avec 24 cœurs logiques d'un serveur de 2010) | annoncé par modèle | annoncé par modèle | Le débit dépend de la machine du client : voir [MATERIEL.md](MATERIEL.md). |
 | **Certification** | non | selon le modèle et la version | selon le modèle et la version | Pour IA-N, le Cyber Resilience Act imposera une évaluation par un organisme notifié avant la vente du service payant. Elle n'est pas faite. |
 | **Support** | communauté (même avec l'abonnement facultatif) ; assistance à distance payante à part (bientôt) | contrat de support (selon l'offre) | contrat de support (selon l'offre) | Pas d'assistance téléphonique, pas d'engagement de délai. |
 | **Surveillance humaine 24 h/24** | non | selon l'offre | selon l'offre | IA-N propose un assistant IA au choix, avec garde-fous. Il **ne remplace pas** une équipe humaine. |
@@ -52,10 +52,10 @@ Légende : **oui** = présent ; **partiel** = présent avec des limites ; **non*
 ## Ce qui manque vraiment
 
 - Les **listes de menaces propriétaires** mises à jour en continu et les **règles IPS commerciales**.
-- Le **bac à sable** des pièces jointes, le **filtrage web par catégories** et l'**inspection TLS**.
+- Le **bac à sable** des pièces jointes et l'**inspection TLS** ; le filtrage par catégories repose sur des listes libres, moins fines.
 - La **protection sur chaque poste** (retour arrière des fichiers chiffrés).
 - La **surveillance humaine 24 h/24** et le **support contractuel**.
-- La **haute disponibilité**, le **SD-WAN** et un **débit annoncé et mesuré**.
+- La **haute disponibilité**, le **SD-WAN** et un **débit annoncé par modèle**.
 - Une **certification**.
 - Surtout : **un vrai déploiement**. Tout est prouvé sur un banc, rien encore chez un client.
 

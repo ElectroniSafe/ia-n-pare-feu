@@ -1,0 +1,48 @@
+name: Problème / Bug
+description: Quelque chose ne marche pas / Something does not work
+title: "[bogue] "
+labels: ["bogue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci d'aider à améliorer IA-N Pare-feu ! / Thank you for helping improve IA-N Pare-feu!
+        ⚠️ **Faille de sécurité ? N'ouvrez pas de ticket public** : écrivez à security@electronisafe.fr (voir SECURITY.md).
+        ⚠️ **Security vulnerability? Do not open a public issue**: email security@electronisafe.fr (see SECURITY.md).
+        Ne collez ni mot de passe, ni clé, ni code de mise en service, ni adresse IP publique, ni donnée personnelle.
+        Do not paste passwords, keys, setup codes, public IP addresses or personal data.
+  - type: input
+    id: version
+    attributes:
+      label: Version (page « Mises à jour » ou fichier /opt/ianpf/VERSION)
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Machine physique / Physical machine
+        - Machine virtuelle d'essai / Trial virtual machine
+        - Autre machine virtuelle / Other virtual machine
+    validations:
+      required: true
+  - type: input
+    id: systeme
+    attributes:
+      label: Système et matériel / System and hardware
+      placeholder: "Ubuntu 26.04, mini-PC Core i5, 2 ports réseau, 8 Go"
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui se passe / What happens
+      description: Étapes pour reproduire, ce que vous attendiez, ce que vous voyez. / Steps to reproduce, what you expected, what you see.
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal (facultatif) / Log (optional)
+      description: "Extrait de /var/log/ianpf/ ou de « journalctl -u ianpf-… », relu et nettoyé de toute donnée personnelle."
+      render: text

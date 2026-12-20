@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Faille de sécurité / Security vulnerability
+    url: https://github.com/ElectroniSafe/ia-n-pare-feu/security/policy
+    about: Jamais en public : écrivez à security@electronisafe.fr / Never in public: email security@electronisafe.fr
+  - name: Question / Question
+    url: https://github.com/ElectroniSafe/ia-n-pare-feu/discussions
+    about: Posez vos questions dans les Discussions / Ask your questions in Discussions

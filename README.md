@@ -4,6 +4,22 @@
 
 > Code source : https://github.com/ElectroniSafe/ia-n-pare-feu — logiciel libre (GPL-3.0), édité par ElectroniSafe SAS — https://electronisafe.cloud
 
+<p align="center">
+  <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/ElectroniSafe/ia-n-pare-feu?label=version&color=0b7a3e"></a>
+  <a href="COPYING"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-blue"></a>
+  <img alt="Ubuntu 26.04 LTS" src="https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?logo=ubuntu&logoColor=white">
+  <img alt="Interface en 24 langues" src="https://img.shields.io/badge/interface-24%20langues-6f42c1">
+  <img alt="Logiciel conçu en France" src="https://img.shields.io/badge/logiciel-con%C3%A7u%20en%20France-002395">
+</p>
+
+<p align="center">
+  <a href="https://parefeu.electronisafe.cloud/">Site</a> ·
+  <a href="https://youtu.be/J-Vck5hIB_Q">Vidéo de présentation</a> ·
+  <a href="https://youtu.be/ZsU9y_kfpi4">Installation pas à pas (vidéo)</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/discussions">Discussions</a>
+</p>
+
 **IA-N Pare-feu protège le réseau d'une petite entreprise contre les attaques venues d'Internet : il est libre, gratuit (GPL-3.0) et conçu en France par ElectroniSafe.**
 
 > 🌍 **Langues** : l'interface existe en 24 langues. Le **français** est la langue de référence ; les **23 autres langues sont des traductions automatiques, relues seulement en partie**. Les corrections par des locuteurs natifs sont les bienvenues : voir [CONTRIBUTING.md](CONTRIBUTING.md) (« Corriger une traduction »).
@@ -73,6 +89,12 @@ Il se glisse entre la box Internet et le réseau **sans changer aucune adresse**
 
 Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes](docs/captures/v3_fr_sauvegardes.png) · [Mises à jour](docs/captures/v3_fr_mises-a-jour.png) · [Assistant IA](docs/captures/v3_fr_ia.png)
 
+**Vidéos (en français)** :
+
+| Présentation | Installation pas à pas |
+|---|---|
+| [![Présentation d'IA-N Pare-feu](https://img.youtube.com/vi/J-Vck5hIB_Q/hqdefault.jpg)](https://youtu.be/J-Vck5hIB_Q) | [![Installation pas à pas](https://img.youtube.com/vi/ZsU9y_kfpi4/hqdefault.jpg)](https://youtu.be/ZsU9y_kfpi4) |
+
 ### 💶 Gratuit ou abonnement
 
 | | Gratuit | Abonnement (facultatif) |
@@ -113,6 +135,46 @@ La commande importe la clé de l'éditeur livrée dans le dépôt et refuse de c
 ### 🙋 Testeurs bienvenus
 
 **Vous avez un vieux PC et une petite structure ? Essayez-le et dites-nous ce qui manque ou ce qui casse** (onglet *Issues*). Si le projet vous plaît, une ⭐ **Star** l'aide à se faire connaître, et **Watch** vous prévient des nouvelles versions.
+
+### ⚖️ Et pfSense, OPNsense ?
+
+pfSense CE et OPNsense sont d'excellents pare-feu libres, éprouvés depuis des années et portés par de grandes communautés. IA-N Pare-feu ne cherche pas à les remplacer partout : il vise la petite entreprise qui n'a personne pour administrer un pare-feu. Voici les différences, honnêtement (vérifiez toujours la documentation de chaque projet).
+
+| | IA-N Pare-feu | pfSense CE / OPNsense |
+|---|---|---|
+| **Système** | s'installe sur Ubuntu 26.04, sur un PC existant | système dédié basé sur FreeBSD, installé à la place de l'existant |
+| **Mise en place** | pont transparent par défaut : aucune adresse ne change | routeur par défaut ; un pont est possible, réglé à la main |
+| **Pour qui** | une personne non technicienne : feu tricolore, récit « Que s'est-il passé ? », 24 langues | des administrateurs réseau : beaucoup plus de réglages |
+| **Intrusions, défense collaborative** | Suricata et CrowdSec intégrés et réglés d'avance | Suricata intégré à OPNsense, en paquet sur pfSense ; CrowdSec en extension |
+| **Rançongiciels** | isolement automatique d'un PC qui chiffre ou renomme des fichiers en masse ; sauvegardes intouchables | pas de fonction équivalente intégrée, à notre connaissance |
+| **Courrier** | passerelle Rspamd + ClamAV intégrée | extensions selon le produit |
+| **Multi-WAN, haute disponibilité, VPN site à site** | non | oui |
+| **Maturité** | première version publique (0.4.0), pas encore en production | des années en production, très grande base installée |
+| **Licence** | GPL-3.0 | Apache 2.0 (pfSense CE), BSD 2 clauses (OPNsense) |
+
+Si vous avez besoin de plusieurs accès Internet, de deux pare-feu en secours ou d'un réseau d'entreprise complexe, pfSense ou OPNsense sont aujourd'hui de meilleurs choix. Comparatif détaillé avec deux pare-feu commerciaux : [docs/COMPARATIF.md](docs/COMPARATIF.md).
+
+### ❓ FAQ
+
+<a id="faq"></a>
+
+**C'est vraiment gratuit ?** Oui. Tout le logiciel est sous GPL-3.0, mises à jour de sécurité comprises. L'abonnement facultatif n'ajoute que du confort (mises à jour automatiques, sauvegarde par le portail, alertes du portail, console multi-sites). Aucune protection n'est réservée aux abonnés.
+
+**Quel matériel faut-il ?** Un PC sous Ubuntu 26.04 avec au moins 2 ports réseau et 4 Go de mémoire (8 Go avec le nettoyeur de courrier). Aucune carte graphique. Détails : [Matériel](#matériel).
+
+**Puis-je l'essayer sans toucher à mon réseau ?** Oui : `install.sh --production` prépare tout **sans rien changer au réseau** ; le pont ne s'active que par une commande séparée, le jour du branchement.
+
+**Et si le pare-feu tombe en panne ?** Remettez le câble de la box Internet directement dans le commutateur : le réseau refonctionne comme avant, en quelques secondes. À l'activation du pont, le pare-feu revient seul à l'ancienne configuration au bout de 2 minutes s'il ne retrouve pas la box.
+
+**Est-ce que mes données partent quelque part ?** Non, sauf choix explicite. Les statistiques anonymes sont **désactivées par défaut** et la page « Ce qui est envoyé » de l'interface montre tout ce qui sort. Voir [Statistiques anonymes](#statistiques-anonymes--exactement-ce-qui-est-envoyé).
+
+**Le pare-feu déchiffre-t-il le HTTPS ?** Non, c'est un choix volontaire (vie privée, pannes d'applications). Le trafic chiffré est inspecté pendant sa poignée de main ; menaces, pays, DNS et quarantaines restent appliqués à chaque paquet.
+
+**Pourquoi Ubuntu et pas un système dédié ?** Pour installer uniquement les paquets officiels de la distribution, mis à jour par Ubuntu, sur un PC que vous avez déjà.
+
+**Qui est derrière ?** ElectroniSafe SAS, une petite société de Savoie qui installe des systèmes de sécurité. Logiciel conçu en France.
+
+**Comment aider ?** Essayez-le, ouvrez une *Issue* pour ce qui casse, posez vos questions dans les *Discussions*, corrigez une traduction ([CONTRIBUTING.md](CONTRIBUTING.md)). Une ⭐ aide le projet à se faire connaître.
 
 ---
 

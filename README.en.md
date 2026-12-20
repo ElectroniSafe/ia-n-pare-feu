@@ -4,6 +4,22 @@
 
 > Source code: https://github.com/ElectroniSafe/ia-n-pare-feu — free software (GPL-3.0), published by ElectroniSafe SAS — https://electronisafe.cloud
 
+<p align="center">
+  <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/ElectroniSafe/ia-n-pare-feu?label=version&color=0b7a3e"></a>
+  <a href="COPYING"><img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Ubuntu 26.04 LTS" src="https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?logo=ubuntu&logoColor=white">
+  <img alt="Interface in 24 languages" src="https://img.shields.io/badge/interface-24%20languages-6f42c1">
+  <img alt="Software designed in France" src="https://img.shields.io/badge/software-designed%20in%20France-002395">
+</p>
+
+<p align="center">
+  <a href="https://parefeu.electronisafe.cloud/en/">Website</a> ·
+  <a href="https://youtu.be/J-Vck5hIB_Q">Presentation video</a> ·
+  <a href="https://youtu.be/ZsU9y_kfpi4">Step-by-step installation (video)</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/discussions">Discussions</a>
+</p>
+
 **IA-N Pare-feu protects a small business network against attacks from the Internet: it is free, open source (GPL-3.0) and designed in France by ElectroniSafe.**
 
 > 🌍 **Languages**: the interface exists in 24 languages. **French** is the reference language; **the other 23 languages are machine translations, only partly reviewed**. Corrections by native speakers are welcome: see [CONTRIBUTING.en.md](CONTRIBUTING.en.md) ("Fixing a translation").
@@ -73,6 +89,12 @@ It sits between the Internet router and the network **without changing any addre
 
 More screenshots: [Devices](docs/captures/v3_en_appareils.png) · [Backups](docs/captures/v3_en_sauvegardes.png) · [Updates](docs/captures/v3_en_mises-a-jour.png) · [AI assistant](docs/captures/v3_en_ia.png)
 
+**Videos (in French)**:
+
+| Presentation | Step-by-step installation |
+|---|---|
+| [![IA-N Pare-feu presentation](https://img.youtube.com/vi/J-Vck5hIB_Q/hqdefault.jpg)](https://youtu.be/J-Vck5hIB_Q) | [![Step-by-step installation](https://img.youtube.com/vi/ZsU9y_kfpi4/hqdefault.jpg)](https://youtu.be/ZsU9y_kfpi4) |
+
 ### 💶 Free or subscription
 
 | | Free | Subscription (optional) |
@@ -113,6 +135,46 @@ The command imports the publisher key shipped in the repository and stops unless
 ### 🙋 Testers welcome
 
 **Got an old PC and a small organisation? Try it and tell us what is missing or broken** (*Issues* tab). If you like the project, a ⭐ **Star** helps it get known, and **Watch** tells you about new releases.
+
+### ⚖️ What about pfSense and OPNsense?
+
+pfSense CE and OPNsense are excellent free firewalls, proven for years and backed by large communities. IA-N Pare-feu does not try to replace them everywhere: it targets the small business with nobody to administer a firewall. Here are the differences, honestly (always check each project's documentation).
+
+| | IA-N Pare-feu | pfSense CE / OPNsense |
+|---|---|---|
+| **System** | installs on Ubuntu 26.04, on an existing PC | dedicated FreeBSD-based system, installed in place of the existing one |
+| **Setup** | transparent bridge by default: no address changes | router by default; a bridge is possible, configured by hand |
+| **For whom** | a non-technical person: traffic light, "What happened?" story, 24 languages | network administrators: many more settings |
+| **Intrusions, collaborative defence** | Suricata and CrowdSec built in and pre-configured | Suricata built into OPNsense, a package on pfSense; CrowdSec as a plugin |
+| **Ransomware** | automatic isolation of a PC that encrypts or renames files in bulk; untouchable backups | no equivalent built-in feature, to our knowledge |
+| **Mail** | built-in Rspamd + ClamAV gateway | plugins depending on the product |
+| **Multi-WAN, high availability, site-to-site VPN** | no | yes |
+| **Maturity** | first public release (0.4.0), not yet in production | years in production, very large installed base |
+| **License** | GPL-3.0 | Apache 2.0 (pfSense CE), BSD 2-clause (OPNsense) |
+
+If you need several Internet links, two firewalls in failover or a complex corporate network, pfSense or OPNsense are better choices today. Detailed comparison with two commercial firewalls (in French): [docs/COMPARATIF.md](docs/COMPARATIF.md).
+
+### ❓ FAQ
+
+<a id="faq"></a>
+
+**Is it really free?** Yes. All the software is GPL-3.0, security updates included. The optional subscription only adds convenience (automatic updates, portal backup, portal alerts, multi-site console). No protection is reserved for subscribers.
+
+**What hardware do I need?** A PC running Ubuntu 26.04 with at least 2 network ports and 4 GB of memory (8 GB with the mail cleaner). No graphics card. Details: [Hardware](#hardware).
+
+**Can I try it without touching my network?** Yes: `install.sh --production` prepares everything **without changing the network**; the bridge is only switched on by a separate command, on connection day.
+
+**What if the firewall fails?** Plug the Internet router cable straight back into the switch: the network works as before within seconds. When the bridge is switched on, the firewall reverts to the previous configuration by itself after 2 minutes if it cannot reach the router.
+
+**Does my data go anywhere?** No, unless you choose so. Anonymous statistics are **off by default**, and the "What is sent" page of the interface shows everything that leaves. See [Anonymous statistics](#anonymous-statistics-exactly-what-is-sent).
+
+**Does the firewall decrypt HTTPS?** No, on purpose (privacy, broken applications). Encrypted traffic is inspected during its handshake; threats, countries, DNS and quarantines still apply to every packet.
+
+**Why Ubuntu rather than a dedicated system?** To install only the distribution's official packages, updated by Ubuntu, on a PC you already own.
+
+**Who is behind it?** ElectroniSafe SAS, a small company in Savoie (France) that installs security systems. Software designed in France.
+
+**How can I help?** Try it, open an *Issue* for anything that breaks, ask questions in *Discussions*, fix a translation ([CONTRIBUTING.en.md](CONTRIBUTING.en.md)). A ⭐ helps the project get known.
 
 ---
 

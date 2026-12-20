@@ -1,0 +1,16 @@
+name: Idée / Feature request
+description: Proposer une amélioration / Suggest an improvement
+title: "[idée] "
+labels: ["idée"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin / The need
+      description: Quel problème voulez-vous régler, dans quelle situation ? / What problem do you want to solve, in which situation?
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition (facultatif) / Proposal (optional)
