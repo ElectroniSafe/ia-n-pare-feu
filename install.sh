@@ -40,6 +40,11 @@ if [ $MODE = production ] && { manque_cle cle-versions.pem || manque_cle cle-ver
 fi
 # audit interne MAJ-1 : en production, le code installé (dont ce script et la clé des versions, ancre de toutes les
 # mises à jour suivantes) doit être EXACTEMENT l'étiquette signée v<VERSION>, sans fichier modifié ni ajouté
+# 0.4.1 (20/12/2026, vu sur machine neuve) : un premier passage arrêté (paquets d'Ubuntu à installer à part, comme le
+# demande ce script) laisse des « __pycache__ » dans l'arbre (python3 -I écrit son cache) ; le passage suivant était
+# REFUSÉ par la vérification ci-dessous. Ce cache est effacé avant elle : on ne fait que retirer du code compilé, jamais
+# en ajouter (un cache déposé par un tiers est retiré lui aussi).
+[ $MODE = production ] && find "$SRC" -xdev -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
 if [ $MODE = production ] && [ "${IANPF_SANS_VERIFICATION:-}" != oui ]; then
   bash "$SRC/outils/verifier-arbre-signe.sh" "$SRC" >/dev/null || {
     echo "Production refusée : rien n'a été modifié. Suivre la commande du README (clone, git verify-tag, git checkout --detach)." >&2
