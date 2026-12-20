@@ -14,8 +14,8 @@
 
 <p align="center">
   <a href="https://parefeu.electronisafe.cloud/en/">Website</a> ·
-  <a href="https://youtu.be/J-Vck5hIB_Q">Presentation video</a> ·
-  <a href="https://youtu.be/ZsU9y_kfpi4">Step-by-step installation (video)</a> ·
+  <a href="https://youtu.be/lrdpz93gQa0">Overview video</a> ·
+  <a href="https://youtu.be/1Jfe9izsGiQ">Step-by-step installation (video)</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/discussions">Discussions</a>
 </p>
@@ -89,11 +89,13 @@ It sits between the Internet router and the network **without changing any addre
 
 More screenshots: [Devices](docs/captures/v3_en_appareils.png) · [Backups](docs/captures/v3_en_sauvegardes.png) · [Updates](docs/captures/v3_en_mises-a-jour.png) · [AI assistant](docs/captures/v3_en_ia.png)
 
-**Videos (in French)**:
+**Videos**:
 
-| Presentation | Step-by-step installation |
+| Overview | Step-by-step installation |
 |---|---|
-| [![IA-N Pare-feu presentation](https://img.youtube.com/vi/J-Vck5hIB_Q/hqdefault.jpg)](https://youtu.be/J-Vck5hIB_Q) | [![Step-by-step installation](https://img.youtube.com/vi/ZsU9y_kfpi4/hqdefault.jpg)](https://youtu.be/ZsU9y_kfpi4) |
+| [![IA-N Pare-feu overview](https://img.youtube.com/vi/lrdpz93gQa0/hqdefault.jpg)](https://youtu.be/lrdpz93gQa0) | [![Step-by-step installation](https://img.youtube.com/vi/1Jfe9izsGiQ/hqdefault.jpg)](https://youtu.be/1Jfe9izsGiQ) |
+
+French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation pas à pas](https://youtu.be/ZsU9y_kfpi4)
 
 ### 💶 Free or subscription
 
