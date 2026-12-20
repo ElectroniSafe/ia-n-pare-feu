@@ -362,7 +362,6 @@ Exception: the fallback ruleset `regles/reference-et-open.rules` is an extract o
 Each firewall downloads this data itself, from the source; neither the repository (except the ET Open extract above) nor the subscription redistributes it.
 
 - Malicious domains: HaGeZi DNS Blocklists, Threat Intelligence Feeds (GPL-3.0) — https://github.com/hagezi/dns-blocklists
-- Hijacked networks: DROP list, © The Spamhaus Project SLU, used under its terms — https://www.spamhaus.org/drop/terms/
 - Command-and-control servers: Feodo Tracker, abuse.ch — https://feodotracker.abuse.ch/
 - Encrypted DNS resolvers (option): DoH-IP-blocklists, Dirk Brenken (GPL-3.0) — https://github.com/dibdot/DoH-IP-blocklists
 - Countries (option): IP Geolocation by DB-IP (CC BY 4.0) — https://db-ip.com

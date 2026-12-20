@@ -359,7 +359,6 @@ Exception : le jeu de règles de secours `regles/reference-et-open.rules` est un
 Chaque pare-feu télécharge lui-même ces données à la source ; ni le dépôt (sauf l'extrait ET Open ci-dessus) ni l'abonnement ne les redistribuent.
 
 - Domaines malveillants : HaGeZi DNS Blocklists, Threat Intelligence Feeds (GPL-3.0) — https://github.com/hagezi/dns-blocklists
-- Réseaux détournés : liste DROP, © The Spamhaus Project SLU, utilisée selon ses conditions — https://www.spamhaus.org/drop/terms/
 - Serveurs de commande : Feodo Tracker, abuse.ch — https://feodotracker.abuse.ch/
 - Résolveurs DNS chiffrés (option) : DoH-IP-blocklists, Dirk Brenken (GPL-3.0) — https://github.com/dibdot/DoH-IP-blocklists
 - Pays (option) : IP Geolocation by DB-IP (CC BY 4.0) — https://db-ip.com
