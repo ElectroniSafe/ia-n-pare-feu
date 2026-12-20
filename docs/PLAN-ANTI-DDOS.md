@@ -10,7 +10,7 @@ pareil quand le portail est en panne, saturé ou attaqué. Le banc l'a prouvé (
 
 - **Mises à jour :** le code vient de GitHub Releases, puis Codeberg et des miroirs, jamais du portail.
 - **Listes de menaces :** elles viennent directement des sources communautaires (ET Open, CrowdSec, ClamAV,
-  abuse.ch, Spamhaus, HaGeZi).
+  abuse.ch, HaGeZi, liste DROP des réseaux détournés).
 - **Ce qui attend pendant une panne du portail :** seules les options de l'abonnement (console
   multi-sites, sauvegarde de configuration par le portail, alertes du portail sur le téléphone)
   attendent ; les alertes locales gratuites (courriel, ntfy) continuent. La file est bornée. Les nouvelles tentatives sont
