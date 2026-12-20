@@ -273,11 +273,11 @@ if [ -n "$GW" ]; then
   # CrowdSec, rspamd et postfix restaient arrêtés jusqu'au redémarrage suivant (en-tête « Attention », défense
   # collaborative absente). Même liste qu'install.sh (banc/essai-ports-admin.py le vérifie), dans l'ordre (redis avant
   # rspamd), seulement s'ils sont activés ; puis le videur CrowdSec, comme install.sh.
-  for s in redis-server clamav-daemon rspamd postfix crowdsec; do
+  # VIDEUR-CLE (0.4.1) : le videur est dans la liste (avant : « try-restart » seul, qui ne démarre pas un videur arrêté)
+  for s in redis-server clamav-daemon rspamd postfix crowdsec crowdsec-firewall-bouncer; do
     systemctl -q is-enabled "$s" 2>/dev/null || continue
     systemctl restart "$s" || echo "  !! $s ne démarre pas"
   done
-  systemctl try-restart crowdsec-firewall-bouncer 2>/dev/null || true
   if nft list table inet ianpf_precoce >/dev/null 2>&1; then
     echo "  !! jeu fermé du démarrage revenu : retiré"; /opt/ianpf/bin/ianpf-pare-feu-precoce --retirer
   fi

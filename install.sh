@@ -2685,6 +2685,20 @@ fi
 # aucun enregistrement ici ; online_api_credentials.yaml jamais supprimé
 /opt/ianpf/bin/ianpf-crowdsec-capi appliquer --sans-relance || echo "  !! partage CrowdSec : choix non appliqué"
 crowdsec -t >/dev/null 2>&1 || echo "  !! configuration CrowdSec refusée par « crowdsec -t » : vérifier les fichiers ianpf-*.yaml"
+# VIDEUR-CLE (0.4.1, 20/12/2026, vu sur machine neuve) : apt configure le videur AVANT crowdsec quand les deux sont posés
+# dans le même appel ; son script « cscli bouncers add » échoue (pas encore de /etc/crowdsec/config.yaml) et laisse
+# « api_key: <API_KEY> » : le videur ne démarrait jamais, aucune décision CrowdSec n'était appliquée. Clé créée ici si
+# aucune n'est posée (fichier .local, root seul) ; une clé déjà présente n'est jamais remplacée.
+V_YAML=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+if [ -e "$V_YAML" ] && ! grep -qsE '^api_key: *"?[A-Za-z0-9+/=_-]{16,}' "$V_YAML" "$V_YAML.local"; then
+  V_CLE=$(cscli -oraw bouncers add "ianpf-videur-$(date +%s)" 2>/dev/null || true)
+  if [[ $V_CLE =~ ^[A-Za-z0-9+/=_-]{16,}$ ]]; then
+    ( umask 077; printf 'api_key: %s\n' "$V_CLE" > "$V_YAML.local" ); echo "  videur CrowdSec : clé de l'API locale créée"
+  else
+    echo "  !! videur CrowdSec : aucune clé créée (cscli bouncers add) : les décisions CrowdSec ne seront pas appliquées" >&2
+  fi
+  unset V_CLE
+fi
 if [ -e /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml ]; then
   sauve /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
   # D12-bis : le videur n'applique QUE les bannissements ; « ssh-local » (poste interne) est traité par ianpf-ssh-local
@@ -2774,7 +2788,7 @@ fi
 # ianpf-wan (mode pont : simple relecture de reseau.json), ianpf-dhcp (condition non remplie sans le marqueur
 # « actif »), ianpf-qos (« actif » : false = rien de posé), ianpf-postes-* (aucun poste inscrit), ianpf-adresses
 # (veille passive), ianpf-categories (catégories de sécurité par défaut de categories.json, journal nominatif coupé).
-LISTE="ianpf-ecran.path ianpf-pare-feu ianpf-wan ianpf-vpn ianpf-vpn-portail ianpf-unbound ianpf-suricata ianpf-agent ianpf-inventaire ianpf-action ianpf-ui ianpf-ia clamav-daemon redis-server rspamd postfix crowdsec ianpf-listes.timer"
+LISTE="ianpf-ecran.path ianpf-pare-feu ianpf-wan ianpf-vpn ianpf-vpn-portail ianpf-unbound ianpf-suricata ianpf-agent ianpf-inventaire ianpf-action ianpf-ui ianpf-ia clamav-daemon redis-server rspamd postfix crowdsec crowdsec-firewall-bouncer ianpf-listes.timer"
 LISTE="$LISTE ianpf-portail ianpf-maj-auto.path ianpf-maj-reprise ianpf-ssh-local.timer ianpf-switch-entretien.timer ianpf-switch-garde.path ianpf-stats.timer ianpf-sauvegardes-montage ianpf-sauvegardes-smb ianpf-sauvegardes.timer"
 LISTE="$LISTE ianpf-adresses ianpf-dhcp ianpf-postes-recepteur ianpf-postes-surveillant ianpf-qos ianpf-regles.timer"
 LISTE="$LISTE ianpf-categories ianpf-blocage ianpf-categories-horaires.timer ianpf-categories-maj.timer"
