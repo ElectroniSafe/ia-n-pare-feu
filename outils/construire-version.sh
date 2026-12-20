@@ -415,6 +415,8 @@ if [ -s "$SUSPECTS" ]; then
 fi
 [ -f "$RACINE/LICENCE" ] || { echo "LICENCE manquante" >&2; exit 1; }
 printf 'LICENCE\tLICENCE\n' >> "$LISTE"
+[ -f "$RACINE/COPYING" ] || { echo "COPYING manquant" >&2; exit 1; }
+printf 'COPYING\tCOPYING\n' >> "$LISTE"
 # audit interne MAJ-1 : l'installateur lui-même est couvert par la signature et par SHA256SUMS
 [ -f "$RACINE/install.sh" ] || { echo "install.sh manquant" >&2; exit 1; }
 printf 'install.sh\tinstall.sh\n' >> "$LISTE"

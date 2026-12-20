@@ -266,6 +266,8 @@ Première réponse sous 5 jours ouvrés. Divulgation coordonnée ; aucune poursu
 - **Console CrowdSec : liée par VOTRE clé.** Page Système > Sécurité : vous collez la clé d'enrôlement de votre compte app.crowdsec.net, et le pare-feu lance `cscli console enroll`. La Console exige la CAPI : si elle est coupée, la page l'explique et demande votre accord (case non cochée par défaut) et votre code avant tout envoi. Les listes de blocage de votre compte, gratuites ou payantes chez CrowdSec, arrivent ensuite d'elles-mêmes par l'API locale. « Délier » lance `cscli console disable --all`. La clé n'est écrite ni sur disque ni dans un journal, et l'ouverture de la page ne contacte pas CrowdSec (`bin/ianpf-crowdsec-console`).
 - **Hub CrowdSec.** Les scénarios et analyseurs viennent du Hub (index téléchargé par le paquet ; détail et coupure : notice § 11).
 
+**Installateurs :** relier les pare-feu de vos clients à VOTRE compte de Console CrowdSec suppose une offre CrowdSec qui autorise l'usage pour le compte de tiers (selon https://app.crowdsec.net/pricing, l'offre gratuite « Community » ne le permet pas). Chaque client peut aussi lier son pare-feu à son propre compte.
+
 **Nous ne vendons ni ne redistribuons les listes de CrowdSec.** La liste communautaire et les listes de votre compte viennent directement de CrowdSec, selon votre compte et vos conditions chez CrowdSec ; un abonnement à leurs listes se règle chez CrowdSec. L'abonnement facultatif d'ElectroniSafe décrit ci-dessous ne contient aucune liste CrowdSec.
 
 ## Gratuit, et un abonnement facultatif
@@ -286,7 +288,24 @@ L'**espace client** (`https://portail.electronisafe.cloud/pare-feu/espace/`, com
 
 ## Licence
 
-GPL-3.0-or-later. Les briques utilisées (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) gardent leurs propres licences. Elles sont installées depuis les dépôts officiels de la distribution, et aucun binaire n'est redistribué.
+GPL-3.0-or-later : avis dans `LICENCE`, texte complet dans `COPYING`. Les briques utilisées (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) gardent leurs propres licences. Elles sont installées depuis les dépôts officiels de la distribution, et aucun binaire de ces briques n'est redistribué.
+
+Exception : le jeu de règles de secours `regles/reference-et-open.rules` est un extrait d'Emerging Threats Open (sids 2000000 à 2799999), © 2003-2026 Emerging Threats, redistribué sous licence BSD : texte dans `regles/LICENCE-ET-OPEN.txt`.
+
+### Sources de données et licences
+
+Chaque pare-feu télécharge lui-même ces données à la source ; ni le dépôt (sauf l'extrait ET Open ci-dessus) ni l'abonnement ne les redistribuent.
+
+- Domaines malveillants : HaGeZi DNS Blocklists, Threat Intelligence Feeds (GPL-3.0) — https://github.com/hagezi/dns-blocklists
+- Réseaux détournés : liste DROP, © The Spamhaus Project SLU, utilisée selon ses conditions — https://www.spamhaus.org/drop/terms/
+- Serveurs de commande : Feodo Tracker, abuse.ch — https://feodotracker.abuse.ch/
+- Résolveurs DNS chiffrés (option) : DoH-IP-blocklists, Dirk Brenken (GPL-3.0) — https://github.com/dibdot/DoH-IP-blocklists
+- Pays (option) : IP Geolocation by DB-IP (CC BY 4.0) — https://db-ip.com
+- Catégories web (option) : listes noires UT1, Université Toulouse Capitole, Fabrice Prigent (CC BY-SA 4.0) — https://dsi.ut-capitole.fr/blacklists/ ; modifiées : domaines seuls, normalisés, convertis en zone RPZ
+- Règles d'intrusion : Emerging Threats Open (BSD) — https://rules.emergingthreats.net/
+- Signatures antivirus : ClamAV (Cisco Talos) — https://www.clamav.net/
+
+IA-N Pare-feu n'est affilié à aucun de ces éditeurs ni approuvé par eux.
 
 ---
 

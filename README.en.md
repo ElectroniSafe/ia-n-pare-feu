@@ -267,6 +267,8 @@ First reply within 5 working days. Coordinated disclosure; no legal action again
 - **CrowdSec Console: linked with YOUR key.** System > Security page: you paste the enrollment key of your app.crowdsec.net account, and the firewall runs `cscli console enroll`. The Console requires the CAPI: if it is off, the page explains it and asks for your consent (unticked by default) and your code before anything is sent. The blocklists of your account, free or paid at CrowdSec, then arrive on their own through the local API. “Unlink” runs `cscli console disable --all`. The key is written neither to disk nor to any log, and opening the page does not contact CrowdSec (`bin/ianpf-crowdsec-console`).
 - **CrowdSec Hub.** Scenarios and parsers come from the Hub (index downloaded by the package; details and how to turn it off: manual § 11).
 
+**Installers:** linking your customers' firewalls to YOUR CrowdSec Console account requires a CrowdSec plan that allows use on behalf of third parties (per https://app.crowdsec.net/pricing, the free “Community” plan does not). Each customer can also link the firewall to their own account.
+
 **We neither sell nor redistribute CrowdSec's lists.** The community list and your account's lists come directly from CrowdSec, under your account and your terms with CrowdSec; a subscription to their lists is settled with CrowdSec. ElectroniSafe's optional subscription described below contains no CrowdSec list.
 
 ## Free, with an optional subscription
@@ -287,4 +289,21 @@ The **customer area** (`https://portail.electronisafe.cloud/pare-feu/espace/`, a
 
 ## Licence
 
-GPL-3.0-or-later. The components used (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) keep their own licences. They are installed from the distribution's official repositories, and no binary is redistributed.
+GPL-3.0-or-later: notice in `LICENCE`, full text in `COPYING`. The components used (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) keep their own licences. They are installed from the distribution's official repositories, and no binary of these components is redistributed.
+
+Exception: the fallback ruleset `regles/reference-et-open.rules` is an extract of Emerging Threats Open (sids 2000000 to 2799999), © 2003-2026 Emerging Threats, redistributed under the BSD licence: see `regles/LICENCE-ET-OPEN.txt`.
+
+### Data sources and licences
+
+Each firewall downloads this data itself, from the source; neither the repository (except the ET Open extract above) nor the subscription redistributes it.
+
+- Malicious domains: HaGeZi DNS Blocklists, Threat Intelligence Feeds (GPL-3.0) — https://github.com/hagezi/dns-blocklists
+- Hijacked networks: DROP list, © The Spamhaus Project SLU, used under its terms — https://www.spamhaus.org/drop/terms/
+- Command-and-control servers: Feodo Tracker, abuse.ch — https://feodotracker.abuse.ch/
+- Encrypted DNS resolvers (option): DoH-IP-blocklists, Dirk Brenken (GPL-3.0) — https://github.com/dibdot/DoH-IP-blocklists
+- Countries (option): IP Geolocation by DB-IP (CC BY 4.0) — https://db-ip.com
+- Web categories (option): UT1 blacklists, Université Toulouse Capitole, Fabrice Prigent (CC BY-SA 4.0) — https://dsi.ut-capitole.fr/blacklists/ ; modified: domains only, normalised, converted to an RPZ zone
+- Intrusion rules: Emerging Threats Open (BSD) — https://rules.emergingthreats.net/
+- Antivirus signatures: ClamAV (Cisco Talos) — https://www.clamav.net/
+
+IA-N Pare-feu is neither affiliated with nor endorsed by any of these publishers.
