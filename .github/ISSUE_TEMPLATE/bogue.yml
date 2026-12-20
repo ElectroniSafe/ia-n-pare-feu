@@ -15,7 +15,7 @@ body:
     id: version
     attributes:
       label: Version (page « Mises à jour » ou fichier /opt/ianpf/VERSION)
-      placeholder: "0.4.0"
+      placeholder: "0.4.1"
     validations:
       required: true
   - type: dropdown

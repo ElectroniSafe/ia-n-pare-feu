@@ -117,7 +117,7 @@ Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes
 Sur un PC sous Ubuntu 26.04 (testé), avec 2 ports réseau au moins :
 
 ```
-V=0.4.0; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
 La commande importe la clé de l'éditeur livrée dans le dépôt et refuse de continuer si l'étiquette n'est pas signée **par la clé d'empreinte** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (empreinte du signataire réel, pas seulement sa présence dans le trousseau). Comparez cette empreinte avec celle publiée sur [parefeu.electronisafe.cloud](https://parefeu.electronisafe.cloud/). Rien ne change sur le réseau tant que vous n'activez pas le pont. Ouvrez ensuite l'adresse affichée : l'assistant vous guide. Détails plus bas, dans [Installation](#installation).
@@ -236,7 +236,7 @@ banc (détail, méthode et limites : [docs/MATERIEL.md](docs/MATERIEL.md)) :
 Dépôt public : **https://github.com/ElectroniSafe/ia-n-pare-feu**. Testé sur Ubuntu 26.04 :
 
 ```
-V=0.4.0   # numéro de la version voulue (jamais lu dans l'arbre cloné)
+V=0.4.1   # numéro de la version voulue (jamais lu dans l'arbre cloné)
 F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production   # prépare le pare-feu sans rien changer au réseau
 sudo /opt/ianpf/bin/ianpf-activer-pont   # le jour du branchement (retour automatique en 2 min si échec)
 ```

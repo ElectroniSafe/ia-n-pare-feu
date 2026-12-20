@@ -262,6 +262,15 @@ EOF
   #    CrowdSec et videur gardent la NÔTRE (profils, listes blanches) ; Suricata et Rspamd prennent celle du paquet
   #    (le produit n'écrit que /etc/ianpf/suricata.yaml et /etc/rspamd/{local,override}.d)
   dpkg -s crowdsec-firewall-bouncer >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get remove -y -q crowdsec-firewall-bouncer >/dev/null 2> >(sans_bruit_pk)
+  # 0.4.1 (20/12/2026) : sur une machine NEUVE, le postinst de crowdsec (1.8.3) démarre le service alors que
+  # « cscli setup unattended » est sauté (CROWDSEC_SETUP_UNATTENDED_DISABLE) : aucune source de journaux, crowdsec
+  # s'arrête (« no datasource enabled »), dpkg échoue et l'installation s'arrête. Source d'AMORCE posée avant le paquet,
+  # seulement si CrowdSec n'est pas déjà installé ; retirée dès que nos vraies sources sont écrites (étape CrowdSec).
+  if ! dpkg-query -W -f='${Status}' crowdsec 2>/dev/null | grep -q '^install ok installed'; then
+    mkdir -p /etc/crowdsec/acquis.d
+    printf 'source: journalctl\njournalctl_filter:\n  - "_SYSTEMD_UNIT=ssh.service"\nlabels:\n  type: syslog\n' \
+      > /etc/crowdsec/acquis.d/ianpf-amorce.yaml
+  fi
   apt_sans_ubuntu obligatoire -o Dpkg::Options::=--force-confdef \
     -o Dpkg::Options::=--force-confold crowdsec crowdsec-firewall-bouncer-nftables || return 1
   RS_PAQUET=; [ "$RS" = oui ] && RS_PAQUET=rspamd   # nom en variable : la SBOM ne lit que des noms de paquets
@@ -2586,6 +2595,7 @@ echo "== 6/7 Défense collaborative CrowdSec (lecture des alertes Suricata)"
 # whitelists, collections web…). « hub upgrade » n'agit plus que sur des éléments SANS données (D15 : versions de l'éditeur).
 IANPF_HUB_BASE="$SRC/etc/crowdsec/ianpf-base.yaml" /opt/ianpf/bin/ianpf-crowdsec-hub appliquer   || echo "  !! hub CrowdSec : ianpf/base non conforme (voir « ianpf-crowdsec-hub verifier »)"
 mkdir -p /etc/crowdsec/acquis.d
+rm -f /etc/crowdsec/acquis.d/ianpf-amorce.yaml   # amorce de l'étape 1 (machine neuve) : remplacée par nos sources
 cat > /etc/crowdsec/acquis.d/ianpf.yaml <<EOF
 filenames:
   - /var/log/ianpf/suricata/eve.json
