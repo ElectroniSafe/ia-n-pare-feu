@@ -124,7 +124,9 @@ crowdsec_transit() {   # 0 = posé, ou CrowdSec absent (rien à faire) ; 1 = éc
     done
   done < <(X nft list tables 2>/dev/null | awk '$1=="table" && ($2=="ip" || $2=="ip6") {print $2, $3}')
   [ ${#L[@]} -gt 0 ] || return 0
-  [ "$n" -gt 0 ] || { echo "CrowdSec : aucune liste d'adresses trouvée dans ses tables" >&2; return 1; }
+  # VIDEUR-CLE (0.4.1) : aucune liste = aucune décision encore (partage CAPI coupé par défaut, le videur 0.0.38 ne crée
+  # ses listes qu'à la première décision) : vie normale, PAS une panne ; chaîne de transit posée vide, la première liste
+  # créée est rattrapée par ianpf-inspection-garde (transit_incomplet), sans alerte
   printf '%s\n' "${L[@]}" | X nft -f - || return 1
   # videur de l'éditeur (0.0.3x) : tables « crowdsec » (IPv4) ET « crowdsec6 » (IPv6) ; une seule = une famille sans
   # décisions en transit (videur réglé sans IPv6, ou table pas encore recréée) -> signalé
