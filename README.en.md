@@ -2,7 +2,7 @@
 
 [Français](README.md) · **English**
 
-> Source code: https://github.com/ElectroniSafe/ia-n-pare-feu — free software (GPL-3.0), published by ElectroniSafe SAS — https://electronisafe.cloud
+> Source code: https://github.com/ElectroniSafe/ia-n-pare-feu — free software (GPL-3.0), published by ElectroniSafe SAS — https://electronisafe.cloud/en/
 
 <p align="center">
   <a href="https://github.com/ElectroniSafe/ia-n-pare-feu/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/ElectroniSafe/ia-n-pare-feu?label=version&color=0b7a3e"></a>
@@ -112,7 +112,7 @@ French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation 
 | Help | community | community |
 | Remote support (pay per use) | coming soon | coming soon |
 
-**No security feature depends on the subscription.** It adds automatic updates, the portal backup, portal alerts and the multi-site console. Prices are on the **[Pricing](https://parefeu.electronisafe.cloud/)** page.
+**No security feature depends on the subscription.** It adds automatic updates, the portal backup, portal alerts and the multi-site console. Prices are on the **[Pricing](https://parefeu.electronisafe.cloud/en/#tarifs)** page.
 
 ### ⚡ One-command install
 
@@ -122,13 +122,14 @@ On a PC running Ubuntu 26.04 (tested), with at least 2 network ports:
 V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
-The command imports the publisher key shipped in the repository and stops unless the tag is signed **by the key with fingerprint** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (fingerprint of the actual signer, not just its presence in the keyring). Compare this fingerprint with the one published on [parefeu.electronisafe.cloud](https://parefeu.electronisafe.cloud/). Nothing changes on the network until you activate the bridge. Then open the address shown: the wizard guides you. Details below, in [Installation](#installation).
+The command imports the publisher key shipped in the repository and stops unless the tag is signed **by the key with fingerprint** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (fingerprint of the actual signer, not just its presence in the keyring). Compare this fingerprint with the one published on [parefeu.electronisafe.cloud](https://parefeu.electronisafe.cloud/en/). Nothing changes on the network until you activate the bridge. Then open the address shown: the wizard guides you. Details below, in [Installation](#installation).
 
 ### 🔬 Security and method
 
 > **Status: prototype proven on a test bench, not yet in production.**
 
-- **Test bench**: version 0.4.0 passed its **full test suite** (104 series, 0 failures, on 18/12/2026), then an end-to-end proof against the real subscription portal (13 checks out of 13, on 19/12/2026); the suite was replayed in full on 19 and 20/12/2026, and the 18 series affected by the last changes were replayed on the final version (0 failures). An installation on a brand-new machine then revealed a defect (the first start of the backups failed): it is fixed, covered by a new test, and the 9 affected series were replayed on 20/12/2026 with no failure. The bench is a fully virtual, isolated network on a test server, and no packet left for the Internet during these tests.
+- **Test bench**: version 0.4.1 ran the **full test suite** (104 series, on 20 and 21/12/2026). 4 series failed for reasons specific to the bench (files missing from the test copies, an expired test account); the bench was fixed and these 4 series were replayed one by one, with no failure. The fix for the false “Protection failure” banner is covered by a new test, and the series it affects were replayed on the final version, with no failure. On 21/12/2026, the one-command installation succeeded on a brand-new machine (Ubuntu 26.04), with the whole setup assistant run in a real browser.
+- **Test bench (0.4.0)**: version 0.4.0 passed its **full test suite** (104 series, 0 failures, on 18/12/2026), then an end-to-end proof against the real subscription portal (13 checks out of 13, on 19/12/2026); the suite was replayed in full on 19 and 20/12/2026, and the 18 series affected by the last changes were replayed on the final version (0 failures). An installation on a brand-new machine then revealed a defect (the first start of the backups failed): it is fixed, covered by a new test, and the 9 affected series were replayed on 20/12/2026 with no failure. The bench is a fully virtual, isolated network on a test server, and no packet left for the Internet during these tests.
 - **Real browser**: every form of the installed interface was tested in a real browser (737 tests out of 737).
 - **Security review**: a full review was done before this release. Its fixes and the known limitations are in [SECURITY.md](SECURITY.md).
 - **Updates**: every release is signed by the publisher, and the firewall refuses any modified archive.

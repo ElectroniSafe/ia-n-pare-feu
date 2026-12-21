@@ -238,5 +238,5 @@ verifier("S5 pd.titre et pd.detection présents dans les %d langues" % len(codes
 verifier("S5 texte honnête : « démarrage », jamais « panne », dit que le trafic n'est pas analysé pendant ce temps",
          "panne" not in (fr["pd.titre"] + fr["pd.detection"]).lower() and "pas analysé" in fr["pd.detection"])
 
-print("BILAN : %d OK, %d ÉCHEC(S)" % tuple(OK))
+print("Bilan : %d réussis, %d échoués." % tuple(OK))   # format lu par batterie.sh (a_un_total)
 sys.exit(1 if OK[1] else 0)
