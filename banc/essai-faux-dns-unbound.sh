@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai hors ligne de banc/faux-dns-unbound.sh et de son branchement par banc/faux-dns-banc.sh (passage 6, 09/12/2026 :
+# Essai hors ligne de banc/faux-dns-unbound.sh et de son branchement par banc/faux-dns-banc.sh (09/12/2026 :
 # Unbound de la box resté sur DNS4EU / Quad9 pendant la batterie). Faux unbound-checkconf ; si le vrai est là (banc),
 # il relit aussi le résultat. Usage : bash banc/essai-faux-dns-unbound.sh
 # Licence : GPL-3.0-or-later
@@ -63,5 +63,5 @@ awk '/^  off\)/{f=1} f&&/;;/{exit} f' "$F" | grep -q 'rm -f "$DRAPEAU" "$OVR" "$
 v "faux-dns-banc.sh off : drapeau, unité et script retirés (retour aux vrais résolveurs)" $?
 grep -qF '/^[[:space:]]*(auto-trust-anchor-file|trust-anchor-file|trust-anchor|domain-insecure):/ { print "  # BANC (faux DNS)' "$ICI/../bin/ianpf-unbound-conf" \
   && ! grep -q 'printf "  # BANC (faux DNS) : réponses non signées' "$ICI/../bin/ianpf-unbound-conf"
-v "ianpf-unbound-conf (banc) : ancre retirée au lieu de « domain-insecure » (cause du refus du passage 6)" $?
+v "ianpf-unbound-conf (banc) : ancre retirée au lieu de « domain-insecure » (cause du refus du 09/12/2026)" $?
 echo "== essai-faux-dns-unbound : $ok OK, $ko échec(s)"; [ $ko = 0 ]

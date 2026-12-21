@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau, sans CrowdSec) du bouton « Débannir » (exigence produit
-# du 09/12/2026). Au passage 10, 198.51.100.120 restait dans l'ensemble nft du videur (« ip crowdsec »,
+# du 09/12/2026). Le 09/12/2026, 198.51.100.120 restait dans l'ensemble nft du videur (« ip crowdsec »,
 # crowdsec-blacklists-crowdsec) après « cscli decisions delete » : le trafic restait jeté 4 h.
 # Un faux nft (tables, ensembles, éléments) et un faux cscli (décisions, liste blanche, videur qui REPOSE les
 # décisions restantes, liste communautaire rejouée) remplacent la box ; le code essayé est agent/ianpf_commun.debannir,
@@ -128,7 +128,7 @@ def evts():
 
 
 IP = "198.51.100.120"
-# ---- 1. situation du passage 10 : décision CrowdSec locale + liste communautaire + bannissement de la box
+# ---- 1. situation du 09/12/2026 : décision CrowdSec locale + liste communautaire + bannissement de la box
 b = Box(); poser(b)
 b.bannir_crowdsec(IP); b.bannir_crowdsec(IP, "CAPI"); b.ens[("inet", "ianpf", "bannis")].add(IP)
 with C.Verrou():
@@ -155,11 +155,11 @@ verifier("journal : une ligne « debannissement » avec qui (administrateur), qu
 verifier("journal : texte français complet (aucune clé brute ni {paramètre} restant)",
          ev and "{" not in ev[0]["texte"] and "msg." not in ev[0]["texte"], ev and ev[0]["texte"])
 
-# ---- 2. ancienne levée (liberer) : la régression du passage 10 (l'adresse reste dans l'ensemble du videur)
+# ---- 2. ancienne levée (liberer) : la régression du 09/12/2026 (l'adresse reste dans l'ensemble du videur)
 b = Box(); poser(b); b.bannir_crowdsec(IP); b.ens[("inet", "ianpf", "bannis")].add(IP)
 C._crochet_switch = lambda *a, **k: None
 C.liberer(IP, auteur="administrateur")
-verifier("témoin de régression : « liberer » seul laisse l'adresse dans l'ensemble du videur (cas du passage 10)",
+verifier("témoin de régression : « liberer » seul laisse l'adresse dans l'ensemble du videur (cas du 09/12/2026)",
          b.ou(IP) == ["ip crowdsec crowdsec-blacklists-crowdsec"], b.ou(IP))
 
 # ---- 3. IPv6
@@ -195,7 +195,7 @@ b = Box(); poser(b); b.bannir_crowdsec(IP)
 verifier("liste pour l'interface : adresses du videur visibles (source crowdsec)",
          {"ip": IP, "source": "crowdsec", "jusqu": 0} in C.liste_bannies())
 
-# ---- 6b. D-DEBANNIR-2 : exception de 24 h visible, puis annulée (code) : une nouvelle attaque est de nouveau bannie
+# ---- 6b. exception de 24 h visible, puis annulée (code) : une nouvelle attaque est de nouveau bannie
 b = Box(); poser(b); b.bannir_crowdsec(IP)
 with C.Verrou():
     e = C.charger_etat(); e.pop("exceptions", None); C.sauver_etat(e)
@@ -238,7 +238,7 @@ verifier("câblage : route /debannir de l'interface -> action « debannir » ave
 verifier("câblage : action root « debannir » = C.debannir (code exigé), « bannissements » en lecture",
          '"debannir": a_debannir' in act and '"debannir": None' in act and "C.debannir(" in act
          and '"bannissements": a_bannissements' in act)
-verifier("câblage D-DEBANNIR-2 : action « debannir_annuler_exception » (code exigé) = C.annuler_exception, exceptions dans bannissements",
+verifier("câblage action « debannir_annuler_exception » (code exigé) = C.annuler_exception, exceptions dans bannissements",
          '"debannir_annuler_exception": a_debannir_annuler_exception' in act and '"debannir_annuler_exception": None' in act
          and "C.annuler_exception(" in act and '"exceptions": C.exceptions_debannir()' in act
          and '@app.post("/debannir/annuler-exception")' in ui and '"debannir_annuler_exception", {"ip_cible": ip' in ui

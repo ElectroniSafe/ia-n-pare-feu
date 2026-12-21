@@ -48,7 +48,7 @@
   </a>
 </div>
 
-{# D-DEBANNIR-1/2 : adresses Internet bannies (cause, origine, échéance) + exceptions temporaires ; code exigé #}
+{# adresses Internet bannies (cause, origine, échéance) + exceptions temporaires ; code exigé #}
 {% set bannies, exceptions = bannies_ex %}
 {% if debannir_r %}<p class="message {{ 'ok' if debannir_r in ('ok', 'exception_ok') else 'erreur' }}" id="debannir-message" role="{{ 'status' if debannir_r in ('ok', 'exception_ok') else 'alert' }}">{{ _('ban.r.' + debannir_r) }}</p>{% endif %}
 {% if bannies or exceptions %}

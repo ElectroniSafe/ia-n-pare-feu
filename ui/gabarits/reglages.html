@@ -40,11 +40,11 @@
   {% endif %}
   <div class="form-actions"><button class="bouton principal">{{ _('bouton.appliquer') }}</button>
     {% if mode == 'avance' and c.ALERTE_NTFY %}<button class="bouton" name="ntfy_generer" value="oui">{{ _('alerte.ntfy_generer') }}</button>{% endif %}</div>
-  {# passage 30 : DERNIER champ du formulaire = marque « formulaire complet » (revue de sécurité n° 8) ; un courriel vide n'est
+  {# DERNIER champ du formulaire = marque « formulaire complet » (15/12/2026) ; un courriel vide n'est
      pas envoyé par le lecteur de formulaires (champ vide écarté), il ne peut donc pas servir de marque #}
   <input type="hidden" name="complet" value="1">
 </form>
-{# D-STATS-2 : compteurs anonymes = opt-in, état lu par « stats_anonymes etat », changement avec le code #}
+{# compteurs anonymes = opt-in, état lu par « stats_anonymes etat », changement avec le code #}
 <form method="post" action="/reglages/stats" class="pile" id="form-stats">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <section class="carte" id="stats-anonymes">

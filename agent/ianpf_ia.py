@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_commun as C
 
 IA_CONF = os.environ.get("IANPF_IA_JSON", "/etc/ianpf/ia.json")   # variable : essais seulement (comme ianpf_commun)
-# Audit interne IA-3 : le service ianpf-ia (compte SANS root) n'écrit que dans SON dossier (0700, à lui). Le service
+# le service ianpf-ia (compte SANS root) n'écrit que dans SON dossier (0700, à lui). Le service
 # d'actions root (décisions, relevé du matériel) lit et écrit le MÊME dossier, par descripteur et sans suivre de lien.
 DOSSIER = os.environ.get("IANPF_IA_DOSSIER", "/var/lib/ianpf/ia")
 PROPS = os.path.join(DOSSIER, "ia-propositions.json")
@@ -46,7 +46,7 @@ REGLES_IA = "/etc/ianpf/regles/ia-validees.rules"
 MAX_ACTIONS = 3
 MAX_ATTENTE = 30
 BUDGET_JOUR = 200            # appels par jour au plus (IA locale)
-BUDGET_JOUR_EN_LIGNE = 30    # service payant en ligne : défaut (audit IA-11), réglable par IA_BUDGET_JOUR (1 à 200)
+BUDGET_JOUR_EN_LIGNE = 30    # service payant en ligne : défaut, réglable par IA_BUDGET_JOUR (1 à 200)
 
 
 def budget_jour(en_ligne):
@@ -60,7 +60,7 @@ INTERVALLE_PAYANT = 300      # un service en ligne n'est pas appelé plus d'une 
 TYPES_SOURCE = {"rancon", "balayage", "commande", "dns", "alerte", "menace-bloquee", "zone", "bannissement"}
 JOURNAL_AUTO = os.path.join(DOSSIER, "ia-autodefense.jsonl")   # décisions de l'autodéfense (RGPD : 30 jours)
 MATERIEL = os.path.join(DOSSIER, "ia-materiel.json")
-# Audit M3 : le service ianpf-ia tourne SANS AUCUNE capacité (ni nft, ni espaces de noms, ni montages). Ses effets
+# le service ianpf-ia tourne SANS AUCUNE capacité (ni nft, ni espaces de noms, ni montages). Ses effets
 # réseau (isoler, bloquer une adresse ou un domaine) et ses notifications sont DEMANDÉS au service root ianpf-action
 # par cette socket (liste fermée, garde-fous de ianpf_commun réappliqués là-bas). Sans la variable (outil en ligne
 # de commande root, essais), les mêmes fonctions de ianpf_commun sont appelées directement.
@@ -69,7 +69,7 @@ ACTIONS_AUTO = ("isoler", "bloquer_ip", "bloquer_domaine", "alerter", "proposer"
 MAX_ACTIONS_AUTO = 25        # au-delà : réponse invalide, aucune action
 ALERTES_HEURE = 10           # alertes envoyées par l'IA au plus par heure
 RE_CIBLE_AUTO = re.compile(r"[A-Za-z0-9.:_-]{0,100}")
-# IA-CIBLE (passage 13 bis, 10/12/2026) : l'IA a isolé 10.99.0.20 sur la « dernière source DNS connue », un
+# 10/12/2026 : l'IA a isolé 10.99.0.20 sur la « dernière source DNS connue », un
 # signalement vieux de 55 min sans rapport avec ce qu'elle traitait. Désormais toute action qui vise une machine, une
 # adresse ou un domaine CITE l'événement qui la justifie (« preuve » = repère « ref » d'une ligne du résumé) ; le
 # serveur relit cet événement dans le journal et vérifie : il existe, il est récent, sa cible est CELLE de l'action,
@@ -83,7 +83,7 @@ TYPES_PREUVE = {"isoler": ("rancon", "balayage", "commande", "dns"),
                 "bloquer_ip": ("alerte", "bannissement"),
                 "bloquer_domaine": ("dns",)}
 
-# Audit IA-1 (2026-12-09) : LISTE BLANCHE STRICTE des mots-clés d'une règle écrite par une IA, chacun avec le
+# 09/12/2026 : LISTE BLANCHE STRICTE des mots-clés d'une règle écrite par une IA, chacun avec le
 # motif EXACT de sa valeur (None = mot-clé sans valeur). Tout autre mot-clé (bypass, replace, flowbits, pcre,
 # filestore, lua, xbits, …) est refusé ; la règle est ANALYSÉE puis RECONSTRUITE à partir des seules options validées.
 _N = r"\d{1,5}"
@@ -104,7 +104,7 @@ LISTE_BLANCHE_REGLE_IA = {
 }
 MODIFICATEURS_CONTENT = {"nocase", "fast_pattern", "endswith", "startswith", "depth", "offset", "distance", "within"}
 UNIQUES_REGLE_IA = {"msg", "flow", "threshold", "dsize", "flags", "itype", "app-layer-protocol"}
-# Champs que CrowdSec lit (gravité = priority, déduite aussi de classtype) : JAMAIS pris de l'IA (audit IA-2).
+# Champs que CrowdSec lit (gravité = priority, déduite aussi de classtype) : JAMAIS pris de l'IA.
 # Retirés en silence de la proposition, puis imposés ici selon le niveau. Une règle de l'IA est TOUJOURS de niveau
 # « information » : priority:4 → gravité 4, hors des scénarios crowdsecurity/suricata-* (gravités 1 à 3).
 CHAMPS_IMPOSES_IA = {"sid", "rev", "classtype", "priority", "metadata"}
@@ -222,7 +222,7 @@ def _effet(op, **p):
     return bool(r.get("ok") and r.get("fait"))
 
 
-# ------------------------------------------------------------------ lectures et garde-fous (audit interne IA-3)
+# ------------------------------------------------------------------ lectures et garde-fous
 # Sous le compte ianpf-ia, AUCUN fichier root n'est lisible : configuration, journal des événements et état des
 # garde-fous sont DONNÉS par le service root (opérations « lire », « verifier », « noter »). Sans EFFETS (commandes
 # root en SSH, service d'actions, essais), les mêmes fonctions de ianpf_commun sont appelées directement.
@@ -251,7 +251,7 @@ def lire_conf_ia():
 
 
 def lire_evenements(n, depuis, types=None):
-    """P14B-IA : « types » filtre AVANT de garder les n derniers (côté root) : les refus de l'IA, les alertes en
+    """« types » filtre AVANT de garder les n derniers (côté root) : les refus de l'IA, les alertes en
     masse ne chassent plus les preuves de la fenêtre lue."""
     if not EFFETS:
         return C.lire_evenements(n, depuis, types)
@@ -314,8 +314,8 @@ def noter(cle, gravite, **params):
     return _effet("noter", cle=cle, **params)
 
 
-# Audit IA-6 : le texte d'un modèle qui part dans une notification d'isolement, de bannissement ou de blocage passe
-# par le même filtre que les alertes (B6), complété d'un motif GÉNÉRAL de nom de domaine (au lieu d'une liste de
+# le texte d'un modèle qui part dans une notification d'isolement, de bannissement ou de blocage passe
+# par le même filtre que les alertes, complété d'un motif GÉNÉRAL de nom de domaine (au lieu d'une liste de
 # terminaisons), et porte la mention « texte écrit par l'IA ».
 RE_DOMAINE_GENERAL = re.compile(r"(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,23}\b(?:/\S*)?")
 MENTION_IA = "[texte écrit par l'IA, à vérifier] "
@@ -328,7 +328,7 @@ def raison_ia(t, n=200):
     return (MENTION_IA + t) if t and not t.startswith(MENTION_IA) else t
 
 
-# ZONE-CIBLES-RÉSEAU point 2 : l'effet demandé au service root porte la PREUVE (repère de l'événement cité) ; root la
+# l'effet demandé au service root porte la PREUVE (repère de l'événement cité) ; root la
 # revérifie (action.effet_ia) : un processus IA compromis ne peut pas viser une autre machine que celle de l'événement.
 def effet_isoler(ip, cle, auteur, force, raison, preuve=""):
     raison = raison_ia(raison)
@@ -362,7 +362,7 @@ def effet_prevenir(quoi, texte):
 SUJETS_NOTIF = {"alerte": "Alerte de l'IA (autodéfense)", "plafond": "Autodéfense : plafond atteint"}
 
 
-# Audit interne IA-3 : le dossier des fichiers de l'IA appartient au compte ianpf-ia, mais le service d'actions ROOT y
+# le dossier des fichiers de l'IA appartient au compte ianpf-ia, mais le service d'actions ROOT y
 # lit et y écrit aussi (decider, relevé du matériel). Tout passe donc par le DESCRIPTEUR du dossier : lecture sans
 # suivre de lien (O_NOFOLLOW), sans bloquer sur un tube (O_NONBLOCK), fichier ordinaire et taille bornée ; écriture
 # dans un .tmp au nom aléatoire créé en O_EXCL|O_NOFOLLOW, rendu au propriétaire du dossier, puis renommé.
@@ -455,7 +455,7 @@ class VerrouIA:
             self.fd = _ouvrir(self.chemin, os.O_RDWR | os.O_CREAT | _NONBLOCK, 0o600, dfd)
             if not stat.S_ISREG(os.fstat(self.fd).st_mode):
                 raise OSError("verrou de l'IA : pas un fichier ordinaire")
-            # Z-B2 (vérification de c287570) : attente BORNÉE (jamais figé par un détenteur bloqué) ; au-delà : erreur
+            # attente BORNÉE (jamais figé par un détenteur bloqué) ; au-delà : erreur
             # tracée (comme les verrous de module), l'appelant échoue proprement
             if fcntl and not C.flock_borne(self.fd, C.VERROU_SECONDAIRE_S):
                 raise C.verrou_secondaire_tenu("ia")
@@ -489,7 +489,7 @@ def ecrire(p, v, mode=0o640):
 
 
 def sel():
-    """Sel des pseudonymes envoyés au service d'IA. Audit IA-9 : DÉRIVÉ CHAQUE JOUR du sel maître (gardé ici, jamais
+    """Sel des pseudonymes envoyés au service d'IA. DÉRIVÉ CHAQUE JOUR du sel maître (gardé ici, jamais
     envoyé) : le fournisseur ne peut plus relier une même machine d'un jour à l'autre."""
     b = lire_octets(SEL, 4096)
     if not b or not re.fullmatch(rb"[0-9a-f]{64}", b.strip()):
@@ -517,7 +517,7 @@ def evenement_de_preuve(preuve, maintenant=None, action=None):
     if not preuve or not RE_PREUVE.fullmatch(str(preuve)):
         return None
     t = maintenant if maintenant is not None else time.time()
-    # P14B-IA : seuls les types qui peuvent PROUVER une action, d'abord dans la fenêtre de preuve (15 min) ; la
+    # seuls les types qui peuvent PROUVER une action, d'abord dans la fenêtre de preuve (15 min) ; la
     # journée n'est relue que pour dire « preuve_ancienne » plutôt que « preuve_inconnue »
     types = sorted(TYPES_PREUVE[action]) if action in TYPES_PREUVE else sorted({x for v in TYPES_PREUVE.values() for x in v})
     for fenetre, filtre in ((FENETRE_PREUVE_S, types), (86400, None)):   # 2e passe sans filtre : « preuve_type »
@@ -580,7 +580,7 @@ def nettoyer(texte, corresp):
         ip = m.group(0)
         if privee(ip):
             p = pseudo(ip); corresp.setdefault(p, ip); return p
-        if ":" in ip:   # audit IA-9 : TOUTE adresse IPv6 (celle d'un poste interne est souvent globale) est pseudonymisée ;
+        if ":" in ip:   # TOUTE adresse IPv6 (celle d'un poste interne est souvent globale) est pseudonymisée ;
             try:        # aucune action de l'IA ne vise une IPv6 (bannir : IPv4 seulement), rien n'est perdu
                 ipaddress.ip_address(ip)
             except ValueError:
@@ -597,7 +597,7 @@ JOURNAL_ENVOIS = os.path.join(DOSSIER, "ia-envoyes.jsonl")
 
 
 def noter_envoi_ia(adresse, modele, donnees):
-    """Journal de transparence : ce qui part vers une IA, tel quel (sans clé), 20 derniers envois. Audit IA-9 : fichier
+    """Journal de transparence : ce qui part vers une IA, tel quel (sans clé), 20 derniers envois. Fichier
     en 0600 (lu par l'interface au travers du service d'actions root, jamais par les autres comptes de service)."""
     try:
         b = lire_octets(JOURNAL_ENVOIS) or b""
@@ -628,7 +628,7 @@ def detail_minimal(e, corresp):
 
 def resume(depuis):
     corresp, isolables, externes = {}, set(), set()
-    # P14B-IA : les signalements des CAPTEURS qui prouvent un isolement ou un blocage de domaine (rançongiciel,
+    # les signalements des CAPTEURS qui prouvent un isolement ou un blocage de domaine (rançongiciel,
     # balayage, commande, DNS) sont lus À PART des alertes réseau : une rafale d'alertes ne les chasse plus des 120
     # lignes montrées au modèle (60 places leur sont gardées, dans l'ordre du temps)
     forts = set(TYPES_PREUVE["isoler"])
@@ -647,7 +647,7 @@ def resume(depuis):
             pm = m
             # cible possible seulement après un ÉCHANGE réel (flux TCP à double sens) : un paquet isolé
             # à adresse source falsifiée ne doit pas suffire à faire bannir un tiers (ni un résolveur…)
-            # audit B16 : une alerte ne fait une cible que si elle est GRAVE (critique / importante) et ne vient pas
+            # une alerte ne fait une cible que si elle est GRAVE (critique / importante) et ne vient pas
             # d'une règle écrite par une IA (gravité « info », signature « IA-N IA ») : l'IA ne s'auto-alimente pas
             if (e["type"] == "alerte" and (e.get("params") or {}).get("ds") == "1"
                     and e.get("gravite") in ("critique", "important")
@@ -740,7 +740,7 @@ def _aes():
     return AESGCM(cle)
 
 
-# Audit interne IA-5 : une clé de Mistral, Claude ou ChatGPT ne part QUE vers l'adresse officielle du service (https) ;
+# une clé de Mistral, Claude ou ChatGPT ne part QUE vers l'adresse officielle du service (https) ;
 # la donnée associée du chiffrement (v2) lie la clé à son fournisseur ET à son hôte : recopiée vers une autre
 # adresse (ia.json modifié), elle ne se déchiffre plus.
 HOTES_OFFICIELS = {"mistral": "api.mistral.ai", "claude": "api.anthropic.com", "chatgpt": "api.openai.com"}
@@ -798,7 +798,7 @@ def adresse_permise(fournisseur, adresse):
 
 def cle_de(conf):
     """Clé du fournisseur choisi : « cles » chiffrées ; l'ancien champ « cle » en clair reste lu (migration).
-    Jamais de clé d'un service nommé vers une adresse non officielle (audit IA-5)."""
+    Jamais de clé d'un service nommé vers une adresse non officielle."""
     four = str(conf.get("fournisseur", ""))
     adresse = str(conf.get("adresse", "") or "")
     if not adresse_permise(four, adresse):
@@ -964,7 +964,7 @@ def _valeur_ok(nom, val):
 
 
 def regle_sure(regle, niveau=None):
-    """Une règle venant d'une IA (audits IA-1 et IA-2) : ANALYSÉE puis RECONSTRUITE, jamais recopiée.
+    """Une règle venant d'une IA : ANALYSÉE puis RECONSTRUITE, jamais recopiée.
     « alert » seulement ; en-tête validé champ par champ ; options de la LISTE BLANCHE seulement, chacune avec le
     motif exact de sa valeur ; aucun antislash (ni guillemet ni point-virgule échappé) ; « msg » unique, réécrit
     « IA-N IA … » (l'agent ne fait qu'informer sur ces règles, sid 9901000-9901999) ; au moins un « content » positif
@@ -1030,8 +1030,8 @@ RE_LIGNE_IA = re.compile(r"^(alert .*?) sid:(99010\d\d|9901[1-9]\d\d); rev:(\d{1
 
 def revalider_regles_ia(texte):
     """Règles d'IA déjà acceptées (fichier ia-validees.rules) : chacune repasse par regle_sure, son sid est gardé.
-    Une règle qui ne passe plus (mot-clé passé en contrebande avant le correctif IA-1) est RETIRÉE ; une règle avec
-    classtype ou priority reçoit le niveau imposé (IA-2). Les lignes de commentaire sont gardées."""
+    Une règle qui ne passe plus (mot-clé passé en contrebande avant correctif du 10/12/2026) est RETIRÉE ; une règle avec
+    classtype ou priority reçoit le niveau imposé. Les lignes de commentaire sont gardées."""
     sortie = []
     for l in texte.splitlines():
         if not l.strip() or l.lstrip().startswith("#"):
@@ -1101,7 +1101,7 @@ def appliquer(reponse, corresp, externes, droits, auteur="ia"):
 
 
 def echeance_acceptee(ip, auteur):
-    """IA-14 : l'isolement qu'un humain vient d'accepter devient une action d'IA à échéance (2 h) : levé seul par
+    """L'isolement qu'un humain vient d'accepter devient une action d'IA à échéance (2 h) : levé seul par
     expirer_ia (service d'actions, chaque minute), prolongeable par « confirmer ». Qui l'a accepté reste tracé."""
     with C.Verrou():
         etat = C.charger_etat()
@@ -1119,7 +1119,7 @@ def decider(ident, accepter, auteur="administrateur"):
     (jusqu'à 120 s) ne gèle plus l'interface, qui attend la réponse hors de sa boucle d'événements."""
     if not os.path.isdir(os.path.dirname(os.path.abspath(PROPS))):
         return False   # dossier de l'IA absent (IA jamais branchée) : aucune proposition à décider
-    with VerrouIA():   # audit IA-3 : root écrit dans le dossier de ianpf-ia par descripteur (ecrire), jamais par chemin
+    with VerrouIA():   # root écrit dans le dossier de ianpf-ia par descripteur (ecrire), jamais par chemin
         props = lire(PROPS, [])
         p = next((x for x in props if x.get("id") == ident and x.get("statut") == "attente"), None)
         if not p:
@@ -1130,7 +1130,7 @@ def decider(ident, accepter, auteur="administrateur"):
         ecrire(PROPS, props)
     if not accepter:
         return True
-    # Audit interne IA-14 : une proposition de l'IA acceptée garde la durée d'une action d'IA (C.DUREE_IA, 2 h) ;
+    # une proposition de l'IA acceptée garde la durée d'une action d'IA (C.DUREE_IA, 2 h) ;
     # l'administrateur la rend définitive par « confirmer » (code exigé côté root), sinon elle retombe seule.
     if p["type"] == "isoler":
         # force « faible » : élément nftables posé avec un délai (4 h au plus, filet si l'échéance ci-dessous échoue)
@@ -1144,7 +1144,7 @@ def decider(ident, accepter, auteur="administrateur"):
             return False
         existantes = open(REGLES_IA, encoding="utf-8").read() if os.path.exists(REGLES_IA) else ""
         sid = max([int(x) for x in re.findall(r"sid:(\d+);", existantes)] + [9900999]) + 1
-        existantes = revalider_regles_ia(existantes)   # audits IA-1/IA-2 : règles acceptées AVANT le correctif
+        existantes = revalider_regles_ia(existantes)   # règles acceptées AVANT le correctif
         if sid > 9901999:
             return False
         candidat = REGLES_IA + ".essai"
@@ -1293,12 +1293,12 @@ def etat_materiel(rafraichir=False):
 
 # ------------------------------------------------------------------ autodéfense autonome
 JOURNAL_LIGNES = 2000
-REFUS_DETAILLES = 15         # refus détaillés par réponse du modèle ; au-delà, UNE ligne résumée (audit B5)
+REFUS_DETAILLES = 15         # refus détaillés par réponse du modèle ; au-delà, UNE ligne résumée
 
 
 def journaliser_auto(rec):
     """Journal des décisions de l'IA (qui, quoi, pourquoi, données, réversibilité). RGPD : 30 jours.
-    Audit B5 : plein (JOURNAL_LIGNES), il est ROULÉ vers « .1 » (l'ancien « .1 » est remplacé) au lieu d'être tronqué :
+    Plein (JOURNAL_LIGNES), il est ROULÉ vers « .1 » (l'ancien « .1 » est remplacé) au lieu d'être tronqué :
     des refus en série ne peuvent plus effacer les décisions récentes."""
     rec = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "ts": time.time(), "auteur": "ia-auto", **rec}
     try:
@@ -1312,7 +1312,7 @@ def journaliser_auto(rec):
             except (ValueError, AttributeError):
                 pass
         if len(lignes) >= JOURNAL_LIGNES:
-            ecrire_octets(JOURNAL_AUTO + ".1", "".join(lignes).encode("utf-8"), 0o640)   # roulé (audit B5)
+            ecrire_octets(JOURNAL_AUTO + ".1", "".join(lignes).encode("utf-8"), 0o640)   # roulé
             lignes = []
         lignes.append(json.dumps(rec, ensure_ascii=False) + "\n")
         ecrire_octets(JOURNAL_AUTO, "".join(lignes).encode("utf-8"), 0o640)
@@ -1358,7 +1358,7 @@ def domaines_signales(depuis):
     """Domaines (racine) des requêtes DNS signalées par les CAPTEURS : seules cibles « bloquer_domaine » possibles.
     Renvoie {racine: {noms exacts signalés}} (le modèle ne voit que les racines : minimisation)."""
     out = {}
-    for e in lire_evenements(400, depuis, ("dns",)):   # P14B-IA : filtré par type, jamais chassé par le bruit
+    for e in lire_evenements(400, depuis, ("dns",)):   # filtré par type, jamais chassé par le bruit
         if e.get("type") == "dns" and e.get("gravite") in ("critique", "important") \
                 and not str(e.get("auteur", "")).startswith("ia"):
             nom = str((e.get("params") or {}).get("nom", "")).lower().strip(".")
@@ -1442,7 +1442,7 @@ def executer_auto(sortie, corresp, externes, domaines, donnees):
                 if typ == "bloquer_ip":
                     ok = effet_bannir(reel, "motif.ia_auto", "ia-auto", raison, C.DUREE_BAN_IA, preuve)
                 else:
-                    # audit M5 : si le domaine racine est refusé (hébergement partagé…), seuls les NOMS EXACTS signalés
+                    # si le domaine racine est refusé (hébergement partagé…), seuls les NOMS EXACTS signalés
                     # par le DNS filtrant sous cette racine sont bloqués (5 au plus)
                     noms = [reel] if not refus("bloquer_domaine", reel) else \
                         [n for n in sorted(domaines_exacts.get(reel, ())) if not refus("bloquer_domaine", n)][:5]
@@ -1463,7 +1463,7 @@ def executer_auto(sortie, corresp, externes, domaines, donnees):
             ajouter_proposition({"type": "conseil", "cible": "", "titre": raison[:150], "detail": raison, "regle": ""})
             bilan["proposees"] += 1
             journaliser_auto({**rec, "resultat": "propose"})
-    if refus_resumes:   # audit B5 : une seule ligne pour le reste des refus de cette réponse
+    if refus_resumes:   # une seule ligne pour le reste des refus de cette réponse
         journaliser_auto({"action": "-", "cible": "", "resultat": "refuse", "motif": "resume", "n": len(refus_resumes),
                           "motifs": sorted(set(refus_resumes))[:10], "analyse": analyse[:300]})
     for p in sortie["propositions"]:
@@ -1512,10 +1512,10 @@ def analyser_auto(conf, depuis, langue="fr"):
 
 
 def boucle():
-    # service sans capacité ni périphériques (audit M3) : le relevé du matériel (cartes graphiques) est fait par le
+    # service sans capacité ni périphériques : le relevé du matériel (cartes graphiques) est fait par le
     # service d'actions (page Assistant IA) ; ici on ne réécrit pas un relevé appauvri
     if EFFETS:
-        # audit IA-3 : ianpf.conf est fermé au compte ianpf-ia ; les aides de ianpf_commun (interne, reseau…) lisent la
+        # ianpf.conf est fermé au compte ianpf-ia ; les aides de ianpf_commun (interne, reseau…) lisent la
         # configuration DONNÉE par root (réseau local réel au lieu du défaut 192.168.0.0/16)
         C.lire_conf = lire_conf_box
     etat_materiel(rafraichir=not EFFETS)
@@ -1531,7 +1531,7 @@ def boucle():
         trop_tot = en_ligne and etat["appels"] and maintenant - etat["appels"][-1] < INTERVALLE_PAYANT
         nouveaux = [e for e in lire_evenements(400, etat["depuis"], TYPES_SOURCE) if e["gravite"] in ("critique", "important")
                     and e["type"] in TYPES_SOURCE and not str(e.get("auteur", "")).startswith("ia")]
-        # audit IA-11 (déni de portefeuille) : service en ligne = plafond quotidien bas et réglable (IA_BUDGET_JOUR,
+        # déni de portefeuille : service en ligne = plafond quotidien bas et réglable (IA_BUDGET_JOUR,
         # 30 par défaut, 200 au plus) ; mêmes événements (type, machine) que l'appel précédent = pas de nouvel appel
         # payant avant 1 h. L'IA locale garde le plafond de 200.
         signature = sorted({f'{e.get("type")}|{e.get("machine")}' for e in nouveaux})[:50]
@@ -1606,7 +1606,7 @@ def principal(args):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     if sys.argv[1:] and sys.argv[1:2] != ["--etat"]:
         sys.modules["ianpf_variables"].exiger_root("ianpf_ia.py")
     if sys.argv[1:]:

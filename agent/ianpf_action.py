@@ -24,7 +24,7 @@
 import base64, collections, hashlib, hmac, ipaddress, json, os, re, socket, stat, struct, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_commun as C
-import ianpf_verrous                  # Y-M1 : verrous de la box hors de portée des unités passagères confinées
+import ianpf_verrous                  # verrous de la box hors de portée des unités passagères confinées
 import ianpf_vpn                     # VPN complet : actions vpn_* (agent/ianpf_vpn.py, docs/INTEGRATION-vpn.md § 5.1)
 
 SOCKET = os.environ.get("IANPF_ACTION_SOCK", "/run/ianpf/action.sock")
@@ -50,12 +50,12 @@ A_INSTALLER = "/var/lib/ianpf/maj/a-installer"      # copie root de l'archive : 
 DOSSIER_PORTAIL = "/var/lib/ianpf/portail"
 ETAT_PORTAIL = os.path.join(DOSSIER_PORTAIL, "etat.json")
 VERIFICATION = os.path.join(DOSSIER_PORTAIL, "verification.json")
-# N4 (vérification du 17/12) : sauvegarde ouverte et son résumé, dans un dossier root 0700 hors de portée du service
+# 17/12/2026 : sauvegarde ouverte et son résumé, dans un dossier root 0700 hors de portée du service
 # du portail ; écrits seulement par les unités d'opération lancées ici, lus ici pour l'interface
 DOSSIER_RESTAURATION = "/var/lib/ianpf-restauration"
 PROPOSITION_RESTAURATION = os.path.join(DOSSIER_RESTAURATION, "restauration-proposee.json")
 RESUME_RESTAURATION = os.path.join(DOSSIER_RESTAURATION, "resume.json")
-# PF-M1 / PF-H3 (revue du 17/12, restauration) : demande (licence, code de récupération, case des 30 jours, empreinte
+# 17/12/2026 : demande (licence, code de récupération, case des 30 jours, empreinte
 # montrée) et code de récupération à montrer : dans le dossier root masqué au service du portail, plus dans le sien
 DEMANDE_PORTAIL = os.path.join(DOSSIER_RESTAURATION, "demande.json")
 CODE_A_MONTRER = os.path.join(DOSSIER_RESTAURATION, "code-a-montrer")
@@ -76,7 +76,7 @@ AGENT_ABONNEMENT = "/opt/ianpf/agent/ianpf_abonnement.py"
 UNITE_ABONNEMENT = "ianpf-abonnement-operation"
 UNITE_ABONNEMENT_SUIVI = "ianpf-abonnement-suivi"     # paiement puis suivi de « etat » (10 s, 30 min au plus)
 ETAT_ABONNEMENT = os.path.join(DOSSIER_PORTAIL, "abonnement.json")
-# PF-M1 / PF-H3 appliqués à l'abonnement (17/12) : la clé saisie (« J'ai déjà une clé ») et l'offre passent par le
+# 17/12/2026, abonnement : la clé saisie (« J'ai déjà une clé ») et l'offre passent par le
 # dossier root 0700 masqué au service du portail, plus par le sien (/var/lib/ianpf/portail, où ce service écrit)
 DEMANDE_ABONNEMENT = os.path.join(DOSSIER_RESTAURATION, "abonnement-demande.json")
 PY = "/usr/bin/python3"
@@ -112,7 +112,7 @@ class Refus(Exception):
 
 def journal(*a):
     # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
-    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    # réponses JSON (cause d'un défaut constaté sur la liaison VPN) ; journald garde la sortie d'erreur de même.
     print(*a, file=sys.stderr, flush=True)
 
 # ------------------------------------------------------------------ validation des paramètres
@@ -236,7 +236,7 @@ def lire_sur(chemin, maxi, fin=False):
     except OSError:
         return None
     try:
-        f = C.fdopen_ordinaire(fd, "rb")     # W-M2 : fstat AVANT fdopen, descripteur fermé sinon
+        f = C.fdopen_ordinaire(fd, "rb")     # fstat AVANT fdopen, descripteur fermé sinon
     except OSError:
         return None
     with f:
@@ -258,7 +258,7 @@ def lire_json_sur(chemin, defaut, maxi=4 * 1024 * 1024):
 
 
 def _exiger_root_etc(chemin):
-    # P32F (porte p32f) : hors root, jamais d'écriture sous /etc/ianpf, /var/lib/ianpf, /run/ianpf (auth-verrou.json
+    # hors root, jamais d'écriture sous /etc/ianpf, /var/lib/ianpf, /run/ianpf (auth-verrou.json
     # était créé au nom de « nobody » par _auth_sauver)
     C.refuser_hors_root(chemin)
 
@@ -300,7 +300,7 @@ def _ajuster(chemin, uid=None, gid=None, ajouter=0, retirer=0, exact=None, dossi
                 os.fchmod(fd, nouveau)
             except PermissionError:
                 # Service d'actions : RestrictSUIDSGID=yes (systemd) refuse TOUT chmod portant setuid/setgid (EPERM).
-                # Passage 8 (09/12) : « droits : /etc/ianpf PermissionError » chaque minute, sans fin. Le setgid est
+                # 09/12/2026 : « droits : /etc/ianpf PermissionError » chaque minute, sans fin. Le setgid est
                 # posé hors bac à sable (installation, ExecStartPre « + » de ianpf-ui) ; ici : les autres bits
                 # seulement, et le setgid manquant signalé au plus une fois par heure.
                 speciaux = nouveau & (stat.S_ISUID | stat.S_ISGID)
@@ -363,12 +363,12 @@ def reparer_droits():
         _ajuster(p, 0, 0, exact=0o600)
     for p in (CLE, CLE_SECOURS):            # clés de signature : root seul en écriture, jamais le groupe UI
         _ajuster(p, 0, 0, retirer=0o022)
-    _ajuster(VARLIB, 0, gid, ajouter=0o010, retirer=0o024, dossier=True)   # traversée seulement (ni liste : audit B4)
-    for nom in ("evenements.jsonl", "etat.json"):   # journal et état de la box : root seul (audit B4, RGPD)
-        # AD-B4 / AE-B5 (5f42abc, a1168d0) : groupe root ET bits 0600 rendus, comme le contrôle les exige
+    _ajuster(VARLIB, 0, gid, ajouter=0o010, retirer=0o024, dossier=True)   # traversée seulement (ni liste)
+    for nom in ("evenements.jsonl", "etat.json"):   # journal et état de la box : root seul (RGPD)
+        # (5f42abc, a1168d0) : groupe root ET bits 0600 rendus, comme le contrôle les exige
         _ajuster(os.path.join(VARLIB, nom), 0, 0, ajouter=0o600, retirer=0o077)
     _dossier(MAJ, 0o750)
-    _ajuster(MAJ, 0, gid, ajouter=0o050, retirer=0o027, dossier=True)   # audit interne ROO-7 : plus lisible par tous
+    _ajuster(MAJ, 0, gid, ajouter=0o050, retirer=0o027, dossier=True)   # plus lisible par tous
     _ajuster(os.path.join(MAJ, "etat.json"), 0, gid, exact=0o640)
     for p, m in ((DEPOT, 0o750), (RECU, 0o700)):
         _dossier(p, m)
@@ -380,7 +380,7 @@ def reparer_droits():
     except KeyError:
         pass
     _ajuster(os.path.join(ETC, "secrets"), 0, 0, exact=0o700, dossier=True)   # mots de passe PPPoE : root seul
-    try:   # domaine interne du courrier : lu par Rspamd seul (passage 8 : une restauration l'avait remis en root:root)
+    try:   # domaine interne du courrier : lu par Rspamd seul (une restauration l'avait remis en root:root)
         _ajuster(os.path.join(ETC, "mail-domaine-interne.map"), 0, grp.getgrnam("_rspamd").gr_gid, exact=0o640)
     except KeyError:
         pass
@@ -391,7 +391,7 @@ def reparer_droits():
     for d in ("tls-postes", "tls-vpn"):
         _ajuster(os.path.join(ETC, d), 0, 0, exact=0o700, dossier=True)
         _ajuster(os.path.join(ETC, d, "cle.pem"), 0, 0, exact=0o600)
-    # audit interne DUR-1 : identifiants des API CrowdSec root seul (une mise à jour du paquet peut les recréer en 0644)
+    # identifiants des API CrowdSec root seul (une mise à jour du paquet peut les recréer en 0644)
     for p in ("/etc/crowdsec/local_api_credentials.yaml", "/etc/crowdsec/online_api_credentials.yaml",
               "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local"):
         _ajuster(p, 0, 0, exact=0o600)
@@ -428,14 +428,14 @@ def totp_valide(secret, code, dernier=-1):
 VERROU_ADMIN = threading.Lock()
 SCRYPT = threading.BoundedSemaphore(2)
 
-# ------------------------------------------------------------------ verrou d'authentification CÔTÉ ROOT (audit H1, 08/12)
+# ------------------------------------------------------------------ verrou d'authentification CÔTÉ ROOT (08/12/2026)
 # Les plafonds de l'interface (par adresse, en mémoire) ne protègent pas contre une interface compromise : elle
 # appellerait « connexion » / « elever » / « verifier_code » sans limite. Ici, dans le service root, PERSISTANT
 # (un redémarrage du service ou de la box ne remet pas les compteurs à zéro), horloge murale :
 #   - mot de passe (ou utilisateur) faux : AUTH_PAR_IP par adresse annoncée en AUTH_FENETRE -> adresse bloquée,
 #     durée qui double à chaque récidive (24 h), 4 h au plus ; AUTH_COMPTE essais avec le BON identifiant ou
 #     AUTH_GLOBAL (dernier recours, très haut) toutes adresses confondues -> tout bloqué SAUF l'accès de secours
-#     (console locale, POSTES_ADMIN, adresses des connexions réussies : adresses_secours) — audit interne AUT-1 ;
+#     (console locale, POSTES_ADMIN, adresses des connexions réussies : adresses_secours) ;
 #   - second facteur faux alors que le mot de passe est juste (connexion) OU code d'élévation faux : AUTH_SECOND
 #     en AUTH_FENETRE -> connexion ET élévation bloquées AUTH_BLOCAGE (évènement « critique ») ;
 #   - code de mise en service faux (verifier_code ET mise_en_service) : AUTH_INSTALL en AUTH_FENETRE -> bloqué.
@@ -448,28 +448,28 @@ AUTH_BLOCAGE_MAX = 4 * 3600   # délai qui augmente (récidive) : 15 min, 30, 1 
 AUTH_RECIDIVE = 86400         # une récidive se compte sur 24 h
 AUTH_PAR_IP = 5
 AUTH_COMPTE = 10              # mot de passe faux avec le BON identifiant, toutes adresses confondues
-AUTH_GLOBAL = 300             # dernier recours (audit interne AUT-1) : jamais pour les adresses de secours
+AUTH_GLOBAL = 300             # dernier recours : jamais pour les adresses de secours
 AUTH_SECOND = 5
-AUTH_INSTALL_PAR_IP = 5       # code de mise en service : par adresse (audit interne AUT-3)
+AUTH_INSTALL_PAR_IP = 5       # code de mise en service : par adresse
 AUTH_INSTALL_INTERVALLE = 1.0  # et une vérification par seconde au plus, toutes adresses (le code fait ~60 bits)
 AUTH_IPS_MAX = 2048
 VERROU_AUTH = threading.Lock()
 RE_IP_AUTH = re.compile(r"[0-9A-Fa-f.:]{2,45}")
 RE_CLE_AUTH = re.compile(r"(install:)?[0-9A-Fa-f.:]{2,45}")
-_AUTH_MEMOIRE = {"etat": None, "ecriture_ko": False}   # audit interne AUT-5 : copie en mémoire si le disque refuse
+_AUTH_MEMOIRE = {"etat": None, "ecriture_ko": False}   # copie en mémoire si le disque refuse
 _INSTALL_DERNIER = [float("-inf")]  # -inf = jamais (0.0 = démarrage du système)
 CLES_BLOCAGE = ("bloque_global", "bloque_compte", "bloque_second", "bloque_cnx2", "bloque_install")
 CLES_LISTES = ("global", "compte", "second", "cnx2", "install")
 
 
 def adresses_secours(c=None):
-    """Accès de secours (audit interne AUT-1) : jamais touché par les verrous GLOBAUX (compte, dernier recours,
+    """Accès de secours : jamais touché par les verrous GLOBAUX (compte, dernier recours,
     second facteur de connexion). Console locale de la box (127.0.0.1, ::1), postes d'administration déclarés
     (POSTES_ADMIN, posés par « Ajouter mon poste » : choisis, jamais tapés en mode simple) et adresses d'où
     l'administrateur s'est connecté avec succès ces 30 derniers jours. Le verrou PAR ADRESSE s'applique toujours."""
     try:
         c = c or C.lire_conf()
-        out = C.postes_admin_exemptes(c)   # D-SYS-3 / VPN-17 : adresse liée à sa MAC quand elle est connue
+        out = C.postes_admin_exemptes(c)   # adresse liée à sa MAC quand elle est connue
     except Exception:
         out = set()
     return out | {"127.0.0.1", "::1"}
@@ -489,7 +489,7 @@ def _auth_charger():
     for k in CLES_LISTES:
         out[k] = nombres(e.get(k))
     out["ip"] = {k: v for k, v in out["ip"].items() if v}
-    # audit interne AUT-12 : une fin de blocage n'est jamais crue au-delà du plus long blocage possible
+    # une fin de blocage n'est jamais crue au-delà du plus long blocage possible
     borne = lambda v: min(v, t + AUTH_BLOCAGE_MAX)
     bl = e.get("bloque_ip") if isinstance(e.get("bloque_ip"), dict) else {}
     out["bloque_ip"] = {k: borne(v) for k, v in bl.items() if isinstance(k, str) and isinstance(v, (int, float)) and v > t}
@@ -543,7 +543,7 @@ def auth_bloque(e, ip, quoi, secours=None):
         fin = e["bloque_second"]
     else:
         fin = e["bloque_ip"].get(ip, 0)
-        if len(e["ip"].get(ip, [])) >= AUTH_PAR_IP:   # essais en cours (réservés) : plafond atteint (audit interne AUT-7)
+        if len(e["ip"].get(ip, [])) >= AUTH_PAR_IP:   # essais en cours (réservés) : plafond atteint
             fin = max(fin, t + 60)
         if ip not in (adresses_secours() if secours is None else secours):
             fin = max(fin, e["bloque_global"], e["bloque_compte"], e["bloque_cnx2"])
@@ -552,7 +552,7 @@ def auth_bloque(e, ip, quoi, secours=None):
 
 def auth_echec(e, ip, quoi, deja=None, compte=False):
     """Note un échec ; pose le blocage si un plafond est atteint (évènement au verrouillage).
-    deja : horodatage déjà réservé pour cet essai (audit interne AUT-7) ; compte : identifiant juste."""
+    deja : horodatage déjà réservé pour cet essai ; compte : identifiant juste."""
     t = time.time()
     if quoi == "install":
         q = e["ip"].setdefault("install:" + ip, [])
@@ -569,7 +569,7 @@ def auth_echec(e, ip, quoi, deja=None, compte=False):
             e["second"] = []
             C.evenement("critique", "admin", ip if C.ipv4(ip) else "box", "msg.elevation_bloquee", auteur="box")
         return
-    if quoi == "cnx2":     # mot de passe juste, second facteur faux, à la CONNEXION (audit interne AUT-2 : compteur
+    if quoi == "cnx2":     # mot de passe juste, second facteur faux, à la CONNEXION (compteur
         e["cnx2"].append(t)   # séparé : ne bloque plus l'élévation des sessions ouvertes, ni l'accès de secours)
         if len(e["cnx2"]) >= AUTH_SECOND and e["bloque_cnx2"] <= t:
             e["bloque_cnx2"] = t + _duree_recidive(e, "cnx2", t)
@@ -600,7 +600,7 @@ def auth_echec(e, ip, quoi, deja=None, compte=False):
 
 
 def auth_reserver(e, ip):
-    """Réserve l'essai AVANT la vérification (audit interne AUT-7) : 16 requêtes parallèles ne passent plus."""
+    """Réserve l'essai AVANT la vérification : 16 requêtes parallèles ne passent plus."""
     t = time.time()
     e["ip"].setdefault(ip, []).append(t)
     e["global"].append(t)
@@ -628,7 +628,7 @@ def _code_install_juste(code):
 
 
 def _install_ralentir():
-    """Une vérification du code de mise en service par seconde au plus, toutes adresses (audit interne AUT-3) :
+    """Une vérification du code de mise en service par seconde au plus, toutes adresses :
     ralentit sans jamais bloquer le bon code."""
     attente = _INSTALL_DERNIER[0] + AUTH_INSTALL_INTERVALLE - time.monotonic()
     if attente > 0:
@@ -653,12 +653,12 @@ def a_verifier_code(p):
 
 
 def _ports_module():
-    import ianpf_ports   # agent/ianpf_ports.py (P26-ADMIN)
+    import ianpf_ports   # agent/ianpf_ports.py
     return ianpf_ports
 
 
 def a_ports_inventaire(p):
-    """P26-ADMIN : cartes de la box pour l'étape « Réseau » de l'assistant (avant toute mise en service seulement) :
+    """Cartes de la box pour l'étape « Réseau » de l'assistant (avant toute mise en service seulement) :
     état du lien, route par défaut, carte d'administration en cours (navigateur de l'assistant, session SSH), choix
     proposé (jamais une carte d'administration) et choix actuel de ianpf.conf. Au banc : ports virtuels, lecture seule."""
     if os.path.exists(ADMIN):
@@ -670,7 +670,7 @@ def a_ports_inventaire(p):
         return {"banc": True, "cartes": [], "proposition": actuel, "actuel": actuel}
     P = _ports_module()
     inv = P.inventaire(client=ip if C.ipv4(ip) else None)
-    # P31-ASSISTANT (16/12) : pont déjà actif (cas normal chez un client : aucun service avant ianpf-activer-pont) =
+    # 16/12/2026 : pont déjà actif (cas normal chez un client : aucun service avant ianpf-activer-pont) =
     # état en lecture seule ; les choix de cartes ne s'appliquent plus (le pont est construit)
     return {"banc": False, "cartes": inv, "proposition": P.proposer(inv), "actuel": actuel,
             "pont_actif": P.pont_actif(c.get("PONT", "br0"))}
@@ -686,7 +686,7 @@ def _ports_choisis(p, ip):
         return {}
     P = _ports_module()
     if P.pont_actif(C.lire_conf().get("PONT", "br0")):
-        return {}                                   # P31-ASSISTANT : pont actif, cartes déjà dans le pont, rien à changer
+        return {}                                   # pont actif, cartes déjà dans le pont, rien à changer
     cartes = P.cartes_physiques()
     if wan not in cartes or lan not in cartes or wan == lan:
         raise Refus("ports")
@@ -708,7 +708,7 @@ def a_mise_en_service(p):
         raise Refus("parametre")
     reg = {}
     for cle, champ, oui_defaut in (("ISOLEMENT_AUTO", "isolement", False), ("ZONES_STRICTES", "zones", False),
-                                   ("STATS_ANONYMES", "stats", False)):   # D-STATS-1 : case non cochée
+                                   ("STATS_ANONYMES", "stats", False)):   # case non cochée
         v = texte(p, champ, 3, "oui" if oui_defaut else "non")
         if v not in ("oui", "non"):
             raise Refus("parametre")
@@ -719,7 +719,7 @@ def a_mise_en_service(p):
             raise Refus("parametre")
         reg["LANGUE"] = langue
     ip = _ip_auth(p)
-    ports = _ports_choisis(p, ip)   # P26-ADMIN : vérifié AVANT tout changement (refus = rien n'est écrit)
+    ports = _ports_choisis(p, ip)   # vérifié AVANT tout changement (refus = rien n'est écrit)
     with VERROU_AUTH:   # même plafond que verifier_code : mise_en_service n'est pas un oracle sans limite
         e = _auth_charger()
         if auth_bloque(e, ip, "install"):
@@ -740,7 +740,7 @@ def a_mise_en_service(p):
             C.ecrire_conf(k, v)
         if ports:   # adresses matérielles notées pour la re-détection (ianpf-ports)
             subprocess.run(["/opt/ianpf/bin/ianpf-ports", "enregistrer"], capture_output=True, timeout=30)
-        C.ecrire_conf("STATS_CHOIX", _horodatage_choix())   # D-STATS-1 : choix explicite fait dans l'assistant
+        C.ecrire_conf("STATS_CHOIX", _horodatage_choix())   # choix explicite fait dans l'assistant
         _marque_stats()
         ecrire_json_root(ADMIN, {"utilisateur": "admin", "mdp": h, "totp": secret, "dernier_pas": pas,
                                  "cree": time.strftime("%Y-%m-%d %H:%M:%S")})
@@ -759,7 +759,7 @@ ADMINS_RECENTS_JOURS = 30   # C.ADMINS_RECENTS (root 0600) : adresses des connex
 
 def noter_adresse_admin(ip):
     """Adresse d'une connexion administrateur réussie (30 jours, root seul) : une IA ne peut pas isoler le poste
-    d'où l'administrateur se connecte, même si POSTES_ADMIN est vide (audit M4). RGPD : adresse IP interne de
+    d'où l'administrateur se connecte, même si POSTES_ADMIN est vide. RGPD : adresse IP interne de
     l'administrateur, finalité sécurité, 30 jours, jamais transmise."""
     if not C.ipv4(ip):
         return
@@ -770,7 +770,7 @@ def noter_adresse_admin(ip):
         return x if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
     v = lire_json_sur(C.ADMINS_RECENTS, {}, 64 * 1024)
     v = {k: x for k, x in v.items() if C.ipv4(k) and t - quand(x) < ADMINS_RECENTS_JOURS * 86400}
-    # D-SYS-3 / VPN-17 : connexion enregistrée AVEC l'adresse matérielle vue maintenant (forme {ts, mac}) ;
+    # connexion enregistrée AVEC l'adresse matérielle vue maintenant (forme {ts, mac}) ;
     # MAC inconnue -> ancienne forme {ip: ts}. C.admins_recents() lit les deux.
     try:
         mac = (C.mac_actuelle(ip) or "").lower()
@@ -797,10 +797,10 @@ def a_connexion(p):
         e = _auth_charger()
         m = auth_bloque(e, ip, "mdp", secours)
         if not m:
-            reserve = auth_reserver(e, ip)   # audit interne AUT-7 : compté AVANT la vérification
+            reserve = auth_reserver(e, ip)   # compté AVANT la vérification
             _auth_sauver(e)
     if m:
-        # audit interne AUT-2 : même calcul qu'un vrai essai, la durée ne dit rien du mot de passe
+        # même calcul qu'un vrai essai, la durée ne dit rien du mot de passe
         if SCRYPT.acquire(timeout=30):
             try:
                 a = lire_admin()
@@ -891,7 +891,7 @@ FRAIS = {}                           # sha256(session) -> [début de l'élévati
 
 
 def eleve_frais(p):
-    """Audit interne IA-5 / IA-15 : code FRAIS. Vrai seulement si l'élévation de la session a été obtenue il y a moins
+    """Code FRAIS. Vrai seulement si l'élévation de la session a été obtenue il y a moins
     de DUREE_CODE_FRAIS secondes ET n'a encore servi à aucune autre action « à code frais » (la consomme)."""
     e = empreinte_session(p)
     if e is None or not eleve(p):
@@ -931,7 +931,7 @@ def a_elever(p):
     ip = _ip_auth(p)
     with VERROU_ELEVATION:   # tout le contrôle sous verrou : des essais en parallèle ne dépassent pas le plafond
         maintenant = time.monotonic()
-        # plafond PERSISTANT partagé avec le 2e facteur de la connexion (audit H1) : AUTH_SECOND codes faux
+        # plafond PERSISTANT partagé avec le 2e facteur de la connexion : AUTH_SECOND codes faux
         # en AUTH_FENETRE, connexion comprise, bloquent l'élévation (et la connexion) AUTH_BLOCAGE
         with VERROU_AUTH:
             ea = _auth_charger()
@@ -984,7 +984,7 @@ def _entier_borne(mini, maxi):
     return lambda v: v.isdigit() and mini <= int(v) <= maxi
 
 
-# D16 (passerelle mail, DUR-2/D14) : validation STRICTE, vide permis (passerelle fermée)
+# (passerelle mail) : validation STRICTE, vide permis (passerelle fermée)
 RE_DOMAINE_MAIL = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
 RE_HOTE_MAIL = re.compile(r"(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
 
@@ -1007,9 +1007,9 @@ REGLAGES = {
     "SEUIL_FICHIERS_MINUTE": _entier_borne(5, 1000), "SEUIL_BALAYAGE_CIBLES": _entier_borne(5, 1000),
     "LISTE_BLANCHE": lambda v: v == " ".join(v.split()) and len(v.split()) <= 256 and all(C.ipv4(x) for x in v.split()),
     "ALERTE_NTFY": lambda v: v == "" or bool(re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9._/-]*", v)),
-    # D-SYS-3 / SYS-3 : détail (machine, adresse, motif) dans les alertes courriel / ntfy seulement sur choix
+    # détail (machine, adresse, motif) dans les alertes courriel / ntfy seulement sur choix
     "ALERTE_DETAIL": lambda v: v in ("", "oui", "non"),
-    # D16 : passerelle mail (page Réglages, mode avancé ; code exigé comme tout réglage hors LANGUE)
+    # passerelle mail (page Réglages, mode avancé ; code exigé comme tout réglage hors LANGUE)
     "MAIL_PASSERELLE": _oui_non,
     "DOMAINE_MAIL": lambda v: v == "" or bool(RE_DOMAINE_MAIL.fullmatch(v)),
     "SERVEUR_MAIL": _serveur_mail,
@@ -1024,24 +1024,24 @@ def a_conf(p):
         if (k not in REGLAGES or not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9@._:/+ -]{0,2000}", v)
                 or not REGLAGES[k](v)):
             raise Refus("reglage")
-    if reg.get("ALERTE_NTFY"):   # D-SYS-3 / SYS-3 : jamais un hôte interne, jamais un sujet qui se devine
+    if reg.get("ALERTE_NTFY"):   # jamais un hôte interne, jamais un sujet qui se devine
         if not url_publique(reg["ALERTE_NTFY"]):
             raise Refus("ntfy_hote")
         if not C.ntfy_sujet_sur(reg["ALERTE_NTFY"]):
             raise Refus("ntfy_sujet")
     for k, v in reg.items():
         C.ecrire_conf(k, v)
-    if "STATS_ANONYMES" in reg:   # D-STATS-1 : choix explicite de l'administrateur (Réglages, Transparence)
+    if "STATS_ANONYMES" in reg:   # choix explicite de l'administrateur (Réglages, Transparence)
         _noter_choix_stats(reg["STATS_ANONYMES"])
     return {"changes": sorted(reg)}
 
 
-# D-STATS-1 (décision du 09/12/2026) : compteurs anonymes = participation VOLONTAIRE, case non cochée par défaut.
+# 09/12/2026 : compteurs anonymes = participation VOLONTAIRE, case non cochée par défaut.
 def _horodatage_choix():
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-# Passage 11b (10/12/2026) : ianpf-stats.service ne s'exécute QUE si cette marque existe (ConditionPathExists= de
+# 10/12/2026 : ianpf-stats.service ne s'exécute QUE si cette marque existe (ConditionPathExists= de
 # l'unité) ; elle reflète le choix daté (STATS_ANONYMES=oui ET STATS_CHOIX). Sans « oui », systemd saute l'unité :
 # aucun processus, aucune connexion (avant : l'installation relançait le minuteur, Persistent=true le rattrapait et le
 # service tournait, hors de la garde du banc, pour écrire « désactivé »). ianpf_stats.py garde son propre contrôle.
@@ -1049,11 +1049,11 @@ MARQUE_STATS = os.path.join(VARLIB, "stats-oui")
 
 
 def effacer_stats():
-    """AC-B1 (vérification de a68fa54, RGPD) : statistiques arrêtées = identifiant et journal des envois EFFACÉS, nouveaux
+    """Statistiques arrêtées = identifiant et journal des envois EFFACÉS, nouveaux
     noms (stats/) et anciens (version d'avant), restes d'écriture compris ; un nouveau « oui » tire un nouvel
     identifiant. Chemins pris à côté de la marque (un essai qui la détourne ne touche jamais la machine)."""
     d = os.path.dirname(MARQUE_STATS)
-    # AE-B9 (vérification de a1168d0) : UNE liste, celle d'ianpf_stats (chemins posés à côté de la marque)
+    # UNE liste, celle d'ianpf_stats (chemins posés à côté de la marque)
     import ianpf_stats as S
     for f in (os.path.join(d, os.path.relpath(p, os.path.dirname(S.ANCIEN_ETAT)))
               for p in (S.ETAT, S.JOURNAL, S.ANCIEN_ETAT, S.ANCIEN_JOURNAL)):
@@ -1083,10 +1083,10 @@ def _marque_stats():
     except OSError:
         return oui
     if not oui:
-        # AD-B1 (vérification de 5f42abc) : un envoi en cours est ARRÊTÉ d'abord (il réécrivait état et journal après
+        # un envoi en cours est ARRÊTÉ d'abord (il réécrivait état et journal après
         # l'effacement) ; ianpf_stats relit aussi l'accord avant toute écriture qui suit la requête
         systemctl("stop", "ianpf-stats.service", 30)
-        # AE-B3 (vérification de a1168d0) : un envoi arrêté en cours laisse l'unité « en échec » (signal) : remise à zéro
+        # un envoi arrêté en cours laisse l'unité « en échec » (signal) : remise à zéro
         systemctl("reset-failed", "ianpf-stats.service", 15)
         effacer_stats()
     # minuteur démarré au « oui » (l'installation ne le démarre jamais) ; au banc il reste arrêté : la batterie exige
@@ -1117,7 +1117,7 @@ def a_stats_anonymes(p):
     return {"choix": choix}
 
 
-# D-SYS-3 (option) : jeton ntfy (serveur ntfy protégé). Fichier root 0600 HORS de /etc/ianpf/secrets (que l'agent
+# Option : jeton ntfy (serveur ntfy protégé). Fichier root 0600 HORS de /etc/ianpf/secrets (que l'agent
 # anti-rançon ne voit pas) : lu par l'agent anti-rançon (root) ; l'interface (ianpf-ui) et les services à compte
 # dédié ne peuvent pas le lire ; jamais renvoyé, jamais archivé dans la sauvegarde du portail.
 NTFY_JETON = "/etc/ianpf/ntfy-jeton"
@@ -1145,7 +1145,7 @@ def a_ntfy_jeton(p):
     return {"jeton": True}
 
 
-# D-CAPI-1 (RGPD, 09/12/2026) : partage avec la communauté CrowdSec (CAPI, CrowdSec SAS) : désactivé par défaut,
+# RGPD (09/12/2026) : partage avec la communauté CrowdSec (CAPI, CrowdSec SAS) : désactivé par défaut,
 # choix de l'administrateur (code exigé). « oui » enregistre si nécessaire puis active ; « non » désactive sans jamais
 # supprimer les identifiants (réversible). Le travail est fait par bin/ianpf-crowdsec-capi.
 CAPI_BIN = "/opt/ianpf/bin/ianpf-crowdsec-capi"
@@ -1174,7 +1174,7 @@ def a_crowdsec_capi(p):
 # fichiers seulement (ouverture de la page : aucune commande cscli, rien vers CrowdSec) ; « verifier » = bouton (cscli
 # console status + décisions de l'API locale) ; « lier » / « delier » = code exigé (SENSIBLES). La clé n'est JAMAIS
 # journalisée (le journal du service ne porte que le nom de l'action et son résultat) ni passée en argument : elle est
-# remise à bin/ianpf-crowdsec-console par l'entrée standard. Prérequis : CAPI active (D-CAPI-1) ; « capi_accord »
+# remise à bin/ianpf-crowdsec-console par l'entrée standard. Prérequis : CAPI active ; « capi_accord »
 # (case cochée par l'administrateur, non cochée par défaut) l'active d'abord, comme la case des Réglages.
 CONSOLE_BIN = "/opt/ianpf/bin/ianpf-crowdsec-console"
 CONSOLE_CMD = [CONSOLE_BIN]
@@ -1234,7 +1234,7 @@ TIERS_BIN = "/opt/ianpf/bin/ianpf-courrier-tiers"
 
 
 def a_courrier_tiers(p):
-    """D-RSPAMD-SURBL (RGPD, 09/12/2026) : listes de réputation de tiers de Rspamd (Spamhaus, SURBL, URIBL, DNSWL…),
+    """RGPD (09/12/2026) : listes de réputation de tiers de Rspamd (Spamhaus, SURBL, URIBL, DNSWL…),
     coupées par défaut ; « oui » = case cochée par l'administrateur (code), « non » = retour à la coupure. Réversible."""
     choix = p.get("choix")
     if choix == "etat":
@@ -1310,7 +1310,7 @@ EVTS_UI = {("admin", "msg.echec_installation"), ("admin", "msg.echec_connexion")
 def a_evenement(p):
     g, typ, cle, auteur = texte(p, "gravite", 16), texte(p, "type", 16), texte(p, "cle", 64), texte(p, "auteur", 16)
     params = p.get("params", {})
-    # audit interne ROO-8 : jamais « critique » depuis l'interface (elle ne peut ni fabriquer ni noyer les alertes
+    # jamais « critique » depuis l'interface (elle ne peut ni fabriquer ni noyer les alertes
     # critiques) ; connexion et échecs sont signés « interface » (root les compte lui-même dans a_connexion)
     if g not in ("info", "important") or (typ, cle) not in EVTS_UI or auteur not in ("interface", "administrateur") \
             or (auteur == "administrateur" and cle in EVTS_UI_INTERFACE):
@@ -1350,7 +1350,7 @@ def a_unite(p):
 
 
 VERROU_LANCEMENT = threading.Lock()
-# revue de sécurité n° 21 (16/12) : fichiers de travail root partagés (plan réseau proposé, archive à installer) tenus du
+# 16/12/2026 : fichiers de travail root partagés (plan réseau proposé, archive à installer) tenus du
 # PREMIER écrit jusqu'au lancement de l'unité qui les lit ; une fois l'unité lancée, la requête suivante voit
 # « occupe » AVANT de toucher au fichier. Avant : une seconde requête simultanée pouvait remplacer le contenu
 # entre les contrôles de la première et son lancement.
@@ -1366,7 +1366,7 @@ def lancer_unite(unite, cmd, description, netns=False, proprietes=()):
             return False
         ns = C.lire_conf().get("NETNS", "")
         prop = [f"--property=NetworkNamespacePath=/run/netns/{ns}"] if netns and re.fullmatch(r"[a-z0-9-]{1,15}", ns) else []
-        # Y-M1 (vérification de 30a9359) : unité passagère confinée = verrous qu'elle ne peut pas écrire masqués
+        # unité passagère confinée = verrous qu'elle ne peut pas écrire masqués
         prop += [f"--property={x}" for x in ianpf_verrous.proprietes(proprietes)]
         try:
             r = subprocess.run(["systemd-run", "--quiet", "--collect", f"--unit={unite}", *prop,
@@ -1390,7 +1390,7 @@ def _isoler_sensible(p):
     """Vrai (code exigé) quand le plafond d'isolements sans code est atteint ; sinon réserve une place."""
     ip = p.get("ip_cible")
     if not isinstance(ip, str) or not C.ipv4(ip.strip()):
-        return False     # audit I1 : adresse invalide = refus « adresse » par a_isoler, SANS consommer le plafond
+        return False     # adresse invalide = refus « adresse » par a_isoler, SANS consommer le plafond
     if eleve(p):
         return True      # élévation valable : le garde laisse passer sans consommer le plafond
     with VERROU_ISOLER:
@@ -1437,13 +1437,13 @@ def a_debannir(p):
 
 def a_bannissements(p):
     """Lecture (sans code) : adresses bannies par la box et par le videur CrowdSec (500 au plus) et exceptions de 24 h
-    en cours (D-DEBANNIR-2)."""
+    en cours."""
     return {"bannies": C.liste_bannies(), "exceptions": C.exceptions_debannir()}
 
 
 def a_debannir_annuler_exception(p):
-    """D-DEBANNIR-2 : « Annuler l'exception » (code exigé) : retire la liste blanche CrowdSec de l'adresse."""
-    # la route de l'interface (agent des pages) envoie {"ip_cible", "ip"} ; « adresse » accepté aussi (nom de D-DEBANNIR-2)
+    """« Annuler l'exception » (code exigé) : retire la liste blanche CrowdSec de l'adresse."""
+    # la route de l'interface envoie {"ip_cible", "ip"} ; « adresse » accepté aussi
     r = C.annuler_exception(texte(p, "ip_cible", 64) or texte(p, "adresse", 64), auteur="administrateur", depuis=machine(p))
     if r is None:
         raise Refus("adresse")
@@ -1494,13 +1494,13 @@ PROPRIETES_SWITCH = ("NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePa
 
 
 def a_switch_couper_accord(p):
-    """D-SYS-SW-2 (SYS-5) : coupure du port d'un équipement DÉCLARÉ (serveur, poste administrateur…), décidée par
+    """Coupure du port d'un équipement DÉCLARÉ (serveur, poste administrateur…), décidée par
     l'administrateur après « switch.refus_serveur ». Code exigé (SENSIBLES). La machine doit être isolée sans limite
     de durée ; tous les autres contrôles (switch, port protégé, emplacement confirmé…) restent dans le module."""
     ip = texte(p, "cible", 15) or texte(p, "ip", 15)   # la page Switchs envoie {"ip": …}
     if not C.ipv4(ip):
         raise Refus("adresse")
-    # ZONE-CIBLES-RÉSEAU point 2 : action DÉCLENCHÉE par l'alerte « switch.refus_serveur » : cette alerte est citée
+    # action DÉCLENCHÉE par l'alerte « switch.refus_serveur » : cette alerte est citée
     # (repère) et doit viser CETTE adresse, depuis moins de 24 h (l'administrateur lit l'alerte dans la journée ; au-delà
     # le bail DHCP ou l'emplacement ont pu changer) ; sinon refus motivé, au journal, aucune coupure
     motif = C.verifier_alerte(texte(p, "alerte", 17), ip, cles=("switch.refus_serveur",), fenetre=86400)
@@ -1518,7 +1518,7 @@ def a_switch_couper_accord(p):
     return {}
 
 
-# D-SYS-SW-5 : page « Switchs » -> /etc/ianpf/switchs.conf (root 600) et secrets SNMPv3 en fichiers root 600 dans
+# page « Switchs » -> /etc/ianpf/switchs.conf (root 600) et secrets SNMPv3 en fichiers root 600 dans
 # /etc/ianpf/switchs/, écrits ICI seulement (jamais par l'interface). Code exigé pour toute écriture. Les mots de passe
 # ne sont jamais relus vers l'interface. Format lu par agent/ianpf_switch.py (charger_switchs).
 SWITCHS_CONF = os.environ.get("IANPF_SWITCHS", "/etc/ianpf/switchs.conf")
@@ -1827,7 +1827,7 @@ def a_reseau(p):
         brut = json.dumps(nouveau, ensure_ascii=False, indent=2) + "\n"
         if len(brut) > RESEAU_MAX:
             raise Refus("parametre")
-        with VERROU_RESEAU_PROPOSE:   # revue de sécurité n° 21 : de l'écriture au lancement, une requête à la fois
+        with VERROU_RESEAU_PROPOSE:   # de l'écriture au lancement, une requête à la fois
             return _reseau_valider_appliquer(op, nouveau)
     if op == "etat":
         return {"wan": lire_json_sur(RESEAU_ETAT_WAN, {}, 256 * 1024)}
@@ -1835,7 +1835,7 @@ def a_reseau(p):
 
 
 def _reseau_valider_appliquer(op, nouveau):
-    """Sous VERROU_RESEAU_PROPOSE (revue de sécurité n° 21)."""
+    """Sous VERROU_RESEAU_PROPOSE."""
     if op == "appliquer" and unite_active(UNITE_RESEAU):
         raise Refus("occupe")
     cible = RESEAU_PROPOSE if op == "appliquer" else RESEAU_A_VALIDER
@@ -1912,7 +1912,7 @@ def copier_sur(src, dst, maxi):
     except OSError:
         raise Refus("fichier")
     try:
-        f = C.fdopen_ordinaire(fd, "rb")     # W-M2
+        f = C.fdopen_ordinaire(fd, "rb")
     except OSError:
         raise Refus("fichier")
     with f:
@@ -1963,7 +1963,7 @@ def preparer_installation(nom):
 
 
 def lancer_installation(nom):
-    # revue de sécurité n° 21 : préparation ET lancement sous le même verrou (avant : lancement hors verrou, une seconde
+    # préparation ET lancement sous le même verrou (avant : lancement hors verrou, une seconde
     # préparation pouvait vider A_INSTALLER et y copier une autre archive entre les deux)
     with VERROU_PREP_MAJ:
         if unite_active(UNITE_MAJ):
@@ -1979,7 +1979,7 @@ def a_maj(p):
         lancer_installation(texte(p, "fichier", 80))
     elif op == "retour":
         # action SENSIBLE (code exigé) : c'est le geste explicite de l'administrateur qui autorise de passer sous le
-        # plancher anti-retour (audit B7)
+        # plancher anti-retour
         if not lancer_unite(UNITE_MAJ, [MAJ_BIN, "retour", "--autoriser-ancienne"], "IA-N Pare-feu - operation de mise a jour"):
             raise Refus("occupe")
     else:
@@ -2012,20 +2012,20 @@ def retirer_demande(chemin=None):
 VERROU_DEMANDE_PORTAIL = threading.Lock()
 
 
-UNITE_ASSISTANCE_REAPPLIQUER = "ianpf-assistance-operation-reappliquer"   # W-B4 : ouvre une sauvegarde du portail
+UNITE_ASSISTANCE_REAPPLIQUER = "ianpf-assistance-operation-reappliquer"   # ouvre une sauvegarde du portail
 
 
 def portail_occupe():
-    """W-B4 (vérification de 732d921, 17/12) : les DEUX unités du portail ET la réapplication de l'assistance."""
+    """17/12/2026 : les DEUX unités du portail ET la réapplication de l'assistance."""
     return unite_active(UNITE_PORTAIL) or unite_active(UNITE_PORTAIL_SANS_RESEAU) \
         or unite_active(UNITE_ASSISTANCE_REAPPLIQUER)
 
 
 def deposer_et_lancer(unite, demande, cmd, desc, netns=False, proprietes=(), chemin=None, occupe=None):
-    """PF-B2 (revue du 17/12, restauration) : dépôt de la demande ET lancement sous un même verrou (deux requêtes
+    """17/12/2026 : dépôt de la demande ET lancement sous un même verrou (deux requêtes
     simultanées ne se croisent plus) ; lancement en échec = demande effacée aussitôt (le code de récupération ne reste
     pas sur le disque). Sert aussi à l'abonnement (chemin = DEMANDE_ABONNEMENT).
-    W-B4 (vérification de 732d921, 17/12) : SEUL chemin de lancement des opérations du portail (demande=None : sans
+    17/12/2026 : SEUL chemin de lancement des opérations du portail (demande=None : sans
     demande) : contrôle des deux noms d'unité puis lancement, sous le même verrou."""
     with VERROU_DEMANDE_PORTAIL:
         if (occupe or portail_occupe)():
@@ -2052,7 +2052,7 @@ def a_portail(p):
         ok = deposer_et_lancer(UNITE_PORTAIL, {"action": "relier", "licence": licence, "url": url},
                                [*agent, "relier", "--demande"], desc, netns=True, proprietes=PROPRIETES_RELIER)
     elif op in ("delier", "sauvegarder"):
-        # PF-H3 / PF-M7 : plus jamais en root sans durcissement ; « sauvegarder » avec les masques du service du portail
+        # plus jamais en root sans durcissement ; « sauvegarder » avec les masques du service du portail
         if portail_occupe():
             raise Refus("occupe")
         ok = deposer_et_lancer(UNITE_PORTAIL, None, [*agent, op], desc, netns=True,
@@ -2063,7 +2063,7 @@ def a_portail(p):
             raise Refus("confirmer")
         if portail_occupe():
             raise Refus("occupe")
-        # 1er temps (revue du 17/12, H2) : ouvrir et résumer seulement ; n'écrit que dans /var/lib/ianpf
+        # 1er temps (17/12/2026) : ouvrir et résumer seulement ; n'écrit que dans /var/lib/ianpf
         ok = deposer_et_lancer(UNITE_PORTAIL, {"action": "restaurer", "code": code}, [*agent, "restaurer", "--demande"],
                                desc, netns=True, proprietes=PROPRIETES_RESTAURATION_OUVRIR)
     elif op == "appliquer_restauration":
@@ -2071,7 +2071,7 @@ def a_portail(p):
         # sauf /etc/ianpf et /var/lib/ianpf
         if portail_occupe():
             raise Refus("occupe")
-        # PF-M3 : empreinte du résumé AFFICHÉ (16 caractères hexadécimaux), comparée par l'unité à la proposition
+        # empreinte du résumé AFFICHÉ (16 caractères hexadécimaux), comparée par l'unité à la proposition
         empreinte = texte(p, "empreinte", 16) if isinstance(p.get("empreinte"), str) else ""
         if empreinte and not re.fullmatch(r"[0-9a-f]{16}", empreinte):
             raise Refus("parametre")
@@ -2095,7 +2095,7 @@ def a_portail(p):
         lancer_installation(texte(p, "fichier", 80))
         ok = True
     elif op == "accord":
-        # audit SYS-11 : le portail propose, l'administrateur accepte ICI (code exigé pour accepter, pas pour retirer)
+        # le portail propose, l'administrateur accepte ICI (code exigé pour accepter, pas pour retirer)
         option = texte(p, "option", 16)
         if option not in OPTIONS_PORTAIL or not isinstance(p.get("accepter"), bool):
             raise Refus("parametre")
@@ -2119,13 +2119,13 @@ def a_portail(p):
 
 OPTIONS_PORTAIL = ("maj_auto", "sauvegarde", "alertes")
 ACCORDS_PORTAIL = "/etc/ianpf/portail-accords.json"
-# Revue du 17/12 (H2) : la restauration ne tourne plus en root sans durcissement
-# N4 : la sauvegarde ouverte et son résumé vont dans /var/lib/ianpf-restauration (dossier posé par install.sh)
+# Revue du 17/12 : la restauration ne tourne plus en root sans durcissement
+# la sauvegarde ouverte et son résumé vont dans /var/lib/ianpf-restauration (dossier posé par install.sh)
 # (« - » : dossier absent = l'écriture échoue avec un résultat clair au lieu d'une unité qui ne démarre pas)
-# PF-B5 (revue du 17/12, restauration) : bornes et durcissement complémentaires communs à TOUTES les opérations du portail
-# V-H1 (vérification de 937cc39, 17/12) : défense en profondeur, TOUTES les opérations du portail et de l'abonnement
+# 17/12/2026 : bornes et durcissement complémentaires communs à TOUTES les opérations du portail
+# 17/12/2026 : défense en profondeur, TOUTES les opérations du portail et de l'abonnement
 # ont les masques du service du portail (clés TLS, ACME, SNMP, courrier, réglages système), plus le code
-# d'installation, le verrou d'authentification et CrowdSec ; V-B5 : durée bornée (RuntimeMaxSec), un verrou tenu sans
+# d'installation, le verrou d'authentification et CrowdSec ; durée bornée (RuntimeMaxSec), un verrou tenu sans
 # fin ne fige plus une unité
 MASQUES_OPERATIONS = ("InaccessiblePaths=-/etc/ianpf/vpn -/etc/ianpf/admin.json -/etc/ianpf/secrets",
                       "InaccessiblePaths=-/etc/ianpf/tls/cle.pem -/etc/ianpf/tls-postes -/etc/ianpf/tls-vpn",
@@ -2140,11 +2140,11 @@ PROPRIETES_RESTAURATION_OUVRIR = ("ProtectSystem=strict", "ReadWritePaths=/var/l
 PROPRIETES_RESTAURATION_APPLIQUER = ("ProtectSystem=strict", "ReadWritePaths=/etc/ianpf /var/lib/ianpf",
                                      "ReadWritePaths=-" + DOSSIER_RESTAURATION, "PrivateNetwork=yes") + _PROPRIETES_COMMUNES
 PROPRIETES_RESTAURATION_ABANDONNER = ("PrivateNetwork=yes",) + PROPRIETES_RESTAURATION_OUVRIR
-# PF-H3 (revue du 17/12, restauration) : « relier » (portail.json, PORTAIL_URL de ianpf.conf, abonnement-installation)
+# 17/12/2026 : « relier » (portail.json, PORTAIL_URL de ianpf.conf, abonnement-installation)
 # et « délier » n'écrivent que /etc/ianpf, /var/lib/ianpf et le dossier de la restauration (code à montrer, demande)
 PROPRIETES_RELIER = ("ProtectSystem=strict", "ReadWritePaths=/etc/ianpf /var/lib/ianpf",
                      "ReadWritePaths=-" + DOSSIER_RESTAURATION) + _PROPRIETES_COMMUNES
-# PF-H3 / PF-M7 : « sauvegarder » lit /etc/ianpf avec les MÊMES masques que le service du portail (jamais secrets/,
+# « sauvegarder » lit /etc/ianpf avec les MÊMES masques que le service du portail (jamais secrets/,
 # clés TLS, courrier, ACME, SNMP, réglages système) et n'écrit que /var/lib/ianpf
 PROPRIETES_SAUVEGARDER = ("ProtectSystem=strict", "ReadWritePaths=/var/lib/ianpf",
                           "InaccessiblePaths=-" + DOSSIER_RESTAURATION) + _PROPRIETES_COMMUNES
@@ -2152,7 +2152,7 @@ RE_NOM_RESUME = re.compile(r"[A-Za-z0-9._@+/-]{1,300}")
 
 
 def resume_restauration():
-    """N4 : résumé de la sauvegarde ouverte, lu dans le dossier root hors de portée du service du portail (jamais dans
+    """Résumé de la sauvegarde ouverte, lu dans le dossier root hors de portée du service du portail (jamais dans
     l'état que ce service écrit) ; expiré = effacé avec la proposition (purge d'1 h, H2)."""
     r = lire_json_sur(RESUME_RESTAURATION, {}, 1024 * 1024)
     if not isinstance(r, dict) or not r:
@@ -2166,18 +2166,18 @@ def resume_restauration():
                 pass
         return {}
     listes = ("ajoutes", "changes", "supprimes", "refusees", "inconnues", "conf_ajoutees", "conf_changees",
-              "conf_retirees", "ignores", "gardees", "a_refaire")   # V-M3, V-B3
+              "conf_retirees", "ignores", "gardees", "a_refaire")
     out = {k: [x for x in r[k] if isinstance(x, str) and RE_NOM_RESUME.fullmatch(x)][:200]
            for k in listes if isinstance(r.get(k), list)}
     for k in ("date", "jours", "ancienne", "renforcee", "autre_empreinte", "repli", "nombres", "expire"):
         if k in r:
             out[k] = r[k]
-    # PF-M3 : empreinte du résumé montré (renvoyée par le formulaire « Appliquer ») ; PF-H2 : origine de l'ouverture
+    # empreinte du résumé montré (renvoyée par le formulaire « Appliquer ») ; origine de l'ouverture
     if isinstance(r.get("empreinte"), str) and re.fullmatch(r"[0-9a-f]{16}", r["empreinte"]):
         out["empreinte"] = r["empreinte"]
     if r.get("origine") in ("administrateur", "assistance"):
         out["origine"] = r["origine"]
-    # V-B1 : nombre de règles d'inspection locales avant / après
+    # nombre de règles d'inspection locales avant / après
     if isinstance(r.get("regles"), list) and len(r["regles"]) == 2 and all(isinstance(x, int) and not isinstance(x, bool)
                                                                             for x in r["regles"]):
         out["regles"] = r["regles"]
@@ -2190,7 +2190,7 @@ CLES_ETAT_PORTAIL = ("statut", "options", "propositions", "expire", "dernier_rap
                      "restauration", "non_sauvegardes")
 
 
-# PF-B6 (revue du 17/12, restauration) : etat.json est écrit par le service du portail : chaque clé relayée à
+# 17/12/2026 : etat.json est écrit par le service du portail : chaque clé relayée à
 # l'interface a SON type (sinon elle est omise) ; une valeur d'un autre type ne fait plus tomber la page /portail
 TYPES_ETAT_PORTAIL = {"statut": str, "options": dict, "propositions": dict, "expire": (str, int, float),
                       "dernier_rapport": (int, float), "derniere_sauvegarde": (int, float), "erreur": str,
@@ -2206,17 +2206,17 @@ def _etat_portail_type(e):
     if "operation" in out:
         out["operation"] = {k: str(v)[:60] for k, v in out["operation"].items()
                             if k in ("quoi", "resultat", "quand") and isinstance(v, str)}
-        # W-B5 (vérification de 732d921, 17/12) : « en cours » sans unité active = unité tuée sans résultat
+        # 17/12/2026 : « en cours » sans unité active = unité tuée sans résultat
         if out["operation"].get("resultat") == "en_cours" and not portail_occupe():
             out["operation"]["resultat"] = "interrompue"
-    # W-B9 : fichiers non sauvegardés (contrôle de la restauration), noms seulement
+    # fichiers non sauvegardés (contrôle de la restauration), noms seulement
     ns = e.get("non_sauvegardes")
     if isinstance(ns, list):
         out["non_sauvegardes"] = [x for x in ns if isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}){0,3}", x)][:50]
     for k in ("options", "propositions"):
         if k in out:
             out[k] = {x: v for x, v in out[k].items() if x in OPTIONS_PORTAIL and isinstance(v, bool)}
-    # V-B6 (vérification de 937cc39, 17/12) : structure INTERNE contrôlée aussi. « ignorees » : texte court + liste de
+    # 17/12/2026 : structure INTERNE contrôlée aussi. « ignorees » : texte court + liste de
     # noms de clés ; horodatages bornés (1970 → 2100) : la page ne peut plus tomber en erreur 500 (bouton « Délier »)
     if "ignorees" in out:
         ig = out["ignorees"]
@@ -2234,14 +2234,14 @@ def _etat_portail_type(e):
 def a_portail_etat(p):
     conf = lire_json_sur(CONF_PORTAIL, {}, 64 * 1024)
     e = _etat_portail_type(lire_json_sur(ETAT_PORTAIL, {}, 1024 * 1024))
-    try:   # PF-B8 : code de récupération non consulté effacé au bout d'1 h (le service du portail ne le voit plus)
+    try:   # code de récupération non consulté effacé au bout d'1 h (le service du portail ne le voit plus)
         if time.time() - os.path.getmtime(CODE_A_MONTRER) > 3600:
             os.remove(CODE_A_MONTRER)
     except OSError:
         pass
     relie = bool(conf.get("jeton"))
     code = ""
-    # B7 (revue du 17/12) : le code n'est rendu (et effacé) que sur demande EXPLICITE de la page qui l'affiche ;
+    # 17/12/2026 : le code n'est rendu (et effacé) que sur demande EXPLICITE de la page qui l'affiche ;
     # tout autre appel (transparence, contrôle de l'option sauvegarde…) le laisse en place
     if relie and p.get("montrer_code") is True:   # le code de récupération est montré UNE fois, puis effacé
         b = lire_sur(CODE_A_MONTRER, 64)
@@ -2254,7 +2254,7 @@ def a_portail_etat(p):
     lic = str(conf.get("licence", ""))
     return {"relie": relie, "site": str(conf.get("site", ""))[:200], "licence_fin": lic[-4:] if lic else "",
             "url": str(conf.get("url", ""))[:400],
-            # N4 : « restauration » vient du dossier root de la restauration, jamais de l'état du service du portail
+            # « restauration » vient du dossier root de la restauration, jamais de l'état du service du portail
             "etat": dict({k: e[k] for k in CLES_ETAT_PORTAIL if k in e and k != "restauration"},
                          **({"restauration": resume_restauration()} if relie else {})),
             "verification": lire_json_sur(VERIFICATION, {}, 64 * 1024),
@@ -2271,12 +2271,12 @@ OPS_ABONNEMENT_SENSIBLES = ("paiement", "resiliation", "reprise", "activation")
 CLES_ETAT_ABONNEMENT = ("offres", "abonnement", "paiement", "suivi_jusqu", "operation", "liaison", "sans_objet", "maj", "pause_jusqu")
 
 
-# PF-M1 / PF-H3 appliqués à l'abonnement (17/12) : les deux unités tournaient en root SANS durcissement. Elles
+# 17/12/2026, abonnement : les deux unités tournaient en root SANS durcissement. Elles
 # n'écrivent que /etc/ianpf (liaison : portail.json, PORTAIL_URL, abonnement-installation), /var/lib/ianpf (état,
 # journal) et le dossier de la restauration (demande lue et effacée, code de récupération à montrer)
 PROPRIETES_ABONNEMENT = ("ProtectSystem=strict", "ReadWritePaths=/etc/ianpf /var/lib/ianpf",
                          "ReadWritePaths=-" + DOSSIER_RESTAURATION) + _PROPRIETES_COMMUNES
-# W-B10 (vérification de 732d921, 17/12) : moindre privilège. « offres » n'écrit que son résultat (dossier du portail) et
+# 17/12/2026 : moindre privilège. « offres » n'écrit que son résultat (dossier du portail) et
 # le verrou commun : ni /etc/ianpf, ni le dossier de la restauration. « etat » peut relier la box (portail.json, code
 # de récupération) : il garde le jeu d'écriture.
 PROPRIETES_ABONNEMENT_LECTURE = ("ProtectSystem=strict", "ReadWritePaths=" + DOSSIER_PORTAIL,
@@ -2376,12 +2376,12 @@ def a_ia_conf(p):
     if adr:
         if not RE_ADRESSE_IA.fullmatch(adr):
             raise Refus("adresse")
-        # audit interne IA-5 : Mistral, Claude, ChatGPT = adresse OFFICIELLE seulement (adresse libre : « autre », locale)
+        # Mistral, Claude, ChatGPT = adresse OFFICIELLE seulement (adresse libre : « autre », locale)
         if four in ("mistral", "claude", "chatgpt") and adr.rstrip("/") != d.get("adresse", "").rstrip("/"):
             raise Refus("adresse")
         nouv["adresse"] = adr.rstrip("/")
     elif meme_four and isinstance(ancien.get("adresse"), str) and ancien["adresse"]:
-        nouv["adresse"] = ancien["adresse"]   # audit RTE-2 : champ non affiché (mode simple) = valeur actuelle gardée
+        nouv["adresse"] = ancien["adresse"]   # champ non affiché (mode simple) = valeur actuelle gardée
     elif four == "locale":
         _locale_installee(nouv)               # IA locale installée en un clic : son adresse et SON modèle
     # anti-SSRF : l'IA locale (bouclage ou réseau privé) est le SEUL cas où une adresse interne est permise ;
@@ -2407,7 +2407,7 @@ def a_ia_conf(p):
     if mod and re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", mod):
         nouv["modele"] = mod
     elif not mod and meme_four and isinstance(ancien.get("modele"), str) and ancien["modele"]:
-        nouv["modele"] = ancien["modele"]     # audit RTE-2 : modèle non affiché = modèle actuel gardé
+        nouv["modele"] = ancien["modele"]     # modèle non affiché = modèle actuel gardé
     cle = texte(p, "cle", 300).strip()
     import ianpf_ia
     # clés CHIFFRÉES (AES-256-GCM), une par fournisseur, liées à leur fournisseur ; jamais réaffichées
@@ -2417,12 +2417,12 @@ def a_ia_conf(p):
     if ancien.get("cle") and ancien.get("fournisseur") in FOURNISSEURS and ancien["fournisseur"] not in cles:
         cles[ancien["fournisseur"]] = ianpf_ia.chiffrer_cle(ancien["cle"], ancien["fournisseur"])   # migration
     if four == "autre" and not meme_cible:
-        cles.pop("autre", None)   # « autre » : la clé ne suit jamais vers une nouvelle adresse (IA-5 : même en
+        cles.pop("autre", None)   # « autre » : la clé ne suit jamais vers une nouvelle adresse (même en
         #                           revenant à « autre » depuis un autre fournisseur)
     if four in ("mistral", "claude", "chatgpt") and nouv["adresse"] != d.get("adresse"):
-        cles.pop(four, None)      # audit RTE-4 : la clé d'un service nommé ne suit jamais une adresse non officielle
+        cles.pop(four, None)      # la clé d'un service nommé ne suit jamais une adresse non officielle
     if ianpf_ia.RE_CLE_API.fullmatch(cle or ""):
-        try:   # audit interne IA-3/IA-5 (D-IA3) : clé liée au fournisseur ET à l'hôte de l'adresse (format v2)
+        try:   # clé liée au fournisseur ET à l'hôte de l'adresse (format v2)
             cles[four] = ianpf_ia.chiffrer_cle(cle, four, nouv["adresse"])
         except ValueError:
             raise Refus("adresse")
@@ -2468,7 +2468,7 @@ def a_ia_tester(p):
     cle = texte(p, "cle", 300).strip()
     if not cle:   # rien de collé : on teste la clé déjà enregistrée pour CE fournisseur (jamais réaffichée)
         cle = ianpf_ia.cle_de({**conf, "fournisseur": four}) if (four != "autre" or (
-            conf.get("fournisseur") == "autre" and adresse == conf.get("adresse"))) else ""   # audit interne IA-5
+            conf.get("fournisseur") == "autre" and adresse == conf.get("adresse"))) else ""
         if not cle:
             raise Refus("cle_absente")
     elif not ianpf_ia.RE_CLE_API.fullmatch(cle):
@@ -2557,7 +2557,7 @@ def a_ia_decision(p):
         raise Refus("occupe")
     try:
         import ianpf_ia
-        if accepter:   # audit interne IA-14 : cible revérifiée côté root avant d'agir au nom de l'administrateur
+        if accepter:   # cible revérifiée côté root avant d'agir au nom de l'administrateur
             props = ianpf_ia.lire(ianpf_ia.PROPS, [])
             prop = next((x for x in props if isinstance(x, dict) and x.get("id") == ident
                          and x.get("statut") == "attente"), None) if isinstance(props, list) else None
@@ -2567,7 +2567,7 @@ def a_ia_decision(p):
                     raise Refus("adresse")
                 if prop["type"] == "bloquer_ip" and (not C.ipv4(cible) or C.interne(cible)):
                     raise Refus("adresse")
-                # ZONE-CIBLES-RÉSEAU point 2 : la proposition garde le repère de l'alerte qui l'a fait naître ; elle
+                # la proposition garde le repère de l'alerte qui l'a fait naître ; elle
                 # doit exister, avoir moins de 24 h (l'administrateur décide dans la journée) et viser CETTE cible
                 motif = C.verifier_alerte(prop.get("alerte", ""), cible, fenetre=86400)
                 if motif:
@@ -2588,13 +2588,13 @@ def a_ia_decision(p):
 OPS_AUTODEFENSE = ("etat", "materiel", "activer", "desactiver", "suspendre", "reprendre", "annuler", "annuler_un",
                    "confirmer", "reglages")
 OPS_AUTODEFENSE_SENSIBLES = ("activer", "reprendre", "annuler", "annuler_un", "reglages",
-                             "confirmer")   # audit interne IA-14 : rendre définitif un isolement de l'IA = code
+                             "confirmer")   # rendre définitif un isolement de l'IA = code
 REGLAGES_AUTODEFENSE = ("POSTES_ADMIN", "SERVEURS_CRITIQUES", "POSTES_ADMIN_MAC")
 RE_MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 
 
 def _couples_ip_mac(v, postes):
-    """VPN-17 : « ip=mac » séparés par des espaces ; IPv4 de POSTES_ADMIN seulement, MAC en minuscules (ni nulle ni
+    """« ip=mac » séparés par des espaces ; IPv4 de POSTES_ADMIN seulement, MAC en minuscules (ni nulle ni
     de diffusion), une seule MAC par IP, 64 couples au plus."""
     if v != " ".join(v.split()) or len(v.split()) > 64:
         return False
@@ -2687,12 +2687,12 @@ LECTURES = {   # nom -> (chemin, octets au plus, derniers octets ?)
     "antivirus-garde": ("/var/lib/ianpf/antivirus-garde.json", 16_000, False),   # ANTIVIRUS INACTIF (10/12/2026)
     "inspection-gel": ("/var/lib/ianpf/inspection-gel.json", 4_000, False),   # GEL-SURICATA : inspection en panne ?
     "dns-menaces": ("/var/lib/ianpf/dns-menaces.json", 4_000, False),   # LISTES-RÉFÉRENCE : filtrage DNS des menaces inactif ?
-    "videur-etat": ("/var/lib/ianpf/videur-etat.json", 16_000, False),   # VIDEUR -t : dernier réglage du videur refusé ?   # D16 : bandeau « Protection en panne »
+    "videur-etat": ("/var/lib/ianpf/videur-etat.json", 16_000, False),   # VIDEUR -t : dernier réglage du videur refusé ?   # bandeau « Protection en panne »
     "ia-etat": ("/var/lib/ianpf/ia/ia-etat.json", 256_000, False),
     "listes-maj": ("/var/lib/ianpf/listes-maj", 256, False),
     "maj-etat": ("/var/lib/ianpf/maj/etat.json", 64_000, False),
-    "stats-envoyes": ("/var/lib/ianpf/stats/stats-envoyes.jsonl", 400_000, True),   # AA-B4 : dossier stats/
-    "portail-envoyes": ("/var/lib/ianpf/portail/envoyes.jsonl", 400_000, True),   # V-H1 : dans le dossier du service
+    "stats-envoyes": ("/var/lib/ianpf/stats/stats-envoyes.jsonl", 400_000, True),   # dossier stats/
+    "portail-envoyes": ("/var/lib/ianpf/portail/envoyes.jsonl", 400_000, True),   # dans le dossier du service
     "ia-envoyes": ("/var/lib/ianpf/ia/ia-envoyes.jsonl", 400_000, True),
     "ia-autodefense": ("/var/lib/ianpf/ia/ia-autodefense.jsonl", 600_000, True),   # décisions de l'autodéfense
     "noms": ("/var/lib/ianpf/noms.json", 256_000, False),
@@ -2742,7 +2742,7 @@ def a_lire(p):
     chemin, maxi, fin = LECTURES[nom]
     b = lire_sur(chemin, maxi, fin)
     if nom == "evenements" and (b is None or len(b) < maxi):
-        # audit résilience RES-1 (demande D8) : juste après une rotation par taille, le journal neuf est presque vide ;
+        # juste après une rotation par taille, le journal neuf est presque vide ;
         # le complément est pris à la FIN de evenements.jsonl.1 (lignes entières seulement)
         reste = maxi - len(b or b"")
         avant = lire_sur(chemin + ".1", reste, True) if reste > 4096 else None   # 1re ligne coupée déjà jetée
@@ -2754,7 +2754,7 @@ def a_lire(p):
 
 
 def a_etat_reinitialiser(p):
-    """Audit résilience (demande D8) : sortie MANUELLE de l'arrêt fermé quand l'état de la box est illisible. Le
+    """Sortie MANUELLE de l'arrêt fermé quand l'état de la box est illisible. Le
     fichier abîmé est gardé à part, un état vide est écrit ; les règles nftables en place ne sont pas touchées.
     Code exigé (SENSIBLES)."""
     return {"fait": bool(C.reinitialiser_etat_illisible(auteur="administrateur"))}
@@ -2815,7 +2815,7 @@ def a_ping(p):
     return {"protocole": VERSION_PROTOCOLE}
 
 # ------------------------------------------------------------------ filtrage web par catégories (agent/ianpf_categories.py)
-# ZONE-CIBLES-RÉSEAU point 3 : deux unités distinctes (avant : une seule « ianpf-categories-operation » mixte)
+# deux unités distinctes (avant : une seule « ianpf-categories-operation » mixte)
 #   maj       : télécharge les listes -> espace réseau de la box (NetworkNamespacePath)
 #   appliquer : compile et recharge Unbound -> AUCUN réseau (PrivateNetwork=yes) : fichiers, unbound-control sur
 #               /run/ianpf-unbound.ctl (socket Unix) et systemctl (D-Bus, socket Unix) seulement
@@ -2943,14 +2943,14 @@ def a_assistance(p):
         q["id"] = texte(p, "id", 20)
     elif op == "ticket":   # assistance payante (docs/ASSISTANCE-PAYANTE.md) : problème, diagnostic joint ou non, code (non abonné)
         q.update(texte=texte(p, "texte", 4000), joindre=booleen(p, "joindre"), empreinte=texte(p, "empreinte", 64),
-                 code=texte(p, "code", 20), ia=booleen(p, "ia"))   # IA-4 : sans choix explicite, sans IA
+                 code=texte(p, "code", 20), ia=booleen(p, "ia"))   # sans choix explicite, sans IA
     elif op == "message":
         q.update(texte=texte(p, "texte", 2000), humain=booleen(p, "humain"))
     try:
         r = AS.action_interface(q)
     except AS.Refus as e:
         raise Refus(e.code if re.fullmatch(r"[a-z_0-9]{1,40}", str(e.code)) else "echec")
-    if op in ("autoriser", "accorder"):   # audit interne IA-15 : donner un accès = évènement important + notification
+    if op in ("autoriser", "accorder"):   # donner un accès = évènement important + notification
         C.evenement("important", "admin", machine(p), "msg.config", auteur="administrateur", quoi="assistance " + op)
         try:
             C.prevenir("Assistance ElectroniSafe : accès donné",
@@ -2966,7 +2966,7 @@ def a_assistance(p):
 ACTIONS = {
     # mise en service et connexion
     "verifier_code": a_verifier_code, "mise_en_service": a_mise_en_service, "connexion": a_connexion,
-    "ports_inventaire": a_ports_inventaire,   # P26-ADMIN : étape « Réseau » de l'assistant
+    "ports_inventaire": a_ports_inventaire,   # étape « Réseau » de l'assistant
     # réglages, journal, unités
     "conf": a_conf, "evenement": a_evenement, "unite": a_unite, "etat_reinitialiser": a_etat_reinitialiser,
     # réseau
@@ -3009,42 +3009,42 @@ def _conf_sensible(p):
 
 SENSIBLES = {
     "conf": _conf_sensible,
-    "etat_reinitialiser": None,   # demande D8 : repartir d'un état vide = code exigé
+    "etat_reinitialiser": None,   # repartir d'un état vide = code exigé
     "ia_conf": None,
-    # accepter une proposition de l'IA (isoler, bloquer une adresse, règle Suricata) : code exigé (audit B2) ;
+    # accepter une proposition de l'IA (isoler, bloquer une adresse, règle Suricata) : code exigé ;
     # la refuser : sans code
     "ia_decision": lambda p: p.get("accepter") is not False,
     "autodefense": lambda p: p.get("op") in OPS_AUTODEFENSE_SENSIBLES,   # donner du pouvoir à l'IA / libérer
-    # IA locale : installer (téléchargement de plusieurs Go, nouveau service) = code ; désinstaller = code aussi (audit
-    # audit interne MAJ-2 : libère le port 11434 qu'un compte local pourrait ensuite occuper) ; état, annuler : sans
+    # IA locale : installer (téléchargement de plusieurs Go, nouveau service) = code ; désinstaller = code aussi (il
+    # libère le port 11434 qu'un compte local pourrait ensuite occuper) ; état, annuler : sans
     "ia_locale": lambda p: p.get("op") in ("installer", "desinstaller"),
     "portail": lambda p: p.get("op") in ("relier", "delier", "restaurer", "appliquer_restauration", "installer")
-    or (p.get("op") == "accord" and p.get("accepter") is not False),   # audit SYS-11 : accepter une option = code
+    or (p.get("op") == "accord" and p.get("accepter") is not False),   # accepter une option = code
     "maj": lambda p: p.get("op") in ("installer", "retour"),
     # ABO : payer, résilier, reprendre, saisir une clé = code ; lire, offres, etat : sans code
     "abonnement": lambda p: p.get("op") in OPS_ABONNEMENT_SENSIBLES,
     "sauvegardes": lambda p: p.get("op") in ("restaurer", "degeler", "mdp"),
     "liberer": None,
     "debannir": None,   # lever un bannissement = code exigé (comme libérer une machine)
-    "debannir_annuler_exception": None,   # D-DEBANNIR-2 : annuler l'exception de 24 h = code exigé
+    "debannir_annuler_exception": None,   # annuler l'exception de 24 h = code exigé
     # isoler : sans code jusqu'au plafond ISOLER_SANS_CODE (mise en sécurité rapide), code exigé au-delà
     "isoler": _isoler_sensible,
     # unite : « stop ianpf-ia » sans code (mise en sécurité) ; « restart ianpf-ia » d'une IA arrêtée = la réactiver
     "unite": _unite_sensible,
     "objets": None,
     "renommer": None,
-    # D-SYS-SW-2 : vérifier le mot de passe d'usine d'un appareil (connexion à l'appareil) et couper le port d'un
+    # vérifier le mot de passe d'usine d'un appareil (connexion à l'appareil) et couper le port d'un
     # équipement déclaré : code exigé, sans condition ; jeton ntfy (secret) : code exigé
     "verifier_mdp": None,
     "switch_couper_accord": None,
     "ntfy_jeton": None,
-    "crowdsec_capi": lambda p: p.get("choix") != "etat",   # D-CAPI-1 : partage CrowdSec = code (lecture libre)
+    "crowdsec_capi": lambda p: p.get("choix") != "etat",   # partage CrowdSec = code (lecture libre)
     "crowdsec_console": lambda p: p.get("op") in ("lier", "delier"),   # CS : enrôler / délier = code (état, vérifier : libres)
     "inspection_strict": lambda p: p.get("choix") != "etat",   # GEL-SURICATA : changer = code (lecture libre)
     "antivirus_maj": lambda p: p.get("choix") != "etat",   # FRESHCLAM : couper/activer = code (lecture libre)
-    "courrier_tiers": lambda p: p.get("choix") != "etat",  # D-RSPAMD-SURBL : listes de tiers = code (lecture libre)
-    "stats_anonymes": lambda p: p.get("choix") != "etat",  # D-STATS-1 : changer le choix = code (lecture libre)
-    "switchs": lambda p: p.get("op") != "etat",   # D-SYS-SW-5 : toute écriture (réglage, secret, mode faible) = code
+    "courrier_tiers": lambda p: p.get("choix") != "etat",  # listes de tiers = code (lecture libre)
+    "stats_anonymes": lambda p: p.get("choix") != "etat",  # changer le choix = code (lecture libre)
+    "switchs": lambda p: p.get("op") != "etat",   # toute écriture (réglage, secret, mode faible) = code
     # briques intégrées le 07/12/2026 (docs/integration/INTEGRATION-1.md) : lecture sans code, tout changement avec
     "adresses": lambda p: p.get("op") in OPS_ADRESSES_SENSIBLES,
     "postes": lambda p: p.get("op") != "etat",
@@ -3059,7 +3059,7 @@ SENSIBLES = {
                                           "defi_reglages", "defi_smtp")   # défi humain : réglages, serveur d'envoi
                           or (p.get("op") == "defi_liste" and isinstance(p.get("p"), dict)
                               and p["p"].get("operation") in ("ajouter", "reconstruire"))    # affaiblir le filtre : code
-                          # audit RTE-6 : faire confiance à TOUT un domaine, ou ajouter un expéditeur à la liste blanche
+                          # faire confiance à TOUT un domaine, ou ajouter un expéditeur à la liste blanche
                           or (p.get("op") == "decision" and isinstance(p.get("p"), dict) and p["p"].get("verdict") == "ham"
                               and p["p"].get("portee") == "domaine")
                           or (p.get("op") == "defi_decision" and isinstance(p.get("p"), dict)
@@ -3071,14 +3071,14 @@ SENSIBLES = {
 SENSIBLES.update(ianpf_vpn.SENSIBLES_ADMIN)          # tout ce qui OUVRE un accès VPN ou touche un secret
 
 
-# audit interne IA-5 / IA-15 : donner du pouvoir à l'IA ou ouvrir un accès d'assistance exige un code FRAIS (élévation
+# donner du pouvoir à l'IA ou ouvrir un accès d'assistance exige un code FRAIS (élévation
 # de moins de 2 min, une seule action) : une élévation obtenue pour autre chose ne suffit plus. Même refus
 # « elevation_requise » : l'interface redemande le code comme d'habitude.
 CODE_FRAIS = {
     "ia_conf": None,
     "assistance": lambda p: p.get("op") in ("autoriser", "accorder"),
     "autodefense": lambda p: p.get("op") in ("activer", "reprendre"),
-    # PF-M3 (revue du 17/12, restauration) : appliquer une restauration réécrit /etc/ianpf (réglages, IA comprise) :
+    # 17/12/2026 : appliquer une restauration réécrit /etc/ianpf (réglages, IA comprise) :
     # code FRAIS, jamais l'élévation de 10 min obtenue pour « Restaurer »
     "portail": lambda p: p.get("op") == "appliquer_restauration",
 }
@@ -3165,7 +3165,7 @@ def cgroup_appelant(pid):
 
 
 def appelant_root_permis(pid):
-    """Audit interne ROO-2/ROO-3 : un appelant root n'est admis QUE s'il vient d'une session d'administration
+    """Un appelant root n'est admis QUE s'il vient d'une session d'administration
     (connexion console ou SSH : /user.slice/user-N.slice/session-X.scope) ou d'un système sans gestion des
     cgroups (« / » : essais). Tout le reste est refusé : services IA-N root (agent, statistiques, surveillant des
     postes, portail, catégories…), mais aussi unités passagères (systemd-run → run-uNNN.service) ou cgroup renommé.
@@ -3179,7 +3179,7 @@ def appelant_root_permis(pid):
 
 
 def appelant_refuse(uid, pid):
-    """"" si l'appelant est permis, sinon la raison (texte court). Audit M2 + audit interne ROO-2/ROO-3 : uid 0 seulement
+    """"" si l'appelant est permis, sinon la raison (texte court). uid 0 seulement
     depuis une session d'administration (liste POSITIVE, appelant_root_permis), jamais depuis un service."""
     if uid not in UIDS:
         return "uid"
@@ -3255,7 +3255,7 @@ def preparer_socket():
     return srv
 
 
-# ------------------------------------------------------------------ effets demandés par l'assistant IA (audit M3)
+# ------------------------------------------------------------------ effets demandés par l'assistant IA
 # Le service ianpf-ia tourne sans AUCUNE capacité : il ne peut ni toucher nftables, ni Unbound, ni envoyer de
 # courriel. Il DEMANDE ici, par une socket root seule (/run/ianpf-ia/effets.sock, 0600), une action de la liste
 # fermée EFFETS_IA ; l'appelant doit être root ET dans l'unité ianpf-ia.service (ou une session d'administration
@@ -3266,7 +3266,7 @@ UTILISATEUR_IA = os.environ.get("IANPF_UTILISATEUR_IA", "ianpf-ia")
 
 
 def appelant_effets_refuse(uid, pid, uid_ia):
-    """Audit interne IA-3 : le compte ianpf-ia, et SEULEMENT depuis l'unité ianpf-ia.service ; ou root depuis une
+    """Le compte ianpf-ia, et SEULEMENT depuis l'unité ianpf-ia.service ; ou root depuis une
     session d'administration (outil en ligne de commande, essais). Jamais root depuis un service."""
     if uid_ia is not None and uid == uid_ia:
         return "" if C.unite_appelante(pid) == "ianpf-ia.service" else "unite"
@@ -3282,7 +3282,7 @@ VERROU_PREVENIR_IA = threading.Lock()
 
 
 def _auteur_permis(auteur):
-    """Audit interne IA-7 : root déduit de SON état ce que l'IA a le droit de faire, sans croire la demande.
+    """Root déduit de SON état ce que l'IA a le droit de faire, sans croire la demande.
     « ia-auto » : seulement si l'autodéfense est active ; « ia » : seulement si l'administrateur a donné à
     l'assistant le droit d'agir (ia.json, droits = agir)."""
     if auteur == "ia-auto":
@@ -3304,9 +3304,9 @@ def effet_ia(op, p):
     if op in ("isoler", "bannir", "bloquer_domaine"):
         if not _auteur_permis(auteur):
             raise Refus("non_autorise")
-        import ianpf_ia   # audit interne IA-6 : même filtre que le processus IA (liens, numéros, mention « écrit par l'IA »)
+        import ianpf_ia   # même filtre que le processus IA (liens, numéros, mention « écrit par l'IA »)
         raison = ianpf_ia.raison_ia(raison)
-        # ZONE-CIBLES-RÉSEAU point 2 : la preuve (repère de l'événement cité) est REVÉRIFIÉE ici, côté root : même
+        # la preuve (repère de l'événement cité) est REVÉRIFIÉE ici, côté root : même
         # contrôle que le processus IA (événement récent, grave, du bon type, visant EXACTEMENT cette cible) ; un
         # processus IA compromis ne peut viser aucune autre machine. Refus motivé au journal, aucun effet.
         preuve = p.get("preuve", "")
@@ -3337,7 +3337,7 @@ def effet_ia(op, p):
         if not isinstance(nom, str) or not C.RE_DOMAINE.match(nom.lower().strip(".")):
             raise Refus("parametre")
         return C.bloquer_domaine(nom, "motif.ia_auto", auteur="ia-auto", duree=C.DUREE_BAN_IA, raison=raison)
-    if op == "noter":   # audit interne IA-3 : le service sans root n'écrit plus le journal lui-même
+    if op == "noter":   # le service sans root n'écrit plus le journal lui-même
         cle = p.get("cle")
         if cle not in NOTES_IA:
             raise Refus("parametre")
@@ -3370,7 +3370,7 @@ def effet_ia(op, p):
         sujets = {"alerte": "Alerte de l'IA (autodéfense)", "plafond": "Autodéfense : plafond atteint"}
         if quoi not in sujets or not isinstance(t, str) or len(t) > 2000:
             raise Refus("parametre")
-        with VERROU_PREVENIR_IA:   # audit interne IA-7 : plafond côté root, 10 notifications de l'IA par heure
+        with VERROU_PREVENIR_IA:   # plafond côté root, 10 notifications de l'IA par heure
             t0 = time.monotonic()
             while PREVENIR_IA_FAITS and t0 - PREVENIR_IA_FAITS[0] > 3600:
                 PREVENIR_IA_FAITS.popleft()
@@ -3406,7 +3406,7 @@ def lire_pour_ia(p):
     n, depuis, types = p.get("n", 300), p.get("depuis", 0), p.get("types")
     if not isinstance(n, int) or not 1 <= n <= 400 or not isinstance(depuis, (int, float)):
         raise Refus("parametre")
-    # P14B-IA : filtre par type (preuves) ; liste courte de noms simples, sinon refus
+    # filtre par type (preuves) ; liste courte de noms simples, sinon refus
     if types is not None and (not isinstance(types, list) or not 1 <= len(types) <= 12
                               or not all(isinstance(x, str) and re.fullmatch(r"[a-z-]{1,32}", x) for x in types)):
         raise Refus("parametre")
@@ -3415,7 +3415,7 @@ def lire_pour_ia(p):
 
 def servir_effets_ia(chemin=None):
     chemin = chemin or SOCKET_EFFETS
-    try:   # audit interne IA-3 : le service ianpf-ia tourne sous son PROPRE compte sans root
+    try:   # le service ianpf-ia tourne sous son PROPRE compte sans root
         import pwd
         uid_ia = pwd.getpwnam(UTILISATEUR_IA).pw_uid
         gid_ia = pwd.getpwnam(UTILISATEUR_IA).pw_gid
@@ -3526,7 +3526,7 @@ def servir():
         threading.Thread(target=ianpf_assistance.servir_relais, daemon=True).start()
     except Exception as e:
         journal("relais assistance :", type(e).__name__)
-    try:   # effets demandés par l'assistant IA sans capacité (audit M3)
+    try:   # effets demandés par l'assistant IA sans capacité
         threading.Thread(target=servir_effets_ia, daemon=True).start()
     except Exception as e:
         journal("effets IA :", type(e).__name__)
@@ -3552,7 +3552,7 @@ def servir():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_action.py")
     if sys.argv[1:] == ["--droits"]:
         if os.geteuid() != 0:

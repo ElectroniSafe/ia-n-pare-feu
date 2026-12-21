@@ -102,7 +102,7 @@ class Refus(Exception):
 
 def journal(*a):
     # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
-    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    # réponses JSON (cause d'un défaut constaté sur la liaison VPN) ; journald garde la sortie d'erreur de même.
     print(*a, file=sys.stderr, flush=True)
 
 # ------------------------------------------------------------------ fichiers JSON (écriture atomique)
@@ -116,7 +116,7 @@ def lire_json(chemin, defaut=None):
 
 
 def ecrire_fichier(chemin, texte, mode=0o640, gid=None, uid=0):
-    """Écriture atomique ; propriétaire et droits posés sur le DESCRIPTEUR (audit interne ROO-1 : jamais un chown /
+    """Écriture atomique ; propriétaire et droits posés sur le DESCRIPTEUR (jamais un chown /
     chmod par nom de chemin, qui suivrait un lien posé par un autre compte)."""
     os.makedirs(os.path.dirname(chemin) or ".", exist_ok=True)
     tmp = chemin + ".tmp"
@@ -145,7 +145,7 @@ def ecrire_json(chemin, v, mode=0o640):
 
 def _ouvrir_sur(chemin):
     """Descripteur en lecture d'un FICHIER ORDINAIRE : jamais à travers un lien, jamais bloqué par un tube
-    (audit interne ROO-1, même modèle que lire_sur de ianpf_action / ianpf_postes)."""
+    (même modèle que lire_sur de ianpf_action / ianpf_postes)."""
     fd = os.open(chemin, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -318,7 +318,7 @@ def lire_config():
                     "dns_local": d.get("dns_local") is not False,
                     "arme_depuis": float(d["arme_depuis"]) if isinstance(d.get("arme_depuis"), (int, float)) else 0.0,
                     "reprendre": d.get("reprendre") is True,
-                    # Z-H1 : « oui » écrit AVANT le démarrage (ExecStartPre relit le disque), marqué « en cours »
+                    # « oui » écrit AVANT le démarrage (ExecStartPre relit le disque), marqué « en cours »
                     # jusqu'au démarrage confirmé ; la veille remet « non » si l'unité ne tourne pas
                     "en_cours": float(d["en_cours"]) if isinstance(d.get("en_cours"), (int, float)) else 0.0},
            "reservations": {}, "zones_noms": {}, "vus": {}}
@@ -640,7 +640,7 @@ def actif(unite):
 def ecrire_si_change(chemin, texte, mode_=0o640, gid=None):
     if lire_texte(chemin, 8_000_000) == texte:
         try:   # contenu identique : droits quand même remis (fichier laissé en 0600 par une version précédente),
-            fd = _ouvrir_sur(chemin)   # sur le DESCRIPTEUR du fichier ordinaire lu (audit interne ROO-1)
+            fd = _ouvrir_sur(chemin)   # sur le DESCRIPTEUR du fichier ordinaire lu
             try:
                 st = os.fstat(fd)
                 if st.st_mode & 0o7777 != mode_:
@@ -1173,7 +1173,7 @@ def prereprendre_baux(c, cfg):
             uid_dhcp = pwd.getpwnam(UTILISATEUR_DHCP).pw_uid
         except (ImportError, KeyError):
             uid_dhcp = 0
-        # propriétaire dnsmasq posé sur le descripteur du fichier neuf (audit interne ROO-1), jamais par nom
+        # propriétaire dnsmasq posé sur le descripteur du fichier neuf, jamais par nom
         ecrire_fichier(BAUX, "\n".join(lignes[:2000]) + "\n", 0o640, _gid(UTILISATEUR_DHCP) or 0, uid=uid_dhcp)
     return len(lignes)
 
@@ -1234,7 +1234,7 @@ def op_dhcp_activer(p):
         err = verifier_plage(d["debut"], d["fin"], net, {c.get("BOX_IP", ""), c.get("PASSERELLE", "")})
         if err:
             raise Refus(err)
-    # Y-B2 (vérification de 30a9359) : « reprendre » n'est plus écrit seul ici (une 2e prise abandonnée laissait un
+    # « reprendre » n'est plus écrit seul ici (une 2e prise abandonnée laissait un
     # réglage à moitié fait) ; il part avec l'état final, dans la MÊME écriture (armé, ou « oui » après démarrage)
     s = sonder_netns()
     if not s.get("ok"):
@@ -1245,7 +1245,7 @@ def op_dhcp_activer(p):
         if attendre and box_internet:
             with C.Verrou():
                 cfg = lire_config()
-                cfg["dhcp"].update(etat="arme", arme_depuis=time.time(), reprendre=reprendre, en_cours=0.0)   # AA-B2
+                cfg["dhcp"].update(etat="arme", arme_depuis=time.time(), reprendre=reprendre, en_cours=0.0)
                 ecrire_config(cfg)
             C.evenement("important", "dhcp", "box", "adr.msg.dhcp_arme", auteur="administrateur", serveurs=resume_serveurs(autres))
             return {"etat": "arme", "serveurs": autres}
@@ -1256,7 +1256,7 @@ def op_dhcp_activer(p):
 
 def basculer_oui(c, auteur, reprendre=None):
     """Passe le DHCP du mode pont à « oui » et le démarre (aucun autre serveur ne répond : déjà vérifié).
-    Z-H1 (vérification de c287570) : « oui » est écrit AVANT le démarrage (l'ExecStartPre de ianpf-dhcp relit le
+    « oui » est écrit AVANT le démarrage (l'ExecStartPre de ianpf-dhcp relit le
     disque : sans « oui », il refuse), en UNE prise, marqué « en_cours » ; démarrage confirmé = marque retirée ;
     échec = « non » remis en une prise. Si une prise est impossible (verrou tenu) : DHCP arrêté, et la veille remet
     « non » à tout « en_cours » dont l'unité ne tourne pas (nettoyer_en_cours) : jamais « oui » durable pour un DHCP
@@ -1277,7 +1277,7 @@ def basculer_oui(c, auteur, reprendre=None):
                     x["dhcp"]["en_cours"] = 0.0
                     ecrire_config(x)
                 else:
-                    # AA-B2 (vérification de 9646e3b) : la seconde prise VÉRIFIE l'unité : « non » remis entre-temps
+                    # la seconde prise VÉRIFIE l'unité : « non » remis entre-temps
                     # (veille après un saut d'heure, désactivation) = DHCP arrêté, jamais en marche sur un « non »
                     systemctl("stop", UNITE_DHCP)
                     ok = False
@@ -1303,13 +1303,13 @@ def basculer_oui(c, auteur, reprendre=None):
     return "oui"
 
 
-# AA-B2 (vérification de 9646e3b) : enable (60 s) + restart (90 s) + appliquer ; heure murale (partagée entre
+# enable (60 s) + restart (90 s) + appliquer ; heure murale (partagée entre
 # processus, time.monotonic ne l'est pas) : borne large, et la seconde prise de basculer_oui vérifie l'unité
 EN_COURS_MAX_S = 300
 
 
 def _echec_deja_signale(depuis):
-    """AA-B2 : « échec du DHCP » déjà au journal depuis la marque (basculer_oui l'a écrit) : pas une seconde fois."""
+    """« échec du DHCP » déjà au journal depuis la marque (basculer_oui l'a écrit) : pas une seconde fois."""
     try:
         with open(C.EVTS, "rb") as f:
             f.seek(0, os.SEEK_END)
@@ -1329,14 +1329,14 @@ def _echec_deja_signale(depuis):
 
 
 def nettoyer_en_cours(c=None):
-    """Z-H1 : « oui » marqué « en_cours » : unité active = marque retirée ; unité arrêtée depuis plus de
+    """« oui » marqué « en_cours » : unité active = marque retirée ; unité arrêtée depuis plus de
     EN_COURS_MAX_S = « non » remis (démarrage raté dont la remise a été abandonnée). Rend l'état laissé."""
     cfg = lire_config()
     d = cfg["dhcp"]
     if mode() != "pont" or not d.get("en_cours"):
         return d["etat"]
     if d["etat"] != "oui":
-        # AA-B2 (vérification de 9646e3b) : marque restée sur « non » ou « armé » : effacée, rien d'autre (un relais
+        # marque restée sur « non » ou « armé » : effacée, rien d'autre (un relais
         # armé n'est jamais remis à « non » par une marque d'un ancien démarrage)
         with C.Verrou():
             cfg = lire_config()
@@ -1361,7 +1361,7 @@ def nettoyer_en_cours(c=None):
         else:
             cfg["dhcp"].update(etat="non", en_cours=0.0)
         ecrire_config(cfg)
-    if not tourne and not _echec_deja_signale(depuis):   # AA-B2 : une seule alerte par démarrage raté
+    if not tourne and not _echec_deja_signale(depuis):   # une seule alerte par démarrage raté
         C.evenement("critique", "dhcp", "box", "adr.msg.dhcp_echec", auteur="box", zone="pont")
     return cfg["dhcp"]["etat"]
 
@@ -1382,7 +1382,7 @@ def op_dhcp_desactiver(p):
     else:
         with C.Verrou():
             cfg = lire_config()
-            cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)   # AA-B2
+            cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)
             ecrire_config(cfg)
         zone = "pont"
     appliquer(c)
@@ -1696,7 +1696,7 @@ class Veille:
         if time.time() - cfg["dhcp"]["arme_depuis"] > ARME_MAX_S:
             with C.Verrou():
                 cfg = lire_config()
-                cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)   # AA-B2
+                cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)
                 ecrire_config(cfg)
             C.evenement("important", "dhcp", "box", "adr.msg.dhcp_arme_expire", auteur="box")
             return
@@ -1707,7 +1707,7 @@ class Veille:
             if any(x["cote"] != "internet" or x["declare"] for x in s["serveurs"]):
                 with C.Verrou():
                     cfg = lire_config()
-                    cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)   # AA-B2
+                    cfg["dhcp"].update(etat="non", arme_depuis=0.0, en_cours=0.0)
                     ecrire_config(cfg)
                 C.evenement("critique", "dhcp", "box", "adr.msg.dhcp_refus", auteur="box", serveurs=resume_serveurs(s["serveurs"]))
             return
@@ -1810,7 +1810,7 @@ def veille():
             if m >= v.prochaine_sonde:
                 v.prochaine_sonde = m + INTERVALLE_ARME
                 v.relais_arme()
-                nettoyer_en_cours(v.conf)   # Z-H1 : « oui » d'un démarrage raté dont la remise a été abandonnée
+                nettoyer_en_cours(v.conf)   # « oui » d'un démarrage raté dont la remise a été abandonnée
             if m >= v.prochain_tour:
                 v.prochain_tour = m + INTERVALLE_TOUR
                 v.tour()
@@ -1840,7 +1840,7 @@ def avant_demarrage():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_adresses.py")
     arg = sys.argv[1:]
     if arg == ["--veille"]:

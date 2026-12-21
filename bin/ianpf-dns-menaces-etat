@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — état du FILTRAGE DNS DES MENACES (LISTES-RÉFÉRENCE, passage 13 bis, 10/12/2026). Appelé par
+# IA-N Pare-feu — état du FILTRAGE DNS DES MENACES (10/12/2026). Appelé par
 # ianpf-unbound-conf (chaque démarrage d'Unbound) et ianpf-rpz-recharger (chaque rechargement réussi).
 # Zone en service valide ET au moins UN domaine bloqué (hors nom d'essai « c2-test.banc-ianpf.example ») : « ok ».
 # Sinon (zone minimale posée faute de zone valide de secours, zone vide) : « inactif » -> feu ROUGE dans l'interface
@@ -9,10 +9,10 @@
 # Aucune donnée personnelle : un nombre de domaines et des heures.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 D=${IANPF_LISTES_DIR:-/var/lib/ianpf}
 BIN=${IANPF_BIN:-/opt/ianpf/bin}
@@ -29,7 +29,7 @@ avant=$(sed -n 's/.*"etat": *"\([a-z]*\)".*/\1/p' "$E" 2>/dev/null | head -1)
 depuis=$(sed -n 's/.*"depuis": *"\([0-9T:-]*\)".*/\1/p' "$E" 2>/dev/null | head -1)
 dernier=$(sed -n 's/.*"alerte": *\([0-9]*\).*/\1/p' "$E" 2>/dev/null | head -1)
 maintenant=$(date +%s)
-# PREMIERE-LISTES (19/12/2026) : box neuve, AUCUNE liste encore téléchargée (listes-maj absent) et premier
+# 19/12/2026 : box neuve, AUCUNE liste encore téléchargée (listes-maj absent) et premier
 # téléchargement DEMANDÉ il y a moins de 2 h (listes-premiere : posé par install.sh et ianpf-activer-pont juste avant
 # de le lancer, retiré par ianpf-listes-echec s'il échoue) : « attente », ni feu rouge ni alerte critique pendant les
 # quelques minutes du téléchargement. Au-delà de 2 h (« jusqu »), ou téléchargement en échec : « inactif » comme avant.

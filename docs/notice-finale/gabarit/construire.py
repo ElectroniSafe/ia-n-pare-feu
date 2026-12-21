@@ -8,7 +8,7 @@
 #          2) rendu PDF ; 3) lecture du PDF : numéros de page du sommaire, grands blancs, titres seuls en bas,
 #          captures débordantes ou séparées de leur légende ; 4) ajustements automatiques (numéros du sommaire,
 #          réduction mesurée d'une capture qui laisse un grand blanc) puis nouveau rendu (4 passes au plus) ;
-#          5) rapport (rapport.txt) et, avec --png, une image par page pour la relecture « œil critique ».
+#          5) rapport (rapport.txt) et, avec --png, une image par page pour la relecture visuelle.
 #
 # Conventions du Markdown source (voir LISEZMOI.md) :
 #   en-tête  ---  titre: … / sous_titre: … / version: … / date: … / langue: fr|en / pied: … / schema_couverture: x.svg  ---
@@ -25,7 +25,7 @@ from markdown.treeprocessors import Treeprocessor
 from markdown.extensions import Extension
 
 ICI = pathlib.Path(__file__).resolve().parent
-RACINE = ICI.parents[2]                       # C:\IA-N-Parefeu
+RACINE = ICI.parents[2]                       # racine du dépôt
 ICONES = RACINE / "ui" / "statique" / "icones.svg"
 LOGO = RACINE / "ui" / "statique" / "logo.svg"
 MM = 72 / 25.4                                # points PDF par millimètre
@@ -517,10 +517,15 @@ def main():
     signets = [[1, LIBELLES[ctx["langue"]]["sommaire"], 2]] + [
         [t["niveau"], "%s  %s" % (t["num"], typographie(t["titre"], ctx["langue"])), ana["toc"].get(t["id"]) or 1] for t in ctx["toc"]]
     doc.set_toc(signets)
-    doc.set_metadata({"title": "IA-N Pare-feu — " + meta.get("titre", ""), "author": "ElectroniSafe", "subject": meta.get("sous_titre", ""),
-                      "creator": "construire.py (Chrome sans tête)", "producer": "IA-N Pare-feu"})
-    doc.saveIncr()
+    titre = meta.get("titre", "") or next((l[2:].strip() for l in source.read_text(encoding="utf-8").splitlines() if l.startswith("# ")), "IA-N Pare-feu")
+    doc.set_metadata({"title": titre, "author": "ElectroniSafe", "subject": meta.get("sous_titre", ""),
+                      "creator": "IA-N Pare-feu", "producer": "IA-N Pare-feu"})
+    doc.del_xml_metadata()
+    # enregistrement complet (pas incrémental) : l'ancien dictionnaire d'informations du moteur de rendu ne reste pas dans le fichier
+    complet = pdf_path.with_name(pdf_path.stem + ".complet.pdf")
+    doc.save(str(complet), garbage=4, deflate=True)
     doc.close()
+    complet.replace(pdf_path)
     rap = ["Rapport de mise en page — " + nom, ""] + journal + ["", "DÉFAUTS (à corriger) :"] + \
           (["  - " + d for d in ana["defauts"]] or ["  aucun"]) + ["", "INFORMATIONS :"] + (["  - " + d for d in ana["infos"]] or ["  aucune"]) + \
           ["", "Sommaire : " + json.dumps(ana["toc"], ensure_ascii=False)]

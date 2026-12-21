@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (P18-DNS-HOTE, 11/12/2026) : dépôts résolus AVANT la garde, aucune requête DNS de
 # l'hôte ne SORT par eno2 pendant la batterie, et celles de systemd-resolved (hôte, hors produit) ne font pas d'ARRÊT.
-# Passage 18 (20261211-0055) : installation rc=97 en 17 s. Chaîne reproduite ici dans un espace réseau JETABLE
+# 11/12/2026 (20261211-0055) : installation rc=97 en 17 s. Chaîne reproduite ici dans un espace réseau JETABLE
 # (unshare -n -m : /etc/hosts, /etc/resolv.conf et /etc/nsswitch.conf de CET espace de montage seulement) :
 #   - « eno2 » = paire veth vers un « bureau » jetable (espace enfant) : 192.168.2.254 y tient un DNS qui note TOUTE
 #     requête reçue (= paquet réellement sorti par eno2) et répond les 7 dépôts en 192.168.5.10-16 ;
@@ -204,14 +204,14 @@ v "garde chargée (nft)" "$rcg" "$(head -3 "$E" | tr '\n' ' ')"; rm -f "$E"
 R_GARDE=$(recus)   # tout ce que le bureau reçoit à partir d'ici est SORTI garde posée
 garde_depots oui; td=$(( $(date +%s) - t0 ))
 na=$(grep -c 'aucune IPv4' "$D/liste-blanche-installation.txt" 2>/dev/null)
-v "liste blanche : les 7 dépôts ont une adresse (passage 18 : « aucune IPv4 » x7), en ${td} s" \
+v "liste blanche : les 7 dépôts ont une adresse (11/12/2026 : « aucune IPv4 » x7), en ${td} s" \
   $([ "${na:-7}" = 0 ] && [ "$(grep -c '192\.168\.5\.' "$D/liste-blanche-installation.txt")" = 7 ]; echo $?) "aucune IPv4=${na:-?}"
 # 2. « installation » : son resolv.conf = faux DNS local ; les 7 noms par /etc/hosts
 ri=0; for h in $DEPOTS; do
   a=$(unshare -m --propagation private sh -c 'mount --bind "$1" /etc/resolv.conf && getent ahostsv4 "$2"' _ "$T/resolv-faux.conf" "$h" | awk 'NR==1{print $1}')
   case $a in 192.168.5.*) ri=$((ri+1)) ;; esac
 done
-v "installation : 7/7 dépôts résolus par /etc/hosts (passage 18 : curl packagecloud.io -> faux DNS -> NXDOMAIN)" \
+v "installation : 7/7 dépôts résolus par /etc/hosts (11/12/2026 : curl packagecloud.io -> faux DNS -> NXDOMAIN)" \
   $([ "$ri" = 7 ]; echo $?) "$ri/7 ; faux DNS : $(grep -c . "$T/faux.log" 2>/dev/null) requête(s)"
 d0=$(sed -n 's/^packagecloud.io ; [^;]*; \([0-9.]*\).*/\1/p' "$D/liste-blanche-installation.txt" 2>/dev/null)
 ping -n -c1 -W1 "${d0:-192.168.5.10}" >/dev/null 2>&1
@@ -234,11 +234,11 @@ else
     && grep -q '^    \$e2_cg$' "$B" && grep -q '^  GARDE_G=\$G ' "$B"
   v "slice : DNS DIRECT vers le routeur du bureau compté dans dns_cg dans eno2_sortie (texte de garde_charger)" $?
 fi
-# 5. requêtes laissées en suspens par « resolved » (passage 18 : sorties en TCP à 01:03:41) : attente de leur fin
+# 5. requêtes laissées en suspens par « resolved » (11/12/2026 : sorties en TCP à 01:03:41) : attente de leur fin
 sleep 13
 garde_depots non
 R_FIN=$(recus)
-v "AUCUNE requête DNS reçue par le bureau garde posée (le « 0 sorti » réel ; passage 18 : 15 paquets TCP)" \
+v "AUCUNE requête DNS reçue par le bureau garde posée (le « 0 sorti » réel ; 11/12/2026 : 15 paquets TCP)" \
   $([ "$R_FIN" = "$R_GARDE" ]; echo $?) "reçues garde posée : $((R_FIN - R_GARDE)) ($(tail -n +$((R_GARDE + 1)) "$T/bureau.log" | sort | uniq -c | head -3 | tr '\n' ';'))"
 be=$(cpt banc_eno2); dh=$(cpt dns_hote)
 v "requêtes amont de « resolved » : JETÉES et comptées à part (dns_hote), banc_eno2 = 0 (pas d'ARRÊT à tort)" \
@@ -246,10 +246,10 @@ v "requêtes amont de « resolved » : JETÉES et comptées à part (dns_hote), 
 if declare -F dns_hote_juger >/dev/null; then
   : > "$D/sortie-internet.txt"
   dns_hote_juger "essai" 0; i0=$DNS_HOTE_IMPUTE; dns_hote_juger "essai" 3; i3=$DNS_HOTE_IMPUTE
-  v "jugement D-DNS-HOTE : non imputées sans requête de la slice, IMPUTÉES (ARRÊT 97) sinon" \
+  v "jugement du DNS de l'hôte : non imputées sans requête de la slice, IMPUTÉES (ARRÊT 97) sinon" \
     $([ "$i0" = 0 ] && [ "$i3" = "${dh:-x}" ] && grep -q 'non imputée' "$D/sortie-internet.txt" && grep -q 'IMPUTÉE(S) à la batterie' "$D/sortie-internet.txt"; echo $?) "sans=$i0 avec=$i3"
 else
-  v "jugement D-DNS-HOTE (dns_hote_juger) présent dans batterie.sh" 1 "absent"
+  v "jugement du DNS de l'hôte (dns_hote_juger) présent dans batterie.sh" 1 "absent"
 fi
 nft delete table inet batterie_garde 2>/dev/null
 r0=$(recus); getent ahostsv4 ubuntu.com >/dev/null 2>&1; sleep 1; r1=$(recus)
@@ -290,7 +290,7 @@ fi
 lg=$(grep -n '^garde_poser$' "$B" | head -1 | cut -d: -f1)
 ld=$(grep -n '^  depots_resoudre$' "$B" | head -1 | cut -d: -f1)
 lf=$(grep -n 'bash banc/faux-dns-banc.sh on' "$B" | head -1 | cut -d: -f1)
-v "câblage : depots_resoudre et faux-dns-banc.sh on AVANT garde_poser (passage 18 : 9.9.9.9 / 86.54.11.1 de la box jetés)" \
+v "câblage : depots_resoudre et faux-dns-banc.sh on AVANT garde_poser (11/12/2026 : 9.9.9.9 / 86.54.11.1 de la box jetés)" \
   $([ -n "$lg" ] && [ -n "$ld" ] && [ -n "$lf" ] && [ "$ld" -lt "$lg" ] && [ "$lf" -lt "$lg" ]; echo $?) "garde_poser=${lg:-?} depots=${ld:-?} faux-dns=${lf:-?}"
 ! grep -qE 'set dns_lan4|@dns_lan4|add element inet batterie_garde dns_permis4' "$B" && ! sed -n '/^garde_depots() {/,/^}/p' "$B" | grep -qE 'getent +ahosts'
 v "câblage : aucun résolveur réel permis par la garde (dns_lan4, dns_permis4), aucune résolution dans garde_depots" $?

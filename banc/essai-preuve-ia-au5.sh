@@ -1,6 +1,6 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-IA, AU5 de banc/preuve-ia-autonome.sh (10/12/2026). Au passage 14
-# bis, AU5 « Journal de la décision » était passé « ok » alors qu'AU3 n'avait rien isolé : il lisait la DERNIÈRE
+# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-IA, AU5 de banc/preuve-ia-autonome.sh (10/12/2026). Ce jour-là,
+# AU5 « Journal de la décision » était passé « ok » alors qu'AU3 n'avait rien isolé : il lisait la DERNIÈRE
 # décision « isoler / applique » du journal, laissée par une preuve précédente. On joue ici le VRAI bloc d'AU5 (extrait
 # de la preuve) sur un journal de décisions fabriqué :
 #   A1  seule une décision ANTÉRIEURE au début de l'essai -> pas « ok »

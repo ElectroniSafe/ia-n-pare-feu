@@ -1,6 +1,6 @@
 #!/bin/sh
 # IA-N Pare-feu — BANC SEULEMENT : force le faux DNS du banc dans la configuration d'Unbound de la box, QUELLE QUE SOIT
-# la version installée (passage 6, 09/12/2026 : l'ancienne version ne connaissait pas /run/ianpf-banc/faux-dns, la
+# la version installée (09/12/2026 : l'ancienne version ne connaissait pas /run/ianpf-banc/faux-dns, la
 # nouvelle voyait son modèle refusé par unbound-checkconf -> Unbound de la box sur DNS4EU / Quad9 pendant la batterie,
 # requêtes de Rspamd et des catégories parties vers eux, jetées par la garde).
 # Posé par banc/faux-dns-banc.sh dans /run (disparaît au redémarrage), appelé APRÈS ianpf-unbound-conf par une unité
@@ -28,7 +28,7 @@ awk -v fd="$IP" '
   { print }
 ' "$C" > "$C.banc" || exit 1
 grep -qx "  forward-addr: $IP" "$C.banc" || { rm -f "$C.banc"; echo "zone « . » absente de $C : faux DNS non posé" >&2; exit 1; }
-# MESURES DNS (passage 12, 10/12/2026) : ce 2e unbound-checkconf (relit les 260 000 lignes de la zone) coûtait ~10,6 s
+# MESURES DNS (10/12/2026) : ce 2e unbound-checkconf (relit les 260 000 lignes de la zone) coûtait ~10,6 s
 # à CHAQUE démarrage d'Unbound au banc (journal : « contrôle non refait » 02:34:55,7 -> « BANC : » 02:35:06,3), en plus
 # du produit : F0 et P8 mesuraient donc ~10 s de trop. Même mémo que ianpf-unbound-conf : empreinte de la
 # configuration, des fichiers qu'elle lit et du programme de contrôle ; identique à la dernière acceptée -> sauté.

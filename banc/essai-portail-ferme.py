@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE : sur le banc (MODE=banc), le VRAI portail n'est jamais joint ni même demandé au DNS.
-# Passage 8 (09/12/2026) : preuve-pays demandait portail.electronisafe.cloud au vrai DNS de l'hôte (ianpf_pays.proteges,
+# 09/12/2026 : preuve-pays demandait portail.electronisafe.cloud au vrai DNS de l'hôte (ianpf_pays.proteges,
 # HOTES_BOX) ; la tâche quotidienne ianpf-stats du banc envoyait au vrai portail (STATS_URL vide = adresse par défaut).
 #   python3 banc/essai-portail-ferme.py      (aucun réseau : getaddrinfo et l'envoi HTTP sont simulés)
 # Code de sortie 0 = tout passe.
@@ -95,7 +95,7 @@ portail(None)
 conf(MODE="banc")
 verifier("banc, STATS_URL vide : aucun envoi (adresse refusée)", S.adresse() == "", S.adresse())
 os.environ["IANPF_STATS_ESSAI"] = "1"
-conf(MODE="banc", STATS_ANONYMES="oui", STATS_CHOIX="2026-12-09T00:00:00")   # D-STATS-1 : accord daté
+conf(MODE="banc", STATS_ANONYMES="oui", STATS_CHOIX="2026-12-09T00:00:00")   # accord daté
 ENVOIS = []
 S.urllib.request.urlopen = lambda *a, **k: ENVOIS.append(a) or (_ for _ in ()).throw(OSError("simulé"))
 S.LIRE = getattr(S, "LIRE", None)
@@ -113,7 +113,7 @@ verifier("production, STATS_URL vide : adresse par défaut du portail", S.adress
 b = open(os.path.join(ICI, "batterie.sh"), encoding="utf-8").read()
 verifier("batterie : ianpf-stats.timer dans les sorties réelles suspendues", "ianpf-stats.timer" in b.split("SORTIES_REELLES=", 1)[1].split("\n", 1)[0])
 
-# ---- audit SYS-11 / passage 10 (P6) : alertes au portail seulement si PROPOSÉES et ACCEPTÉES sur la box
+# ---- SYS-11 / 09/12/2026 (P6) : alertes au portail seulement si PROPOSÉES et ACCEPTÉES sur la box
 import ianpf_portail as PO
 import ianpf_action as A
 A.ACCORDS_PORTAIL = PO.ACCORDS = os.path.join(TMP, "portail-accords.json")

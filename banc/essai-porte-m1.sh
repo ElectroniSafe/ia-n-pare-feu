@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (rien ne sort, rien n'est installé) : porte de construction lancée comme par
-# preuve-resilience M1 (passage 12, 10/12/2026) : sources dans un dossier temporaire 0700, dossier courant AILLEURS.
+# preuve-resilience M1 (10/12/2026) : sources dans un dossier temporaire 0700, dossier courant AILLEURS.
 #   P1  « bash -n » contrôle les scripts de l'ARBRE construit, pas ceux du dossier courant (ancien code : chemins
 #       relatifs au dossier courant -> 76 faux échecs, ou pire, contrôle des MAUVAIS fichiers)
 #   P2  refus : la dernière ligne nomme l'étape en échec et son code (« REFUS ÉTAPE : … (code N) »)

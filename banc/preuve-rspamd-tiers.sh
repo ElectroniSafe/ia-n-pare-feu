@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — preuve au banc (D-RSPAMD-SURBL, 09/12/2026) : Rspamd 4.x, réglages livrés, n'interroge AUCUN service
+# IA-N Pare-feu — preuve au banc (09/12/2026) : Rspamd 4.x, réglages livrés, n'interroge AUCUN service
 # externe (SURBL, URIBL, Spamhaus, DNSWL, Mailspike, SenderScore…) en analysant un courriel plein de liens ; seuls
 # restent les contrôles de l'EXPÉDITEUR (SPF, DKIM, DMARC, ARC : son domaine, son nom HELO, le PTR de son adresse).
 # Trois analyses du MÊME message, chacune dans un espace réseau VIDE (unshare -n : aucune route, rien ne peut sortir),

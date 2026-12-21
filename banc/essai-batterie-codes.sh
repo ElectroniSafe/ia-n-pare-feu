@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE : une série en échec ne peut plus être notée verte (passage 8, 09/12/2026 :
+# IA-N Pare-feu — essai HORS LIGNE : une série en échec ne peut plus être notée verte (09/12/2026 :
 # « preuves » rc=0 avec 22 échecs ; installation verte alors que ianpf-pare-feu et ianpf-agent redémarraient en boucle).
 #   bash banc/essai-batterie-codes.sh        (Linux / WSL / Git Bash ; aucun réseau, aucun service touché : systemctl
 #                                             est simulé, tout vit dans un dossier temporaire)
@@ -18,7 +18,7 @@ PY=$(command -v python3 || command -v python)
 PYTHONIOENCODING=utf-8 "$PY" "$ICI/banc/verif-codes-retour.py" "$ICI" > "$T/verif.txt" 2>&1; rc=$?
 v "sources : aucun « \$? lu trop tard », toute preuve*.sh rend ses échecs" "$rc" "$(grep ECHEC "$T/verif.txt" | head -3 | tr '\n' ' ')"
 
-# 2. le vérificateur VOIT les défauts du passage 8 (copies piégées)
+# 2. le vérificateur VOIT les défauts du 09/12/2026 (copies piégées)
 mkdir -p "$T/piege/banc" "$T/piege/outils"
 cat > "$T/piege/banc/preuve-muette.sh" <<'EOF'
 OK=0; KO=0
@@ -38,7 +38,7 @@ r S7 "dans la substitution" "x" "y" $([ 1 = 1 ]; echo $?)
 EOF
 PYTHONIOENCODING=utf-8 "$PY" "$ICI/banc/verif-codes-retour.py" "$T/piege" > "$T/piege.txt" 2>&1; rc=$?
 [ "$rc" != 0 ]; v "pièges : le vérificateur échoue" $?
-grep -q 'preuve-muette.sh : la dernière commande' "$T/piege.txt"; v "piège « série muette » (preuves.sh du passage 8) vu" $?
+grep -q 'preuve-muette.sh : la dernière commande' "$T/piege.txt"; v "piège « série muette » (preuves.sh du 09/12/2026) vu" $?
 grep -q 'preuve-tard.sh:2: \$? lu APRÈS' "$T/piege.txt"; v "piège « \$? lu trop tard » (preuve-signatures S6) vu" $?
 ! grep -q 'preuve-bonne' "$T/piege.txt"; v "aucune fausse alerte sur les formes correctes" $?
 
@@ -71,7 +71,7 @@ grep -q 'preuves(rc=0,échecs=22)' <<<"$b"; v "bilan : « preuves rc=0 ko=22 » 
 printf 'installation rc=0 1s ok=5 ko=0 x\npreuves rc=0 2s ok=71 ko=0\n' > "$T/vert.txt"
 bilan_journal "$T/vert.txt" >/dev/null; v "bilan tout vert : code 0" $?
 
-# 3 bis. COMPTE OBLIGATOIRE (passage 10, 09/12/2026 : « essai-tiers-zero rc=0 2s ok= ko= » notée verte alors que son
+# 3 bis. COMPTE OBLIGATOIRE (09/12/2026 : « essai-tiers-zero rc=0 2s ok= ko= » notée verte alors que son
 # journal finissait par « 21 OK, 0 échec(s) » ; « 49 réussi(s), 0 échec(s), 1 en attente » notée verte)
 printf '== essai-tiers-zero : 21 OK, 0 échec(s)\n' > "$D/tz.log"
 [ "$(total_serie tz)" = "ok=21 ko=0" ]; v "total lu dans le JOURNAL quand la série n'a pas de tableau (essai-tiers-zero)" $? "$(total_serie tz)"
@@ -79,7 +79,7 @@ printf '| A | x | y | z | ✅ |\n| B | x | y | z | ✅ |\n| C | x | y | z | ❌ 
 [ "$(total_serie tm)" = "ok=2 ko=1" ]; v "tableau .md prioritaire sur le journal" $? "$(total_serie tm)"
 for cas in "6 OK, 0 ECHEC|ok=6 ko=0" "5 réussi(s), 1 échec(s)|ok=5 ko=1" "Bilan : 5 réussis, 0 échoués.|ok=5 ko=0" \
            "Résultat : 4 réussis, 2 ratés. Tableau : x|ok=4 ko=2" "12/14 essais réussis|ok=12 ko=2" "ok=3 ko=1|ok=3 ko=1" \
-           "49 réussi(s), 0 échec(s), 1 en attente d'un autre agent|ok=49 ko=0"; do
+           "49 réussi(s), 0 échec(s), 1 en attente|ok=49 ko=0"; do
   printf 'OK  a\n%s\n' "${cas%%|*}" > "$D/tf.log"; rm -f "$D/tf.md"
   [ "$(total_serie tf)" = "${cas#*|}" ]; v "format « ${cas%%|*} » -> ${cas#*|}" $? "$(total_serie tf)"
 done
@@ -90,11 +90,11 @@ essai-tiers-zero rc=0 2s ok= ko=
 essai-zero rc=0 1s ok=0 ko=0
 essai-vieux rc=0 2s == essai-vieux : 8 OK, 0 échec(s)
 essai-vieux-ko rc=0 2s == essai-vieux-ko : 8 OK, 2 échec(s)
-essai-mail rc=0 2s ok=49 ko=0 49 réussi(s), 0 échec(s), 1 en attente d'un autre agent
+essai-mail rc=0 2s ok=49 ko=0 49 réussi(s), 0 échec(s), 1 en attente
 essai-saute rc=0 2s ok=7 ko=0 SAUTES=1 (essai en attente ou sauté = échec)
 essai-bon rc=0 2s ok=21 ko=0 == essai-bon : 21 OK, 0 échec(s)
 EOF
-! serie_verte essai-tiers-zero "$J"; v "« rc=0 ok= ko= » (passage 10) n'est PAS verte" $?
+! serie_verte essai-tiers-zero "$J"; v "« rc=0 ok= ko= » (09/12/2026) n'est PAS verte" $?
 ! serie_verte essai-zero "$J"; v "« ok=0 ko=0 » : aucun essai réussi, PAS verte" $?
 serie_verte essai-vieux "$J"; v "« N OK, 0 échec(s) » (ancien format) est verte" $?
 ! serie_verte essai-vieux-ko "$J"; v "« 8 OK, 2 échec(s) » n'est PAS verte" $?
@@ -106,8 +106,8 @@ b=$(bilan_journal "$J"); rc=$?
 grep -q '7 série(s) jouée(s), 5 en échec' <<<"$b"; v "bilan : 5 séries en échec sur 7 (sans compte, zéro, échecs, attente, sauté)" $? "$b"
 grep -q 'essai-tiers-zero(rc=0,échecs=0,SANS COMPTE)' <<<"$b"; v "bilan : « essai-tiers-zero » listée SANS COMPTE" $? "$b"
 grep -q 'essai-mail(rc=0,échecs=0,sautés=1)' <<<"$b"; v "bilan : « 1 en attente » listée en échec" $? "$b"
-printf 'ATTENTE install.sh : valeurs posées au banc\nOK      a\n49 réussi(s), 0 échec(s), 1 en attente d'"'"'un autre agent\n' > "$D/ta.log"; rm -f "$D/ta.md"
-[ "$(sautes_serie ta)" = 2 ]; v "en attente : ligne ATTENTE + « 1 en attente » comptées (essai-passerelle-mail-fermee, passage 10)" $? "$(sautes_serie ta)"
+printf 'ATTENTE install.sh : valeurs posées au banc\nOK      a\n49 réussi(s), 0 échec(s), 1 en attente\n' > "$D/ta.log"; rm -f "$D/ta.md"
+[ "$(sautes_serie ta)" = 2 ]; v "en attente : ligne ATTENTE + « 1 en attente » comptées (essai-passerelle-mail-fermee, 09/12/2026)" $? "$(sautes_serie ta)"
 printf '(partie 2 sautée : lancer sous Linux ou WSL)\nSKIP essai x\n' > "$D/ts.log"
 [ "$(sautes_serie ts)" = 2 ]; v "sauté / skip comptés" $? "$(sautes_serie ts)"
 printf '✅ D3 Inconnu : dans « IA-N - En attente » → 1 en attente, 1 défi\n' > "$D/tc.log"; printf '| D3 | x | 1 en attente | 1 en attente | ✅ |\n' > "$D/tc.md"
@@ -121,7 +121,7 @@ v "batterie.sh : chaque ligne porte « ok=N ko=M », sans total -> rc=93 « sér
 grep -q 'nsa=$(sautes_serie "$p")' "$B0"; v "batterie.sh : essai en attente ou sauté -> échec (SAUTES=N)" $?
 grep -q 'tot_force="ok=$iok ko=$iko"' "$B0" && [ "$(grep -c 'tot_force="ok=${n:-0}' "$B0")" = 2 ]
 v "batterie.sh : installation et mesures de débit comptent leurs contrôles" $?
-# PAUSE-MAJ-HÔTE (10/12/2026, passage 13 bis coupé par l'unattended-upgrades du serveur) : pause posée AVANT la garde
+# PAUSE-MAJ-HÔTE (10/12/2026, batterie coupée par l'unattended-upgrades du serveur) : pause posée AVANT la garde
 # préventive et l'installation (échec = ARRÊT), remise à la fin (ligne « maj-hote » comptée) et sur chaque ARRÊT suivant
 BL=$(tr -d '\r' < "$B0")
 lp=$(grep -n 'bash banc/pause-maj-hote.sh poser "\$D"' <<<"$BL" | head -1 | cut -d: -f1)
@@ -145,7 +145,7 @@ nr=$(printf '%s\n' "$BL" | sed -n "$((lp+2)),\$p" | grep -c 'maj_hote_remettre; 
 nx=$(printf '%s\n' "$BL" | sed -n "$((lp+2)),\$p" | grep -c '; exit [0-9]\|note "ARRÊT')
 [ "$na" -ge 5 ] && [ "$nr" = "$na" ] && [ "$nx" = 0 ]
 v "batterie.sh : chaque ARRÊT qui quitte après la pause remet les mises à jour de l'hôte ($nr/$na ; sortie ou ARRÊT hors arret()/arret_sortir : $nx)" $?
-# P14-RECHARGEMENT (passage 14) : « ARRÊT : listes de référence NON servies » finissait sur « 4 série(s) jouée(s),
+# P14-RECHARGEMENT (10/12/2026) : « ARRÊT : listes de référence NON servies » finissait sur « 4 série(s) jouée(s),
 # 0 en échec » et un code 0. Tout ARRÊT : ligne « <contrôle> rc=90 … ok=0 ko=1 » comptée, « ARRÊT avant les séries :
 # <cause> » dans le BILAN, code non nul. Joué ici avec les VRAIES fonctions arret / arret_sortir de batterie.sh.
 printf '%s\n' "$BL" | grep '^capture_retirer() {' > "$T/arret.sh"   # P15B-SORTIE : appelée par arret_sortir
@@ -163,7 +163,7 @@ ARRÊT avant les séries : $ARRET_CAUSE"; BILAN_RC=1; }
 b=$(cat "$T/arret-boucle/bilan.txt" 2>/dev/null)
 [ "$rcb" != 0 ] && grep -q '^listes-reference-dns rc=90 0s ok=0 ko=1 ARRÊT : ' "$T/arret-boucle/journal.txt" \
   && grep -q '1 en échec' <<<"$b" && grep -q '^ARRÊT avant les séries : listes de référence NON servies par la box' <<<"$b"
-v "ARRÊT dans la boucle (listes de référence, passage 14) : ligne rc=90 ko=1 comptée, « ARRÊT avant les séries » dans le BILAN, code non nul" $? "rc=$rcb $(head -3 <<<"$b" | tr '\n' ' ')"
+v "ARRÊT dans la boucle (listes de référence, 10/12/2026) : ligne rc=90 ko=1 comptée, « ARRÊT avant les séries » dans le BILAN, code non nul" $? "rc=$rcb $(head -3 <<<"$b" | tr '\n' ' ')"
 ( D=$T/arret-sortie; J=$D/journal.txt; mkdir -p "$D"; ARRET_CAUSE=""; . "$T/arret.sh"
   printf 'reprise x\n' > "$J"; arret_sortir garde-preventive "garde préventive non posée (garde-preventive.txt)"; exit 0 ); rcs=$?
 b=$(cat "$T/arret-sortie/bilan.txt" 2>/dev/null)
@@ -175,7 +175,7 @@ grep -q '^\[ -n "\$ARRET_CAUSE" \] && { echo "ARRÊT avant les séries : \$ARRET
   && grep -q 'arret sortie-internet "ARRÊT IMMÉDIAT 97 : [^"]*"; break' <<<"$BL"
 v "batterie.sh : les 4 ARRÊT de la boucle (dont sortie vers Internet, P15B-SORTIE) passent par arret() ; fin de batterie : « ARRÊT avant les séries » et code non nul" $?
 # P15B-SORTIE : nom hors liste ou portail réel contacté = ARRÊT 97 IMMÉDIAT, même si la série échouait déjà (rc=1 :
-# au passage 15 bis, « [ "$rc" = 0 ] && rc=97 » gardait 1 et la batterie continuait). Fonction réelle jouée.
+# le 10/12/2026, « [ "$rc" = 0 ] && rc=97 » gardait 1 et la batterie continuait). Fonction réelle jouée.
 f97=$(awk '/^sortie_97\(\) \{/,/^\}/' <<<"$BL")
 r97=$(bash -c "$f97"'
 for cas in "1 NOMS-DNS-HORS-LISTE=21" "1 PORTAIL RÉEL CONTACTÉ=3" "0 NOMS-DNS-HORS-LISTE=1" "86 JETÉS=1 SORTIS=0"; do
@@ -192,7 +192,7 @@ grep -q '^LISTE=\${LISTE:-installation essai-durcissement-unites ' <<<"$BL" \
   && grep -q 'x timeout 300 bash banc/essai-durcissement-unites.sh --box > "\$D/\$p.log" 2>&1; rc=\$?' <<<"$BL"
 v "batterie.sh : essai-durcissement-unites --box joué juste après l'installation (propriété de chaque unité installée)" $?
 
-# 3 ter. preuve-isolement-multi-ip (passage 10 : n°1 « 000 » avant isolement, n°6 « 110 ») : IPv6 coupée par le banc dans
+# 3 ter. preuve-isolement-multi-ip (09/12/2026 : n°1 « 000 » avant isolement, n°6 « 110 ») : IPv6 coupée par le banc dans
 # rp-pc3 (« IPv6 is disabled on this device ») -> adresse jamais posée ; une erreur de mesure valait « 0 ».
 PI=$ICI/banc/preuve-isolement-multi-ip.sh
 eval "$(sed -n '/^mesure() {/p' "$PI" | tr -d '\r')"
@@ -208,7 +208,7 @@ grep -q 'r 3 "Isolée : AUCUNE des 3 adresses' "$PI" && grep -q '"000" "$a" "$(\
 v "isolement multi-IP : attendus inchangés (111 avant, 000 isolée, 111 libérée)" $?
 [ "$(grep -c '|| diagnostic "n°' "$PI")" = 3 ]; v "isolement multi-IP : diagnostic écrit à chaque mesure inattendue (n°1, n°3, n°6)" $?
 
-# 3 quater. rejeu-passerelle-rspamd4 (passage 10 : 4 échecs en IPv4, 3 en IPv6) : expéditeur sans zone au banc (450 4.1.8
+# 3 quater. rejeu-passerelle-rspamd4 (09/12/2026 : 4 échecs en IPv4, 3 en IPv6) : expéditeur sans zone au banc (450 4.1.8
 # avant tout contrôle de contenu) ; COU-4 envoyé depuis la box elle-même (plage privée, « locale » pour Rspamd)
 RJ=$ICI/banc/rejeu-passerelle-rspamd4.py; UB=$ICI/etc/unbound-ianpf.conf
 banc_ub=$(tr -d '\r' < "$UB" | sed -n '/# --- banc/,/# --- fin banc/p')
@@ -231,7 +231,7 @@ case "$o" in '[0, "envoi impossible'*) r=0 ;; *) r=1 ;; esac
 v "rejeu rspamd4 : envoi impossible = code 0 + cause (ÉCHEC dit), jamais un plantage sans compte" $r "$o"
 ! tr -d '\r' < "$RJ" | grep -q 'non vérifié : tcpdump absent'; v "rejeu rspamd4 : écoute M12 absente = ÉCHEC (plus de ligne « non vérifié » sautée)" $?
 
-# 3 quinquies. SECCOMP (passage 10 : 2 092 « ip » tués par seccomp, ianpf-inventaire dans rp-box sous @system-service)
+# 3 quinquies. SECCOMP (09/12/2026 : 2 092 « ip » tués par seccomp, ianpf-inventaire dans rp-box sous @system-service)
 mkdir -p "$T/bin"; cat > "$T/bin/journalctl" <<'EOF'
 #!/bin/bash
 cat "$FAUX_NOYAU" 2>/dev/null; exit 0
@@ -241,7 +241,7 @@ printf '%s\n' "2026-12-09T23:23:14 serveur-1 kernel: audit: type=1326 audit(1796
   "2026-12-09T23:23:14 serveur-1 kernel: audit: type=1326 audit(1796855055.085:28994): auid=4294967295 uid=0 gid=0 ses=4294967295 subj=unconfined pid=2 comm=\"ip\" exe=\"/usr/bin/ip\" sig=31 arch=c000003e syscall=165 compat=0 ip=0x0 code=0x80000000" \
   "2026-12-09T23:23:15 serveur-1 kernel: audit: type=1400 apparmor=\"DENIED\" operation=\"open\" profile=\"dig\"" > "$T/noyau-p10.txt"
 n=$(PATH="$T/bin:$PATH" FAUX_NOYAU=$T/noyau-p10.txt seccomp_tues 0 essai-seccomp)
-[ "$n" = 2 ]; v "seccomp : 2 « ip » tués (journal du passage 10) comptés, AppArmor non compté" $? "$n"
+[ "$n" = 2 ]; v "seccomp : 2 « ip » tués (journal du 09/12/2026) comptés, AppArmor non compté" $? "$n"
 grep -q 'essai-seccomp : 2 processus tué' "$D/seccomp.txt"; v "seccomp : lignes écrites dans seccomp.txt" $?
 : > "$T/noyau-vide.txt"; n=$(PATH="$T/bin:$PATH" FAUX_NOYAU=$T/noyau-vide.txt seccomp_tues 0 essai-propre)
 [ "$n" = 0 ]; v "seccomp : journal sans processus tué -> 0" $? "$n"
@@ -250,7 +250,7 @@ v "batterie.sh : processus tué par seccomp pendant une série -> rc=98" $?
 grep -q 'if not ns or deja_dans_netns(ns):' "$ICI/agent/ianpf_commun.py"
 v "dans_netns : aucune enveloppe « ip netns exec » pour un service déjà dans l'espace (cause des kills)" $?
 
-# 3 sexies. Rspamd local_addrs (passage 10 : COU-4 depuis 10.99.0.1 accepté, plages privées « locales » par défaut)
+# 3 sexies. Rspamd local_addrs (09/12/2026 : COU-4 depuis 10.99.0.1 accepté, plages privées « locales » par défaut)
 O=$ICI/etc/rspamd/local.d/options.inc
 grep -q '^local_addrs = "/etc/rspamd/local.d/ianpf-adresses-locales.map";' "$O"
 v "Rspamd : local_addrs = carte d'IA-N (jamais les plages privées par défaut)" $?
@@ -293,7 +293,7 @@ v "services tous actifs et stables : contrôle vert (unité du banc ignorée)" "
 pose ianpf-agent.service simple activating auto-restart; touch "$ETAT_SVC/ianpf-agent.service.boucle"
 pose ianpf-pare-feu.service oneshot activating start; touch "$ETAT_SVC/ianpf-pare-feu.service.boucle"
 ( PATH="$T/bin:$PATH"; SERVICES_STABLES_S=0; services_verifier ); rc=$?
-[ "$rc" != 0 ]; v "agent et pare-feu en boucle (passage 8) : contrôle en ÉCHEC" $?
+[ "$rc" != 0 ]; v "agent et pare-feu en boucle (09/12/2026) : contrôle en ÉCHEC" $?
 grep -q '^ECHEC ianpf-agent.service' "$D/services-apres-installation.txt" && grep -q '^ECHEC ianpf-pare-feu.service' "$D/services-apres-installation.txt"
 v "les deux unités nommées dans services-apres-installation.txt" $?
 rm -f "$ETAT_SVC"/ianpf-agent.* "$ETAT_SVC"/ianpf-pare-feu.*
@@ -303,7 +303,7 @@ pose ianpf-unbound.service simple active running; touch "$ETAT_SVC/ianpf-unbound
 rm -f "$ETAT_SVC"/ianpf-unbound.*; echo ianpf-ui.service > "$D/sorties-suspendues.txt"; pose ianpf-ui.service simple inactive dead
 ( PATH="$T/bin:$PATH"; SERVICES_STABLES_S=0; services_verifier ); rc=$?
 v "unité suspendue exprès par la batterie : ignorée" "$rc"
-# passage 11 : ianpf-ia arrêté proprement après retrait de l'IA (ia.json absent) = facultatif arrêté par choix ;
+# 10/12/2026 : ianpf-ia arrêté proprement après retrait de l'IA (ia.json absent) = facultatif arrêté par choix ;
 # un vrai plantage n'est jamais masqué
 : > "$D/sorties-suspendues.txt"; pose ianpf-ui.service simple active running
 pose ianpf-ia.service simple inactive dead; echo success > "$ETAT_SVC/ianpf-ia.service.Result"; echo yes > "$ETAT_SVC/ianpf-ia.service.ConditionResult"
@@ -325,7 +325,7 @@ echo failed > "$ETAT_SVC/ianpf-ia.service.ActiveState"; rm -f "$ETAT_SVC/ianpf-i
 [ "$rc" != 0 ]; v "ianpf-ia « failed » : ÉCHEC" $?
 rm -f "$ETAT_SVC"/ianpf-ia.*
 
-# 4 bis. sorties réelles (passage 10 : ianpf-stats.timer, lancé par install.sh, relancé par la fin de batterie)
+# 4 bis. sorties réelles (09/12/2026 : ianpf-stats.timer, lancé par install.sh, relancé par la fin de batterie)
 mkdir -p "$T/bin2" "$T/u"
 cat > "$T/bin2/systemctl" <<'EOF'
 #!/bin/bash
@@ -372,7 +372,7 @@ pu ianpf-stats.timer inactive disabled
 grep -q '^sorties_noter_initial ' "$B0" && grep -q '^stats_timer_controle ' "$B0" && ! grep -q '^sorties_reprendre() {' "$B0"
 v "batterie.sh : état initial noté avant la boucle, contrôle de la minuterie en fin, ancienne reprise retirée" $?
 
-# 4 ter. témoins IA (passage 10 : R2 passait sans l'IA ; la garde d'inspection relance Unbound seule)
+# 4 ter. témoins IA (09/12/2026 : R2 passait sans l'IA ; la garde d'inspection relance Unbound seule)
 PAY="$ICI/banc/preuve-assistance-payante.sh"
 sed -n '/^r2_verdict() {/,/^}$/p' "$PAY" > "$T/r2.sh"
 grep -q '^r2_verdict() {' "$T/r2.sh"; v "R2 : vérification extraite (trace de l'assistance exigée)" $?
@@ -414,7 +414,7 @@ grep -q '^    essai-isolement-partiel)' "$B0" && grep -q 'banc/essai-isolement-p
   && grep -q 'neigh flush to 10.99.0.30' "$ICI/banc/preuve-rejeu-filtrage.sh" && grep -q '^  r 0b ' "$ICI/banc/preuve-isolement-multi-ip.sh"
 v "ISOLEMENT : essai-isolement-partiel (porte + batterie), ARP forgés de R25 retirés, entrée ARP empoisonnée dite (0b)" $?
 
-# LISTES (passage 13, 10/12/2026) : remise vérifiée, garde préventive prouvée et garde côté serveur posées AVANT
+# LISTES (10/12/2026) : remise vérifiée, garde préventive prouvée et garde côté serveur posées AVANT
 # toute série ; sortie d'une unité du produit hors de rp-box = rc 97 et arrêt immédiat ; essai hors ligne joué
 grep -q 'bash banc/listes-reference.sh remettre' "$B0" && grep -q 'bash banc/garde-preventive.sh poser' "$B0" \
   && grep -q 'bash banc/garde-hote-produit.sh demarrer' "$B0" && grep -q 'bash banc/essai-sortie-preventive.sh' "$B0" \
@@ -426,7 +426,7 @@ grep -q 'bash banc/listes-reference.sh remettre' "$B0" && grep -q 'bash banc/gar
 v "LISTES : remise vérifiée + garde préventive prouvée + garde côté serveur avant toute série, arrêt immédiat, essai hors ligne" $?
 
 # FENÊTRE ET REDÉMARRAGES (10/12/2026) : essai de la relance après paquets (porte + batterie), série de banc de la
-# relève DNS prête (passage 14, ajoutée à LISTE par l'éditeur), fenêtre de mise à jour dans la porte
+# relève DNS prête (10/12/2026, ajoutée à LISTE), fenêtre de mise à jour dans la porte
 grep -q '^    essai-relance-paquets)' "$B0" && grep -qE '^LISTE=.* essai-relance-paquets ' "$B0" \
   && grep -q 'banc/essai-relance-paquets.sh' "$ICI/outils/construire-version.sh" \
   && grep -q '^    mesure-dns-releve)' "$B0" && [ -f "$ICI/banc/mesure-dns-releve.sh" ] \
@@ -468,7 +468,7 @@ v "RELECTURE ANTIVIRUS : essai-preuve-antivirus-a-blanc dans la batterie et la p
 grep -qE '^LISTE=.* essai-sortie-json ' "$B0" && grep -qE '^    [a-z|-]*essai-sortie-json[|)]' "$B0"   && grep -q 'banc/essai-sortie-json.py' "$ICI/outils/construire-version.sh" && [ -f "$ICI/banc/essai-sortie-json.py" ]
 v "SORTIE JSON : essai-sortie-json dans la batterie et dans la porte de construction" $?
 
-# 4 quater. version testée (10/12/2026 : passage 11 lancé sans INSTALLER_CMD, ancienne version vérifiée en silence)
+# 4 quater. version testée (10/12/2026 : batterie lancée sans INSTALLER_CMD, ancienne version vérifiée en silence)
 sed -n '/^NON_PROBANT=0$/,/^fi$/p' "$B0" > "$T/porte-install.sh"
 grep -q 'exit 88' "$T/porte-install.sh"; v "batterie.sh : contrôle de la version testée présent avant toute commande du banc" $?
 porte() {   # porte <INSTALLER_CMD> <SANS_INSTALLATION> <installation verte 0|1> <empreinte installée>
@@ -518,7 +518,7 @@ grep -q 'ne=\$(echecs_serie "\$p")' "$B" && grep -q 'rc=95' "$B"; v "chaque sér
 grep -q 'services_verifier && iok=$((iok+1)) || { iko=$((iko+1)); rc=94' "$B"; v "après l'installation : services stables exigés (rc=94 -> ARRÊT)" $?
 grep -q '^exit "\$BILAN_RC"' "$B"; v "la batterie finit en erreur si le bilan compte un échec" $?
 bash -n "$B" && bash -n "$ICI/banc/batterie-fonctions.sh"; v "bash -n batterie.sh, batterie-fonctions.sh" $?
-# J4 / O19 adaptés (passage 8) : témoins présents, attentes inchangées
+# J4 / O19 adaptés (09/12/2026) : témoins présents, attentes inchangées
 P=$ICI/banc/preuves.sh
 grep -q "grep -q '^554.*DMARC'" "$P" && grep -q 'r J4b ' "$P" && grep -q "souple.test" "$ICI/etc/unbound-ianpf.conf" \
   && grep -q '_dmarc.souple.test. TXT "v=DMARC1; p=none"' "$ICI/etc/unbound-ianpf.conf" && grep -q 'usurpe.test. MX' "$ICI/etc/unbound-ianpf.conf"
@@ -551,7 +551,7 @@ p16s essai-depots-dns-hote.sh "$B" "garde : dépôts résolus AVANT la garde, au
 p16s essai-maj-adapter.sh "$ICI" "mise à jour : profil AppArmor des 16 parts posé et découpeur vérifié par ianpf-adapter (P17S)"
 p16s essai-dns6-lien-local.sh "$ICI" "DNS IPv6 : poste reconnu servi par le lien local de la box (R8 / M10)"
 p16s essai-pont-inondation.sh "$ICI" "pont : machine silencieuse gardée 24 h (SYN inondé = clones jetés par la file NFQUEUE, P3b)"
-p16s essai-orphelins.sh "$ICI/banc" "banc : serveurs d'arrière-plan détachés et tués à la sortie, aucun orphelin (dns.py du passage 19)"
+p16s essai-orphelins.sh "$ICI/banc" "banc : serveurs d'arrière-plan détachés et tués à la sortie, aucun orphelin (dns.py du 11/12/2026)"
 p16s essai-abonnement.sh "$ICI" "abonnement : faux portail HTTPS en espace vide, offres, vente fermée, paiement, licence signée, résiliation/reprise, clé déjà obtenue, rien avant un clic, aucun secret en clair (ABO)"
 p16s essai-crowdsec-console.sh "$ICI" "Console CrowdSec : faux cscli, rien avant un clic, clé mal formée refusée sans appel, consentement CAPI, compteurs, délier, clé absente des journaux, du disque et de ps (hidepid) (CS)"
 PYTHONIOENCODING=utf-8 "$PY" -I "$ICI/banc/essai-libelles-menu.py" "$ICI" > "$T/menu.txt" 2>&1; rc=$?

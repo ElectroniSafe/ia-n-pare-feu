@@ -46,7 +46,7 @@ DECISIONS = os.path.join(ETC_P, "decisions.json")
 
 TAILLE_MAX = 16 * 1024
 CONNEXIONS_MAX = 32
-CONNEXIONS_PAR_IP = 4       # audit M12 : une adresse ne prend jamais plus de 4 places sur 32
+CONNEXIONS_PAR_IP = 4       # une adresse ne prend jamais plus de 4 places sur 32
 DUREE_CONNEXION_MAX = 15    # s : durée TOTALE d'une connexion (poignée de main + requête), quel que soit le débit
 DELAI_S = 5
 DEBIT = (30, 60)            # 30 requêtes par minute et par adresse (battement : 1 par minute)
@@ -55,21 +55,21 @@ ESSAIS_CODE = 10            # au-delà, le code est grillé
 DEFIS_PAR_CODE = 600        # défis (avant appairage) par code : un déploiement de 500 postes en demande ~500
 RECUS_MAX = 50
 SEQ_SAUT_MAX = 1_000_000    # un battement par minute : 1 million = ~2 ans d'écart, au-delà = falsifié
-ARRET_GRACE = 600           # s : un poste éteint / en veille ne répond plus au-delà (audit M6)
+ARRET_GRACE = 600           # s : un poste éteint / en veille ne répond plus au-delà
 ARRET_GRACE_BANC = 60
 POSTES_MAX = 2000
-# audit VPN-5 (B15) : un code de DÉPLOIEMENT est lisible par beaucoup de monde (script GPO). Les postes appairés par un tel
+# un code de DÉPLOIEMENT est lisible par beaucoup de monde (script GPO). Les postes appairés par un tel
 # code restent « à approuver » tant que l'administrateur ne les a pas approuvés : leurs déclarations « compromis »
 # n'isolent qu'au rythme de ce plafond PROPRE (au-delà : alerte), ils ne peuvent donc pas épuiser le plafond commun.
 PLAFOND_NON_APPROUVES = (2, 600)
 APPAIRAGES_ALERTE = (20, 3600)   # plus de 20 appairages par le même code en 1 h : alerte (faux postes ?)
-# audit VPN-6 : santé RÉELLE du récepteur (refus faute de place, boucle d'acceptation vivante), écrite par le récepteur
+# santé RÉELLE du récepteur (refus faute de place, boucle d'acceptation vivante), écrite par le récepteur
 SANTE_MAX = 60
-# audit VPN-4 : preuve PASSIVE d'éveil (trafic vu par la box après un arrêt annoncé), marge après l'annonce
+# preuve PASSIVE d'éveil (trafic vu par la box après un arrêt annoncé), marge après l'annonce
 ARRET_TRAFIC_MARGE = 120
-# audit VPN-1 : contrôle des isolements en place (toutes sources), au plus toutes les 60 s
+# contrôle des isolements en place (toutes sources), au plus toutes les 60 s
 VERIF_ISOLEMENTS_S = 60
-IPS_PAR_MAC_MAX = 4               # audit VPN-18 : adresses IPv4 apprises par adresse matérielle ET par port (src_lien, 10 min)
+IPS_PAR_MAC_MAX = 4               # adresses IPv4 apprises par adresse matérielle ET par port (src_lien, 10 min)
 IPS_PAR_MAC_RAPPEL = 6 * 3600     # même machine signalée de nouveau au plus toutes les 6 h (ou si elle prend encore plus)
 INCIDENTS_MAX = 20
 PROPOSITIONS_MAX = 100
@@ -137,7 +137,7 @@ REGLAGES_DEFAUT = {
 
 
 # ------------------------------------------------------------------ fichiers
-# Audit M1 : DOSSIER (/var/lib/ianpf/postes) appartient au récepteur SANS droits ; le surveillant (root) et le service
+# DOSSIER (/var/lib/ianpf/postes) appartient au récepteur SANS droits ; le surveillant (root) et le service
 # d'actions (root) y lisent postes.json, recus.jsonl, a-journaliser.jsonl. Un récepteur compromis pourrait y poser un
 # lien (vers /etc/ianpf/admin.json : fuite vers l'interface), un tube ou /dev/zero (blocage du root). Toute lecture
 # passe donc par lire_sur() : ouverture RELATIVE au dossier déjà ouvert (openat), jamais de lien suivi (O_NOFOLLOW,
@@ -389,7 +389,7 @@ class Etat:
         d = cpt.get("defis") if isinstance(cpt.get("defis"), dict) else {}
         self.echecs_code = collections.Counter({k: v for k, v in e.items() if isinstance(k, str) and isinstance(v, int)})
         self.defis = {k: v for k, v in d.items() if isinstance(k, str) and isinstance(v, int)}
-        # revue de sécurité n° 17 (15/12) : appairages CONSOMMÉS par code, persistants. Avant, le compte se faisait sur les
+        # 15/12/2026 : appairages CONSOMMÉS par code, persistants. Avant, le compte se faisait sur les
         # postes présents : retirer un poste rendait au code « unique » sa validité (poste suivant approuvé d'office).
         # Reprise d'un état ancien : au moins le nombre de postes présents portant ce code.
         u = cpt.get("conso") if isinstance(cpt.get("conso"), dict) else {}
@@ -400,7 +400,7 @@ class Etat:
                 self.conso[k] = max(self.conso.get(k, 0), sum(1 for y in self.p.values() if y.get("code") == k))
 
     def sauver_compteurs(self):
-        """Compteurs d'essais par code (défis, appairages faux), PERSISTANTS (audit B10) ; codes oubliés après 72 h."""
+        """Compteurs d'essais par code (défis, appairages faux), PERSISTANTS ; codes oubliés après 72 h."""
         connus = set(CACHE_CODES.get().get("codes", {}))
         self.echecs_code = collections.Counter({k: v for k, v in self.echecs_code.items() if k in connus})
         self.defis = {k: v for k, v in self.defis.items() if k in connus}
@@ -430,7 +430,7 @@ BOUCLE_ESSAI = False   # essais hors box seulement : écoute sur 127.0.0.1 ET IA
 VIVANT = os.path.join(DOSSIER, "vivant")
 VIVANT_MAX = 60             # s : au-delà, le récepteur est tenu pour en panne (disjoncteur des postes muets)
 SANTE = os.path.join(DOSSIER, "sante.json")
-# audit VPN-6 : compteurs du service RÉELLEMENT rendu (et non un simple fil qui touche un fichier) :
+# compteurs du service RÉELLEMENT rendu (et non un simple fil qui touche un fichier) :
 #   boucle        dernière itération de la boucle d'acceptation (serve_forever) ;
 #   dernier_refus dernière connexion d'un poste refusée faute de place (32 au total, ou 4 par adresse pour l'adresse
 #                 d'un poste connu) ou par la limite de débit ; refus_places / refus_postes : totaux depuis le démarrage.
@@ -478,7 +478,7 @@ def sante_recepteur(t=None):
 
 def vivant():
     """Le récepteur signale qu'il tourne (date du fichier) : le surveillant distingue « tous muets parce que le
-    récepteur est en panne » (disjoncteur) de « des agents tués » (isolement), audit M7."""
+    récepteur est en panne » (disjoncteur) de « des agents tués » (isolement)."""
     try:
         fd = os.open(VIVANT, os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o640)
         try:
@@ -573,7 +573,7 @@ def reponse_reglages(pid, p):
     surv = CACHE_SURV.get()
     acq = surv.get("acquitte", {}).get(pid, 0) if isinstance(surv.get("acquitte"), dict) else 0
     box_ip = conf().get("BOX_IP", "")
-    # audit VPN-5 (B15) : un poste appairé par un code de déploiement (lisible dans un script GPO), pas encore approuvé
+    # un poste appairé par un code de déploiement (lisible dans un script GPO), pas encore approuvé
     # et encore en apprentissage (il n'applique AUCUNE règle) ne reçoit pas la liste des adresses de confiance
     cache = not approuve(p, d) and fin > maintenant()
     return {"v": PROTOCOLE, "ok": True, "intervalle": 60, "apprentissage_fin": int(fin),
@@ -608,7 +608,7 @@ def traiter(chemin, ip, corps, autorisation):
                 and re.fullmatch(r"[A-Za-z0-9_-]{32,64}", nonce)):
             return 400, {"erreur": "parametre"}
         c = CACHE_CODES.get().get("codes", {}).get(cid)
-        # audit B10 : chaque défi sur un code compte (DEFIS_PAR_CODE au plus, gardé dans postes-codes.json : un
+        # chaque défi sur un code compte (DEFIS_PAR_CODE au plus, gardé dans postes-codes.json : un
         # redémarrage ne remet rien à zéro) ; réponse identique pour un code inconnu, expiré ou épuisé
         with ETAT.v:
             if isinstance(c, dict):
@@ -641,7 +641,7 @@ def traiter(chemin, ip, corps, autorisation):
         nom = corps.get("nom") if isinstance(corps.get("nom"), str) and RE_NOM.fullmatch(corps["nom"]) else ""
         pid = "p" + secrets.token_hex(5)
         jeton = secrets.token_urlsafe(32)
-        # revue de sécurité n° 17 : quota vérifié, code consommé et poste ajouté SOUS LE MÊME VERROU (serveur multifil :
+        # quota vérifié, code consommé et poste ajouté SOUS LE MÊME VERROU (serveur multifil :
         # deux appairages simultanés passaient tous deux le contrôle) ; consommation persistante (retrait sans effet)
         with ETAT.v:
             appliquer_decisions()   # postes retirés : place libérée dans POSTES_MAX (jamais dans le code consommé)
@@ -653,7 +653,7 @@ def traiter(chemin, ip, corps, autorisation):
                            "cree": int(maintenant()), "vu": 0, "ip": ip, "etat": "nouveau", "vu_sain": 0,
                            "agent": corps.get("agent") if isinstance(corps.get("agent"), str) and RE_VERSION.fullmatch(corps["agent"]) else "?",
                            "arret": "", "arret_ts": 0, "propositions": [], "asr_audit": [], "blocages": [], "outils_vus": [],
-                           # audit VPN-5 : code de déploiement = poste « à approuver » (voir PLAFOND_NON_APPROUVES)
+                           # code de déploiement = poste « à approuver » (voir PLAFOND_NON_APPROUVES)
                            "type_code": "deploiement" if c.get("type") == "deploiement" else "unique"}
             ETAT.sale = True
             ETAT.sauver(force=True)
@@ -677,7 +677,7 @@ def traiter(chemin, ip, corps, autorisation):
                 raison = corps.get("raison")
                 if raison not in ARRETS:
                     return 400, {"erreur": "parametre"}
-                # audit M6 : un arrêt n'est cru que s'il vient de l'adresse du dernier battement (jeton du poste
+                # un arrêt n'est cru que s'il vient de l'adresse du dernier battement (jeton du poste
                 # déjà exigé) et d'un poste vu sain ; sinon il est journalisé et ignoré
                 if p.get("ip") and ip != p.get("ip"):
                     journaliser("important", "msg.poste_arret_refuse", ip, poste=p.get("nom", pid))
@@ -692,7 +692,7 @@ def traiter(chemin, ip, corps, autorisation):
                 return 200, {"v": PROTOCOLE, "ok": True}
             b, ign = valider_battement(corps)
             dernier = p.get("seq", 0) if isinstance(p.get("seq"), int) else 0
-            # audit B9 : seq absent, nul, rejoué (≤ dernier) ou saut énorme = refusé (409 + dernier seq : l'agent se
+            # seq absent, nul, rejoué (≤ dernier) ou saut énorme = refusé (409 + dernier seq : l'agent se
             # recale, Agent.cs) ; seq ne redescend JAMAIS (avant : seq=0 ou > 2^40 remettait le compteur à zéro)
             if b["seq"] <= dernier or (dernier and b["seq"] > dernier + SEQ_SAUT_MAX):
                 return 409, {"erreur": "rejeu", "seq": dernier}
@@ -765,7 +765,7 @@ class Gestionnaire(http.server.BaseHTTPRequestHandler):
             return self._repondre(403, {"erreur": "adresse"})
         if not debit_ok(ip, DEBIT):
             if ip in IPS_POSTES:
-                noter_refus("refus_postes")   # audit VPN-6 : un poste connu n'a pas pu battre
+                noter_refus("refus_postes")   # un poste connu n'a pas pu battre
             return self._repondre(429, {"erreur": "debit"})
         lg = self.headers.get("Content-Length", "")
         if not lg.isdigit():
@@ -811,7 +811,7 @@ class Serveur(http.server.ThreadingHTTPServer):
         super().__init__(adresse, Gestionnaire)
 
     def service_actions(self):
-        SANTE_V["boucle"] = maintenant()   # audit VPN-6 : la boucle d'acceptation tourne réellement
+        SANTE_V["boucle"] = maintenant()   # la boucle d'acceptation tourne réellement
 
     def process_request(self, requete, adresse):
         ip = adresse[0] if isinstance(adresse, tuple) else "?"
@@ -820,7 +820,7 @@ class Serveur(http.server.ThreadingHTTPServer):
         with VERROU_PLACES:
             par_ip = PAR_IP.get(ip, 0) >= CONNEXIONS_PAR_IP
             if par_ip or not PLACES.acquire(blocking=False):
-                # audit VPN-6 : un refus n'est plus muet. Plus de place du tout (saturation : n'importe quel poste peut
+                # un refus n'est plus muet. Plus de place du tout (saturation : n'importe quel poste peut
                 # en pâtir) ou adresse d'un poste connu déjà à 4 connexions : le surveillant ne prendra pas le
                 # silence qui suit pour un agent tué
                 if not par_ip:
@@ -837,7 +837,7 @@ class Serveur(http.server.ThreadingHTTPServer):
 
     def process_request_thread(self, requete, adresse):
         ip = adresse[0] if isinstance(adresse, tuple) else "?"
-        # audit M12 : le délai par lecture (5 s) était remis à zéro à chaque octet reçu ; une connexion lente
+        # le délai par lecture (5 s) était remis à zéro à chaque octet reçu ; une connexion lente
         # gardait sa place indéfiniment. Ici : coupure au plus tard DUREE_CONNEXION_MAX après l'acceptation.
         # wrap_socket DÉTACHE la socket d'origine (descripteur -1) : la minuterie doit couper la socket COURANTE,
         # sinon une connexion lente APRÈS la poignée de main TLS n'était jamais coupée (preuve-postes 22, 09/12).
@@ -902,7 +902,7 @@ def recepteur():
                 ETAT.sauver()
                 ips = {p.get("ip") for p in ETAT.p.values() if isinstance(p.get("ip"), str)}
             IPS_POSTES.update(ips); IPS_POSTES.intersection_update(ips)
-            ecrire_sante()   # audit VPN-6 : « vivant » seulement si la boucle d'acceptation tourne
+            ecrire_sante()   # « vivant » seulement si la boucle d'acceptation tourne
     threading.Thread(target=ecrivain, daemon=True).start()
     try:
         srv.serve_forever(poll_interval=1)
@@ -924,7 +924,7 @@ def mac_presente(ip):
 def present(ip, mac_attendue=""):
     """Le poste est-il TOUJOURS branché ? Réponse ARP fraîche (REACHABLE) après un ping.
     Un PC qui bloque le ping répond quand même à l'ARP. Un portable parti du bureau ne répond plus :
-    il est « absent », jamais isolé pour silence. Audit M8 : si l'adresse matérielle du poste est connue (relevée
+    il est « absent », jamais isolé pour silence. Si l'adresse matérielle du poste est connue (relevée
     quand il battait), une AUTRE machine qui a repris l'adresse IP (DHCP) n'est pas « le poste présent »."""
     mac = mac_presente(ip)
     return bool(mac) and (not mac_attendue or mac == mac_attendue)
@@ -942,7 +942,7 @@ SONDE_EVEIL = ("import socket,sys\n"
 def eveille(ip):
     """Le système du poste RÉPOND-il (pas seulement sa carte réseau) ? Écho ICMP, ou réponse TCP (SYN-ACK ou RST)
     sur un port Windows courant. Une carte en veille avec « ARP offload » répond à l'ARP mais à rien de tout cela :
-    un poste réellement éteint ou en veille n'est jamais pris pour menteur (audit M6)."""
+    un poste réellement éteint ou en veille n'est jamais pris pour menteur."""
     if not C.ipv4(ip):
         return False
     if re.search(r"\b1 received\b|\b1 packets received\b", C._sortie(["ping", "-c", "1", "-W", "1", ip])):
@@ -983,7 +983,7 @@ def lire_src_lien(t=None):
 
 
 def trafic_depuis(ip, mac, depuis, liens=None):
-    """Audit VPN-4 : la box a-t-elle vu passer un paquet IPv4 de ce poste (même adresse matérielle si elle est connue)
+    """La box a-t-elle vu passer un paquet IPv4 de ce poste (même adresse matérielle si elle est connue)
     APRÈS `depuis` ? Preuve PASSIVE : un poste qui a fermé ping et ports ne la cache pas (pare-feu local)."""
     for i, m, _p, dernier in (lire_src_lien() if liens is None else liens):
         if i == ip and (not mac or m == mac) and dernier > depuis:
@@ -1011,7 +1011,7 @@ def voisins6():
 
 
 def mac_completable(ip, mac, liens, c=None):
-    """Audit VPN-1 : peut-on mettre en quarantaine l'adresse matérielle ET toutes ses adresses ? Seulement si la liaison
+    """Peut-on mettre en quarantaine l'adresse matérielle ET toutes ses adresses ? Seulement si la liaison
     (ip, mac) est apprise SUR LE TRAFIC, sur UN seul port qui n'est pas un accès Internet, sans adresse protégée ni
     adresse hors du réseau local, et si ce n'est pas l'adresse du pare-feu. Sinon : "" + raison."""
     c = c or C.lire_conf()
@@ -1033,7 +1033,7 @@ def mac_completable(ip, mac, liens, c=None):
 
 
 def verifier_isolements(s, isolees, t=None):
-    """Audit VPN-1 (toutes sources d'isolement : anti-rançon, postes, IA, administrateur) : vérifie qu'AUCUNE adresse
+    """(toutes sources d'isolement : anti-rançon, postes, IA, administrateur) : vérifie qu'AUCUNE adresse
     d'une machine isolée ne passe encore. Une machine isolée par IP seule (adresse matérielle refusée) qui garde une
     autre adresse IPv4 ou parle en IPv6 n'est pas isolée. Si l'adresse matérielle est prouvée par le trafic (un seul
     port interne, rien de protégé), l'isolement est COMPLÉTÉ (adresse matérielle : IPv4 + IPv6 ; adresses IPv4 liées)
@@ -1133,7 +1133,7 @@ def verifier_isolements(s, isolees, t=None):
 
 
 def verifier_adresses(s, isolees, t=None):
-    """Audit VPN-18 (nftables ne sait pas compter des valeurs distinctes par clé : fait ici, sur src_lien) :
+    """(nftables ne sait pas compter des valeurs distinctes par clé : fait ici, sur src_lien) :
     1. une adresse matérielle qui s'attribue plus de IPS_PAR_MAC_MAX adresses IPv4 sur un même port (accaparement des
        adresses libres : les PC qui démarrent ensuite sont jetés comme usurpateurs) -> événement + notification ; les
        équipements déclarés (serveurs critiques, DHCP, mail, enregistreurs, passerelle, DNS, pare-feu, serveurs de la
@@ -1212,7 +1212,7 @@ def verifier_adresses(s, isolees, t=None):
 
 
 def approuve(p, d=None):
-    """Audit VPN-5 : poste appairé par un code UNIQUE (fait pour lui par l'administrateur), ou approuvé dans la page
+    """Poste appairé par un code UNIQUE (fait pour lui par l'administrateur), ou approuvé dans la page
     Postes Windows. Un poste d'avant ce correctif (sans « type_code ») reste approuvé (aucune régression)."""
     d = d if isinstance(d, dict) else {}
     return d.get("approuve") is True or (isinstance(p, dict) and p.get("type_code", "unique") != "deploiement")
@@ -1303,7 +1303,7 @@ def surveillant(une_fois=False, depart=None):
                     s["liberes"][pid] = int(t)   # même granularité que « vu_sain » (secondes entières)
                 s["isoles"].pop(pid)
                 change = True
-        # audit M8 : adresse matérielle de chaque poste relevée quand il BAT (battement de moins de 2 min) ; une
+        # adresse matérielle de chaque poste relevée quand il BAT (battement de moins de 2 min) ; une
         # autre machine qui reprend son adresse IP n'est jamais isolée à sa place
         for pid, p in postes.items():
             if p["vu"] and t - p["vu"] < 120 and (s["macs"].get(pid, {}).get("ip") != p["ip"]
@@ -1312,7 +1312,7 @@ def surveillant(une_fois=False, depart=None):
                 if m:
                     ancien = s["macs"].get(pid) or {}
                     s["macs"][pid] = {"ip": p["ip"], "mac": m, "t": int(t)}
-                    # audit VPN-7 : changement d'adresse IP du poste -> adresse matérielle d'AVANT gardée 1 h : un battement
+                    # changement d'adresse IP du poste -> adresse matérielle d'AVANT gardée 1 h : un battement
                     # « compromis » venu d'une autre machine (jeton volé) ne fait pas isoler l'adresse d'un tiers
                     if ancien.get("ip") and ancien.get("ip") != p["ip"] and C.RE_MAC.match(ancien.get("mac", "") or ""):
                         s["macs"][pid]["avant"] = ancien["mac"]
@@ -1331,7 +1331,7 @@ def surveillant(une_fois=False, depart=None):
             if p["etat"] == "compromis" and dernier > max(int(s["acquitte"].get(pid, 0)), int(s["signales"].get(pid, 0))):
                 i = p["incidents"][-1]
                 vpn = ipaddress.IPv4Address(p["ip"]) in C.RESEAU_VPN
-                # audit VPN-7 : l'adresse visée doit être celle du POSTE (adresse matérielle relevée quand il battait),
+                # l'adresse visée doit être celle du POSTE (adresse matérielle relevée quand il battait),
                 # pas celle d'une machine quelconque d'où vient un battement signé d'un jeton volé
                 connue = s["macs"].get(pid) or {}
                 ref = connue.get("avant") or (connue.get("mac") if connue.get("ip") == p["ip"] else "")
@@ -1345,7 +1345,7 @@ def surveillant(une_fois=False, depart=None):
                     s["signales"][pid] = dernier
                     change = True
                     continue
-                # audit VPN-5 (B15) : poste appairé par un code de déploiement et pas encore approuvé -> plafond PROPRE
+                # poste appairé par un code de déploiement et pas encore approuvé -> plafond PROPRE
                 if not p["approuve"]:
                     recents = [x for x in s["iso_non_approuves"].values() if isinstance(x, (int, float))
                                and t - x < PLAFOND_NON_APPROUVES[1]]
@@ -1366,7 +1366,7 @@ def surveillant(une_fois=False, depart=None):
                     if not p["approuve"]:
                         s["iso_non_approuves"][pid] = t
                     if vpn:
-                        # audit VPN-3 : poste en VPN isolé -> quarantaine_vpn (tout le tunnel sauf ping et battements) ;
+                        # poste en VPN isolé -> quarantaine_vpn (tout le tunnel sauf ping et battements) ;
                         # connexions déjà ouvertes VERS lui purgées aussi (C.isoler purge celles qu'il a ouvertes)
                         C._sortie(["conntrack", "-D", "-d", p["ip"]])
                 else:
@@ -1391,13 +1391,13 @@ def surveillant(une_fois=False, depart=None):
                 if libere and p["vu_sain"] < libere:
                     continue   # libéré : il doit de nouveau se déclarer sain avant d'être surveillé
                 if t - p["vu"] > 86400:
-                    continue   # audit M8 : silence de plus d'un jour = au-delà d'un bail DHCP, l'adresse n'est plus sûre
+                    continue   # silence de plus d'un jour = au-delà d'un bail DHCP, l'adresse n'est plus sûre
                 if p["arret"] in ("extinction", "veille") and p["arret_ts"] >= p["vu"]:
-                    # arrêt propre annoncé après le dernier battement. Audit M6 : un « arrêt » forgé (jeton volé) ne
+                    # arrêt propre annoncé après le dernier battement. Un « arrêt » forgé (jeton volé) ne
                     # rend plus le poste invisible : passé le délai de grâce, s'il est TOUJOURS ÉVEILLÉ (répond au
                     # ping ou en TCP, pas seulement à l'ARP), l'arrêt était faux -> traité comme muet
                     if t - p["arret_ts"] < grace:
-                        # audit VPN-4 : un poste « en veille » que la box voit ÉMETTRE (trafic après l'annonce) n'attend
+                        # un poste « en veille » que la box voit ÉMETTRE (trafic après l'annonce) n'attend
                         # pas le délai de grâce : vérifié dès le délai de silence
                         if t - p["arret_ts"] < delai or not trafic_depuis(p["ip"], (s["macs"].get(pid) or {}).get("mac", "")
                                                                           if (s["macs"].get(pid) or {}).get("ip") == p["ip"] else "",
@@ -1410,7 +1410,7 @@ def surveillant(une_fois=False, depart=None):
                 if ipaddress.IPv4Address(p["ip"]) in C.RESEAU_VPN:
                     continue   # portable en VPN : présence non vérifiable, jamais isolé pour silence
                 muets.append(pid)
-            # audit M7 : le disjoncteur (beaucoup de postes muets d'un coup = panne de la BOX, pas un rançongiciel)
+            # le disjoncteur (beaucoup de postes muets d'un coup = panne de la BOX, pas un rançongiciel)
             # ne s'applique plus au simple nombre de muets (3 agents tués suffisaient à tout désarmer) : seulement
             # quand le RÉCEPTEUR lui-même ne tourne plus. Un réseau coupé rend les postes « absents » (pas d'ARP) :
             # ils ne sont de toute façon jamais isolés. Le plafond d'isolements forts (C.PLAFOND_FORT) reste la borne.
@@ -1424,7 +1424,7 @@ def surveillant(une_fois=False, depart=None):
                                    "sans battement ne sont PAS isolés pour silence. Redémarrez la machine du pare-feu si cela dure.")
                     disjoncte = t
                 muets = []
-            # audit VPN-6 : le récepteur a refusé une connexion (plus de place, ou poste connu bloqué par la limite) DEPUIS
+            # le récepteur a refusé une connexion (plus de place, ou poste connu bloqué par la limite) DEPUIS
             # le dernier battement de ce poste -> son silence peut venir de la box : jamais isolé, alerte à la place
             gardes = [pid for pid in muets if dernier_refus and dernier_refus >= postes[pid]["vu"] - 5]
             if gardes:
@@ -1467,13 +1467,13 @@ def surveillant(une_fois=False, depart=None):
                         C.evenement("info", "poste", p["ip"], "msg.poste_absent", auteur="box", poste=p["nom"])
                         s["absents"][pid] = t
                         change = True
-        # 4. audit VPN-1 : aucune adresse d'une machine isolée (toutes sources) ne doit encore passer
+        # 4. Aucune adresse d'une machine isolée (toutes sources) ne doit encore passer
         if t - verif >= VERIF_ISOLEMENTS_S:
             verif = t
             try:
                 if isolees or s["complements"] or s["fuites"]:
                     change = verifier_isolements(s, isolees, t) or change
-                # audit VPN-18 : adresses par machine et par port ; machine isolée sous une nouvelle adresse
+                # adresses par machine et par port ; machine isolée sous une nouvelle adresse
                 change = verifier_adresses(s, isolees, t) or change
             except Exception as x:   # le contrôle ne doit jamais arrêter le surveillant
                 print("contrôle des isolements :", type(x).__name__, x, file=sys.stderr, flush=True)
@@ -1617,7 +1617,7 @@ def action(p):
         elif quoi == "retirer":
             d["retire"] = True
         elif quoi == "approuver":
-            d["approuve"] = True   # audit VPN-5 : poste appairé par un code de déploiement, reconnu par l'administrateur
+            d["approuve"] = True   # poste appairé par un code de déploiement, reconnu par l'administrateur
         elif quoi == "terminer_apprentissage":
             d["apprentissage_fin"] = int(maintenant())
         elif quoi == "prolonger_apprentissage":
@@ -1715,7 +1715,7 @@ def etat_pour_interface():
             "approuve": approuve(p, d), "type_code": "deploiement" if p.get("type_code") == "deploiement" else "unique",
         })
     postes.sort(key=lambda x: ({"isole": 0, "compromis": 1, "muet": 2}.get(x["etat"], 5), x["nom"]))
-    conso = lire_json(COMPTEURS, {}).get("conso")   # revue de sécurité n° 17 : consommations persistantes du récepteur
+    conso = lire_json(COMPTEURS, {}).get("conso")   # consommations persistantes du récepteur
     conso = conso if isinstance(conso, dict) else {}
     codes = [{"id": k, "expire": time.strftime("%Y-%m-%d %H:%M", time.localtime(v.get("expire", 0))),
               "max": v.get("max", 1), "type": v.get("type", "unique"),
@@ -1740,7 +1740,7 @@ def etat_pour_interface():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     if sys.argv[1:2] != ["recepteur"]:
         sys.modules["ianpf_variables"].exiger_root("ianpf_postes.py")
     quoi = sys.argv[1] if len(sys.argv) > 1 else ""

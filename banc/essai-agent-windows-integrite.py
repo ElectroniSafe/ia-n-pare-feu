@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE (porte) de la revue de sécurité n° 2 (16/12/2026) : l'installation de l'agent Windows
+# IA-N Pare-feu — essai HORS LIGNE (porte) de la revue de sécurité (16/12/2026) : l'installation de l'agent Windows
 # n'exécute JAMAIS un IA-N-Agent.exe non authentifié.
 #   - etc/agent-windows.sha256 = SHA-256 EXACT de postes/agent-windows/sortie/IA-N-Agent.exe (tenu à jour : sinon la
 #     commande affichée par la box serait refusée chez le client) ;

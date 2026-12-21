@@ -4,7 +4,7 @@
 <section class="carte etroite">
   <h1>{{ _('connexion.titre') }}</h1>
   {% if bloque_min %}<p class="message erreur">{{ _('connexion.bloque', min=bloque_min) }}</p>
-  <p class="doux">{{ _('connexion.secours') }}</p>{# audit AUT-1 : accès de secours, jamais bloqué par le dernier recours #}
+  <p class="doux">{{ _('connexion.secours') }}</p>{# accès de secours, jamais bloqué par le dernier recours #}
   {% elif erreur %}<p class="message erreur">{{ _('connexion.erreur') }}</p>{% endif %}
   <form method="post" action="/connexion" class="pile">
     <label>{{ _('connexion.identifiant') }}<input name="utilisateur" value="admin" required autocomplete="username"></label>

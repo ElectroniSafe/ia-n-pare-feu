@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE : réparation des droits par le service d'actions sous RestrictSUIDSGID=yes.
-# Passage 8 (09/12/2026) : ianpf-action écrivait « droits : /etc/ianpf PermissionError » CHAQUE minute : la réparation
+# 09/12/2026 : ianpf-action écrivait « droits : /etc/ianpf PermissionError » CHAQUE minute : la réparation
 # voulait poser le setgid de /etc/ianpf, ce que systemd (RestrictSUIDSGID=yes) refuse par EPERM.
 # Ici, le refus de systemd est simulé (fchmod portant setuid/setgid -> PermissionError) sur un dossier temporaire.
 #   python3 banc/essai-droits-action.py      (Linux / WSL ; aucun réseau, rien hors d'un dossier temporaire)

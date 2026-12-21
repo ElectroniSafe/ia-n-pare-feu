@@ -26,7 +26,7 @@ echo "|---|---|---|---|---|" >> "$OUT"
 r() { local v; if [ "$5" = 0 ]; then v="✅"; OK=$((OK+1)); else v="❌"; KO=$((KO+1)); fi
   echo "| $1 | $2 | $3 | $(echo "$4" | tr '|\n' '/ ' | cut -c1-160) | $v |" >> "$OUT"; echo "$v $1 $2 → $4"; }
 vrai() { "$@" >/dev/null 2>&1; echo $?; }
-# MAJ-FAUX-VERTS (10/12/2026) : au passage 14 bis, la construction refusée n'a produit AUCUNE archive ; P3, P4, P10c et
+# MAJ-FAUX-VERTS (10/12/2026) : la construction refusée n'a produit AUCUNE archive ; P3, P4, P10c et
 # P14 ont pourtant été « réussis » (rc=1 parce que le fichier manquait). Un refus jugé sans objet à refuser ne prouve
 # rien : tout contrôle qui juge un refus exige d'abord son prérequis (archive de référence valide et son empreinte,
 # archive à refuser, ordre signé) ; s'il manque, le contrôle ÉCHOUE avec « prérequis absent : … », jamais réussi.
@@ -43,7 +43,7 @@ rr() {   # rr <n°> <essai> <attendu> <obtenu> <code> <prérequis manquant (text
 copier_source() {   # <destination> [version] : copie des chemins autorisés + install.sh (liste des paquets)
   mkdir -p "$1"
   cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$SRC"/etc "$SRC"/outils "$SRC"/docs "$SRC"/postes "$SRC"/assistance "$1"/   # 18/12 : assistance/ exigée par la porte (essai-assistance-minimisation, essai-mistral-bastion)
-  cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$1"/   # passage 30 : agent Windows et README lus par les contrôles (revue de sécurité 1, 2, 27)
+  cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$1"/   # 16/12/2026 : agent Windows et README lus par les contrôles (revue de sécurité)
   [ -n "${2:-}" ] && echo "$2" > "$1/VERSION"
   find "$1" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
   find "$1" -name "*.bak*" -type f -delete 2>/dev/null   # copies .bak_ des sources : refusées par la construction
@@ -158,7 +158,7 @@ r P9 "Événement critique au journal" "msg.maj_retour_auto" "$crit trouvé(s)" 
 s=$(bash "$MAJ" sante >/dev/null 2>&1; echo $?)
 r P10 "Box saine après le retour automatique" "sain" "santé=$s" $s
 
-# --- 6 ter. (passage 8, 09/12) version dont le jeu de règles est REFUSÉ par nftables (même défaut que le passage 8 :
+# --- 6 ter. (09/12) version dont le jeu de règles est REFUSÉ par nftables (même défaut que le 09/12/2026 :
 # accolade orpheline) : la table de l'ancienne version reste en place, ianpf-pare-feu redémarre en boucle -> retour
 # automatique, alerte critique, puis plus aucun repère « refusé »
 V3=0.0.3-preuveregles

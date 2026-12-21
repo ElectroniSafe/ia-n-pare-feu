@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau sortant) : compteurs anonymes = participation VOLONTAIRE
-# (D-STATS-1, décision du 09/12/2026 : case non cochée).
+# (décision du 09/12/2026 : case non cochée).
 #   A. Box fraîchement installée (modèle etc/ianpf.conf + bloc STATS d'install.sh) : STATS_ANONYMES=non, et
 #      envoyer() ne part pas : 0 requête HTTP, 0 nom demandé au DNS (getaddrinfo simulé et noté), aucun nom ElectroniSafe.
 #   B. Mise à jour d'une box : « oui » hérité de l'ancien défaut (aucun choix noté) -> « non » ; « oui » posé par
@@ -80,7 +80,7 @@ import ianpf_commun as C
 C.EVTS, C.VERROU, C.ETAT = (os.path.join(TMP, n) for n in ("evenements.jsonl", ".verrou", "etat.json"))
 import ianpf_stats as S
 import ianpf_action as A
-# passage 11b : marque du choix daté et minuteur, jamais ceux de la machine qui joue l'essai
+# 10/12/2026 : marque du choix daté et minuteur, jamais ceux de la machine qui joue l'essai
 A.MARQUE_STATS = os.path.join(TMP, "stats-oui")
 SYSTEMCTL = []
 A.systemctl = lambda op, unite, delai=120: SYSTEMCTL.append((op, unite)) or True
@@ -154,7 +154,7 @@ verifier("M2b au banc (MODE=banc) : « oui » pose la marque mais ne démarre PA
          os.path.exists(A.MARQUE_STATS) and not SYSTEMCTL, SYSTEMCTL)
 A.a_stats_anonymes({"choix": "non"})
 
-# ---- M. passage 11b : ianpf-stats.service a tourné PENDANT l'installation (minuteur relancé, Persistent=true)
+# ---- M. 10/12/2026 : ianpf-stats.service a tourné PENDANT l'installation (minuteur relancé, Persistent=true)
 u = re.search(r"cat > \$UNITS/ianpf-stats\.service <<EOF\n(.*?)\nEOF\n", src, re.S)
 unite = u.group(1) if u else ""
 verifier("M3 unité ianpf-stats.service : ConditionPathExists=/var/lib/ianpf/stats-oui dans [Unit]",

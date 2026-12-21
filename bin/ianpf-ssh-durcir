@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — durcissement du SSH de la box (audit interne DUR-3, 09/12/2026). Licence : GPL-3.0-or-later
+# IA-N Pare-feu — durcissement du SSH de la box (09/12/2026). Licence : GPL-3.0-or-later
 #
 # Pose /etc/ssh/sshd_config.d/10-ianpf.conf (toujours) et 11-ianpf-cles-seules.conf (seulement si personne n'est
 # coupé), teste avec « sshd -t » AVANT tout rechargement et remet l'état d'avant si le test échoue.
@@ -15,10 +15,10 @@
 # Réglage (ianpf.conf) : SSH_CLES_SEULES=auto (défaut) | non (mot de passe gardé, fichier « clés seules » retiré)
 # Sortie : 0 posé ou déjà conforme ; 1 test sshd en échec (rien n'a changé) ; 2 usage ou prérequis manquant.
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 umask 022
 export LC_ALL=C
@@ -60,9 +60,9 @@ source_journal() {
   journalctl -q -o cat --since "-31 days" -t sshd -t sshd-session -t sshd-auth 2>/dev/null; cat /var/log/auth.log 2>/dev/null
 }
 TS=$(date +%Y%m%d_%H%M%S)
-# BAK-REGLE (10/12/2026) : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
+# 10/12/2026 : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
 # + PID (+ « _N » si une copie du même fichier existe déjà dans la même seconde) ; copie par « cp -n » en plus.
-cp_n() {   # P29 : « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
+cp_n() {   # « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
   cp --update=none "$@" 2>/dev/null || cp -n "$@"
 }
 bak_nom() {   # <fichier> : nom de copie libre

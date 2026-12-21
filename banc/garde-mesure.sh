@@ -1,6 +1,6 @@
 # IA-N Pare-feu — BANC SEULEMENT : MESURE-SANS-TRACE (10/12/2026). Fonctions SOURCÉES par les mesures qui posent des
 # surcharges temporaires (banc/mesure-debit.sh : ExecStart de Suricata dans /run, AllowedCPUs « --runtime »).
-# Passage 14 bis : une mesure tuée sans passer par sa fonction fin() a laissé Suricata sur 2 files sur 24 pendant des
+# 10/12/2026 : une mesure tuée sans passer par sa fonction fin() a laissé Suricata sur 2 files sur 24 pendant des
 # heures (preuves F1-F3, G1, AU3, AU4, AU6 en échec). Désormais :
 #   mesure_dans_unite "$0" "$@"   relance la mesure dans SA PROPRE unité passagère « ianpf-banc-mesure-<id> »
 #                                 (systemd-run --wait --pipe : la sortie reste celle de l'appelant) ;

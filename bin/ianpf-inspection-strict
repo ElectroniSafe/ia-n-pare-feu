@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — option « inspection stricte » (GEL-SURICATA, décision de l'éditeur du 10/12/2026).
+# IA-N Pare-feu — option « inspection stricte » (choix ElectroniSafe, 10/12/2026).
 # DÉSACTIVÉE par défaut : si Suricata est arrêté, figé ou saturé, Internet CONTINUE sans inspection (règle nft
 # « queue … bypass », Suricata « nfq.fail-open: yes ») ; le filtrage nft, le DNS des menaces, CrowdSec et l'isolement
 # restent actifs, et la garde (agent/ianpf_inspection_gel.py) alerte en rouge « Inspection en panne ».
@@ -11,10 +11,10 @@
 # Réglage : /etc/ianpf/inspection-strict (oui|non). Action root : « inspection_strict ».
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CHOIX=${IANPF_INSPECTION_STRICT:-/etc/ianpf/inspection-strict}
 SC=${IANPF_SYSTEMCTL:-systemctl}
@@ -33,7 +33,7 @@ case "${1:-}" in
   etat) printf '{"strict": "%s"}\n' "$(choix)" ;;
   oui|non)
     [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"
-    # revue de sécurité n° 7 : échec de l'application = choix PRÉCÉDENT remis et réappliqué, code d'erreur (avant : le
+    # échec de l'application = choix PRÉCÉDENT remis et réappliqué, code d'erreur (avant : le
     # fichier restait au nouveau choix alors que l'interface annonçait l'échec)
     ancien=$(choix)
     ecrire() { printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }

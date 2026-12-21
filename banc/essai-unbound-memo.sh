@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (aucun droit, aucun réseau) : contrôle d'unbound-checkconf sauté SEULEMENT si la
 # configuration ET tous les fichiers qu'elle lit sont identiques octet pour octet à la dernière configuration acceptée
-# (P8, passage 10 : ~10 s sans DNS de moins à chaque démarrage d'Unbound). Fonctions extraites de bin/ianpf-unbound-conf.
+# (P8, 09/12/2026 : ~10 s sans DNS de moins à chaque démarrage d'Unbound). Fonctions extraites de bin/ianpf-unbound-conf.
 # Sur l'ancien code (pas de mémoire) : l'extraction est vide -> ÉCHEC.
 # Licence : GPL-3.0-or-later
 set -u

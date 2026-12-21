@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 # IA-N Pare-feu — configuration du videur CrowdSec (crowdsec-firewall-bouncer-nftables 0.0.3x) : « mode: nftables » et
-# « supported_decisions_types: [ban] » (D12-bis : « ssh-local » est traité par ianpf-ssh-local), réécrits PAR LIGNE.
-# Passage 6 (09/12/2026) : le fichier de l'éditeur finit sans saut de ligne ; l'ancien « printf >> » de install.sh collait
+# « supported_decisions_types: [ban] » (« ssh-local » est traité par ianpf-ssh-local), réécrits PAR LIGNE.
+# 09/12/2026 : le fichier de l'éditeur finit sans saut de ligne ; l'ancien « printf >> » de install.sh collait
 # la clé à « listen_port: 60601 » -> « listen_port: 60601supported_decisions_types: » -> videur 0.0.38 refusé
 # (« [51:16] mapping value is not allowed in this context »). Ce fichier RÉPARE aussi ce collage (box déjà touchée).
 # Contrôle : yaml (si python3-yaml) puis « crowdsec-firewall-bouncer -c <fichier> -t » ; refus = fichier d'avant remis.
@@ -16,7 +16,7 @@
 # (« netlink receive: operation not permitted ») : il n'est alors pas lancé, et le refus le dit.
 # Licence : GPL-3.0-or-later
 import json, os, re, shutil, subprocess, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
 del sys.path[:2]
@@ -156,6 +156,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     ianpf_variables.exiger_root("ianpf-videur-conf")
     sys.exit(main())

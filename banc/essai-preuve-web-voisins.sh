@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-W3 (10/12/2026). Au passage 14, W3 de preuve-web a vu « '' / NXDOMAIN » :
+# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-W3 (10/12/2026). Ce jour-là, W3 de preuve-web a vu « '' / NXDOMAIN » :
 # la compilation de W1 (hors de l'espace de la box) ignore les voisins IPv6 ; le minuteur de la minute les trouve,
 # recompile et recharge Unbound (~5 s sans réponse) pendant la 1re question de W3. On joue ici le VRAI passage W2 -> W3
 # de banc/preuve-web.sh avec un faux DNS qui modélise cette course :

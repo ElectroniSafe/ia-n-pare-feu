@@ -19,7 +19,7 @@ ERREURS = {"parametre", "identifiant", "deja", "inconnu", "groupe", "droit", "se
            "trop_d_appareils", "plus_d_adresse", "jeton", "jeton_autre", "empreinte", "chevauchement", "point_acces", "pem",
            "psk_faible", "propositions", "adresse", "identite", "reseau_utilise", "plus_de_port", "plus_de_transit",
            "trop_de_droits", "nft", "wg", "occupe", "injoignable", "interne", "trop", "confirmer", "elevation_bloquee",
-           "reseau_public", "port_pris"}   # D-VPN-2 : plages privées seulement ; port déjà utilisé par la box
+           "reseau_public", "port_pris"}   # plages privées seulement ; port déjà utilisé par la box
 
 
 def _err(r):
@@ -162,7 +162,7 @@ def brancher(app, o):
             p.update(op="activer", oui=op == "activer")
         elif op == "supprimer" and f.get("confirmer") != "oui":
             return o.RedirectResponse(fiche + "?e=confirmer", 303)
-        elif op in ("reinit_mdp", "reinit_totp"):   # D-VPN-2 : révoquer aussi ses appareils (case à cocher)
+        elif op in ("reinit_mdp", "reinit_totp"):   # révoquer aussi ses appareils (case à cocher)
             p["revoquer_appareils"] = f.get("revoquer_appareils") == "oui"
         elif op == "droit_ajouter":
             p["droit"] = droit_du_formulaire(f)

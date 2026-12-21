@@ -1,6 +1,6 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { echo "sortie-serie.sh absent : $1 non copié" >&2; }; garder_journaux() { echo "sortie-serie.sh absent : $* non copiés" >&2; }; }   # RÈGLE BATTERIE : journaux copiés en entier avant effacement
-# IA-N Pare-feu — preuve sur le banc (MODE=banc, passage 11) : une mise à jour d'un paquet du PPA (suricata) ou de
+# IA-N Pare-feu — preuve sur le banc (MODE=banc, 10/12/2026) : une mise à jour d'un paquet du PPA (suricata) ou de
 # packagecloud (crowdsec, videur) ne casse plus nos droits ni nos règles (exigence « DÉBANNIR ET PPA », 09/12/2026).
 #   sudo banc/preuve-maj-ppa.sh [fichier.md]
 # Rejoue EXACTEMENT le changement du 09/12 à 16:59 (suricata 1:8.0.3-1 -> 1:8.0.8-0ubuntu3) sur la vraie box :

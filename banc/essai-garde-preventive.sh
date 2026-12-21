@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (porte) : la garde préventive du banc (banc/garde-preventive.sh) ne change JAMAIS
 # l'espace réseau qu'install.sh ou le code donne à une unité, sauf pour les unités qui TÉLÉCHARGENT, nommées dans
-# TELECHARGE (GARDE-PRÉVENTIVE-VPN, passage 13 bis, 10/12/2026 : ianpf-vpn-portail, installée depuis etc/ sans
+# TELECHARGE (GARDE-PRÉVENTIVE-VPN, 10/12/2026 : ianpf-vpn-portail, installée depuis etc/ sans
 # $NSOPT, avait été déplacée dans rp-box ; le portail n'écoutait plus en 127.0.0.1:8445 ; preuve-vpn 16/14).
 #   G1  toutes les unités d'install.sh --banc (modèles « cat > $UNITS/… » ET fichiers etc/*.service installés) :
 #       espace réseau effectif avec la garde = sans la garde (fusion des compléments simulée comme systemd : tous
@@ -23,7 +23,7 @@ G=$T/g; mkdir -p "$G"
 # P14B-FRESHCLAM : faux systemctl (appels notés ; is-active = inactif sauf si $T/actif existe)
 printf '#!/bin/sh\n[ "$1" = -q ] && shift\necho "$*" >> %s/appels\ncase "$1" in is-active) [ -f %s/actif ] ;; *) exit 0 ;; esac\n' "$T" "$T" > "$T/sc"; chmod +x "$T/sc"
 GP_RACINE=$G GP_NETNS=rp-box GP_SYSTEMCTL=$T/sc GP_POSEE=$T/posee bash "$ICI/garde-preventive.sh" poser > /dev/null || { echo "ECHEC pose"; exit 1; }
-# P14B-M1 (passage 14 bis, M1 de preuve-resilience) : sur le banc, G2/G3 voyaient « ianpf-assistance-operation »
+# P14B-M1 (10/12/2026, M1 de preuve-resilience) : sur le banc, G2/G3 voyaient « ianpf-assistance-operation »
 # non classée : deux modules définissent UNITE_OP (ianpf_ia_locale, ianpf_assistance) et la constante était résolue
 # dans un dictionnaire GLOBAL, dont la valeur dépendait de l'ORDRE de lecture des fichiers (glob = ordre du système
 # de fichiers, différent d'une machine à l'autre). Désormais : constantes résolues PAR FICHIER (et par alias de

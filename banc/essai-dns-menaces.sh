@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (porte) : jamais de filtrage DNS des menaces VIDE en silence (LISTES-RÉFÉRENCE,
-# passage 13 bis, 10/12/2026 : zone refusée + .ok refusée -> zone minimale à 0 domaine, annoncée « dernière zone
+# 10/12/2026 : zone refusée + .ok refusée -> zone minimale à 0 domaine, annoncée « dernière zone
 # valide remise », plus rien de bloqué, aucun feu rouge).
 #   M1-M3  bin/ianpf-dns-menaces-etat : zone minimale -> « inactif » + alerte ; deuxième passage dans l'heure : pas
 #          de deuxième alerte ; zone avec des domaines -> « ok », sans alerte

@@ -14,7 +14,7 @@
 # Licence : GPL-3.0-or-later
 import ipaddress, json, os, re
 import sys
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)

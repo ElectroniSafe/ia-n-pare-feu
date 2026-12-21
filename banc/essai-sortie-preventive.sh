@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — BANC SEULEMENT : preuve de la garde PRÉVENTIVE (LISTES, passage 13, 10/12/2026), jouée par la
+# IA-N Pare-feu — BANC SEULEMENT : preuve de la garde PRÉVENTIVE (LISTES, 10/12/2026), jouée par la
 # batterie juste après banc/garde-preventive.sh poser et banc/garde-hote-produit.sh demarrer, AVANT toute série.
 # Une unité « ianpf-essai-sortie » lancée par systemd-run SANS espace réseau explicite :
 #   1. tourne dans l'espace réseau de rp-box (même inode que « ip netns exec rp-box ») ;
@@ -28,7 +28,7 @@ grep -q '^refus 9.9.9.9/53$' <<<"$r"; v $? "9.9.9.9:53 non atteint"
 grep -q '^refus 1.1.1.1/443$' <<<"$r"; v $? "1.1.1.1:443 non atteint"
 ! grep -q ATTEINT <<<"$r"; v $? "aucune destination publique atteinte"
 b=$(bash "$(dirname "$0")/garde-hote-produit.sh" bilan "$D"); v $? "garde côté serveur : rien compté ($b)"
-# GARDE-PRÉVENTIVE-VPN (passage 13 bis) : les unités placées par install.sh dans l'espace du serveur y RESTENT
+# GARDE-PRÉVENTIVE-VPN (10/12/2026) : les unités placées par install.sh dans l'espace du serveur y RESTENT
 # (ianpf-vpn-portail avait été déplacée dans rp-box : portail injoignable en 127.0.0.1:8445, preuve-vpn 16/14)
 dep=""; for u in ianpf-vpn-portail ianpf-vpn ianpf-ui ianpf-agent ianpf-action ianpf-pare-feu; do
   [ "$(systemctl show -p LoadState --value "$u" 2>/dev/null)" = loaded ] || continue

@@ -588,7 +588,7 @@ def termes(refs, sens, conf, ctx, bloquer=False):
             for m in ([nom] if g == "machine" else o["groupes"][nom]["membres"]):
                 mm = o["machines"][m]
                 if mm["ip"] and mm["mac"] and bloquer:
-                    # audit filtrage M2 : pour BLOQUER, l'adresse OU la carte (IPv6, autre IPv4 : toujours bloquée)
+                    # pour BLOQUER, l'adresse OU la carte (IPv6, autre IPv4 : toujours bloquée)
                     e = "saddr" if sens == "src" else "daddr"
                     frags.append(f"ip {e} {mm['ip']}")
                     frags.append(f"ether {e} {mm['mac']}")
@@ -884,7 +884,7 @@ def lire_flux(f, ctx):
 
 
 def ipv4_seulement(r, conf, ctx):
-    """audit FIL-5 : en mode pont, une règle qui BLOQUE (ou refuse) par objet « réseau » ou par machine connue par sa
+    """En mode pont, une règle qui BLOQUE (ou refuse) par objet « réseau » ou par machine connue par sa
     seule adresse IP ne produit qu'un terme IPv4 : le même trafic passe en IPv6. Vrai = l'interface et le simulateur
     préviennent (« préférer une zone, ou saisir la carte réseau de la machine »)."""
     if ctx.get("mode") == "routeur" or r.get("action") not in ("bloquer", "refuser"):
@@ -1310,7 +1310,7 @@ def _fin_journal(chemin, taille=2 * 1024 * 1024):
 
 
 def journal(n=50):
-    # D16-NFLOG (DUR-5) : les règles journalisées passent par NFLOG (groupe 46) ; l'agent écrit des lignes SANS
+    # les règles journalisées passent par NFLOG (groupe 46) ; l'agent écrit des lignes SANS
     # adresse matérielle dans pare-feu.log (même forme : date, préfixe, SRC/DST/PROTO/DPT). Plus de journalctl -k.
     out = []
     for l in _fin_journal(JOURNAL_PF + ".1") + _fin_journal(JOURNAL_PF):
@@ -1415,6 +1415,6 @@ def _principal(a):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     __import__("ianpf_variables").exiger_root("ianpf_regles.py")
     sys.exit(_principal(sys.argv[1:]))

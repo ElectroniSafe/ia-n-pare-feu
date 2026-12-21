@@ -1,6 +1,6 @@
 #!/bin/bash
 # P16-IMAP (10/12/2026) — essai HORS LIGNE (aucun réseau, aucun service : systemctl simulé).
-# Passage 16 : série « installation » en rc=97, 1 paquet vers 142.251.168.109:993 (IMAP de la vraie boîte reliée au banc)
+# 10/12/2026 : série « installation » en rc=97, 1 paquet vers 142.251.168.109:993 (IMAP de la vraie boîte reliée au banc)
 # jeté par la garde. Cause : le nettoyeur des boîtes (ianpf-courrier) tournait encore quand les gardes ont été posées ;
 # sa session IMAP a été coupée en vol et un paquet tardif du flux a été jeté après la remise à zéro.
 # Vérifie :

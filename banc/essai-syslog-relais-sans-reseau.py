@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (porte) : le relais des journaux distants (unité ianpf-syslog-relais) n'a besoin
-# d'AUCUN réseau, donc PrivateNetwork=yes est le bon confinement (P14B-SYSLOG, passage 14 bis, 10/12/2026).
+# d'AUCUN réseau, donc PrivateNetwork=yes est le bon confinement (P14B-SYSLOG, 10/12/2026).
 # Partage des rôles prouvé ici :
 #   ianpf-syslog-relais  lit le journal des évènements (et eve.json de Suricata si choisi), écrit des lignes RFC 5424
 #                        dans le fichier d'envoi /var/log/ianpf/syslog-distant.log. Rien d'autre.

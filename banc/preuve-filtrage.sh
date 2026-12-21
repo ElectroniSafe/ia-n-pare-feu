@@ -127,7 +127,7 @@ r F6 "Même chose, puis rechargement du pare-feu (mode pont) : réglages reposé
 
 # ---------------------------------------------------------------- H3 : zone des menaces piégée
 cp -a "$Z" "$T/zone.avant"
-nz=$(grep -c ' CNAME \.$' "$Z")   # prérequis : zone NON vide (13 bis : zone vide -> F7/F10 faux échecs, même cause que C2)
+nz=$(grep -c ' CNAME \.$' "$Z")   # prérequis : zone NON vide (10/12/2026 : zone vide -> F7/F10 faux échecs, même cause que C2)
 t7=$(date +%s)
 echo 'a..b.example CNAME .' >> "$Z"
 systemctl restart ianpf-unbound

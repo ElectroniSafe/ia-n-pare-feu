@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau, dossier temporaire) : droits de /etc/ianpf.
-# Passage 8 (09/12) : /etc/ianpf retrouvé en 0755 sans setgid, mail-domaine-interne.map en root:root.
+# 09/12 : /etc/ianpf retrouvé en 0755 sans setgid, mail-domaine-interne.map en root:root.
 #   A. ianpf-verif-droits : arbre conforme = code 0 ; chaque dérive injectée (dossier 0755, setgid perdu, carte
 #      mail au mauvais groupe, admin.json lisible, fichier modifiable par tous, ianpf.conf absent) = code 1.
 #   B. ianpf-courrier-tiers et ianpf-crowdsec-capi : écrire un choix ne retouche JAMAIS le dossier parent

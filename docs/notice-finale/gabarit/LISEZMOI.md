@@ -1,8 +1,8 @@
-# Gabarit de mise en page de la notice : outil retenu, règles, essai
+# Gabarit de mise en page de la notice : outil retenu et règles
 
 ## 1. Outil retenu : Chrome sans tête (déjà installé) + CSS paged media + contrôle automatique
 
-Inventaire fait le 8 décembre 2026 sur ce poste, **sans rien télécharger** :
+Outils examinés pour la mise en page (8 décembre 2026) :
 
 | Outil | Présent ? | Verdict |
 |---|---|---|
@@ -17,8 +17,7 @@ Inventaire fait le 8 décembre 2026 sur ce poste, **sans rien télécharger** :
 **Aucune installation n'est nécessaire.** Ce que Chrome ne sait pas faire seul (numéros de page dans le sommaire,
 garder un titre avec la suite, éviter les grands blancs) est fait par `construire.py`, qui relit le PDF et
 recommence le rendu (2 à 4 passes). Si l'on voulait plus tard un moteur typographique dédié, le seul ajout qui
-vaudrait la peine serait **Typst** (un exécutable, licence Apache-2.0) ; décision au client, téléchargement soumis à
-son accord, et pas nécessaire aujourd'hui.
+vaudrait la peine serait **Typst** (un exécutable, licence Apache-2.0) ; pas nécessaire aujourd'hui.
 
 ## 2. Fichiers
 
@@ -32,7 +31,7 @@ son accord, et pas nécessaire aujourd'hui.
 ```
 python docs/notice-finale/gabarit/construire.py <notice.md> [--sortie DOSSIER] [--png]
 ```
-Sortie : `<nom>.pdf`, `<nom>.html`, `rapport.txt` et, avec `--png`, `pages/page-NN.png` (pour l'agent « œil critique »).
+Sortie : `<nom>.pdf`, `<nom>.html`, `rapport.txt` et, avec `--png`, `pages/page-NN.png` (pour la relecture visuelle).
 
 ## 3. Conventions du Markdown source
 
@@ -54,7 +53,7 @@ capture_dpr: 2
 Phrase d'annonce terminée par « : » juste avant une figure → liée à la figure (même page)
 ```
 
-## 4. Règles de coupure et de composition (toutes vérifiées par l'essai)
+## 4. Règles de coupure et de composition 
 
 - **Titre jamais seul en bas de page** : `construire.py` place chaque titre et le bloc qui le suit dans un conteneur
   insécable (`.garde`) ; une liste longue est coupée après son 1er élément, qui part avec le titre.
@@ -75,21 +74,3 @@ Phrase d'annonce terminée par « : » juste avant une figure → liée à la fi
   Notice » + numéro de page ; couverture sans pied.
 - Pas d'ombre portée sur les captures (Chrome la rendrait en image).
 
-## 5. Essai de rendu (8 décembre 2026)
-
-Source : `../essai/essai-fr.md` (texte bouche-trou, 4 chapitres, tableau, 2 encadrés de chaque sorte, un bloc de
-commande, une liste numérotée, le schéma avant/après, 3 captures). Captures refaites pour l'essai avec
-`captures.py` (`../essai/manifeste-essai.json`, sur l'aperçu local, données de démonstration).
-Résultat : `../essai/sortie/essai-fr.pdf` (7 pages), `rapport.txt`, `pages/page-01.png` à `page-07.png`.
-
-- **Contrôles automatiques** : « DÉFAUTS : aucun ».
-- **Relecture en image** par un agent « œil critique » : 5 passes ; défauts trouvés puis corrigés : captures
-  illisibles (anciennes captures 1280 px, 4 à 5,6 pt), apostrophes droites (couverture, sommaire), nombre et unité
-  séparés, schéma déséquilibré, points de conduite trop pâles, captures tranchées ou débordant de 2 pt, échelle
-  différente d'une capture à l'autre, page de fin avec un encadré seul, césures inutiles en drapeau, marge basse
-  des captures montrant le bloc suivant. **5e passe : zéro défaut.**
-- **Essai de robustesse** : on a décalé le contenu ligne par ligne (15 variantes) pour faire passer chaque titre en
-  bas de page : aucun titre seul, aucune veuve, aucune orpheline, aucune capture séparée de sa légende. Quand un
-  très long paragraphe rejette une grande capture à la page suivante et que la réduction dépasserait 35 %, le
-  blanc est **signalé** (jamais laissé en silence) : c'est à l'auteur de recadrer ou de raccourcir.
-- **Reste ouvert, hors gabarit** : le libellé « Code d'installation » de l'interface (voir `LISTE-CAPTURES.md` § 4).

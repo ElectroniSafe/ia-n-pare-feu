@@ -119,7 +119,7 @@ French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation 
 On a PC running Ubuntu 26.04 (tested), with at least 2 network ports:
 
 ```
-V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+V=0.4.2; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
 The command imports the publisher key shipped in the repository and stops unless the tag is signed **by the key with fingerprint** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (fingerprint of the actual signer, not just its presence in the keyring). Compare this fingerprint with the one published on [parefeu.electronisafe.cloud](https://parefeu.electronisafe.cloud/en/). Nothing changes on the network until you activate the bridge. Then open the address shown: the wizard guides you. Details below, in [Installation](#installation).
@@ -238,7 +238,7 @@ method and limits, in French: [docs/MATERIEL.md](docs/MATERIEL.md)):
 Public repository: **https://github.com/ElectroniSafe/ia-n-pare-feu**. Tested on Ubuntu 26.04:
 
 ```
-V=0.4.1   # wanted release number (never read from the cloned tree)
+V=0.4.2   # wanted release number (never read from the cloned tree)
 F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production   # prepares the firewall without changing anything on the network
 sudo /opt/ianpf/bin/ianpf-activer-pont   # on connection day (automatic rollback after 2 min on failure)
 ```

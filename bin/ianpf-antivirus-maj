@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — mises à jour des signatures de l'antivirus du courrier (ClamAV) : choix de l'exploitant
-# (LISTES-MÉMOIRE ET FRESHCLAM, décision de l'éditeur du 10/12/2026, option a : User-Agent de freshclam
+# (choix ElectroniSafe du 10/12/2026 : User-Agent de freshclam
 # inchangé). Les mises à jour contactent les serveurs de ClamAV (Cisco Talos, États-Unis ; CDN Cloudflare) avec
 # l'adresse IP publique du site et un identifiant aléatoire propre à l'installation (UUID de freshclam.dat, ClamAV
 # >= 0.103). ACTIVÉES par défaut (protection du courrier) ; l'exploitant peut les couper (case, code exigé).
@@ -13,10 +13,10 @@
 # Réglage : /etc/ianpf/antivirus-maj (oui|non). Action root : « antivirus_maj ».
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CHOIX=${IANPF_ANTIVIRUS_MAJ:-/etc/ianpf/antivirus-maj}
 CLAMDB=${IANPF_CLAMAV_DB:-/var/lib/clamav}
@@ -38,7 +38,7 @@ appliquer() {
     $SC disable --now clamav-freshclam.service >/dev/null 2>&1 || true
     ! $SC -q is-active clamav-freshclam.service 2>/dev/null
   else
-    # au banc : jamais de téléchargement (LISTES, passage 13) : P14B-FRESHCLAM (10/12/2026) le service est ARRÊTÉ et
+    # au banc : jamais de téléchargement (10/12/2026) : le service est ARRÊTÉ et
     # désactivé (le paquet de la distribution l'active à l'installation), le choix « oui » reste enregistré ;
     # ailleurs (défaut, notice et ligne d'information de l'écran Courrier) : service de la distribution activé
     if [ "$BANC" = 1 ]; then

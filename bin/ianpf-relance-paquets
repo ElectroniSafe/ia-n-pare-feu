@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — services qui utilisent encore un programme ou une bibliothèque SUPPRIMÉS après une mise à jour de
-# paquets (FENÊTRE ET REDÉMARRAGES, 10/12/2026, décision de l'éditeur). Lancé par ianpf-apres-paquets
+# paquets (choix ElectroniSafe, 10/12/2026). Lancé par ianpf-apres-paquets
 # (crochet DPkg::Post-Invoke) dans une unité passagère, sans faire attendre apt.
 #   1. relevé : /proc/<pid>/maps, lignes « (deleted) » sous /usr ou /lib (programme ou bibliothèque) ; unité de chaque
 #      processus par /proc/<pid>/cgroup ; au journal : unité, fichier, paquet et version (dpkg -S, dpkg-query) ;
@@ -21,10 +21,10 @@
 # IANPF_AGENT, IANPF_SANTE_MAX, IANPF_STABLE, IANPF_ALERTE.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 P=${IANPF_PROC:-/proc}
 SC=${IANPF_SYSTEMCTL:-systemctl}
@@ -38,7 +38,7 @@ PREVU=${IANPF_DNS_PREVU:-/var/lib/ianpf/dns-redemarrage.json}
 AGENT=${IANPF_AGENT:-/opt/ianpf/agent}
 SANTE_MAX=${IANPF_SANTE_MAX:-60}   # s pour redevenir actif (Suricata charge ses règles ~45 s sur petit matériel)
 STABLE=${IANPF_STABLE:-15}         # s sans nouveau départ ni redémarrage automatique
-# Relève du DNS sans coupure : 0 tant que la mesure du banc (banc/mesure-dns-releve.sh, passage 14 : coupure <= 1 s)
+# Relève du DNS sans coupure : 0 tant que la mesure du banc (banc/mesure-dns-releve.sh : coupure <= 1 s)
 # ne l'a pas prouvée ; l'éditeur passe la valeur à 1 après la preuve.
 DNS_RELEVE_PROUVEE=${IANPF_DNS_RELEVE_PROUVEE:-0}
 DNS_UNITE=ianpf-unbound.service

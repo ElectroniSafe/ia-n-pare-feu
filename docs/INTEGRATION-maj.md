@@ -1,6 +1,6 @@
 # Intégration des mises à jour signées (A/B) dans `install.sh`
 
-Ce document décrit les modifications **exactes** à porter dans `install.sh` (non modifié par ce lot)
+Ce document décrit les modifications **exactes** à porter dans `install.sh` (non modifié par ce module)
 pour passer de « `/opt/ianpf` = dossier ordinaire » au schéma A/B utilisé par `bin/ianpf-maj`.
 
 ## 1. Disposition cible

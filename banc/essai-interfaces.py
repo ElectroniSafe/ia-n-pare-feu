@@ -84,7 +84,7 @@ K.appeler_async = _faux_async
 import ianpf_ui as U
 try:
     from fastapi.testclient import TestClient
-except (ImportError, RuntimeError):   # passage 30 : httpx absent (starlette lève RuntimeError) (serveur de construction) -> client ASGI direct, même usage
+except (ImportError, RuntimeError):   # 16/12/2026 : httpx absent (starlette lève RuntimeError) (serveur de construction) -> client ASGI direct, même usage
     sys.path.insert(0, os.path.join(RACINE, "banc"))
     from client_asgi import ClientASGI as TestClient
 

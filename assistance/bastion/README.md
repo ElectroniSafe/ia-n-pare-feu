@@ -1,7 +1,7 @@
 # Serveur d'assistance ElectroniSafe (« bastion ») — implémentation de référence
 
 **Référence pour les preuves et la relecture. Rien n'est déployé.** La mise en production (VPS dédié, durcissement)
-est décrite dans `docs/ASSISTANCE.md` § 9 et `docs/ASSISTANCE-PAYANTE.md` ; c'est une décision de l'éditeur.
+est décrite dans `docs/ASSISTANCE.md` § 9 et `docs/ASSISTANCE-PAYANTE.md` ; elle relève d'ElectroniSafe.
 Ce dossier n'est **pas** livré dans le paquet du pare-feu (`outils/construire-version.sh` ne le prend pas) : il est
 publié avec les sources, pour que chacun puisse vérifier ce que fait notre serveur.
 

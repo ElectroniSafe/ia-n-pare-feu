@@ -6,7 +6,7 @@
 #   D2  mesure-dns-options : seule la configuration INSTALLÉE est jugée ; les autres jeux sont ℹ️ (jamais comptés)
 #   D3  mesure-dns-froid : la coupure se juge sur un nom LOCAL ; le nom neuf n'est relevé que pour information
 #   D4  mesure-dns-froid : décomposition jouée sur un faux journal où la ligne du banc arrive APRÈS « Started »
-#       (cas S0D du passage 13 bis) -> aucune durée négative, anomalie signalée ; cas normal inchangé
+#       (cas S0D du 10/12/2026) -> aucune durée négative, anomalie signalée ; cas normal inchangé
 # Aucun réseau, aucun service : journalctl est simulé.
 # Licence : GPL-3.0-or-later
 set -euo pipefail
@@ -46,7 +46,7 @@ if command -v unbound-checkconf >/dev/null 2>&1; then
   uv=$(unbound -V 2>/dev/null | awk 'NR==1{print $2}')
   unbound-checkconf "$T/u.conf" > "$T/cc" 2>&1; rcc=$?
   v "D1 unbound-checkconf accepte les options (version locale $uv)" "$rcc" "$(tail -2 "$T/cc")"
-else echo "INFO  unbound-checkconf absent ici : options déjà acceptées à chaud sur le banc (set_option, passage 13 bis)"; fi
+else echo "INFO  unbound-checkconf absent ici : options déjà acceptées à chaud sur le banc (set_option, 10/12/2026)"; fi
 
 MO=$(tr -d '\r' < "$S/banc/mesure-dns-options.sh")
 grep -q '^for j in I ancien sonde; do' <<<"$MO" && grep -q 'jv() { if \[ "$j" = I \]; then echo "$1"; else echo i; fi; }' <<<"$MO" \
@@ -88,10 +88,10 @@ EOF
 JOURNAL=$T/j-tard T=$T bash "$T/jeu.sh" > "$T/r-tard" 2>&1
 l=$(grep '^S0D|' "$T/r-tard")
 ! grep -q -- ' -[0-9]' <<<"$l" && grep -q 'chargement + ExecStartPost 7.4 s (ligne du banc reçue 1.8 s APRÈS « Started »' <<<"$l"
-v "D4 ligne du banc reçue après « Started » (S0D du passage 13 bis) : aucune durée négative, anomalie signalée" $? "$l"
+v "D4 ligne du banc reçue après « Started » (S0D du 10/12/2026) : aucune durée négative, anomalie signalée" $? "$l"
 JOURNAL=$T/j-normal T=$T bash "$T/jeu.sh" > "$T/r-normal" 2>&1
 l=$(grep '^S0D|' "$T/r-normal")
 grep -q 'arrêt 0.7 s ; ianpf-unbound-conf 0.7 s ; contrôle du banc 0.1 s ; chargement + ExecStartPost 7.5 s|' <<<"$l" && ! grep -q 'APRÈS' <<<"$l"
-v "D4 cas normal : décomposition inchangée (F0D du passage 13 bis : 0.7 / 0.7 / 0.1 / 7.5 s)" $? "$l"
+v "D4 cas normal : décomposition inchangée (F0D du 10/12/2026 : 0.7 / 0.7 / 0.1 / 7.5 s)" $? "$l"
 echo "Bilan : $ok réussis, $ko échoués."
 [ "$ko" = 0 ]

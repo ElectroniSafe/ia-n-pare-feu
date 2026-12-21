@@ -46,7 +46,7 @@ OUI_FICHIERS = ("/usr/share/ieee-data/oui.txt",)
 INTERVALLE = 60                 # table du pont, voisins, purge, zone objets
 MAX_APPAREILS = 2048            # au-delà, les nouvelles adresses sont ignorées (avalanche de fausses adresses)
 PLAFOND_NOUVEAUX = (20, 600)    # au plus 20 signalements « nouvel appareil » par 10 min
-# P31-APPRENTISSAGE (16/12) : à la première mise en route, les tables ARP du pont tout neuf sont vides : le réseau déjà
+# 16/12/2026 : à la première mise en route, les tables ARP du pont tout neuf sont vides : le réseau déjà
 # branché apparaît dans les minutes qui suivent et chaque appareil était signalé « important » (en-tête « Attention »
 # 24 h dès la mise en service). Pendant APPRENTISSAGE_S après la première mise en route, un nouvel appareil est noté
 # en INFORMATION (toujours au journal, jamais en silence) ; ensuite, de nouveau « important ».
@@ -69,7 +69,7 @@ ETH_P_ALL = 0x0003
 PACKET_OUTGOING = 4
 SO_ATTACH_FILTER = 26
 RE_MAC = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
-RE_NOM = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}\Z")          # audit SYS-13 : \Z (« $ » accepte un saut de ligne final)
+RE_NOM = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}\Z")          # \Z (« $ » accepte un saut de ligne final)
 RE_CLASSE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._:/+()-]{0,63}\Z")
 RE_FAB = re.compile(r"[^A-Za-z0-9 .,&()'/+-]")
 ZONES = ("internet", "pc", "cameras", "serveurs", "autre", "inconnue")
@@ -587,7 +587,7 @@ class Inventaire:
         self.signales = collections.deque()
         self.nouveaux_port = collections.defaultdict(lambda: collections.deque(maxlen=SATURATION_PORT[0]))
         self.saturation_evt = {}
-        self.changements_port = {}   # audit SYS-10 : (mac, port) -> dernier signalement
+        self.changements_port = {}   # (mac, port) -> dernier signalement
         self.satures = collections.Counter()
         self.trop_signale = False
         self.ignores = 0
@@ -635,7 +635,7 @@ class Inventaire:
         return False
 
     def _declare(self, ip, a=None):
-        """Audit SYS-10 : équipement déclaré (protegees_ia : serveurs critiques, DHCP, mail, enregistreurs, postes
+        """Équipement déclaré (protegees_ia : serveurs critiques, DHCP, mail, enregistreurs, postes
         administrateur, passerelle, DNS, pare-feu) ou fiche de la zone « serveurs » : jamais renommé ni reclassé
         par une trame. Liste relue au plus toutes les 60 s."""
         if a is not None and a.get("zone") == "serveurs":
@@ -671,7 +671,7 @@ class Inventaire:
         else:
             nouveau = False
         a["vues"] = min(a.get("vues", 0) + 1, 10 ** 9)
-        # audit SYS-10 : une fiche CONFIRMÉE dont l'adresse matérielle apparaît sur un AUTRE port que le sien (machine
+        # une fiche CONFIRMÉE dont l'adresse matérielle apparaît sur un AUTRE port que le sien (machine
         # déplacée, ou poste qui emprunte son adresse) : l'emplacement suit, mais ni le nom ni la classe ne changent
         # (un poste ne renomme pas un serveur en « caméra ») ; changement signalé une fois par heure et par port
         autre_port = bool(not nouveau and a.get("confirme") and a.get("port") and port and port != a["port"])
@@ -1099,7 +1099,7 @@ def verifier_mdp(ip, mac):
     a = lire_inventaire().get(mac)
     if not a or a.get("ip") != ip or a.get("categorie") not in ("camera", "objet"):
         return "adresse"
-    # audit SYS-10 : jamais d'essai de mots de passe vers un équipement déclaré (serveur critique, DHCP, mail,
+    # jamais d'essai de mots de passe vers un équipement déclaré (serveur critique, DHCP, mail,
     # enregistreur, poste administrateur, passerelle, DNS, pare-feu), même si sa fiche se dit « caméra »
     try:
         protege = ip in C.protegees_ia()
@@ -1140,7 +1140,7 @@ def verifier_mdp(ip, mac):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_inventaire.py")
     arg = sys.argv[1:]
     if not arg:

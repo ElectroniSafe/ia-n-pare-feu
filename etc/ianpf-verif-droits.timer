@@ -1,7 +1,7 @@
-# IA-N Pare-feu — contrôle QUOTIDIEN des droits (AC-M1, vérification de a68fa54, 17/12/2026) : une heure après le
+# IA-N Pare-feu — contrôle QUOTIDIEN des droits (17/12/2026) : une heure après le
 # démarrage puis toutes les 24 h, délai tiré au hasard ; sans rattrapage (Persistent absent : rien ne part en rafale
 # au démarrage, au banc comme chez un client). Posé et activé par install.sh et par ianpf-adapter.
-# AD-B2 (vérification de 5f42abc) : OnActiveSec (une heure après CHAQUE activation du minuteur, démarrage compris) :
+# OnActiveSec (une heure après CHAQUE activation du minuteur, démarrage compris) :
 # avec OnBootSec, l'échéance était déjà passée à une installation ou une mise à jour, et le contrôle partait aussitôt.
 [Unit]
 Description=IA-N Pare-feu - controle quotidien des droits

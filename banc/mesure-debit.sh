@@ -233,7 +233,7 @@ config() {
   sleep 5
   local pss; pss=$(awk '/^Pss:/{s+=$2} END{printf "%.0f", s/1024}' /proc/"$(pgrep -f '^/usr/bin/suricata' | head -1)"/smaps_rollup 2>/dev/null)
   # SURICATA_EXTRA ne s'applique qu'aux essais à N cœurs (jamais à « auto ») : on l'écrit sur la ligne CONFIG pour qu'une
-  # ligne « auto » d'un passage « sans M5 » ne soit pas lue comme sans M5 (confusion du passage 10, CHOIX-M5.md)
+  # ligne « auto » d'un passage « sans M5 » ne soit pas lue comme sans M5 (confusion du 09/12/2026, CHOIX-M5.md)
   local extra=non; [ "$c" != auto ] && [ -n "${SURICATA_EXTRA:-}" ] && extra=oui
   log "CONFIG coeurs=$c cpus=${cpus:-tous} files=$q memoire_suricata=${pss}Mo reglages_extra=$extra | $(B nft list chain inet ianpf inspection | grep ' queue ' | xargs)"
 }

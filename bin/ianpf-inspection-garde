@@ -9,31 +9,31 @@
 #      inspection stricte ; le gel est traité toutes les 15 s par agent/ianpf_inspection_gel.py) ;
 #   3. saturation : paquets jetés file pleine (compteur « queue_dropped » du noyau) -> alerte « inspection saturée »
 #      au plus une fois par heure, avec le nombre de paquets (la machine du pare-feu est trop petite pour le débit).
-#   4. (audit filtrage H2) mode pont : br_netfilter chargé et bridge-nf-call-ip(6)tables à 1, sinon le trafic ponté
+#   4. mode pont : br_netfilter chargé et bridge-nf-call-ip(6)tables à 1, sinon le trafic ponté
 #      ne passe plus par les zones, les menaces ni Suricata -> alerte critique ET remise à 1 ;
-#   5. (audit filtrage H3) DNS filtrant à l'arrêt -> alerte critique et relance (zone des menaces revalidée au départ) ;
-#   6. (audit filtrage M6) Suricata relancé 3 fois ou plus en une heure, ou absent plus de 3 minutes CUMULÉES sur une
-#      heure (des plantages courts en boucle passaient sous le seuil des 3 minutes d'affilée) -> alerte ; et (audit
-#      audit interne FIL-9) chaque relance automatique après plantage (NRestarts qui monte) -> alerte ;
-#   7. (audit interne FIL-9) tables du pare-feu vidées de l'extérieur -> rechargement + alerte critique ; chaîne CrowdSec
+#   5. DNS filtrant à l'arrêt -> alerte critique et relance (zone des menaces revalidée au départ) ;
+#   6. Suricata relancé 3 fois ou plus en une heure, ou absent plus de 3 minutes CUMULÉES sur une
+#      heure (des plantages courts en boucle passaient sous le seuil des 3 minutes d'affilée) -> alerte ; et
+#      chaque relance automatique après plantage (NRestarts qui monte) -> alerte ;
+#   7. tables du pare-feu vidées de l'extérieur -> rechargement + alerte critique ; chaîne CrowdSec
 #      de transit absente -> reposée (« ianpf-pare-feu --crowdsec ») + alerte.
-#   9. (passage 10) détection d'intrusion inactive : 0 règle chargée, aucun paquet vu 10 min, statistiques figées
+#   9. détection d'intrusion inactive : 0 règle chargée, aucun paquet vu 10 min, statistiques figées
 #      (agent/ianpf_suricata_garde.py) -> alerte critique « Détection d'intrusion inactive ».
 # Lecture seule hors des points 2, 4 et 5. Aucune donnée personnelle : seulement des compteurs.
 # Licence : GPL-3.0-or-later
 set -u
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+# Appel égaré hors root = sortie propre AVANT toute lecture ou écriture
 . /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf "${IANPF_CONF:-/etc/ianpf/ianpf.conf}"
 X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
 ETAT=/run/ianpf/inspection-garde; mkdir -p "$ETAT"
 Q=/proc/net/netfilter/nfnetlink_queue
 N=$(/opt/ianpf/bin/ianpf-suricata-files)
-# audit interne (demande D8) : garde de résilience (disque, battement de l'agent, règles, horloge…) chaque minute
+# garde de résilience (disque, battement de l'agent, règles, horloge…) chaque minute
 timeout 50 python3 -I /opt/ianpf/agent/ianpf_resilience.py --garde >/dev/null 2>&1 || true
-# LISTES-PROTÉGÉES (10/12/2026) : adresse de l'accès Internet, passerelle ou préfixe IPv6 changés (bail DHCP) depuis
+# 10/12/2026 : adresse de l'accès Internet, passerelle ou préfixe IPv6 changés (bail DHCP) depuis
 # le dernier chargement -> listes de menaces rechargées sans les entrées qui les chevauchent (sinon rien)
 timeout 25 python3 -I -B /opt/ianpf/agent/ianpf_listes_protegees.py verifier >/dev/null 2>&1 || true
-# CROWDSEC-PROTÉGÉ (10/12/2026) : liste blanche CrowdSec « ianpf-protegees » à jour (même ensemble protégé) ; toute
+# 10/12/2026 : liste blanche CrowdSec « ianpf-protegees » à jour (même ensemble protégé) ; toute
 # adresse protégée trouvée dans un ensemble du videur en est retirée, sa décision supprimée, l'écart compté et journalisé
 command -v cscli >/dev/null 2>&1 && { timeout 30 python3 -I -B /opt/ianpf/agent/ianpf_listes_protegees.py crowdsec >/dev/null 2>&1 || true; }
 
@@ -52,7 +52,7 @@ sys.path.insert(0, "/opt/ianpf/agent")
 import ianpf_commun as C
 cle = os.environ["IANPF_CLE"] if re.fullmatch(r"msg\.inspection_[a-z_]{1,30}", os.environ.get("IANPF_CLE", "")) else "msg.alerte"
 C.evenement(os.environ.get("IANPF_G", "critique"), "inspection", "box", cle, auteur="box", sig=os.environ.get("IANPF_TEXTE", "")[:280], **p)
-C.prevenir(os.environ.get("IANPF_SUJET", "inspection"), os.environ.get("IANPF_TEXTE", ""), cle=cle, params=p)   # P14B-GARDE-IDS : objet et texte dans la langue du site
+C.prevenir(os.environ.get("IANPF_SUJET", "inspection"), os.environ.get("IANPF_TEXTE", ""), cle=cle, params=p)   # objet et texte dans la langue du site
 PY
 }
 une_fois() {  # une_fois <nom> <secondes> : vrai au plus une fois par période
@@ -70,7 +70,7 @@ if [ "$MODE_RES" = pont ]; then
   if [ "$v4" != 1 ] || [ "$v6" != 1 ]; then
     modprobe br_netfilter 2>/dev/null || true
     X sysctl -qw net.bridge.bridge-nf-call-iptables=1 net.bridge.bridge-nf-call-ip6tables=1 >/dev/null 2>&1 || true
-    # revue de sécurité n° 3 : « remis » seulement si la relecture le prouve ; sinon pare-feu rechargé (il se garde FERMÉ)
+    # « remis » seulement si la relecture le prouve ; sinon pare-feu rechargé (il se garde FERMÉ)
     r4=$(X cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null); r6=$(X cat /proc/sys/net/bridge/bridge-nf-call-ip6tables 2>/dev/null)
     if [ "$r4" = 1 ] && [ "$r6" = 1 ]; then REMIS="Remis en place automatiquement."
     else REMIS="NON remis : pare-feu rechargé, gardé FERMÉ jusqu'à réparation."; systemctl --no-block restart ianpf-pare-feu.service 2>/dev/null || true; fi
@@ -78,23 +78,23 @@ if [ "$MODE_RES" = pont ]; then
       "Filtrage du pont COUPÉ (br_netfilter absent ou bridge-nf-call-ip(6)tables à 0 : ${v4:-absent}/${v6:-absent}) : zones, menaces et inspection ne s'appliquaient plus au trafic ponté. $REMIS" \
       ipv4="${v4:-absent}" ipv6="${v6:-absent}"
   fi
-  # P17R : vieillissement du pont (24 h, posé par ianpf-pare-feu) retombé à la valeur par défaut (pont recréé par
+  # vieillissement du pont (24 h, posé par ianpf-pare-feu) retombé à la valeur par défaut (pont recréé par
   # netplan) : remis sans bruit (sinon la première connexion vers une machine silencieuse 5 min est perdue)
   if [ -n "${PONT:-}" ] && X ip -d link show dev "$PONT" 2>/dev/null | grep -q 'ageing_time 30000 '; then
     X ip link set dev "$PONT" type bridge ageing_time 8640000 2>/dev/null || true
   fi
 fi
 # 5. DNS filtrant : jamais à l'arrêt (la zone des menaces est revalidée par ianpf-unbound-conf au démarrage)
-# PREUVE-MAJ (passage 12, 10/12/2026) : « ! is-active » est vrai aussi pendant un DÉMARRAGE (activating : Unbound
+# 10/12/2026 : « ! is-active » est vrai aussi pendant un DÉMARRAGE (activating : Unbound
 # charge ~20 s la zone des menaces). La garde « relançait » alors un Unbound en train de démarrer : arrêt au bout de
 # 10-13 s (« Control process exited, code=killed, status=15/TERM », 02:29:35 et 02:31:40), nouveau chargement de
 # ~24 s, DNS coupé d'autant et fausse alerte « DNS arrêté » ; c'est ce qui portait le retour automatique d'une mise à
-# jour à 101-103 s (P8, P10e ; limite 90 s). Seul un Unbound réellement arrêté (inactive, failed) est relancé, par
+# jour à 101-103 s (P10e ; limite 90 s). Seul un Unbound réellement arrêté (inactive, failed) est relancé, par
 # « start » (sans effet sur un démarrage en cours) ; un Unbound qui retombe en boucle (auto-restart : systemd le
 # relance déjà) est signalé sans être tué.
 # QUATRE POINTS (10/12/2026) : ce répit de démarrage est BORNÉ. DNS_DEMARRAGE_MAX = 120 s : démarrage mesuré au
 # banc ~14 s (sans le contrôle propre au banc), ~35 s après un changement de configuration (unbound-checkconf
-# refait), mesures du serveur-1 (Xeon L5639 de 2010 ; pas de mesure sur N100/N150, décision de l'éditeur du 10/12/2026) ; marge x3,4 ; nettement sous TimeoutStartSec=300 de l'unité. Encore en
+# refait), mesures du serveur-1 (Xeon L5639 de 2010 ; pas de mesure sur N100/N150, choix ElectroniSafe du 10/12/2026) ; marge x3,4 ; nettement sous TimeoutStartSec=300 de l'unité. Encore en
 # démarrage au-delà : alerte (sans le tuer : un arrêt recommencerait le chargement ; systemd l'arrête à 300 s,
 # la garde le relance alors par « start »).
 DNS_DEMARRAGE_MAX=${IANPF_DNS_DEMARRAGE_MAX:-120}
@@ -126,12 +126,12 @@ if systemctl -q is-enabled ianpf-unbound 2>/dev/null; then
   esac
 fi
 
-# 7. (audit interne FIL-9) tables du pare-feu présentes : un « flush ruleset » lancé de l'extérieur (nftables.service,
+# 7. tables du pare-feu présentes : un « flush ruleset » lancé de l'extérieur (nftables.service,
 #    masqué à l'installation, ou à la main) viderait zones, menaces et inspection sans que rien ne le dise
 #    (alerte au plus une fois par 15 min si le rechargement échoue en boucle)
-# Passage 10 (09/12) : le videur CrowdSec crée ses ensembles À LA VOLÉE, à la première décision d'une origine (cscli,
+# 09/12/2026 : le videur CrowdSec crée ses ensembles À LA VOLÉE, à la première décision d'une origine (cscli,
 # crowdsec…) ; un ensemble créé après « ianpf-pare-feu --crowdsec » n'avait AUCUNE règle de transit : les décisions de
-# cette origine protégeaient la box, pas le trafic qui la traverse (rejeu FIL-4 R10 ; journal du videur, 22:50:12 :
+# cette origine protégeaient la box, pas le trafic qui la traverse (journal du videur, 22:50:12 :
 # « Created set and rule for origin cscli and type ipv6_addr »). Vrai si un ensemble d'adresses d'une table crowdsec*
 # (nom utilisable par nft, même filtre que crowdsec_transit) n'a pas sa règle « saddr @… » de transit.
 transit_incomplet() {   # <sortie de « nft list ruleset »>
@@ -178,7 +178,7 @@ elif transit_incomplet "$regles" || proteges_incomplet "$regles"; then
       "Une liste de décisions CrowdSec créée depuis le dernier chargement n'a pas pu être appliquée au trafic qui traverse le pare-feu."; }
 fi
 
-# 8. (audit interne RES-13) table des connexions : alerte à 80 % (au-delà de 100 %, les NOUVELLES connexions de tout le
+# 8. table des connexions : alerte à 80 % (au-delà de 100 %, les NOUVELLES connexions de tout le
 #    site sont refusées : le pare-feu échoue fermé, mais il faut que ce soit dit)
 ct_n=$(X cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null); ct_max=$(X cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null)
 if [[ ${ct_n:-} =~ ^[0-9]+$ ]] && [[ ${ct_max:-} =~ ^[1-9][0-9]*$ ]] && [ $((ct_n * 100 / ct_max)) -ge 80 ] \
@@ -196,7 +196,7 @@ dernier=$(tail -1 "$ETAT/suricata-pids" 2>/dev/null | awk '{print $2}')
 [ -n "$PIDS" ] && [ "$PIDS" != 0 ] && [ "$PIDS" != "$dernier" ] && echo "$t $PIDS ${NR:-0}" >> "$ETAT/suricata-pids"
 awk -v l=$((t - 3600)) '$1 >= l' "$ETAT/suricata-pids" 2>/dev/null > "$ETAT/suricata-pids.n"; mv -f "$ETAT/suricata-pids.n" "$ETAT/suricata-pids"
 nredem=$(( $(wc -l < "$ETAT/suricata-pids") - 1 ))
-# audit interne FIL-9 : toute relance AUTOMATIQUE de Suricata (NRestarts de systemd qui monte = plantage) est anormale :
+# toute relance AUTOMATIQUE de Suricata (NRestarts de systemd qui monte = plantage) est anormale :
 # alerte à chaque hausse, pas seulement à partir de 3 par heure
 nr_avant=$(cat "$ETAT/nrestarts" 2>/dev/null || echo "${NR:-0}")
 [[ ${NR:-} =~ ^[0-9]+$ ]] && echo "$NR" > "$ETAT/nrestarts"
@@ -218,12 +218,12 @@ A=$(lire)
 LIES=$(awk -v d="$QD" -v f="$QF" '$1 >= d && $1 <= f && $2 != 0' <<<"$A" | wc -l)
 DEPUIS=$(( $(date +%s) - $(date -d "$(systemctl show -p ActiveEnterTimestamp --value ianpf-suricata)" +%s 2>/dev/null || echo 0) ))
 
-# 9. (passage 10, 09/12/2026) « Détection d'intrusion inactive » : Suricata lit ses files mais ne détecte rien —
+# 9. (09/12/2026) « Détection d'intrusion inactive » : Suricata lit ses files mais ne détecte rien —
 #    0 règle chargée (ou moins que nos règles maison), aucun paquet vu depuis 10 min alors que des paquets lui sont
 #    confiés, ou statistiques figées. Constaté au banc : règles ET devenues illisibles, 5 règles maison, AUCUNE erreur.
 #    Même chemin que toute alerte critique : journal (critique), courriel/ntfy local, portail si la box est reliée.
-#    P14B-GARDE-IDS (10/12/2026) : ce contrôle passait APRÈS la garde des files, qui sort (« exit 0 ») tant qu'une file
-#    est sans lecteur : au passage 14 bis, Suricata n'a plus RIEN analysé de 08:12 à la fin (2 files sur 24, 4 paquets
+#    10/12/2026 : ce contrôle passait APRÈS la garde des files, qui sort (« exit 0 ») tant qu'une file
+#    est sans lecteur : lors d'un essai au banc, Suricata n'a plus RIEN analysé de 08:12 à la fin (2 files sur 24, 4 paquets
 #    vus) et seule « 2 files sur 24 » est partie ; l'administrateur croyait l'inspection partielle, elle était nulle
 #    (détection.json du banc figé depuis 06:57). Il passe désormais AVANT, files manquantes comprises, et les paquets
 #    confiés sont lus sur le compteur de la règle nft (tout le trafic envoyé aux files, lues ou non).
@@ -269,7 +269,7 @@ elif [ -n "$SURI_ACTIF" ] && [ "$DEPUIS" -ge 0 ] && [ "$DEPUIS" -lt 180 ]; then
 fi
 
 # 1. files sans lecteur (au-delà de 3 minutes : un démarrage de Suricata prend ~50 s sur un processeur de 2010) ;
-#    audit filtrage M6 : minutes SANS lecteur cumulées sur une heure glissante (alerte à 3)
+#    minutes SANS lecteur cumulées sur une heure glissante (alerte à 3)
 if [ "$LIES" -lt "$N" ]; then echo "$t" >> "$ETAT/minutes-sans"; fi
 awk -v l=$((t - 3600)) '$1 >= l' "$ETAT/minutes-sans" 2>/dev/null > "$ETAT/minutes-sans.n"; mv -f "$ETAT/minutes-sans.n" "$ETAT/minutes-sans"
 cumul_sans=$(wc -l < "$ETAT/minutes-sans")
@@ -277,7 +277,7 @@ if [ "$cumul_sans" -ge 3 ] && une_fois alerte-cumul 3600; then
   alerter critique msg.inspection_absences "inspection intermittente" \
     "Inspection Suricata absente $cumul_sans minute(s) sur la dernière heure (absences courtes répétées) : ce trafic est passé sans inspection." minutes="$cumul_sans"
 fi
-# GARDE-TOUTES-UNITÉS point 3 (10/12/2026) : « 2 file(s) écoutée(s) sur 24 » (passage 14, 07:02) n'était qu'une alerte
+# 10/12/2026 : « 2 file(s) écoutée(s) sur 24 » (07:02) n'était qu'une alerte
 # critique (feu ORANGE + courriel) : rien en rouge sur la page tant que dure la panne. L'état est désormais écrit dans
 # /var/lib/ianpf/inspection-files.json (0644, compteurs seulement) : l'interface affiche « Protection en panne » (ROUGE)
 # tant que des files restent sans lecteur au-delà de 3 minutes, et l'efface dès que tout est relu.
@@ -293,8 +293,8 @@ if [ "$LIES" -lt "$N" ]; then
   if [ ! -f "$ETAT/manque-depuis" ]; then date +%s > "$ETAT/manque-depuis"; fi
   if [ $(( $(date +%s) - $(cat "$ETAT/manque-depuis") )) -ge 180 ]; then etat_files incomplete "$LIES" "$N" "$(cat "$ETAT/manque-depuis")"; fi
   if [ $(( $(date +%s) - $(cat "$ETAT/manque-depuis") )) -ge 180 ] && une_fois alerte-manque 3600; then
-    # P14B-GARDE-IDS : le texte dit ce qui est RÉELLEMENT inspecté (compteurs de Suricata), jamais « partiel » quand c'est nul
-    # revue de sécurité n° 24 (16/12) : en inspection STRICTE (règle sans « bypass »), une file sans lecteur JETTE son
+    # le texte dit ce qui est RÉELLEMENT inspecté (compteurs de Suricata), jamais « partiel » quand c'est nul
+    # 16/12/2026 : en inspection STRICTE (règle sans « bypass »), une file sans lecteur JETTE son
     # trafic : le message dit « coupé », jamais « passe sans inspection »
     if [ "$(head -c 8 /etc/ianpf/inspection-strict 2>/dev/null | tr -cd 'a-z')" = oui ]; then
       CLE_MANQUE=msg.inspection_files_manquantes_coupee; EFFET="le trafic de ces files est COUPÉ (inspection stricte)"
@@ -310,7 +310,7 @@ fi
 rm -f "$ETAT/manque-depuis"
 grep -q '"incomplete"' "$FICHIER_FILES" 2>/dev/null && etat_files ok   # panne finie : le rouge disparaît
 
-# GEL-SURICATA (10/12/2026) : le gel est traité par la garde légère ianpf-inspection-gel (toutes les 15 s, UNE relance,
+# 10/12/2026 : le gel est traité par la garde légère ianpf-inspection-gel (toutes les 15 s, UNE relance,
 # puis redirection retirée ou trafic coupé en mode strict) ; tant qu'elle n'est pas revenue à « normal », pas de
 # seconde relance ici (elle compterait comme un nouvel essai et brouillerait sa machine d'état)
 GEL_ETAT=${IANPF_GEL_ETAT:-/run/ianpf/inspection-gel}/etat.json
@@ -321,7 +321,7 @@ B=$(lire)
 bloque=$(awk 'NR==FNR { att[$1]=$3; num[$1]=$8; next } ($1 in num) && $3 > 0 && $3 == att[$1] && $8 == num[$1] { n++ } END { print n+0 }' \
   <(echo "$A") <(echo "$B"))
 attente=$(awk '{ s += $3 } END { print s+0 }' <<<"$B")
-# audit interne RES-13 : UNE seule file figée deux passages de suite suffit (avant : toutes les files)
+# UNE seule file figée deux passages de suite suffit (avant : toutes les files)
 if [ "$bloque" -ge 1 ] && [ "$attente" -gt 0 ] && [ "$DEPUIS" -ge 120 ]; then
   figee=$(( $(cat "$ETAT/file-figee" 2>/dev/null || echo 0) + 1 ))
 else

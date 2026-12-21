@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (ABO2, 11/12/2026) : AUCUN montant en euros dans le code libre.
-# décision de l'éditeur du 11/12/2026 : les prix du service facultatif vivent UNIQUEMENT sur le portail
+# choix ElectroniSafe (11/12/2026) : les prix du service facultatif vivent UNIQUEMENT sur le portail
 # (route « offres », affichés dans la page Abonnement) ; ni le README, ni la notice, ni les docs, ni l'interface, ni les
 # fichiers de langue n'en citent. Un montant écrit ici deviendrait faux au premier changement de tarif.
 #   python3 -I banc/essai-aucun-prix.py [racine]          (sans root, sans réseau ; code 0 = tout passe)

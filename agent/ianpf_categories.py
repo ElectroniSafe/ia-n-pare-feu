@@ -29,7 +29,7 @@
 #   ianpf_categories.py pages                           SANS ROOT (unité ianpf-blocage, utilisateur ianpf-blocage,
 #                                                       CAP_NET_BIND_SERVICE seule) : page de blocage HTTP 80 et page
 #                                                       d'information des machines isolées (PAGE_ISOLEE_PORT) ;
-#                                                       sert aussi /.well-known/acme-challenge/ (D-SYS-1b, --webroot)
+#                                                       sert aussi /.well-known/acme-challenge/ (--webroot)
 #   ianpf_categories.py tester <politique> <domaine>    « ce domaine est-il bloqué pour cette politique ? »
 #   ianpf_categories.py stats                           statistiques agrégées (JSON)
 # Interface : uniquement par le service root (agent/ianpf_action.py, action « web » -> action(p) ci-dessous).
@@ -108,7 +108,7 @@ JOURS_STATS = 90
 RE_ID = re.compile(r"[a-z][a-z0-9_]{0,15}")
 RE_NOM = re.compile(r"[^\x00-\x1f<>\"'`\\]{1,40}")
 RE_HEURE = re.compile(r"([01]\d|2[0-3]):[0-5]\d|24:00")
-# audit FIL-1 (même défaut que la zone des menaces) : dans une zone de catégorie, Unbound charge « *.<nom>.<catégorie>.
+# Même défaut que la zone des menaces : dans une zone de catégorie, Unbound charge « *.<nom>.<catégorie>.
 # <politique>.h.web.ianpf. » (255 octets au plus) : 200 caractères au plus pour le nom, sinon toute la compilation est refusée
 RE_DOMAINE = re.compile(r"(?=.{4,200}$)(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?")
 RE_IP = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?|[0-9a-f]{0,4}:[0-9a-f:]{1,38}(?:/\d{1,3})?")
@@ -204,7 +204,7 @@ class Verrou:
     def __enter__(self):
         os.makedirs(DOSSIER, exist_ok=True)
         self.f = open(VERROU, "a")
-        if not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # Y-M1 : attente bornée
+        if not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # attente bornée
             self.f.close()
             raise C.verrou_secondaire_tenu("filtrage web")
         return self
@@ -718,16 +718,16 @@ def effectives(conf, zones=None):
     return [p for p in conf["politiques"] if p["id"] == "defaut" or reseaux_politique(p, zones)]
 
 
-# ------------------------------------------------------------------ IPv6 -> machine (audit FIL-3)
+# ------------------------------------------------------------------ IPv6 -> machine
 # Les politiques nomment des réseaux IPv4 (zones, adresses) : une machine stricte qui interroge le DNS par son adresse
 # IPv6 globale, ULA ou de lien local ne se rattachait à rien. Chaque minute (commande « horaires »), les tables de
 # voisinage de la box relient chaque adresse IPv6 voisine à l'adresse matérielle, donc à l'adresse IPv4, donc à la
 # politique de la machine ; une nouvelle adresse déclenche une recompilation (au plus une toutes les 2 min).
 # RGPD : seul le couple « adresse IPv6 -> politique » est gardé (pas d'adresse matérielle), 24 h après la dernière vue.
-# DNS-IPV6-POSTES (10/12/2026) : filtrage par poste en IPv6 SANS jamais recharger Unbound.
+# 10/12/2026 : filtrage par poste en IPv6 SANS jamais recharger Unbound.
 # Avant : chaque adresse IPv6 vue d'un poste devenait une ligne « access-control-tag: <adresse>/128 » ; une adresse
 # nouvelle (les extensions de confidentialité RFC 4941 en créent plusieurs par jour et par poste) = recompilation et
-# rechargement COMPLET d'Unbound, ~5 s sans DNS pour tout le réseau (constaté au banc, passage 14 bis, W3).
+# rechargement COMPLET d'Unbound, ~5 s sans DNS pour tout le réseau (constaté au banc).
 # Maintenant : Unbound ne connaît qu'UN bloc fixe (/96) par politique (dans POSTES6_PREFIXE, routé en local sur la
 # box, jamais sur le réseau) ; nft reconnaît le poste à son adresse MATÉRIELLE (« ether saddr ») et remplace la source
 # de sa question DNS IPv6 par une adresse du bloc de sa politique (une par poste : débit DNS par poste gardé) (table inet ianpf_dns6, ensemble mis à jour à chaud). Une
@@ -830,9 +830,9 @@ def texte_nft_postes6(macs, nets6, directs=("fe80::/10",)):
     el = ", ".join(f"{m} : {adresse_poste6(p, m)}" for m, p in sorted(macs.items()))
     l.append("  map pol6 { type ether_addr : ipv6_addr;" + (f" elements = {{ {el} }};" if el else "") + " }")
     l.append("  chain snat_dns { type nat hook input priority 100; policy accept;")
-    # P16S-R8 (10/12/2026) : question adressée au LIEN LOCAL de la box (fe80::/10) jamais re-sourcée : la réponse (de
+    # 10/12/2026 : question adressée au LIEN LOCAL de la box (fe80::/10) jamais re-sourcée : la réponse (de
     # fe80::box vers le bloc fd1a:… routé sur lo) ne pouvait plus repartir après la traduction inverse (R8 / M10 :
-    # aucune réponse). Ces questions gardent leur source fe80 -> union de toutes les politiques (fermé, audit M10).
+    # aucune réponse). Ces questions gardent leur source fe80 -> union de toutes les politiques (fermé).
     l.append("    meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 ip6 daddr != fe80::/10 ip6 saddr @directs6 ip6 saddr != @explicites6 snat ip6 to ether saddr map @pol6")
     l.append("  }")
     l.append("}")
@@ -977,13 +977,13 @@ def compiler(conf, banc=False):
         if p["id"] == "defaut":
             nets = [cfg.get("BOX_RESEAU", "")] + reseaux_generiques()
             nets = [n for n in nets if n]
-            # audit filtrage M10 : le lien local IPv6 (fe80::/10) ne se rattache à aucune machine ; une machine soumise à
+            # le lien local IPv6 (fe80::/10) ne se rattache à aucune machine ; une machine soumise à
             # une politique plus stricte l'utilisait pour retomber sur « defaut ». Il porte l'UNION des étiquettes de
             # toutes les politiques (le plus restrictif s'applique à tous, par ce seul chemin)
             # (catégories bloquées « toujours » de toutes les politiques ; jamais les étiquettes ianpf_p_* d'une autre
             # politique, qui portent aussi sa liste BLANCHE et débloqueraient au lieu de bloquer)
             union = sorted(set(pol_tags.get("defaut", [])) | {x for v in pol_tags.values() for x in v if x.startswith("ianpf_c_")})
-            # audit FIL-3 (M10 incomplet) : même chose pour TOUS les réseaux IPv6 servis (préfixes globaux et ULA du pont,
+            # même chose pour TOUS les réseaux IPv6 servis (préfixes globaux et ULA du pont,
             # RESEAUX_INTERNES6), pas seulement fe80::/10 : une adresse IPv6 globale ne rattachait la machine à rien et
             # la faisait retomber sur « defaut ». Chaque adresse IPv6 RATTACHÉE à sa machine (même adresse matérielle
             # que son adresse IPv4) reçoit exactement la politique de cette machine : DNS-IPV6-POSTES, nft remplace sa source
@@ -1129,7 +1129,7 @@ def empreintes_zones(zones):
 
 def recharger_unbound(ancien=None, nouveau=None, avant=None):
     """Prise en compte des étiquettes et des zones : sans couper le service si possible.
-    P8 suite (10/12/2026) : configuration INCHANGÉE (seul le contenu de listes a changé) -> chaque zone modifiée est
+    10/12/2026 : configuration INCHANGÉE (seul le contenu de listes a changé) -> chaque zone modifiée est
     rechargée À CHAUD (« auth_zone_reload ») : ni rechargement complet (DNS muet le temps de relire TOUTES les zones,
     menaces comprises), ni redémarrage. Échec à chaud -> évènement « important », puis rechargement complet (comme
     avant) : jamais une coupure silencieuse. « avant » = empreintes des zones AVANT compilation.
@@ -1161,7 +1161,7 @@ def appliquer(banc=None):
     banc = (C.lire_conf().get("MODE") == "banc") if banc is None else banc
     with Verrou():
         conf = lire_conf_web()
-        try:   # P8 suite : empreintes des zones AVANT compilation (rechargement à chaud des seules zones modifiées)
+        try:   # empreintes des zones AVANT compilation (rechargement à chaud des seules zones modifiées)
             avant = empreintes_zones(zones_rpz(open(INCLUDE, encoding="utf-8").read()))
         except OSError:
             avant = None
@@ -1473,7 +1473,7 @@ def resume_stats(jours=30):
 # droits ne peut rien demander au root : il ne fait que lire. Page des machines isolées : PAGE_ISOLEE_PORT
 # (le pare-feu y redirige http://BOX_IP/ des SEULES machines isolées), texte générique sans motif ni adresse.
 PAGE_SOCK = os.environ.get("IANPF_PAGE_SOCK", "/run/ianpf-categories/page.sock")
-# audit SYS-1 / D-SYS-1b : jetons ACME HTTP-01 (certbot --webroot -w ACME_WEBROOT), lus en lecture seule par le
+# jetons ACME HTTP-01 (certbot --webroot -w ACME_WEBROOT), lus en lecture seule par le
 # service sans droits. Le dossier n'existe que tant que la méthode HTTP-01 est choisie (créé par le service root) ;
 # tant qu'il existe, BOX_IP:80 écoute même sans page de blocage. Ouverture depuis Internet : « --acme on » (nft).
 ACME_WEBROOT = os.environ.get("IANPF_ACME_WEBROOT", "/run/ianpf-acme")
@@ -1591,7 +1591,7 @@ def page_isolee_html(lang=None):
 
 def demarrer_page(box_ip=None, port=80, isolee=False, lang=None, page=True):
     """Serveur HTTP minimal (GET/HEAD) : page de blocage (BOX_IP:80) ou page des machines isolées. Sur BOX_IP:80,
-    sert aussi les jetons ACME (D-SYS-1b) ; page=False : jetons ACME seulement, 404 pour le reste."""
+    sert aussi les jetons ACME ; page=False : jetons ACME seulement, 404 pour le reste."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     box_ip = box_ip if box_ip is not None else C.lire_conf().get("BOX_IP", "")
     if not (C.ipv4(box_ip) or (isolee and box_ip == "0.0.0.0")):
@@ -1911,7 +1911,7 @@ def main(argv):
     if cmd == "appliquer":
         return 0 if appliquer() else 1
     if cmd == "horaires":
-        # audit FIL-3 : adresses IPv6 rattachées à leur machine (minuteur de la minute seulement, pas au démarrage)
+        # adresses IPv6 rattachées à leur machine (minuteur de la minute seulement, pas au démarrage)
         if "--attendre" not in argv:
             try:
                 voisins_maj()
@@ -1947,7 +1947,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     if sys.argv[1:2] != ["pages"]:
         sys.modules["ianpf_variables"].exiger_root("ianpf_categories.py")
     sys.exit(main(sys.argv))

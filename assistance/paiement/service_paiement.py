@@ -16,8 +16,8 @@ import base64, hashlib, hmac, html, json, os, re, secrets, threading, time, urll
 
 TARIFS = {"abonne": 1500, "non_abonne": 5500}   # centimes par bloc de 15 min
 BLOC_MIN = 15
-PAYER_MAX, PAYER_FENETRE = 100, 600  # audit B8 : plafond GLOBAL de tickets publics par 10 min (sans jeton)
-PAYER_MAX_ORIGINE, PAYER_MAX_RESEAU = 3, 10   # audit IA-16 : par adresse, et par /24 (IPv4) ou /48 (IPv6), par 10 min
+PAYER_MAX, PAYER_FENETRE = 100, 600  # plafond GLOBAL de tickets publics par 10 min (sans jeton)
+PAYER_MAX_ORIGINE, PAYER_MAX_RESEAU = 3, 10   # par adresse, et par /24 (IPv4) ou /48 (IPv6), par 10 min
 TOLERANCE_WEBHOOK = 300
 CODE_VIE = 86400
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -86,7 +86,7 @@ class ServicePaiement:
             raise Refus("parametre")
         if session and not (RE_SESSION.fullmatch(session) and RE_HEX64.fullmatch(csr)):
             raise Refus("parametre")
-        with self.verrou:   # audit B8 : tickets jamais payés oubliés après 24 h (le registre ne grossit pas sans fin)
+        with self.verrou:   # tickets jamais payés oubliés après 24 h (le registre ne grossit pas sans fin)
             vieux = [k for k, v in self.etat["tickets"].items() if v.get("etat") == "attente" and v.get("cree", 0) < time.time() - 86400]
             for k in vieux:
                 self.etat["tickets"].pop(k, None)
@@ -220,7 +220,7 @@ class ServicePaiement:
     # ---------- HTTP (appelé par le portail, ou par le faux portail du banc)
     def traiter(self, methode, chemin, corps, entetes, site=None, origine=None):
         """(statut, type, octets). site : site du jeton portail (None = appel public, sans jeton).
-        origine : adresse du client vue par le portail (audit IA-16 : débit borné PAR ORIGINE en plus du plafond global)."""
+        origine : adresse du client vue par le portail (débit borné PAR ORIGINE en plus du plafond global)."""
         try:
             if methode == "POST" and chemin == "/webhook/stripe":
                 return self._json(200, self.webhook(corps, entetes.get("Stripe-Signature", "")))
@@ -230,7 +230,7 @@ class ServicePaiement:
             if methode == "GET" and chemin == "/assistance":
                 return self._page_publique()
             if methode == "POST" and chemin == "/assistance/payer":
-                # audit B8 : page PUBLIQUE sans jeton : débit borné (chaque appel crée une session Stripe et un ticket)
+                # page PUBLIQUE sans jeton : débit borné (chaque appel crée une session Stripe et un ticket)
                 with self.verrou:
                     t0 = time.time()
                     self.payer_recents = [x for x in getattr(self, "payer_recents", []) if x > t0 - PAYER_FENETRE]

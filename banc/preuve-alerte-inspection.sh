@@ -1,7 +1,7 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { :; }; garder_journaux() { :; }; }
 # IA-N Pare-feu — BANC : P14B-GARDE-IDS (10/12/2026). Chaîne complète d'une panne de l'inspection chez un client :
-# feu ROUGE, bandeau « Protection en panne », COURRIEL reçu. Au passage 14 bis, Suricata n'analysait plus rien depuis
+# feu ROUGE, bandeau « Protection en panne », COURRIEL reçu. Le 10/12/2026, Suricata n'analysait plus rien depuis
 # 08:12 et seule l'alerte « files manquantes » est partie.
 #   sudo banc/preuve-alerte-inspection.sh [fichier-résultat]
 # Récepteur de TEST : le faux serveur SMTP du banc (banc/courrier-essais/faux_smtp.py) lancé dans rp-box (127.0.0.1,
@@ -81,7 +81,7 @@ r A1 "Inspection arrêtée : les deux alertes critiques" "files manquantes ET d�
 # P20 (11/12/2026) : lancée en root DANS l'unité de mesure (mesure_dans_unite), la lecture du journal par action.sock
 # était REFUSÉE par le service d'actions (journal du banc, 13:04:12 : « refus : appelant uid=0
 # (ianpf-banc-mesure-….service) », audit ROO-2/ROO-3 : root admis depuis une session seulement, jamais depuis un service).
-# pannes_protection ne voyait alors aucun évènement : « files - rouge » au passage 20 alors que l'alerte « détection
+# pannes_protection ne voyait alors aucun évènement : « files - rouge » le 11/12/2026 alors que l'alerte « détection
 # inactive » était au journal (A1 = 1) et que le même appel, admis, la rend. Si la lecture échoue encore, A2 le DIT.
 ui=$(cd / && setpriv --reuid=ianpf-ui --regid=ianpf-ui --init-groups python3 -I -c 'import sys; sys.path[:0]=["/opt/ianpf/ui","/opt/ianpf/agent"]
 import ianpf_ui as U, ianpf_action_client as K

@@ -15,17 +15,17 @@ C=$(sed 's/\r$//' "$A" | grep -v '^[[:space:]]*#')
 la=$(grep -n -- '--unit=ianpf-pont-retour --on-active=' <<<"$C" | head -1 | cut -d: -f1)
 lp=$(grep -n '^netplan apply || {' <<<"$C" | head -1 | cut -d: -f1)
 [ -n "$la" ] && [ -n "$lp" ] && [ "$la" -lt "$lp" ]; v "retour arrière armé (minuterie systemd) AVANT « netplan apply » (armer=$la appliquer=$lp)" $?
-# revue de sécurité n° 9 : armement et br_netfilter AVANT la première écriture dans /etc/netplan
+# revue de sécurité : armement et br_netfilter AVANT la première écriture dans /etc/netplan
 lm=$(grep -n '^modprobe br_netfilter ||' <<<"$C" | head -1 | cut -d: -f1)
 le=$(grep -n '/etc/netplan/ianpf-sauvegarde-\$TS\|> /etc/netplan/99-ianpf-pont.yaml' <<<"$C" | head -1 | cut -d: -f1)
 [ -n "$lm" ] && [ -n "$le" ] && [ "$lm" -lt "$la" ] && [ "$la" -lt "$le" ]
-v "revue de sécurité 9 : br_netfilter vérifié puis retour arrière armé AVANT toute écriture dans /etc/netplan (module=$lm armer=$la écrire=$le)" $?
-grep -q 'module br_netfilter absent (le pont ne serait pas filtré) ; rien n.est changé' <<<"$C"; v "revue de sécurité 9 : br_netfilter absent = refus clair (plus de sortie muette sous set -e)" $?
-grep -A1 '^netplan apply || {' <<<"$C" | grep -q 'sh "\$RETOUR"'; v "revue de sécurité 9 : « netplan apply » en échec = ancienne configuration remise" $?
+v "revue de sécurité : br_netfilter vérifié puis retour arrière armé AVANT toute écriture dans /etc/netplan (module=$lm armer=$la écrire=$le)" $?
+grep -q 'module br_netfilter absent (le pont ne serait pas filtré) ; rien n.est changé' <<<"$C"; v "revue de sécurité : br_netfilter absent = refus clair (plus de sortie muette sous set -e)" $?
+grep -A1 '^netplan apply || {' <<<"$C" | grep -q 'sh "\$RETOUR"'; v "revue de sécurité : « netplan apply » en échec = ancienne configuration remise" $?
 awk '/^if \[ -n "\$GW" \]; then$/{f=1} f&&/^else$/{exit} f' <<<"$C" > /tmp/.ianpf-gw.$$
 ln=$(grep -n 'nft list table inet ianpf_precoce' /tmp/.ianpf-gw.$$ | head -1 | cut -d: -f1); ld=$(grep -n '^  desarmer' /tmp/.ianpf-gw.$$ | head -1 | cut -d: -f1)
-[ -n "$ln" ] && [ -n "$ld" ] && [ "$ln" -lt "$ld" ]; v "revue de sécurité 9 : retour arrière désarmé seulement APRÈS le pare-feu complet chargé (sans jeu fermé du démarrage)" $?
-grep -q 'ianpf-pare-feu-precoce.service' <(grep '^    case \$s in' /tmp/.ianpf-gw.$$); v "revue de sécurité 9 : la relance finale des services exclut le pare-feu de démarrage (son jeu fermé revenait)" $?
+[ -n "$ln" ] && [ -n "$ld" ] && [ "$ln" -lt "$ld" ]; v "revue de sécurité : retour arrière désarmé seulement APRÈS le pare-feu complet chargé (sans jeu fermé du démarrage)" $?
+grep -q 'ianpf-pare-feu-precoce.service' <(grep '^    case \$s in' /tmp/.ianpf-gw.$$); v "revue de sécurité : la relance finale des services exclut le pare-feu de démarrage (son jeu fermé revenait)" $?
 rm -f /tmp/.ianpf-gw.$$
 grep -q 'retour arrière automatique impossible à armer ; rien n.est changé' <<<"$C"; v "minuterie impossible à armer = refus, rien n'est changé" $?
 awk '/^if \[ -n "\$GW" \]; then$/{f=1} f&&/^else$/{exit} f' <<<"$C" | grep -q '^  desarmer'

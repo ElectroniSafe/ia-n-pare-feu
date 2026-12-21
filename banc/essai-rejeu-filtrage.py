@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essais de REJEU HORS LIGNE des constats du domaine « filtrage » (audit interne du 09/12, FIL-1 à FIL-5)
+# IA-N Pare-feu — essais de REJEU HORS LIGNE des constats du domaine « filtrage » (revue de code du 09/12/2026, FIL-1 à FIL-5)
 # Chaque essai rejoue l'attaque EXACTE du constat contre le code des sources et doit ÉCHOUER (attaque) après correctif.
 # Aucune installation, aucun service, aucun réseau : tourne sous Windows, WSL ou Linux, sans droits.
 #   python3 banc/essai-rejeu-filtrage.py            (code 0 = tous les essais réussis)
@@ -304,7 +304,7 @@ verifier("RES-13 : chaîne printf d'awk sur une seule ligne (pas de saut de lign
 
 pf = open(os.path.join(RACINE, "bin", "ianpf-pare-feu"), encoding="utf-8").read()
 rs = open(os.path.join(RACINE, "bin", "ianpf-reseau"), encoding="utf-8").read()
-verifier("D-VPN-1b : quarantaine6 et quarantaine_port (noms de D-VPN-1), entrée et sortie, pont et routeur",
+verifier("quarantaine6 et quarantaine_port (noms de l'isolement multi-adresses), entrée et sortie, pont et routeur",
          all(x in t for t in (pf, rs) for x in ("set quarantaine6     { type ipv6_addr; flags timeout; }",
                                                  "set quarantaine_port { type ifname; flags timeout; }",
                                                  "ip6 saddr @quarantaine6 ip6 daddr != fe80::/10 counter drop",
@@ -349,26 +349,26 @@ verifier("SYS-1 : commande --acme on [1-30 min]|off|etat (élément « 80 timeou
          '"{ 80 timeout ${m}m }"' in pf and "--acme on [minutes]|off|etat" in pf
          and "== 0x10 tcp dport 80" not in pf and "WAN} }} tcp dport 80" not in rs)
 
-# D-SYS-SW-3 : garde ARP des switchs (pont et routeur), ensembles remplis par switchs_arp / --switchs-arp
+# garde ARP des switchs (pont et routeur), ensembles remplis par switchs_arp / --switchs-arp
 GARDE_SW = "arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter drop"
-verifier("D-SYS-SW-3 : garde ARP des switchs (ensembles + règle) en pont et en routeur ; --switchs-arp ; appel au chargement",
+verifier("garde ARP des switchs (ensembles + règle) en pont et en routeur ; --switchs-arp ; appel au chargement",
          all("set switchs_arp { type ipv4_addr . ether_addr; }" in t and GARDE_SW in t for t in (pf, rs))
          and "--switchs-arp" in pf and '\nswitchs_arp 2>"$ERR"' in pf)
-# D-SYS-1b : jetons ACME servis par la page de blocage (contrôle détaillé : banc/essai-acme-webroot.py)
+# jetons ACME servis par la page de blocage (contrôle détaillé : banc/essai-acme-webroot.py)
 kat = open(os.path.join(RACINE, "agent", "ianpf_categories.py"), encoding="utf-8").read()
-verifier("D-SYS-1b : jeton [A-Za-z0-9_-], ouverture O_NOFOLLOW par dir_fd, text/plain",
+verifier("jeton [A-Za-z0-9_-], ouverture O_NOFOLLOW par dir_fd, text/plain",
          'RE_JETON_ACME = re.compile(r"[A-Za-z0-9_-]{1,128}")' in kat and "dir_fd=dfd" in kat
          and '"Content-Type", "text/plain"' in kat)
 
-# D-INSTALL-3 : ianpf-listes sans réseau -> code 0, listes intactes, rien redémarré, évènement par source
+# ianpf-listes sans réseau -> code 0, listes intactes, rien redémarré, évènement par source
 if sys.platform.startswith("linux"):
     import subprocess
     r = subprocess.run(["bash", os.path.join(RACINE, "banc", "essai-listes-hors-ligne.sh")], capture_output=True, text=True, timeout=300)
-    verifier("D-INSTALL-3 : ianpf-listes hors ligne (essai-listes-hors-ligne.sh)", r.returncode == 0,
+    verifier("ianpf-listes hors ligne (essai-listes-hors-ligne.sh)", r.returncode == 0,
              (r.stdout + r.stderr).strip().splitlines()[-3:])
 else:
-    print("(D-INSTALL-3 : essai-listes-hors-ligne.sh joué sous Linux seulement)")
-verifier("D-INSTALL-3 : ianpf-listes finit par « exit 0 » et ne recharge que ce qui a changé",
+    print("(essai-listes-hors-ligne.sh joué sous Linux seulement)")
+verifier("ianpf-listes finit par « exit 0 » et ne recharge que ce qui a changé",
          open(os.path.join(RACINE, "bin", "ianpf-listes"), encoding="utf-8").read().rstrip().endswith("exit 0")
          and "Aucune liste changée : DNS et pare-feu non rechargés." in open(os.path.join(RACINE, "bin", "ianpf-listes"), encoding="utf-8").read())
 

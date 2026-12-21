@@ -10,7 +10,7 @@ L'agent **ne remplace pas l'antivirus** : il pilote Microsoft Defender, isole le
 > - La logique du pare-feu **est prouvée** hors pare-feu (25/25).
 > - Le banc Linux (`banc/preuve-postes.sh`) est **écrit mais pas encore lancé**.
 > - **Essais sur de vrais Windows (VM Server 2022, 07/12/2026)** : installation, Defender, isolement des voisins, rançongiciel simulé, prise en main, battement et isolement décidés par le pare-feu. 16 bugs corrigés ; détail et limites dans `PREUVES-POSTES-WINDOWS.md`.
-> - **Série 2 (07/12/2026, soir)** : isolement d'un poste attaqué en **0,3 à 1,4 s** (au lieu de 13 à 15 s), « Autoriser » jamais proposé pour un programme bloqué par Defender ou fautif d'un incident, outils de prise en main déjà signalés mémorisés ; appairage, battement, agent tué → isolé, outils jamais arrêtés revérifiés (`PREUVES-POSTES-WINDOWS.md` § 7).
+> - **Série 2 (07/12/2026)** : isolement d'un poste attaqué en **0,3 à 1,4 s** (au lieu de 13 à 15 s), « Autoriser » jamais proposé pour un programme bloqué par Defender ou fautif d'un incident, outils de prise en main déjà signalés mémorisés ; appairage, battement, agent tué → isolé, outils jamais arrêtés revérifiés (`PREUVES-POSTES-WINDOWS.md` § 3 et § 5).
 
 ---
 
@@ -107,7 +107,7 @@ L'agent pose des règles **entrantes de blocage** dans le groupe « IA-N Agent �
 - Les règles sont posées **à la fin de l'apprentissage**, puis reposées toutes les 10 minutes si elles ont disparu ou si la liste a changé. Avant cela, rien n'est bloqué.
 - Le journal des refus de Windows (`pfirewall.log`) est activé. Chaque refus venant du réseau local remonte au pare-feu (adresse, service, nombre) avec un bouton **« Autoriser »**.
 
-**Cohérence avec `outils/isolement-postes.ps1`.** Ce script autonome, écrit par un autre agent, n'a pas été modifié ; il pose le groupe « IA-N isolement ».
+**Cohérence avec `outils/isolement-postes.ps1`.** Ce script autonome n'est pas modifié ; il pose le groupe « IA-N isolement ».
 
 | Point | Agent (« IA-N Agent ») | Script (« IA-N isolement ») |
 |---|---|---|
@@ -477,7 +477,7 @@ Si on n'ajoute pas ces 3 lignes, un poste isolé ne peut plus joindre le pare-fe
 
 ## 7. Cohérence avec le pare-feu : rien ne doit bloquer la prise en main
 
-Les règles et agents existants ont été relus côté pare-feu. Voici le résultat.
+Les règles et agents existants ont été relus côté pare-feu. Résultat de la relecture :
 
 | Mécanisme | Risque pour TeamViewer, AnyDesk… | Verdict |
 |---|---|---|
@@ -533,12 +533,13 @@ Le **nom exact du champ** produit par le parseur `crowdsecurity/suricata-logs` e
 ### Construire
 
 - **Exécutable** : `postes\agent-windows\construire.cmd`. Il produit `sortie\IA-N-Agent.exe` et `sortie\langues\`. Il ne demande **aucun SDK** : `csc.exe` est livré avec .NET Framework 4.8, présent sur Windows 10/11 et Server 2016+.
-- **MSI** : `installateur\construire-msi.cmd` (WiX Toolset **v3.14.1**, sur ce serveur dans `D:\outils-tiers\wix314\bin`, signatures de nom fort vérifiées ; licence MS-RL, outil de construction seulement, rien de WiX n'est livré dans le MSI à part la petite DLL d'actions `WixCA` incluse par WiX). Construire d'abord l'exe, puis :
+- **MSI** : `installateur\construire-msi.cmd` (WiX Toolset **v3.14.1**, binaires officiels `wix314-binaries.zip`, signatures de nom fort vérifiées ; licence MS-RL, outil de construction seulement, rien de WiX n'est livré dans le MSI à part la petite DLL d'actions `WixCA` incluse par WiX). Construire d'abord l'exe, puis :
   ```
-  cmd /c "set WIX=D:\outils-tiers\wix314\&& C:\IA-N-Parefeu\postes\agent-windows\installateur\construire-msi.cmd"
+  set WIX=<dossier de WiX>\
+  postes\agent-windows\installateur\construire-msi.cmd
   ```
   `set VERSION_MSI=0.4.1` avant l'appel donne un autre numéro de version (essai de mise à jour). Avertissement attendu : `ICE61` (une version **égale** est remplacée, voulu : voir plus bas).
-  Le paquet (**prouvé en VM le 07/12/2026**, `PREUVES-POSTES-WINDOWS.md` § 8) :
+  Le paquet (**prouvé en VM le 07/12/2026**, `PREUVES-POSTES-WINDOWS.md` § 6) :
   - nom « IA-N Agent », éditeur « ElectroniSafe », par ordinateur (`ALLUSERS=1`), x64, exige .NET Framework 4.8 et les droits administrateur ;
   - installe `Program Files\IA-N\Agent` (exe, `LICENCE.txt`, `langues\*.txt` : 26 fichiers) ;
   - crée le service `IANAgent` (Système local, démarrage automatique, relance après 5 s sur les 3 premiers échecs, compteur remis à zéro chaque jour) et le démarre ;
@@ -593,7 +594,7 @@ Pour l'un ou l'autre, utiliser un code « un poste », ou un code « déploiemen
    - **installation logicielle GPO** (Configuration ordinateur > Stratégies > Paramètres du logiciel > Installation de logiciel > Nouveau > Package, « Avancé », onglet Modifications : ajouter la transformation). Elle ne passe pas de propriétés : il faut une transformation `.mst` qui fixe `BOX`, `CODE`, `EMPREINTE` (Orca, ou la bibliothèque `Microsoft.Deployment.WindowsInstaller.dll` de WiX : prouvé en VM). Pour une version suivante : nouveau package « mise à niveau » du précédent.
 5. Après le déploiement, **annuler le code** dans le pare-feu (bouton de la page « Postes Windows ») : le code reste lisible dans le script ou le `.mst` du partage.
 
-**Code de déploiement : ce qu'un utilisateur du domaine peut en faire (audit VPN-5, B15)**. Un code lu dans SYSVOL, dans un
+**Code de déploiement : ce qu'un utilisateur du domaine peut en faire **. Un code lu dans SYSVOL, dans un
 `.mst` ou sur le partage permet d'appairer de **faux postes** tant qu'il est valable. Ce qui borne ce risque :
 - **Préférer** l'installation logicielle GPO avec transformation `.mst` sur un partage lisible par les seuls « Ordinateurs du
   domaine », ou Intune ; **éviter** le script de démarrage (SYSVOL est lisible par tout le domaine).
@@ -605,7 +606,7 @@ Pour l'un ou l'autre, utiliser un code « un poste », ou un code « déploiemen
   10 min) : un lot de faux postes ne peut ni faire isoler des machines en série ni épuiser le plafond commun des isolements.
   Les postes appairés par un code « un poste » sont approuvés d'office.
 
-**Dossier de données (audit VPN-2)**. L'installation (MSI ou `installer-agent.ps1`) crée `C:\ProgramData\IA-N\Agent`
+**Dossier de données**. L'installation (MSI ou `installer-agent.ps1`) crée `C:\ProgramData\IA-N\Agent`
 **fermé** : propriétaire Administrateurs, héritage coupé, SYSTEM et Administrateurs seuls. S'il existe déjà, il est
 **contrôlé** (propriétaire, liste d'accès du dossier, de `IA-N` et de chaque fichier, ni lien ni jonction, aucun sous-dossier) ;
 un dossier douteux **annule l'installation** (code 1603, journal : « Dossier de données refusé ») au lieu d'être « réparé »
@@ -639,7 +640,7 @@ Sans signature, Windows SmartScreen et certaines politiques (AppLocker, WDAC, AS
 - **OV** (≈ 200–400 € par an) ;
 - ou **EV** (≈ 300–600 € par an), avec clé sur jeton matériel ou HSM. C'est obligatoire depuis 2023 pour la plupart des autorités de certification ; la réputation SmartScreen est immédiate avec un EV.
 
-**Achat = décision du client** : rien n'a été acheté.
+**Achat** : pas encore fait (choix ElectroniSafe).
 
 Une fois le certificat obtenu :
 - `construire-msi.cmd` signe l'exe puis le MSI si `SIGNER_PFX` est défini (adapter à `signtool /sha1` pour un jeton matériel) ;
@@ -666,7 +667,7 @@ Une fois le certificat obtenu :
 
 ## 10. Preuves
 
-### 10.1 Déjà faites (sur ce serveur Windows, sans rien installer ni modifier)
+### 10.1 Déjà faites (sur un Windows de développement, sans rien installer ni modifier)
 
 | Preuve | Résultat |
 |---|---|
@@ -679,7 +680,7 @@ Une fois le certificat obtenu :
 | Essai local du récepteur et du surveillant avec le faux agent du banc, nftables remplacé par des doublures (`essai_local.py`, hors dépôt) | ✅ **25/25** : défi, code faux, code unique réutilisé, jeton faux, empreinte, 20 Ko → 413, chemin → 404, GET → 405, compromis → isolé, libération → acquitté, même incident → pas de ré-isolement, nouvel incident → isolé, arrêt propre → rien, muet présent → isolé, libéré muet → rien, absent → rien, revenu muet → isolé, `sc stop` → isolé, disjoncteur, transparence sans secret, vue interface sans secret, rafale → 429, IP publique refusée |
 | Page `/postes` rendue par l'aperçu de l'interface (fr, de, ga) | ✅ aucune clé de traduction manquante |
 | 24 langues : mêmes clés et mêmes paramètres `{…}` que le français, JSON valide, sans BOM | ✅ 45 fichiers contrôlés |
-| Scripts PowerShell (analyseur PowerShell) et `.wxs` (XML) | ✅ syntaxe valide ; MSI construit par WiX 3.14.1 et prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 8) |
+| Scripts PowerShell (analyseur PowerShell) et `.wxs` (XML) | ✅ syntaxe valide ; MSI construit par WiX 3.14.1 et prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) |
 
 ### 10.2 Sur le banc Linux : `sudo banc/preuve-postes.sh`
 
@@ -732,30 +733,30 @@ Installer l'agent par `installer-agent.ps1` sur 2 PC et par MSI (si WiX est disp
 
 ## 11. Ce qui reste non prouvé ou à faire
 
-1. **Essais sur VM Windows Server 2022 faits le 07/12/2026** (`PREUVES-POSTES-WINDOWS.md`), **MSI compris** (§ 8 de ce fichier de preuves). Restent : clé USB réelle (lecteur amovible), `WTSSendMessage` observé, annonce « extinction » (échec TLS pendant l'arrêt de Windows), veille, Windows 10/11, Server 2016, vraie GPO de domaine (simulée par une tâche SYSTEM au démarrage), Intune, 24 h de consommation.
+1. **Essais sur VM Windows Server 2022 faits le 07/12/2026** (`PREUVES-POSTES-WINDOWS.md`), **MSI compris** (§ 6 de ce fichier de preuves). Restent : clé USB réelle (lecteur amovible), `WTSSendMessage` observé, annonce « extinction » (échec TLS pendant l'arrêt de Windows), veille, Windows 10/11, Server 2016, vraie GPO de domaine (simulée par une tâche SYSTEM au démarrage), Intune, 24 h de consommation.
 2. **`banc/preuve-postes.sh` pas encore exécuté** sur le serveur de test ; la présence ARP (`REACHABLE`) n'est pas éprouvée sur de vrais commutateurs.
 3. ✅ **MSI construit (WiX 3.14.1) et prouvé en VM le 07/12/2026** ; 4 défauts corrigés (doublon d'appairage à la mise à jour, version égale installée en double, appâts et autorisation de l'agent laissés à la désinstallation). **Non signé** : SmartScreen / « éditeur inconnu » attendus tant que le certificat n'est pas acheté (point 8).
 4. Lignes de **`install.sh`, `ianpf_action.py` et `ianpf-pare-feu`** : décrites (§ 6), **non appliquées**. Corrections « prise en main » dans `ianpf_agent.py`, `ianpf-listes` et CrowdSec : décrites (§ 7), non appliquées. Le champ CrowdSec est à vérifier.
 5. **Catalogue des outils de prise en main** (noms d'exécutables) à confirmer sur VM, en particulier N-able, ManageEngine, Datto, Kaseya et Splashtop.
 6. **Mémoire** : 32 à 33 Mo mesurés en ponctuel, cible de 30 Mo non démontrée en service.
 7. Un rançongiciel qui chiffre **sans toucher aux appâts** ni aux partages n'est vu que par Defender. Un rançongiciel qui tourne en **noyau** ou sous un **compte Système** pourrait arrêter l'agent : c'est alors le silence qui le trahit, à condition que le poste reste branché.
-8. **Certificat de signature de code** : à acheter (décision du client).
+8. **Certificat de signature de code** : à acheter.
 9. **Documents de conformité** à mettre à jour : registre des traitements et AIPD (nouveau traitement, § 4), information des salariés.
-10. **Portables en VPN (audit VPN-3)** : les battements passent par le tunnel vers la seule adresse du pare-feu, port 8444,
+10. **Portables en VPN** : les battements passent par le tunnel vers la seule adresse du pare-feu, port 8444,
     débit borné (la configuration WireGuard générée inclut l'adresse de la box même en tunnel partiel). Un portable VPN isolé
     est mis dans la quarantaine du VPN **et ses connexions ouvertes sont coupées**. Les postes VPN sortent vers le réseau
-    local sous l'adresse de la box (traduction d'adresse, audit VPN-8) : les règles de l'agent qui permettent « la box »
+    local sous l'adresse de la box (traduction d'adresse) : les règles de l'agent qui permettent « la box »
     permettent donc aussi les utilisateurs VPN autorisés par leurs droits. C'est voulu ; les droits du VPN restent la barrière.
-11. **Arrêt annoncé (audit VPN-4)** : un arrêt « veille » ou « extinction » annoncé avec le jeton n'est cru que si le poste
+11. **Arrêt annoncé** : un arrêt « veille » ou « extinction » annoncé avec le jeton n'est cru que si le poste
     ne répond plus aux sondes **et** que le pare-feu ne voit plus aucun paquet de son adresse et de son adresse matérielle
     (2 min de marge). Limite qui reste : un logiciel qui a les droits administrateur du poste peut arrêter les protections
     et continuer d'envoyer des battements « sain » avec le jeton ; seul Defender, les appâts et la détection réseau le voient.
-12. **Récepteur saturé (audit VPN-6)** : si le récepteur refuse des connexions faute de place (ou que sa boucle est figée),
+12. **Récepteur saturé** : si le récepteur refuse des connexions faute de place (ou que sa boucle est figée),
     les postes muets depuis ce refus ne sont **pas** isolés : le pare-feu prévient (« récepteur des battements saturé »)
-    une fois par heure. Les postes muets alors que le récepteur répond restent isolés (audit M7).
-13. **Machine à plusieurs adresses (audit VPN-1)** : chaque minute, le surveillant vérifie que les machines isolées le sont
+    une fois par heure. Les postes muets alors que le récepteur répond restent isolés.
+13. **Machine à plusieurs adresses** : chaque minute, le surveillant vérifie que les machines isolées le sont
     vraiment (adresse IP et adresse matérielle dans les quarantaines, IPv6 compris). Si l'isolement n'a pu être posé que
     sur l'adresse IP, il le complète par l'adresse matérielle quand c'est sûr (un seul port, aucune adresse protégée) ;
     sinon il prévient (« isolement PARTIEL ») et conseille de couper le port du switch. Le correctif de fond (isolement par
-    adresse matérielle et par port dans `ianpf_commun.py` et les règles nft) est demandé aux agents concernés (D-VPN-1).
+    adresse matérielle et par port dans `ianpf_commun.py` et les règles nft) reste à faire.
 

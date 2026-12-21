@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essais HORS LIGNE de l'audit « résilience » (audit interne, 09/12/2026) : RES-1 à RES-6, RES-9, RES-11, M5.
+# IA-N Pare-feu — essais HORS LIGNE de l'audit « résilience » (revue de code, 09/12/2026) : RES-1 à RES-6, RES-9, RES-11, M5.
 # Sans réseau, sans toucher /etc/ianpf ni /var/lib/ianpf : tout vit dans un dossier temporaire ; nftables, systemctl et
 # l'envoi des alertes sont simulés.
 #   python3 banc/essai-resilience.py            (Linux / WSL ; sous Windows, les essais qui exigent statvfs, flock ou
@@ -603,7 +603,7 @@ def essai_ipv6():
              not vus and any(l["gravite"] == "critique" and "IPv6" in l["texte"] for l in lignes()))
 
 
-# ================================================================== D-VPN-1 : isolement d'une machine à plusieurs adresses
+# ================================================================== isolement d'une machine à plusieurs adresses
 def essai_vpn1():
     M, AUTRE = "02:11:22:33:44:55", "02:66:77:88:99:aa"
     t = {"voisins": {"10.99.0.70": M}, "liens": [("10.99.0.70", M, "eth2"), ("10.99.0.71", M, "eth2")],
@@ -618,10 +618,10 @@ def essai_vpn1():
     conf = dict(C.lire_conf(), ISOLEMENT_AUTO="oui")
     C.lire_conf = lambda: conf
     try:
-        verifier("D-VPN-1 : 2e adresse interne sur le MÊME port -> adresse matérielle acceptée",
+        verifier("2e adresse interne sur le MÊME port -> adresse matérielle acceptée",
                  C.controle_mac("10.99.0.70", M, conf, t) == "")
         t2 = dict(t, liens=t["liens"] + [("10.99.0.72", M, "eth3")])
-        verifier("D-VPN-1 : 2e adresse apprise sur un AUTRE port -> refusée (isolement par IP seule)",
+        verifier("2e adresse apprise sur un AUTRE port -> refusée (isolement par IP seule)",
                  C.controle_mac("10.99.0.70", M, conf, t2) != "")
         for x in (C.ETAT, C.ETAT + ".secours"):
             if os.path.exists(x):
@@ -630,7 +630,7 @@ def essai_vpn1():
         ok = C.isoler("10.99.0.70", "msg.alerte", "rancon")
         e = C.charger_etat()["isolees"].get("10.99.0.70", {})
         a = [" ".join(map(str, x)) for x in NFT]
-        verifier("D-VPN-1 : isoler() pose aussi la 2e IPv4 (quarantaine + quarantaine_lien) et le port où elle est seule",
+        verifier("isoler() pose aussi la 2e IPv4 (quarantaine + quarantaine_lien) et le port où elle est seule",
                  ok and e.get("ips_liees") == ["10.99.0.71", "fd00::70"] and e.get("port") == "eth2"
                  and any("quarantaine6 { fd00::70" in x for x in a)
                  and any("quarantaine { 10.99.0.71" in x for x in a)
@@ -639,18 +639,18 @@ def essai_vpn1():
         NFT.clear()
         C.liberer("10.99.0.70")
         a = [" ".join(map(str, x)) for x in NFT]
-        verifier("D-VPN-1 : liberer() retire les adresses liées et le port",
+        verifier("liberer() retire les adresses liées et le port",
                  any("delete" in x and "quarantaine { 10.99.0.71" in x for x in a)
                  and any("delete" in x and 'quarantaine_port { "eth2"' in x for x in a)
                  and any("delete" in x and "quarantaine6 { fd00::70" in x for x in a), a)
         # plafond par machine : 12 isolements forts d'une MÊME adresse matérielle ne bloquent pas une autre machine
         et = {"historique": [{"ts": time.time() - 5, "auteur": "agent", "ip": f"10.99.1.{i}", "force": "forte",
                               "mac": M} for i in range(12)], "isolees": {}}
-        verifier("D-VPN-1 : plafond fort compté PAR MACHINE (12 adresses d'une même machine = 1)",
+        verifier("plafond fort compté PAR MACHINE (12 adresses d'une même machine = 1)",
                  C._sous_plafond(et, False, time.time(), "forte", "agent", AUTRE))
         et = {"historique": [{"ts": time.time() - 5, "auteur": "box", "ip": f"10.99.2.{i}", "force": "forte",
                               "mac": "", "non_approuve": True} for i in range(2)], "isolees": {}}
-        verifier("D-VPN-1 : postes non approuvés : plafond À PART (2/10 min atteint -> refus ; commun intact)",
+        verifier("postes non approuvés : plafond À PART (2/10 min atteint -> refus ; commun intact)",
                  not C._sous_plafond(et, False, time.time(), "forte", "box", "", True)
                  and C._sous_plafond(et, False, time.time(), "forte", "box", AUTRE, False))
     finally:
@@ -722,7 +722,7 @@ def essai_sys_rgpd():
         raz_journal()
         PREVENIR_REEL("sujet", "texte")
         C.subprocess = sauv_sp
-        # D-SYS-7 : jeton ntfy par fichier d'en-têtes 0600, jamais sur la ligne de commande
+        # jeton ntfy par fichier d'en-têtes 0600, jamais sur la ligne de commande
         jeton = "tk_" + "Ab3" * 10
         C.NTFY_JETON = os.path.join(TMP, "ntfy-jeton")
         open(C.NTFY_JETON, "w").write(jeton + chr(10))
@@ -738,7 +738,7 @@ def essai_sys_rgpd():
         C.subprocess = sauv_sp
         cmd_ntfy = [a for a in appels2 if a and a[0] == "curl"]
         restes = [x for x in cmd_ntfy[0] if x.startswith("@")] if cmd_ntfy else []
-        verifier("D-SYS-7 : jeton ntfy envoyé par « -H @fichier » 0600 (Authorization: Bearer), absent de la ligne de "
+        verifier("jeton ntfy envoyé par « -H @fichier » 0600 (Authorization: Bearer), absent de la ligne de "
                  "commande et du journal, fichier effacé après",
                  vus_h and vus_h[0][0].strip() == f"Authorization: Bearer {jeton}" and vus_h[0][1] == "0o600"
                  and not any(jeton in " ".join(a) for a in appels2) and not any(jeton in json.dumps(l) for l in lignes())
@@ -749,7 +749,7 @@ def essai_sys_rgpd():
         PREVENIR_REEL("sujet", "texte")
         C.subprocess = sauv_sp
         os.unlink(C.NTFY_JETON)
-        verifier("D-SYS-7 : jeton de forme invalide -> envoi sans en-tête d'autorisation (et sans le contenu du fichier)",
+        verifier("jeton de forme invalide -> envoi sans en-tête d'autorisation (et sans le contenu du fichier)",
                  not vus_h and not any("rm -rf" in " ".join(a) for a in appels2), appels2)
         verifier("SYS-3 : sendmail -oi, curl --fail, et un échec d'envoi laisse un évènement",
                  any("-oi" in a for a in appels) and any("--fail" in a for a in appels)
@@ -928,7 +928,7 @@ def essai_verrou_reentrant():
 
 
 def essai_revue_3_4():
-    """revue de sécurité n° 3 et n° 4 (16/12/2026) : tout échec de remise des isolements / bannissements, et le filtrage du
+    """revue de sécurité (16/12/2026) : tout échec de remise des isolements / bannissements, et le filtrage du
     pont inactif, gardent le jeu FERMÉ du démarrage ; les ajouts complémentaires (IPv6, port) et les bannissements
     comptent. nft et conntrack simulés (aucune commande système)."""
     from unittest import mock

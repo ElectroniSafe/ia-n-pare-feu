@@ -37,7 +37,7 @@ namespace IAN.Agent
             var c = Json.LireFichier(Dossiers.Config);
             box = Json.Texte(c, "box", ""); poste = Json.Texte(c, "poste", ""); empreinte = Json.Texte(c, "empreinte", "");
             port = (int)Json.Entier(c, "port", 8444);
-            // audit VPN-2 : adresse de la box revalidée à CHAQUE chargement (IPv4 privée ; 127.0.0.1 seulement en essai),
+            // adresse de la box revalidée à CHAQUE chargement (IPv4 privée ; 127.0.0.1 seulement en essai),
             // port et empreinte aussi : un config.json modifié ne dirige jamais l'agent (et son jeton) ailleurs
             bool essai = box == "127.0.0.1" && Environment.GetEnvironmentVariable("IANPF_AGENT_DOSSIER") != null;
             if ((!Outils.IpLan(box) && !essai) || port < 1024 || port > 65535 || Reseau.Normaliser(empreinte).Length != 64)

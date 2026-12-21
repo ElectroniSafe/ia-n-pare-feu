@@ -231,7 +231,7 @@ for _i in 1 2 3; do systemctl start ianpf-ddns.service; done
 n=$(grep -c . "$R/ddns/maj.log"); ip2=$(tail -1 "$R/ddns/maj.log" | python3 -c "import json,sys; print(json.load(sys.stdin).get('ip'))")
 r D3 "L'adresse change, puis 3 vérifications" "1 mise à jour de plus (2 au total)" "$n au total, dernière $ip2" $([ "$n" = 2 ] && [ "$ip2" = 203.0.113.99 ]; echo $?)
 touch "$R/ddns/redirection"; echo 203.0.113.100 > "$R/ddns/ip"
-# Passage 10 (10/12/2026) : un changement d'adresse n'est envoyé qu'après DEUX lectures concordantes (anti-rebond du
+# 10/12/2026 : un changement d'adresse n'est envoyé qu'après DEUX lectures concordantes (anti-rebond du
 # produit : « a_confirmer » puis « maj », comme D3). D4 ne lançait qu'UNE vérification : « a_confirmer » à 21:55:56,
 # fournisseur jamais contacté. Deux vérifications, comme D3 ; même attendu.
 for _i in 1 2; do systemctl start ianpf-ddns.service; done
@@ -307,7 +307,7 @@ EOF
 fi
 s=$(openssl x509 -in /etc/ianpf/tls/cert.pem -noout -fingerprint -sha256 | cut -d= -f2)
 r L4 "Échec de la demande ($MODE_L, serveur ACME absent ou refus)" "retour au certificat auto-signé" "${s:0:23}… (auto-signé : ${AUTO_SHA:0:23}…)" $([ "$s" = "$AUTO_SHA" ]; echo $?)
-# D-SYS-1 : plus aucune règle en tête de chaîne ; ensemble acme_ouvert vide après le défi (« --acme etat » = ferme)
+# plus aucune règle en tête de chaîne ; ensemble acme_ouvert vide après le défi (« --acme etat » = ferme)
 pt=$($BOX nft list chain inet ianpf box | grep -cE 'ianpf-systeme acme|^[[:space:]]*tcp dport 80 accept$')
 ae=$(/opt/ianpf/bin/ianpf-pare-feu --acme etat 2>/dev/null)
 r L5 "Port 80 après un défi HTTP-01" "refermé : 0 règle en tête ; acme_ouvert ferme" "$pt règle(s) ; ${ae:-?}" $([ "$pt" = 0 ] && [ "$ae" = ferme ]; echo $?)

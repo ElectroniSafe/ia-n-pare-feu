@@ -7,7 +7,7 @@
 # Messages envoyés (contenu synthétique, domaines d'essai) :
 #   1. EICAR                                   -> refus 5xx (CLAM_VIRUS)
 #   2. archive de 10 050 fichiers vides (zip)  -> refus 5xx (CLAM_NON_ANALYSE_LIMITES, MaxFiles dépassé) — exige
-#                                                AlertExceedsMax dans clamd.conf (D-COU-1, install.sh)
+#                                                AlertExceedsMax dans clamd.conf (install.sh)
 #   3. faux Authentication-Results « mx.google.com ; dmarc=pass » au nom d'un domaine en p=reject -> refus 5xx
 #      (DMARC_POLICY_REJECT : Rspamd ne croit pas l'en-tête de l'expéditeur, il vérifie lui-même)
 #   4. message banal                           -> accepté (250)
@@ -23,13 +23,13 @@ from email.message import EmailMessage
 ap = argparse.ArgumentParser()
 ap.add_argument("--hote", required=True, help="adresse de la passerelle (port 25)")
 ap.add_argument("--rcpt", required=True, help="destinataire d'essai dans le domaine relayé")
-# 10/12/2026 (passage 10) : « essai@expediteur-essai.test » n'existait dans AUCUNE zone du banc -> 450 4.1.8 « Domain
+# 10/12/2026 : « essai@expediteur-essai.test » n'existait dans AUCUNE zone du banc -> 450 4.1.8 « Domain
 # not found » (reject_unknown_sender_domain) AVANT tout contrôle de contenu : EICAR, COU-8 et message banal jamais
 # mesurés. Expéditeur par défaut = domaine du faux Internet du banc (MX, A, SPF : etc/unbound-ianpf.conf, bloc banc),
 # comme preuves.sh J1-J4. COU-4 : domaine du banc en DMARC p=reject (usurpe.test) au lieu de paypal.com (DNS réel).
 ap.add_argument("--expediteur", default="compta@exemple.test")
 ap.add_argument("--usurpe", default="pdg@usurpe.test", help="adresse d'un domaine publiant DMARC p=reject")
-# 10/12/2026 (passage 10, COU-4 en IPv4) : envoyé depuis la box elle-même (10.99.0.1, plage privée = « locale » pour
+# 10/12/2026 (COU-4 en IPv4) : envoyé depuis la box elle-même (10.99.0.1, plage privée = « locale » pour
 # Rspamd, qui n'y applique pas DMARC) le faux Authentication-Results passait (250) ; le MÊME message depuis
 # 2001:db8:99::1 (adresse non privée) était refusé 5.7.1 DMARC. Un « expéditeur extérieur » doit venir de l'extérieur :
 # les envois partent de l'espace réseau du faux Internet (--client-ns rp-net, --source 198.51.100.25 /
@@ -101,7 +101,7 @@ verifier("COU-13 objet marqué à 6, refus à 15", str(act.get("rewrite_subject"
 lg = dump("logging")
 verifier("COU-23 journal Rspamd réduit (niveau warning : plus de ligne par message)", str(lg.get("level", "")).lower() == "warning", lg.get("level"))
 cc = open("/etc/clamav/clamd.conf", encoding="utf-8", errors="replace").read()
-verifier("COU-8 clamd : AlertExceedsMax yes (D-COU-1)", re.search(r"^AlertExceedsMax\s+(yes|true)", cc, re.M | re.I) is not None)
+verifier("COU-8 clamd : AlertExceedsMax yes", re.search(r"^AlertExceedsMax\s+(yes|true)", cc, re.M | re.I) is not None)
 
 # ------------------------------------------------------------------ envois, sous écoute réseau (M12 côté passerelle)
 ecoute = None

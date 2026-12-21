@@ -1,5 +1,5 @@
 # IA-N Pare-feu — liste de TOUS les verrous (flock / lockf) de la box et masques systemd des services confinés qui n'en
-# ont pas l'usage (Y-M1, vérification de 30a9359, 17/12/2026). Utilisé par bin/ianpf-masquer-verrous (unités écrites
+# ont pas l'usage (17/12/2026). Utilisé par bin/ianpf-masquer-verrous (unités écrites
 # par install.sh) et par ianpf_action.lancer_unite (unités passagères durcies). Règle et raisons : en-tête du programme.
 # Licence : GPL-3.0-or-later
 import os, sys
@@ -54,7 +54,7 @@ def masques(texte):
             rw = rw + [c.split(":")[0] for c in _chemins(v)] if v.strip() else []   # valeur vide = remise à zéro
         elif k == "InaccessiblePaths":
             inacc = inacc + _chemins(v) if v.strip() else []
-        # Z-B1 (vérification de c287570) : dossiers que systemd rend inscriptibles à l'unité elle-même
+        # dossiers que systemd rend inscriptibles à l'unité elle-même
         elif k in ("RuntimeDirectory", "StateDirectory"):
             base = "/run/" if k == "RuntimeDirectory" else "/var/lib/"
             rw = rw + [base + c.split(":")[0].strip("/") for c in v.split() if c.strip("/")]
@@ -112,7 +112,7 @@ def proprietes(props):
 
 
 def tmpfiles():
-    """Lignes tmpfiles.d des verrous de /run. Z-B1 (vérification de c287570) : aussi ceux d'un sous-dossier
+    """Lignes tmpfiles.d des verrous de /run. Aussi ceux d'un sous-dossier
     (/run/ianpf/ssh-local.verrou) : dossier parent « d … - - - - » (créé s'il manque, jamais réajusté : ses droits
     restent ceux que pose son service), puis le verrou."""
     out, parents = [], []

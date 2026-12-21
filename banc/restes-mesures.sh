@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — BANC SEULEMENT : restes des mesures de débit / matériel, et inspection COMPLÈTE avant les séries.
-# P14B-PREUVES (passage 14 bis, 10/12/2026) : preuves 67/5 (F1, F2, F3, G1, K4) alors que le passage 12 donnait 72/0.
-# Cause de F1-F3 et G1 : le 10/12 à 06:27:36, banc/mesure-debit.sh (série mesure-debit-m5 du passage 13 bis) avait
+# P14B-PREUVES (10/12/2026) : preuves 67/5 (F1, F2, F3, G1, K4) alors que la batterie précédente donnait 72/0.
+# Cause de F1-F3 et G1 : le 10/12 à 06:27:36, banc/mesure-debit.sh (série mesure-debit-m5 du 10/12/2026) avait
 # posé, pour son essai à 2 cœurs, une surcharge TEMPORAIRE de l'unité Suricata dans /run :
 #   /run/systemd/system/ianpf-suricata.service.d/zz-mesure-debit.conf   (ExecStart … -q 0 -q 1 : 2 files)
 #   /run/systemd/system.control/ianpf-suricata.service.d/50-AllowedCPUs.conf   (AllowedCPUs=0 2)
@@ -41,7 +41,7 @@ nfq() {     # contenu de /proc/net/netfilter/nfnetlink_queue dans l'espace de la
   if [ -n "$ns" ]; then ip netns exec "$ns" cat /proc/net/netfilter/nfnetlink_queue 2>/dev/null || true
   else cat /proc/net/netfilter/nfnetlink_queue 2>/dev/null || true; fi
 }
-# P15-RESTES (passage 15, 10/12/2026) : « retirer » supprimait les drop-ins 50-AllowedCPUs.conf puis lançait
+# P15-RESTES (10/12/2026) : « retirer » supprimait les drop-ins 50-AllowedCPUs.conf puis lançait
 # « set-property --runtime … AllowedCPUs= », qui les RÉÉCRIT aussitôt avec « AllowedCPUs= » VIDE (annulation, sans
 # effet). « verifier » jugeait sur la seule PRÉSENCE des fichiers : échec perpétuel alors que 24 files sur 24 étaient
 # écoutées, Suricata relancé pour rien, chaque série sautée (rc=91). Désormais un reste = une surcharge zz-mesure-*.conf

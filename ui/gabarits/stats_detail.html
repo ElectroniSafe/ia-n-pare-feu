@@ -1,4 +1,4 @@
-{# D-STATS-2 : texte exact de ce qui part (8 champs de ianpf_stats.message()), commun à l'assistant, aux Réglages et à la page Transparence #}
+{# texte exact de ce qui part (8 champs de ianpf_stats.message()), commun à l'assistant, aux Réglages et à la page Transparence #}
 <p class="doux">{{ _('stats.envoi') }}</p>
 <ul class="petit-texte" id="stats-champs">
   {% for ch in ('id', 'evenement', 'jour', 'version', 'langue', 'offre', 'alertes_traitees', 'menaces_bloquees') %}<li><code>{{ ch }}</code> : {{ _('tr.champ.' + ch) }}</li>{% endfor %}

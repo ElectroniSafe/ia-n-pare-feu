@@ -162,7 +162,7 @@ r 7 "Compteur de la règle après 3 connexions" "+3 (nouvelles connexions)" "$c0
 # --- 8. journalisation (préfixe lu par l'agent et par la page Règles)
 charger '[{"service": ["essai_web"], "action": "bloquer", "journaliser": true}]'
 # Audit DUR-5 (D16-NFLOG, 09/12) : les règles journalisées passent par NFLOG (« log group 46 ») ; l'agent écrit la ligne
-# SANS adresse matérielle dans pare-feu.log, plus rien dans le journal du noyau. Passage 10 : l'essai comptait encore
+# SANS adresse matérielle dans pare-feu.log, plus rien dans le journal du noyau. Le 09/12/2026, l'essai comptait encore
 # dans « journalctl -k » (0 ligne) alors que l'outil lisait bien r1 B. Même blocage, même attente (≥ 1 ligne, lue) ;
 # seule la mesure change de journal, et l'absence d'adresse matérielle (MAC=) y est exigée en plus.
 JPF=/var/log/ianpf/pare-feu.log
@@ -172,7 +172,7 @@ n=0; for _i in $(seq 1 10); do   # l'agent écrit depuis son fil NFLOG : attente
   n=$(tail -n +$((L0 + 1)) "$JPF" 2>/dev/null | grep -c "ianpf-regle r1 B .*SRC=$IPPC DST=$IPSRV"); [ "$n" -ge 1 ] && break; sleep 0.5; done
 nmac=$(tail -n +$((L0 + 1)) "$JPF" 2>/dev/null | grep "ianpf-regle" | grep -c "MAC=")
 j=$(rg journal 5 | tail -1)
-r 8 "Journal : ligne « ianpf-regle r1 B » (pare-feu.log, NFLOG, sans adresse matérielle) + lecture par l'outil" "≥ 1 ligne, sans MAC=, lue" \
+r 8 "Journal : ligne « ianpf-regle r1 B » (pare-feu.log, NFLOG, sans adresse matérielle) + lecture par ianpf_regles.py" "≥ 1 ligne, sans MAC=, lue" \
   "$n ligne(s), $nmac avec MAC= ; ${j:0:90}" $([ "$n" -ge 1 ] && [ "$nmac" = 0 ] && grep -q '"id": "r1"' <<<"$j"; echo $?)
 
 # --- 9. refus d'une règle invalide / d'une injection : rien ne change dans nft

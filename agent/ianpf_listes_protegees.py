@@ -25,7 +25,7 @@
 #   ianpf_listes_protegees.py elements 4|6              (ensemble protégé fusionné, pour les tables du videur)
 # Licence : GPL-3.0-or-later
 import hashlib, ipaddress, json, os, re, subprocess, sys, tempfile, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -49,9 +49,9 @@ FICHIERS = [x for x in os.environ.get("IANPF_LISTES_FICHIERS", "/etc/ianpf/menac
 SEUIL_N = int(os.environ.get("IANPF_ECARTEES_SEUIL", "10"))
 SEUIL_PART = 0.01
 MAX_DETAIL = 500
-# Portail et mises à jour de la box (mêmes domaines que PROTEGES de ianpf-listes, audit M8) : jamais bloqués par une
+# Portail et mises à jour de la box (mêmes domaines que PROTEGES de ianpf-listes) : jamais bloqués par une
 # liste d'ADRESSES non plus. Adresses résolues hors du chargement du pare-feu (aucune résolution au démarrage).
-# P15B-SORTIE : AUCUN nom ElectroniSafe ici (promesse « box non reliée : rien ne part vers ElectroniSafe ») ; le portail
+# AUCUN nom ElectroniSafe ici (promesse « box non reliée : rien ne part vers ElectroniSafe ») ; le portail
 # n'est ajouté que si la box est RELIÉE (ianpf_pays.hotes_portail : portail.json complet + PORTAIL_URL).
 NOMS = ("codeberg.org", "github.com",
         "objects.githubusercontent.com", "raw.githubusercontent.com", "cdn.jsdelivr.net", "ppa.launchpadcontent.net",
@@ -340,7 +340,7 @@ def verifier():
 def actualiser_noms():
     """Adresses du portail et des serveurs de mise à jour (getent, 5 s par nom), gardées 0644. Un nom qui ne se résout
     pas garde ses anciennes adresses (jamais d'ensemble vidé par une panne DNS)."""
-    # P15B-SORTIE (10/12/2026) : au passage 15 bis, la porte lancée sur le banc (construction de la version d'essai)
+    # 10/12/2026 : la porte lancée sur le banc (construction de la version d'essai)
     # exécutait bin/ianpf-listes avec une configuration d'essai : 21 noms RÉELS résolus par le résolveur de l'HÔTE
     # (systemd-resolved -> routeur du bureau), dont le portail. Résolution désormais sur DEMANDE EXPLICITE seulement :
     # IANPF_NOMS_RESOUDRE=1, posée par la seule unité ianpf-listes.service (espace réseau de la box). Sans elle :
@@ -383,18 +383,18 @@ def actualiser_noms():
 #      « cscli decisions add » sans -B). Seule la partie PUBLIQUE y va : les plages privées (10/8, 172.16/12,
 #      192.168/16, 100.64/10, fc00::/7, fe80::/10) ne sont déjà jamais bannies (parser ianpf/reseau-local, profil
 #      ianpf_ssh_reseau_local -> décision « ssh-local » que le videur ignore) et doivent rester suivies pour SSH
-#      (D12-bis) : une liste blanche les ferait disparaître de la LAPI ;
+# : une liste blanche les ferait disparaître de la LAPI ;
 #   2. POINT D'APPLICATION : dans chaque table du videur (ip crowdsec*, ip6 crowdsec*), ensemble « ianpf_proteges »
 #      (ensemble protégé COMPLET) ; la chaîne d'entrée du videur commence par « saddr @ianpf_proteges accept » et les
 #      règles de transit ne jettent qu'une adresse hors de cet ensemble (bin/ianpf-pare-feu, crowdsec_transit) : une
 #      décision déjà en base (CAPI, -B, liste blanche pas encore posée) ne devient JAMAIS une règle qui jette ;
 #   3. garde de la minute (« crowdsec ») : une adresse protégée trouvée dans un ensemble du videur est retirée de
 #      l'ensemble, sa décision supprimée de la LAPI, et l'écart est compté (listes-ecartees.json, source « crowdsec »)
-#      et inscrit au journal (évènement important msg.listes_ecartees, une fois par ÉPISODE : P21, voir CS_VUES).
+#      et inscrit au journal (évènement important msg.listes_ecartees, une fois par ÉPISODE, voir CS_VUES).
 CSCLI = os.environ.get("IANPF_CSCLI", "/usr/bin/cscli")
-# P21 (11/12/2026) : avant, une adresse n'était journalisée qu'UNE fois pour toujours (tant qu'elle restait dans
+# 11/12/2026 : avant, une adresse n'était journalisée qu'UNE fois pour toujours (tant qu'elle restait dans
 # l'historique de listes-ecartees.json, qui survit aux mises à jour) : une NOUVELLE décision contre la passerelle,
-# des heures plus tard, était retirée sans trace au journal (passage 21, preuve-crowdsec-protege P5). Désormais une
+# des heures plus tard, était retirée sans trace au journal (preuve-crowdsec-protege P5). Désormais une
 # adresse est journalisée quand la garde la trouve ET ne l'avait pas vue depuis CS_EPISODE_S (1 h) ; une décision
 # rejouée dans l'heure (videur qui la repose avant que la LAPI l'ait oubliée) reste un seul évènement. Ce fichier ne
 # garde que « adresse -> dernière vue » des adresses vues dans l'heure (purgé au-delà, supprimé vide) ; root seul.
@@ -614,6 +614,6 @@ def main(a):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_listes_protegees.py")
     sys.exit(main(sys.argv[1:]))

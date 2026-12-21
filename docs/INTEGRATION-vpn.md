@@ -1,9 +1,9 @@
 # Intégration du VPN complet (accès distant par compte, site à site, IPsec)
 
-Demande : « un VPN à l'intérieur pour garantir les accès entre sites et/ou PC qui sont à l'extérieur, avec le nom
-d'utilisateur, le mot de passe et où il a le droit d'aller sur le réseau ».
+Objectif : un VPN intégré au pare-feu pour les accès entre sites et depuis des PC à l'extérieur, avec un nom
+d'utilisateur, un mot de passe et, pour chaque compte, les parties du réseau auxquelles il a droit.
 
-Ce lot **ne modifie qu'un fichier existant**, `bin/ianpf-vpn-ajouter` (sauvegarde `.bak_20261207_180230`), devenu
+Ce module **ne modifie qu'un fichier existant**, `bin/ianpf-vpn-ajouter`, devenu
 une entrée de compatibilité. Tout le reste est nouveau :
 
 | Fichier | Rôle |
@@ -301,8 +301,8 @@ python3-argon2	MIT	requis	VPN : empreintes argon2id des mots de passe des utilis
 ```
 
 (`wireguard-tools`, `qrencode`, `conntrack`, `python3-cryptography` y sont déjà.) La garde « aucune clé privée »
-du script ne voit rien dans ce lot (aucun bloc PEM). Rappel : le script REFUSE tout `*.bak*` de l'arbre — les
-sauvegardes `.bak_` de ce lot et des autres sont à retirer avant de construire une version.
+du script ne voit rien dans ce module (aucun bloc PEM). Rappel : le script REFUSE tout `*.bak*` de l'arbre — toute
+copie de sauvegarde est à retirer avant de construire une version.
 
 ### 5.5 Autres briques
 

@@ -23,7 +23,7 @@ os.environ.update(IANPF_CONF=conf, IANPF_PAYS_DIR=os.path.join(TMP, "pays"), IAN
                   IANPF_RESEAU=os.path.join(TMP, "absent.json"), IANPF_NOMS_PROTEGES=os.path.join(TMP, "noms.json"),
                   # P16Q (10/12/2026) : résolveurs amont ISOLÉS. Sans cela, resolveurs_amont() lisait le VRAI
                   # /etc/ianpf/unbound.conf ; sur le banc, faux-dns-banc.sh y impose « forward-addr: 198.51.100.35 »
-                  # (faux DNS = résolveur amont réel de la box pendant la batterie) -> X3 en échec au passage 16 quinquies.
+                  # (faux DNS = résolveur amont réel de la box pendant la batterie) -> X3 en échec le 10/12/2026.
                   IANPF_UNBOUND=os.path.join(TMP, "unbound.conf"))
 open(os.environ["IANPF_UNBOUND"], "w").write("forward-zone:\n  name: \".\"\n")
 sys.path.insert(0, AGENT)

@@ -1,7 +1,7 @@
 # Assistance à distance ElectroniSafe (service payant facultatif) — phase 1
 
 Rédigé le 07/12/2026. **Rien n'est déployé** : aucun serveur, aucun compte, aucune clé d'ElectroniSafe n'existe.
-La mise en production (VPS dédié) est une décision de l'éditeur (§ 9). L'assistance **payante par ticket avec agent IA**
+La mise en production (VPS dédié) relève d'ElectroniSafe (§ 9). L'assistance **payante par ticket avec agent IA**
 (phase 2) est décrite dans `docs/ASSISTANCE-PAYANTE.md` ; elle réutilise tout ce qui suit.
 
 ## 1. Ce que voit le client
@@ -93,7 +93,7 @@ Tout le reste est **refusé et journalisé** (« hors liste », événement « i
 commande libre, aucun fichier lu ou écrit à la demande, aucun accès aux machines, aux sauvegardes intouchables, aux
 comptes, aux protections. Une demande déjà vue est ignorée (anti-rejeu).
 
-**Niveau 3 « Console » — NON implémenté (futur, décision de l'éditeur).** Conditions minimales si un jour : double accord
+**Niveau 3 « Console » — NON implémenté (futur, choix d'ElectroniSafe).** Conditions minimales si un jour : double accord
 (le client par son code à 6 chiffres **et** un administrateur d'ElectroniSafe en 2FA) ; durée courte (30 min au plus,
 non prolongeable sans nouvel accord) ; session **enregistrée** intégralement (flux du terminal) et chaînée dans les
 deux journaux ; shell restreint dans un conteneur sans accès aux sauvegardes ni aux secrets ; bouton d'arrêt immédiat ;
@@ -171,7 +171,7 @@ traitement de ses journaux. Base légale côté client : intérêt légitime (s�
 | Personnes concernées | Utilisateurs du réseau du client (indirectement : adresses pseudonymisées) ; techniciens ES |
 | Données | Versions, états de services, compteurs, journaux filtrés (sans IP en clair, sans nom de machine, sans fichier, sans secret) ; identifiant de site ; journal des actions ; identifiant de technicien |
 | Destinataires | Techniciens d'ElectroniSafe habilités (2FA) |
-| Transferts hors UE | Aucun pour le bastion (hébergé dans l'UE). **Assistance payante avec agent IA** (mise à jour 09/12/2026, audit IA-4) : le fournisseur du modèle, **Mistral AI (France, API dans l'UE)** depuis la décision du 09/12/2026, est un sous-traitant ultérieur annoncé à l'écran avant le ticket : aucun transfert hors UE ; l'agent IA ne démarre que si le client a accepté l'IA (sinon technicien humain seul) — voir `docs/ASSISTANCE-PAYANTE.md` § 5 et `docs/DPA-FOURNISSEUR-IA-ASSISTANCE.md` |
+| Transferts hors UE | Aucun pour le bastion (hébergé dans l'UE). **Assistance payante avec agent IA** (mise à jour 09/12/2026) : le fournisseur du modèle, **Mistral AI (France, API dans l'UE)** depuis la décision du 09/12/2026, est un sous-traitant ultérieur annoncé à l'écran avant le ticket : aucun transfert hors UE ; l'agent IA ne démarre que si le client a accepté l'IA (sinon technicien humain seul) — voir `docs/ASSISTANCE-PAYANTE.md` § 5 et `docs/DPA-FOURNISSEUR-IA-ASSISTANCE.md` |
 | Minimisation du texte libre | Description du problème et réponses du client minimisées sur le pare-feu avant l'envoi (`minimiser_texte` : IP pseudonymisées, noms d'hôte, courriels, noms de personnes, chemins, secrets retirés) |
 | Durées | Données reçues : 30 jours après la fin de session ; journal technique : 12 mois ; côté client : rapports (20 derniers) |
 | Sécurité | Accès à l'initiative du client, certificats courts, mTLS, liste fermée, journaux chaînés, cloisonnement par client, serveur dédié |

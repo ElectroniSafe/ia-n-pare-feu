@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau) des régressions vues au passage 10 du 09/12/2026, chacune
+# IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau) des régressions vues le 09/12/2026, chacune
 # rejouée là où elle naît, sans le banc :
 #   V1   « vpn_groupe creer » renvoyait « parametre » (régression du correctif VPN-9 : la chaîne if/elif réordonnée
 #        faisait tomber « creer » dans le refus) -> le compte du groupe « Comptabilité » était refusé (« groupe »)
@@ -105,7 +105,7 @@ bon = site2("192.168.72.254")("vpn_site", acc)
 verifier("S2 : site 2 avec sa propre passerelle -> accepté, jeton de retour", bool(bon.get("jeton")), bon)
 fin = cli("vpn_site", {"op": "finaliser", "id": "site2", "jeton": bon.get("jeton", ""), "empreinte_confirmee": True})
 verifier("S2 : liaison finalisée au siège (« liaison : true »)", fin.get("ok") is True, fin)
-# passage 12 (10/12/2026) : au banc, « ianpf-pare-feu --vpn-ports » échoue dans l'instance minimale du site 2
+# 10/12/2026 : au banc, « ianpf-pare-feu --vpn-ports » échoue dans l'instance minimale du site 2
 # (vpn.msg.ports_refus) ; ianpf_vpn écrivait alors « vpn : application : ports:… » sur la SORTIE STANDARD, avant la
 # réponse : jq ne lisait plus rien (« liaison : false (accepter : ) »). Mêmes conditions ici : faux pare-feu qui refuse,
 # sortie standard lue EN ENTIER.

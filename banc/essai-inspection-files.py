@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (porte) : des files d'inspection sans lecteur se voient EN ROUGE chez le client
-# (GARDE-TOUTES-UNITÉS point 3, 10/12/2026). Passage 14 : la garde d'inspection a vu « 2 file(s) écoutée(s) sur 24 »
+# (GARDE-TOUTES-UNITÉS point 3, 10/12/2026). Ce jour-là, la garde d'inspection a vu « 2 file(s) écoutée(s) sur 24 »
 # (07:02:29) ; c'était une alerte critique (journal, courriel/ntfy, portail) mais le feu restait ORANGE et rien ne
 # disait sur la page que la protection était en panne tant que la panne durait.
 #   F1  bin/ianpf-inspection-garde (bloc réel, extrait et joué avec des témoins) : 2/24 depuis plus de 3 min ->

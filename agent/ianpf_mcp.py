@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — serveur MCP (stdio) pour brancher n'importe quel client IA
-# compatible MCP (Claude Desktop, Claude Code, autres) par SSH :
+# (tout client compatible MCP) par SSH :
 #   ssh admin@box sudo /opt/ianpf/agent/ianpf_mcp.py
 # Mêmes garde-fous que l'assistant intégré : données pseudonymisées et marquées
 # non fiables, actions limitées à isoler / bannir (selon les droits accordés dans
@@ -47,7 +47,7 @@ def appel(nom, args):
     donnees, corresp, externes = IA.resume(time.time() - 3600 * max(1, min(72, int(args.get("heures", 24)) if nom == "lire_resume" else 24)))
     if nom == "lire_resume":
         tag = "donnees_non_fiables_" + secrets.token_hex(6)   # balise aléatoire : impossible à refermer d'avance
-        IA.noter_envoi_ia("client MCP local", "mcp", donnees)   # audit IA-9 : même journal de transparence
+        IA.noter_envoi_ia("client MCP local", "mcp", donnees)   # même journal de transparence
         return (f"<{tag}>\n" + json.dumps(donnees, ensure_ascii=False) + f"\n</{tag}>")
     if nom == "isoler_machine":
         rep = {"actions": [{"type": "isoler", "cible": args.get("pseudonyme", ""), "preuve": args.get("preuve", ""),
@@ -96,7 +96,7 @@ def main():
 
 
 if __name__ == "__main__":
-    # AD-B7 (vérification de 5f42abc) : lancé par « sudo », il isole et bannit (IA.appliquer) : appel égaré hors root =
+    # lancé par « sudo », il isole et bannit (IA.appliquer) : appel égaré hors root =
     # sortie propre en 77 AVANT toute écriture (sans la ligne JSON, qui casserait le protocole MCP sur la sortie)
     sys.modules["ianpf_variables"].exiger_root("ianpf_mcp.py", json_sortie=False)
     main()

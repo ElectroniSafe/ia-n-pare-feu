@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — résistance aux pannes (audit interne « résilience », 09/12/2026).
-#  - RES-1 : place disque du système surveillée (/, /var, /var/log : octets ET inodes). 80 % -> alerte « important »,
+# IA-N Pare-feu — résistance aux pannes (09/12/2026).
+#  - place disque du système surveillée (/, /var, /var/log : octets ET inodes). 80 % -> alerte « important »,
 #    90 % -> alerte critique, 95 % -> le FILTRAGE RESTE ACTIF (rien n'arrête nftables, Suricata ni le DNS filtrant) et
 #    les journaux NON ESSENTIELS sont purgés dans l'ordre (archives tournées, ancien journal d'évènements, journald,
 #    cache apt, puis remise à zéro des journaux techniques eve.json / unbound.log / stats.json), avec un évènement.
 #    État lisible par l'interface : /var/lib/ianpf/disque.json (aucune donnée personnelle).
-#  - RES-4 : battement de l'agent anti-rançon (/var/lib/ianpf/agent-battement.json) et contrôle externe par la garde
+#  - battement de l'agent anti-rançon (/var/lib/ianpf/agent-battement.json) et contrôle externe par la garde
 #    (« --garde », chaque minute) : agent arrêté, figé ou en boucle de redémarrage -> alerte critique par un chemin
 #    qui ne dépend pas de l'agent (évènement + courriel/ntfy + syslog).
-#  - M5 / RES-13 : plafonds mémoire de Suricata selon la RAM (limites_suricata) et lecture de ses compteurs « stats »
+#  - plafonds mémoire de Suricata selon la RAM (limites_suricata) et lecture de ses compteurs « stats »
 #    (stats.json) : plafond atteint -> flux COUPÉ par Suricata (politique drop-flow) ET évènement critique + état
 #    /var/lib/ianpf/suricata-compteurs.json pour la page d'état.
-#  - RES-9 : tables nftables « bridge ianpf » et « inet ianpf » présentes (garde) ; absentes 2 fois de suite -> alerte
+#  - tables nftables « bridge ianpf » et « inet ianpf » présentes (garde) ; absentes 2 fois de suite -> alerte
 #    critique et relance du pare-feu.
-#  - RES-11 : horloge non synchronisée -> alerte (les échéances ne sont plus levées : ianpf_commun.horloge_fiable).
+#  - horloge non synchronisée -> alerte (les échéances ne sont plus levées : ianpf_commun.horloge_fiable).
 # Aucune donnée personnelle : pourcentages, compteurs, noms de fichiers techniques.
 # Licence : GPL-3.0-or-later
 import glob, json, os, re, subprocess, sys, time
@@ -57,7 +57,7 @@ def _ecrire_json(chemin, d, mode=0o644):
 def _syslog(texte):
     """Dernier recours quand le journal de la box ne peut pas être écrit (disque plein) : journald a ses plafonds."""
     try:
-        texte = C.sans_donnees_perso(texte, 900)          # DUR-5 : rien de personnel dans le journal système
+        texte = C.sans_donnees_perso(texte, 900)          # rien de personnel dans le journal système
         subprocess.run(["logger", "-p", "daemon.crit", "-t", "ianpf-resilience", "--", texte], timeout=5,
                        capture_output=True)
     except (OSError, subprocess.SubprocessError):
@@ -88,7 +88,7 @@ def _une_fois(etat, cle, secondes, maintenant):
     return False
 
 
-# ============================================================================================ RES-1 : disque
+# ============================================================================================ disque
 def utilisation_disque(chemins=None):
     """[{chemin, pct, pct_inodes, libre_mo}] par système de fichiers distinct (le plus rempli d'abord). pct suit
     « df » : la réserve root d'ext4 compte comme occupée (à 100 %, seul root écrit encore)."""
@@ -218,7 +218,7 @@ def controle_disque(chemins=None, commandes=True, maintenant=None):
     return etat
 
 
-# ============================================================================================ RES-4 : agent
+# ============================================================================================ agent
 def battement(capteurs, erreurs=0, degrade=""):
     """Écrit par la boucle de l'agent chaque minute : la garde y lit qu'il tourne vraiment (pas seulement « actif »)."""
     return _ecrire_json(_f("agent-battement.json"), {"ts": time.time(), "pid": os.getpid(), "capteurs": capteurs,
@@ -269,9 +269,9 @@ def controle_agent(etat, maintenant, systemctl=_systemctl, age_max=240):
     return detail or "ok"
 
 
-# ============================================================================================ RES-9 : règles présentes
+# ============================================================================================ règles présentes
 def controle_regles(etat, maintenant, nft=None, systemctl=_systemctl):
-    # Passage 8 (09/12) : jeu de règles REFUSÉ par nftables -> la box garde les règles de la version précédente (bon
+    # 09/12/2026 : jeu de règles REFUSÉ par nftables -> la box garde les règles de la version précédente (bon
     # repli) et ianpf-pare-feu redémarre en boucle. Jamais en silence : alerte critique (journal, courriel, portail)
     # au plus une fois par heure, et « refusees » pour le bandeau rouge de l'interface. Repère écrit par
     # bin/ianpf-pare-feu (pare-feu-chargement.json : ok / ts, rien de personnel).
@@ -296,7 +296,7 @@ def controle_regles(etat, maintenant, nft=None, systemctl=_systemctl):
 
 
 # ============================================================================================ services en boucle
-# Passage 8 (09/12) : ianpf-pare-feu a redémarré plus de 300 fois sans que rien ne le montre. Tout service du produit
+# 09/12/2026 : ianpf-pare-feu a redémarré plus de 300 fois sans que rien ne le montre. Tout service du produit
 # (ianpf-*.service activé, hors unités du banc et tâches ponctuelles prévues pour s'arrêter) qui redémarre 3 fois en
 # une heure, ou reste « failed », lève une alerte critique (journal, courriel, portail) au plus une fois par heure et
 # par service ; l'interface affiche le bandeau rouge. L'agent a déjà son propre contrôle (controle_agent).
@@ -345,7 +345,7 @@ def controle_services(etat, maintenant, systemctl=_systemctl):
     return ("en boucle : " + ", ".join(en_boucle))[:200] if en_boucle else "ok"
 
 
-# ============================================================================================ RES-11 : horloge
+# ============================================================================================ horloge
 def controle_horloge(etat, maintenant):
     if not C.horloge_fiable(0, maintenant) and _une_fois(etat, "horloge", 6 * 3600, maintenant):
         alerter("critique", "msg.horloge_non_synchronisee", "horloge non synchronisée")
@@ -392,7 +392,7 @@ def appliquer_limites_suricata(c, mem_go):
     c["stats"] = {"enabled": True, "interval": 60}
     sorties = [s for s in c.get("outputs", []) if not (isinstance(s, dict) and "eve-log" in s
                                                         and (s["eve-log"] or {}).get("filename") == "stats.json")]
-    for s in sorties:                                    # captures de paquets : jamais sur disque (RES-1)
+    for s in sorties:                                    # captures de paquets : jamais sur disque
         for k in ("pcap-log", "file-store"):
             if isinstance(s, dict) and isinstance(s.get(k), dict):
                 s[k]["enabled"] = False
@@ -419,9 +419,9 @@ def depassement(nom):
     n = nom.lower()
     if n.endswith(("memuse", "memcap_mo")):
         return False
-    # P29 (15/12) : « memcap.pressure » et « memcap.pressure_max » (Suricata 8) sont des JAUGES (pourcentage du plafond
+    # 15/12/2026 : « memcap.pressure » et « memcap.pressure_max » (Suricata 8) sont des JAUGES (pourcentage du plafond
     # occupé), pas des compteurs de dépassement. Leur hausse sous la charge (0 -> 3 %) déclenchait « plafond mémoire
-    # atteint, flux COUPÉS » alors qu'aucun paquet n'était jeté (passage 29, 14:56 : drop_reason.*_memcap = 0).
+    # atteint, flux COUPÉS » alors qu'aucun paquet n'était jeté (14:56 : drop_reason.*_memcap = 0).
     if n.startswith("memcap.pressure") or n.endswith((".pressure", ".pressure_max")):
         return False
     return "memcap" in n or "emerg_mode_entered" in n
@@ -495,7 +495,7 @@ def garde(maintenant=None):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_resilience.py")
     if "--garde" in sys.argv:
         print(json.dumps(garde(), ensure_ascii=False))

@@ -52,7 +52,7 @@ st=$($PC timeout 4 bash -c 'echo > /dev/tcp/198.51.100.80/853' 2>/dev/null; echo
 r C4 "DNS chiffré (DoT, port 853) vers l'extérieur" "bloqué" "$([ $st = 0 ] && echo passe || echo bloqué)" $([ $st != 0 ]; echo $?)
 
 # --- D. serveur de commande : un indice seul alerte, deux indices différents isolent (4 h)
-# témoin D4 (passage 9) : AVANT l'isolement, le PC a une IPv6 de lien local et des voisins lui répondent ; sinon
+# témoin D4 (09/12/2026) : AVANT l'isolement, le PC a une IPv6 de lien local et des voisins lui répondent ; sinon
 # « 0 réponse » après l'isolement ne prouverait rien (IPv6 absente = D4 vert en silence) : D4 compté en ÉCHEC
 MOI0=$($PC ip -6 -br addr show eth0 2>/dev/null | grep -o 'fe80::[0-9a-f:]*')
 T4=$($PC ping6 -c2 -W1 -I eth0 ff02::1 2>/dev/null | grep "from fe80" | grep -vc "${MOI0:-aucune}")
@@ -140,7 +140,7 @@ echo MZ > $TMPD/facture.pdf.exe
 x=$(m --from compta@exemple.test --h-Subject Facture --body Bonjour); r J1 "Mail sain" "livré" "$x" $(grep -q '^250' <<<"$x"; echo $?)
 x=$(m --from compta@exemple.test --attach @$TMPD/commande.txt); r J2 "Mail avec virus (EICAR)" "refusé" "$x" $(grep -q '^554' <<<"$x"; echo $?)
 x=$(m --from compta@exemple.test --attach @$TMPD/facture.pdf.exe); r J3 "Pièce jointe facture.pdf.exe" "refusée" "$x" $(grep -q '^554' <<<"$x"; echo $?)
-# J4 : le refus doit venir de DMARC (554 « usurpé … DMARC »), jamais d'un autre filtre (passage 8 : 450 « Domain not
+# J4 : le refus doit venir de DMARC (554 « usurpé … DMARC »), jamais d'un autre filtre (09/12/2026 : 450 « Domain not
 # found » de reject_unknown_sender_domain, le domaine d'essai n'ayant ni MX ni A). J4b, témoin : MÊME usurpation (SPF
 # en échec, sans DKIM) d'un domaine en p=none -> livré : c'est bien la politique DMARC qui décide.
 x=$(m --from pdg@usurpe.test --h-Subject "Virement urgent"); r J4 "Faux PDG (DMARC reject)" "refusé par DMARC (554)" "$x" $(grep -q '^554.*DMARC' <<<"$x"; echo $?)
@@ -310,7 +310,7 @@ $CAM ip -6 addr del 2001:db8::20/64 dev eth0; $PC ip -6 addr del 2001:db8::10/64
 r O17 "IPv6 : Internet → caméra et → PC refusés (P25 T4) ; témoin : PC → Internet" "caméra et PC bloqués, sortie du PC OK" "PC : $pc6 ; caméra : $cam6 ; sortie PC : $sor6" $([ $pc6 != 0 ] && [ $cam6 != 0 ] && [ $sor6 = 0 ]; echo $?)
 k=$(cd /opt/ianpf/agent && python3 -c "import ianpf_ia as I;print(I.regle_sure('alert tcp any any -> \$HOME_NET 445 (msg:\"ET MALWARE x\"; content:\"ab\";)')=='' and I.regle_sure('alert tcp any any -> \$HOME_NET 445 (msg:\"ET MALWARE x\"; content:\"abcdefgh\";)').count('IA-N IA ET MALWARE')==1)")
 r O18 "Règle IA : motif court refusé, message préfixé" "oui" "$k" $([ "$k" = True ]; echo $?)
-# O19 : on bannit les résolveurs amont RÉELLEMENT configurés (forward-addr d'Unbound). Passage 8 : la batterie pose le
+# O19 : on bannit les résolveurs amont RÉELLEMENT configurés (forward-addr d'Unbound). Le 09/12/2026, la batterie pose le
 # faux DNS comme seul amont, 9.9.9.9 / 86.54.11.1 n'étaient plus des résolveurs de la box et leur bannissement était
 # accepté (comportement juste). Même attaque, même attente (refus) ; seul le moyen de mesure change. Témoin avec les
 # VRAIS résolveurs (86.54.11.1, 9.9.9.9) : fin de batterie.sh, faux DNS retiré (journal : « O19-reel »).
@@ -507,5 +507,5 @@ r N3 "DNS filtrant relancé" "interception remise" "$n règle(s)" $([ "$n" -ge 1
 garder_journaux "$TMPD"; rm -rf "$TMPD"
 echo >> "$OUT"; echo "**Bilan : $OK réussis, $KO échoués.** ($(date '+%d/%m/%Y %H:%M'))" >> "$OUT"
 echo "Bilan : $OK réussis, $KO échoués."
-# passage 8 (09/12) : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
+# 09/12 : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
 [ "${KO:-1}" = 0 ]

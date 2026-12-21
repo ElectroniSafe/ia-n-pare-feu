@@ -165,7 +165,7 @@ dom=$(printf '%s' "$RECU" | grep -Eio '\b[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*\.[a
 r P5 "Rapports + alertes reçus : recherche d'IPv4, IPv6, adresse matérielle, domaine/fichier" "aucune occurrence" \
   "ipv4=[${ip4}] ipv6=[${ip6}] mac=[${mac}] domaine/fichier=[${dom}]" $([ -z "$ip4$ip6$mac$dom" ]; echo $?)
 # Audit SYS-11 : une option n'agit que si le portail la PROPOSE (faux portail : alertes=true) ET que l'administrateur
-# l'a ACCEPTÉE sur la box. Passage 10 : l'essai n'acceptait jamais l'option, d'où « alertes=0 ». Désormais :
+# l'a ACCEPTÉE sur la box. Le 09/12/2026, l'essai n'acceptait jamais l'option, d'où « alertes=0 ». Désormais :
 #   P6a  sans accord local : l'alerte critique de P4 n'est PAS transmise (refus SYS-11 prouvé, plus fort qu'avant) ;
 #   puis accord donné par le MÊME code que le bouton de l'interface (ianpf_action.a_portail, op « accord ») ;
 #   P6   nouvelle alerte critique : transmise, champs fermés.

@@ -1,7 +1,7 @@
 # IA-N Pare-feu — variables « IANPF_* » des ESSAIS retirées dans un processus root de production.
 # Licence : GPL-3.0-or-later
 #
-# Y-B5 (vérification de 30a9359) puis Z-B4/Z-B5 (vérification de c287570, 17/12/2026) : règle UNIQUE, dans un module
+# puis (17/12/2026) : règle UNIQUE, dans un module
 # léger (os, re, sys) importé EN PREMIER par chaque programme Python du produit qui lit une variable IANPF_* (avant :
 # ianpf_commun seulement, importé trop tard ou jamais par plusieurs modules ; une copie à part dans la garde du gel).
 # Production = root, DANS une unité systemd du produit (ianpf-*, hors ianpf-banc*), /etc/ianpf/ianpf.conf à root et
@@ -15,21 +15,21 @@ VARIABLES_PRODUIT = frozenset(("IANPF_" + x for x in (
     "ADAPTER_ECHECS", "CARTES", "CLE", "RPZ_NOM_TEMOIN", "LISTES_A_BLANC", "G", "WAN", "NFT_CONFIES", "REAPPLIQUER",
     "CABLAGE_REMIS", "DETAIL", "SUJET", "TEXTE", "CHRONY_SEUL", "DEPOTS", "CURL_PROTO", "DEJA_NETNS", "INSTALLATION",
     "NOMS_RESOUDRE", "COURRIER_ANTIVIRUS",
-    # Z-B5 : auteur d'un geste passé par le service d'actions à ianpf-sauvegardes (journal : « administrateur »)
+    # auteur d'un geste passé par le service d'actions à ianpf-sauvegardes (journal : « administrateur »)
     "AUTEUR")))
 # chemins posés par le produit : gardés à leur valeur de production SEULEMENT
 VALEURS_PRODUIT = {"IANPF_CONF": "/etc/ianpf/ianpf.conf", "IANPF_AGENT_DIR": "/opt/ianpf/agent",
                    "IANPF_VERROU": "/var/lib/ianpf/portail/.verrou-service",
                    "IANPF_EVTS_SERVICE": "/var/lib/ianpf/portail/evenements-service.jsonl",
                    "IANPF_IA_DOSSIER": "/var/lib/ianpf/ia", "IANPF_IA_EFFETS": "/run/ianpf-ia/effets.sock",
-                   # Z-B4 : avant, gardés à N'IMPORTE QUELLE valeur
+                   # avant, gardés à N'IMPORTE QUELLE valeur
                    "IANPF_LISTES_DIR": "/var/lib/ianpf", "IANPF_PONT_YAML": "/etc/netplan/99-ianpf-pont.yaml",
                    "IANPF_NFQ": "/run/ianpf/inspection-garde/nfq.txt"}
 # chemins posés par le produit dont la valeur varie : forme de production exigée
 MOTIFS_PRODUIT = {"IANPF_BIN": r"/opt/ianpf(?:-versions/[A-Za-z0-9._+-]{1,64})?/bin",
                   "IANPF_SAUV": r"/etc/netplan/ianpf-sauvegarde-[0-9A-Za-z_-]{1,40}",
                   "IANPF_HUB_BASE": r"/(?:[A-Za-z0-9._+-]{1,128}/){0,12}etc/crowdsec/ianpf-base\.yaml"}
-# Z-B4 : IANPF_PF_SEC (vérification à blanc), IANPF_DROITS_GROUPES, IANPF_DROITS_UID_ROOT : essais seulement, retirées
+# IANPF_PF_SEC (vérification à blanc), IANPF_DROITS_GROUPES, IANPF_DROITS_UID_ROOT : essais seulement, retirées
 
 
 def _unite_produit():
@@ -81,7 +81,7 @@ if RETIREES:
     print("ianpf : variables d'essai ignorées en production : " + " ".join(RETIREES), file=sys.stderr, flush=True)
 
 
-# P32F (porte p32f, 17/12/2026) puis AA-M1/AA-H1 (vérification de 9646e3b) : AUCUNE barrière globale dans la
+# 17/12/2026 : AUCUNE barrière globale dans la
 # production (le crochet d'audit de 9646e3b/bc403a8 est RETIRÉ : il cassait l'interface, ne couvrait ni bash ni les
 # sous-processus, et rendait os.open non natif). Les vraies protections : droits Unix stricts (bin/ianpf-verif-droits,
 # contrôlés par la porte) et confinement systemd ; ici, deux aides SANS effet de bord, appelées explicitement :

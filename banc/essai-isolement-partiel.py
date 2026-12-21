@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau) : le contrôle des isolements (ianpf_postes.verifier_isolements,
-# vrai code) signale un isolement qui FUIT (ISOLEMENT, passage 12, 10/12/2026 : preuve-isolement-multi-ip n°5 « aucun »).
+# vrai code) signale un isolement qui FUIT (ISOLEMENT, 10/12/2026 : preuve-isolement-multi-ip n°5 « aucun »).
 # Ensembles nftables et liaisons simulés, évènements et notifications notés :
 #   1. adresse matérielle retirée de quarantaine_mac (isolement partiel) : msg.isolement_partiel + notification ;
 #   2. isolement complet (IP + adresse matérielle) : rien ;

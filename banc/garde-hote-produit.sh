@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — BANC SEULEMENT : garde CONTINUE, côté SERVEUR, des unités du produit (LISTES, passage 13, 10/12/2026).
+# IA-N Pare-feu — BANC SEULEMENT : garde CONTINUE, côté SERVEUR, des unités du produit (LISTES, 10/12/2026).
 # La garde de la batterie ne voit que rp-box ; une unité du produit qui tourne dans l'espace du serveur (exclue de la
 # garde préventive par construction, ou partie avant elle) sortait sans être vue (ianpf-listes, 03:36 : ET Open,
 # HaGeZi, abuse.ch, Spamhaus). Ici, pendant TOUTE la batterie, installation comprise :
@@ -14,7 +14,7 @@
 #      aux unités du produit ET de sa pile (ianpf-*, crowdsec*, clamav-*, suricata, rspamd, redis-server, postfix,
 #      unbound) qui tournent dans l'espace du serveur : requête COMPTÉE, journalisée (NFLOG 9) et JETÉE (le bilan
 #      l'arrête comme une sortie). C'est ce qui permet à la batterie de dire « hôte, hors produit » des requêtes amont
-#      de systemd-resolved qu'elle jette sur eno2 (D-DNS-HOTE = b) : ni la slice, ni le produit ne peuvent les causer.
+#      de systemd-resolved qu'elle jette sur eno2 (choix ElectroniSafe) : ni la slice, ni le produit ne peuvent les causer.
 # « bilan » : 0 = rien ; sinon la liste (fichier $D/produit-hors-rp-box.txt) et code 1 : la batterie s'arrête.
 #   banc/garde-hote-produit.sh demarrer <dossier> | arreter <dossier> | bilan <dossier>
 # Licence : GPL-3.0-or-later

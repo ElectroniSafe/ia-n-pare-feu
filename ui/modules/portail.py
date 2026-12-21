@@ -213,7 +213,7 @@ def brancher(app, o):
                        licence=("…" + lic[-4:]) if lic else "", adresse=str(pe.get("url", "")) or c.get("PORTAIL_URL", ""),
                        options=e.get("options", {}) if relie and isinstance(e.get("options"), dict) else {},
                        expire=e.get("expire", ""),
-                       # D-SYS-6 (SYS-11) : le portail propose, l'administrateur accepte ici (code) ou retire (sans code)
+                       # le portail propose, l'administrateur accepte ici (code) ou retire (sans code)
                        propositions=e.get("propositions", {}) if relie and isinstance(e.get("propositions"), dict) else {},
                        accords=[k for k in (pe.get("accords") or []) if k in OPTIONS] if isinstance(pe.get("accords"), list) else [],
                        dernier_rapport=quand("dernier_rapport"), derniere_sauvegarde=quand("derniere_sauvegarde"),

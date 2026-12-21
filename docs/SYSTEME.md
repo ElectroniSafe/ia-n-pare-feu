@@ -2,7 +2,6 @@
 
 Statut : **écrite et testée hors pare-feu** (105 essais unitaires de l'agent, 53 essais de l'interface par l'aperçu local).
 **Pas encore passée sur le banc** : `banc/preuve-systeme.sh` est prêt mais n'a pas été lancé.
-Rien n'est publié.
 
 Les cinq fonctions sont **coupées par défaut**. Rien ne sort du pare-feu tant que l'administrateur ne les active pas, une par une.
 Chaque activation, coupure ou changement de réglage demande le **code à 6 chiffres** (actions sensibles du service root).
@@ -137,7 +136,7 @@ Ajouter une carte d'une ligne qui renvoie vers `/systeme#envoye` : « Services s
 
 - **Base légale** : intérêt légitime (sécurité du système d'information, art. 6.1.f et art. 32). Chaque fonction est facultative et coupée par défaut.
 - **Minimisation** : catégories au choix, pseudonymisation par défaut, jamais de contenu, d'URL ni de nom de fichier dans les journaux distants. La vue SNMP est restreinte. Le rapport cite des machines, jamais des contenus.
-- **Ce qui part réellement vers le serveur de journaux distant** (audit SYS-2, `C.evenement_distant`) :
+- **Ce qui part réellement vers le serveur de journaux distant** (`C.evenement_distant`) :
 
   | Champ | Pseudonymisé (défaut) | En clair (sur choix) |
   |---|---|---|

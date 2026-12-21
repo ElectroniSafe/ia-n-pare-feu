@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-GARDE-IDS (10/12/2026). Au passage 14 bis, Suricata n'analysait plus
+# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-GARDE-IDS (10/12/2026). Ce jour-là, Suricata n'analysait plus
 # RIEN depuis 08:12 (2 files écoutées sur 24, 4 paquets vus) : seule « 2 files sur 24 » est partie, jamais « Détection
 # d'intrusion inactive » — la garde des files sortait (« exit 0 ») avant ce contrôle, et les paquets confiés étaient lus
 # sur les seules files AVEC lecteur. L'administrateur croyait l'inspection partielle, elle était nulle.
@@ -155,7 +155,7 @@ except (OSError, ValueError):
     pass
 verifier("I5 état des files pour le bandeau : paquets analysés et dernier paquet vu", fi.get("etat") == "incomplete"
          and str(fi.get("paquets")) == "0" and fi.get("dernier") == dernier_attendu, fi)
-# P15B-SORTIE (10/12/2026) : HERMÉTIQUE. Au passage 15 bis (porte M1 lancée en root sur le banc), l'interface lisait
+# P15B-SORTIE (10/12/2026) : HERMÉTIQUE. Le 10/12/2026 (porte M1 lancée en root sur le banc), l'interface lisait
 # le journal d'événements de la VRAIE box par la prise du service root (/run/ianpf/action.sock) : l'alerte écrite par
 # l'essai n'y était pas -> « pp.detection » absent, faux échec. Prise d'essai inexistante + journal de l'essai.
 os.environ.update({k: v for k, v in env.items() if k.startswith("IANPF_")}, IANPF_VAR=LIB,

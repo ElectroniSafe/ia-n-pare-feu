@@ -6,7 +6,7 @@
 # Testé sur Ubuntu 26.04 LTS (Debian 13 / Ubuntu 24.04 compatibles).
 # Licence : GPL-3.0-or-later
 set -euo pipefail
-# audit (mode banc dans le paquet) : le mode n'est JAMAIS « banc » par défaut ; sans argument, refus
+# mode banc dans le paquet : le mode n'est JAMAIS « banc » par défaut ; sans argument, refus
 case "${1:-}" in
   --production) MODE=production ;;
   --banc) MODE=banc ;;
@@ -15,7 +15,7 @@ case "${1:-}" in
 esac
 SRC=$(cd "$(dirname "$0")" && pwd)
 TS=$(date +%Y%m%d_%H%M%S)
-# --- debut P30-MODE (revue de sécurité n° 16, 16/12) : le mode demandé est FIGÉ, et une machine déjà installée dans
+# --- debut P30-MODE (16/12/2026) : le mode demandé est FIGÉ, et une machine déjà installée dans
 # l'AUTRE mode est refusée AVANT toute modification (avant : la configuration existante était rechargée dans les
 # mêmes variables MODE/NETNS après remplacement des fichiers -> garanties du banc et de la production mélangées)
 readonly MODE_DEMANDE=$MODE
@@ -31,14 +31,14 @@ fi
 # --- fin P30-MODE
 [ "$(id -u)" = 0 ] || { echo "Lancer avec sudo."; exit 1; }
 # en production, une box sans clé publique des versions ne pourrait jamais recevoir de correctif signé
-# audit interne MAJ-7 : la clé de SECOURS est exigée aussi (sans elle, aucune révocation ni rotation à distance)
+# la clé de SECOURS est exigée aussi (sans elle, aucune révocation ni rotation à distance)
 manque_cle() { [ ! -e "/etc/ianpf/$1" ] && [ ! -f "$SRC/etc/$1" ]; }
 if [ $MODE = production ] && { manque_cle cle-versions.pem || manque_cle cle-versions-secours.pem; } && [ "${IANPF_SANS_CLE:-}" != oui ]; then
   echo "Production refusée sans les clés publiques des versions (etc/cle-versions.pem et etc/cle-versions-secours.pem). Rien n'a été modifié." >&2
   echo "Pour un essai seulement : sudo IANPF_SANS_CLE=oui ./install.sh --production" >&2
   exit 1
 fi
-# audit interne MAJ-1 : en production, le code installé (dont ce script et la clé des versions, ancre de toutes les
+# en production, le code installé (dont ce script et la clé des versions, ancre de toutes les
 # mises à jour suivantes) doit être EXACTEMENT l'étiquette signée v<VERSION>, sans fichier modifié ni ajouté
 # 0.4.1 (20/12/2026, vu sur machine neuve) : un premier passage arrêté (paquets d'Ubuntu à installer à part, comme le
 # demande ce script) laisse des « __pycache__ » dans l'arbre (python3 -I écrit son cache) ; le passage suivant était
@@ -53,7 +53,7 @@ if [ $MODE = production ] && [ "${IANPF_SANS_VERIFICATION:-}" != oui ]; then
 fi
 # BAK-REGLE (10/12/2026) : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
 # + PID (+ « _N » si une copie du même fichier existe déjà dans la même seconde) ; copie par « cp -n » en plus.
-# P29 (15/12) : PackageKit masqué -> le crochet 20packagekit d'APT (appel D-Bus) écrit « Error: GDBus.Error ... Unit
+# 15/12/2026 : PackageKit masqué -> le crochet 20packagekit d'APT (appel D-Bus) écrit « Error: GDBus.Error ... Unit
 # packagekit.service is masked » sur l'écran du client à chaque apt. Effet attendu du masquage : cette ligne seule est tue.
 sans_bruit_pk() { grep -v 'UnitMasked: Unit packagekit.service is masked' >&2 || true; }
 cp_n() {   # P29 : « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
@@ -81,7 +81,7 @@ sauve_hors() {   # <fichier>
   return 0
 }
 # ---------------------------------------------------------------------------------------------------------------
-# audit interne DUR-6 / demande D15 : dépôts SIGNÉS des éditeurs pour CrowdSec (+ videur nftables), Suricata (PPA OISF)
+# dépôts SIGNÉS des éditeurs pour CrowdSec (+ videur nftables), Suricata (PPA OISF)
 # et Rspamd. Accord de l'éditeur le 09/12/2026. Empreintes relevées le 09/12/2026 : docs/SOURCES-PAQUETS.md § 2.3 bis.
 # Ordre : 1. télécharger la clé ; 2. empreinte EXACTEMENT celle épinglée, sinon ARRÊT ; 3. trousseau dédié dans
 # /etc/apt/keyrings + dépôt deb822 « Signed-By » ; 4. épinglage APT limité aux paquets visés ; 5. installation.
@@ -129,13 +129,13 @@ depot_cle() {   # $1 fichier du trousseau, $2 URL, $3 empreinte primaire, $4 sou
   rm -rf "$t"
 }
 
-# D-INSTALL-1 (décision du 09/12/2026) : l'installation ne télécharge RIEN d'Ubuntu. Aucun « apt-get update » global, aucune
+# Choix du 09/12/2026 : l'installation ne télécharge RIEN d'Ubuntu. Aucun « apt-get update » global, aucune
 # mise à niveau ; seuls les 3 dépôts des éditeurs sont relus (source par source). « apt-get --print-uris » liste les .deb
 # qui seraient téléchargés : une seule adresse hors des dépôts des éditeurs = ARRÊT (obligatoire) ou paquet sauté
 # (facultatif), avec la commande à lancer à part par l'administrateur. Rien n'est cherché à la place de l'administrateur.
 HOTES_EDITEURS="packagecloud.io packagecloud.s3.amazonaws.com ppa.launchpadcontent.net rspamd.com"
-# P19 (11/12/2026) : « absent » = RÉELLEMENT non installé (dpkg : état autre que « ii »). Un paquet nommé ici et DÉJÀ
-# installé serait MIS À NIVEAU par « apt-get install » vers le candidat de l'index local : passage 19, gnupg 2.4.8-4ubuntu3.1
+# 11/12/2026 : « absent » = RÉELLEMENT non installé (dpkg : état autre que « ii »). Un paquet nommé ici et DÉJÀ
+# installé serait MIS À NIVEAU par « apt-get install » vers le candidat de l'index local : gnupg 2.4.8-4ubuntu3.1
 # installé, 2.4.8-4ubuntu3.2 dans resolute-updates (index relu par l'hôte, hors produit) -> 9 .deb d'Ubuntu déclarés
 # « absents » et installation arrêtée. Un tel paquet est retiré de la demande (gardé tel quel, rien de téléchargé) ; il
 # n'y reste que si sa nouvelle version vient d'un dépôt d'éditeur épinglé. Une dépendance installée qu'Ubuntu devrait
@@ -173,7 +173,7 @@ apt_sans_ubuntu() {   # $1 = obligatoire | facultatif ; la suite = options et pa
     if [ "$mode" = facultatif ]; then echo "  (facultatif, absent des listes locales : $paquets)"; return 0; fi
     echo "PAQUETS : dépendances introuvables dans les listes APT locales :$paquets" >&2
     grep '^E:' <<<"$sim" | head -5 | sed 's/^/          /' >&2
-    echo "          L'installation ne met PAS Ubuntu à jour et ne va pas chercher ces paquets (décision D-INSTALL-1)." >&2
+    echo "          L'installation ne met PAS Ubuntu à jour et ne va pas chercher ces paquets (choix de conception : aucune mise à niveau d'Ubuntu)." >&2
     echo "          À faire à part, puis relancer install.sh : sudo apt-get update && sudo apt-get install$paquets" >&2
     return 1
   fi
@@ -188,7 +188,7 @@ apt_sans_ubuntu() {   # $1 = obligatoire | facultatif ; la suite = options et pa
     if [ -n "$anciens" ]; then
       echo "PAQUETS : paquets d'Ubuntu installés qu'il faudrait METTRE À NIVEAU pour$paquets : $anciens" >&2
     fi
-    echo "          L'installation ne les télécharge pas (décision D-INSTALL-1 : seuls les dépôts signés des éditeurs)." >&2
+    echo "          L'installation ne les télécharge pas (seuls les dépôts signés des éditeurs)." >&2
     if [ -n "$absents" ]; then
       echo "          À installer à part, puis relancer install.sh : sudo apt-get install --no-install-recommends $absents" >&2
     fi
@@ -229,7 +229,7 @@ depots_editeurs() {
   esac
   # 4. épinglage : SEULS ces paquets viennent des dépôts des éditeurs ; tout autre paquet de ces dépôts est REFUSÉ
   cat > "$P" <<'EOF'
-# IA-N Pare-feu (audit DUR-6) : dépôts des éditeurs limités à leurs paquets. Ne pas élargir sans revue.
+# IA-N Pare-feu : dépôts des éditeurs limités à leurs paquets. Ne pas élargir sans revue.
 Package: crowdsec crowdsec-firewall-bouncer-nftables
 Pin: origin packagecloud.io
 Pin-Priority: 990
@@ -279,7 +279,7 @@ EOF
   apt_sans_ubuntu obligatoire -o Dpkg::Options::=--force-confdef \
     -o Dpkg::Options::=--force-confold crowdsec crowdsec-firewall-bouncer-nftables || return 1
   RS_PAQUET=; [ "$RS" = oui ] && RS_PAQUET=rspamd   # nom en variable : la SBOM ne lit que des noms de paquets
-  # Passage 5 (09/12/2026) : suricata du PPA (1:8.0.8-0ubuntu3) EMBARQUE /usr/bin/suricata-update (1.3.8, dans
+  # 09/12/2026 : suricata du PPA (1:8.0.8-0ubuntu3) EMBARQUE /usr/bin/suricata-update (1.3.8, dans
   # /usr/lib/suricata/python) sans déclarer Replaces/Conflicts ; le paquet Ubuntu suricata-update (1.3.7) possède le même
   # fichier -> dpkg refuse le dépaquetage. Le paquet Ubuntu est donc ENLEVÉ (pas purgé, aucune configuration propre) dans
   # la MÊME transaction APT (« suricata-update- ») : apt l'enlève avant de dépaqueter suricata (vérifié par apt-get -s).
@@ -321,18 +321,18 @@ echo "== 1/7 Paquets (dépôts officiels de la distribution)"
 remettre_policy() { rm -f /usr/sbin/policy-rc.d; [ -e /usr/sbin/policy-rc.d.ianpf-avant ] && mv -f /usr/sbin/policy-rc.d.ianpf-avant /usr/sbin/policy-rc.d; return 0; }
 trap 'rc=$?; remettre_policy; [ "${RSPAMD_ARRETE:-}" = oui ] && systemctl start rspamd 2>/dev/null; exit $rc' EXIT
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d; chmod +x /usr/sbin/policy-rc.d
-# Passage 6 (09/12/2026) : needrestart (crochet APT d'Ubuntu) relançait rspamd et ianpf-suricata par « systemctl
+# 09/12/2026 : needrestart (crochet APT d'Ubuntu) relançait rspamd et ianpf-suricata par « systemctl
 # restart » APRÈS chaque apt-get, SANS passer par policy-rc.d -> Rspamd 4.3.2 démarré avec la configuration du paquet
 # (listes de tiers, maps.rspamd.com, fuzzy) avant que local.d ne soit posé. Suspendu pour toute l'installation : les
 # services sont relancés par l'étape 7, avec la configuration IA-N.
 export NEEDRESTART_SUSPEND=1
-# D-RSPAMD-SURBL : Rspamd arrêté AVANT la mise à niveau (l'ancien processus garde l'ancienne configuration en mémoire) ;
+# Rspamd arrêté AVANT la mise à niveau (l'ancien processus garde l'ancienne configuration en mémoire) ;
 # relancé à l'étape 7 (LISTE), local.d et unité posés. Courrier entre-temps : Postfix diffère (milter_default_action=tempfail).
 if systemctl -q is-active rspamd 2>/dev/null; then
   RSPAMD_ARRETE=oui
   systemctl stop rspamd 2>/dev/null && echo "  rspamd arrêté jusqu'à la fin de l'installation (configuration IA-N posée avant son démarrage)"
 fi
-# Passage 11b (10/12/2026) : apt-news.service, esm-cache.service (Ubuntu Pro -> Canonical) et packagekit démarrés
+# 10/12/2026 : apt-news.service, esm-cache.service (Ubuntu Pro -> Canonical) et packagekit démarrés
 # PLUSIEURS FOIS pendant l'installation, par les crochets d'APT : /etc/apt/apt.conf.d/20apt-esm-hook.conf
 # (APT::Update::Pre-Invoke : « systemctl start --no-block apt-news.service esm-cache.service ») et 20packagekit
 # (DPkg::Post-Invoke / APT::Update::Post-Invoke-Success : appel D-Bus qui ACTIVE packagekit.service). « disable »
@@ -352,8 +352,8 @@ tiers_zero_apt() {
 }
 tiers_zero_apt
 echo "  tiers : apt-news, esm-cache (Ubuntu Pro) et PackageKit masqués avant tout apt (crochets d'APT sans effet)"
-# audit interne DUR-6 / D15 : dépôts signés des éditeurs (CrowdSec, Suricata OISF, Rspamd) AVANT le grand apt-get install
-# D-CAPI-1 (RGPD, 09/12/2026) : le paquet crowdsec ne s'enregistre JAMAIS seul auprès de la CAPI (CrowdSec SAS) ;
+# dépôts signés des éditeurs (CrowdSec, Suricata OISF, Rspamd) AVANT le grand apt-get install
+# RGPD (09/12/2026) : le paquet crowdsec ne s'enregistre JAMAIS seul auprès de la CAPI (CrowdSec SAS) ;
 # partage décidé par l'administrateur seulement (ianpf-crowdsec-capi oui, case non cochée par défaut)
 echo "crowdsec crowdsec/capi boolean false" | debconf-set-selections
 # CAPI-PAQUET (10/12/2026) : le postinst de crowdsec ne pose la question crowdsec/capi (défaut du gabarit : true ->
@@ -374,7 +374,7 @@ export IANPF_INSTALLATION=1
 if command -v cscli >/dev/null 2>&1; then
   IANPF_HUB_BASE="$SRC/etc/crowdsec/ianpf-base.yaml" bash "$SRC/bin/ianpf-crowdsec-hub" nettoyer >/dev/null 2>&1 || true
 fi
-# reprise après une installation interrompue (passage 5 du 09/12/2026 : rspamd « iU », déballé non configuré) : les
+# reprise après une installation interrompue (09/12/2026 : rspamd « iU », déballé non configuré) : les
 # paquets en attente sont configurés AVANT toute autre transaction (local, aucun réseau ; services bloqués par
 # policy-rc.d). Suricata et Rspamd prennent la configuration du paquet (comme à l'installation), les autres gardent la leur.
 if [ -n "$(dpkg --audit 2>/dev/null)" ]; then
@@ -388,7 +388,7 @@ if [ -n "$(dpkg --audit 2>/dev/null)" ]; then
     || { echo "Reprise : « dpkg --configure -a » en échec. Installation ARRÊTÉE." >&2; exit 1; }
 fi
 depots_editeurs || { echo "Dépôts des éditeurs : échec, installation arrêtée (rien d'autre n'a été modifié dans APT)." >&2; exit 1; }
-# D-COU-1 (COU-22) : paquets du courrier absents AVANT IA-N, notés une seule fois (première installation) ; la
+# paquets du courrier absents AVANT IA-N, notés une seule fois (première installation) ; la
 # désinstallation n'arrête et ne désactive que ceux-là
 mkdir -p /var/lib/ianpf
 if [ ! -e /var/lib/ianpf/paquets-courrier-ianpf ]; then
@@ -412,7 +412,7 @@ noter_services_courrier() {   # <fichier> : « service activation marche » par 
 [ -e /var/lib/ianpf/services-courrier-avant ] || noter_services_courrier /var/lib/ianpf/services-courrier-avant
 echo "postfix postfix/main_mailer_type select Internet Site" | debconf-set-selections
 echo "postfix postfix/mailname string ianpf.local" | debconf-set-selections
-# videur nftables du dépôt de l'éditeur (D15) sinon celui de la distribution ; les deux sont déclarés dans la SBOM
+# videur nftables du dépôt de l'éditeur sinon celui de la distribution ; les deux sont déclarés dans la SBOM
 BOUNCER_PAQUET=crowdsec-firewall-bouncer; [ "$IANPF_DEPOTS" = oui ] && BOUNCER_PAQUET=crowdsec-firewall-bouncer-nftables
 # suricata-update : paquet à part avec le suricata de la distribution (qui ne fait que le RECOMMANDER : demandé
 # explicitement, ianpf-signatures en a besoin) ; embarqué dans suricata avec le PPA de l'OISF (jamais les deux)
@@ -498,12 +498,12 @@ id ianpf-ollama >/dev/null 2>&1 || useradd --system --no-create-home --home-dir 
 # d'actions (ProtectSystem=strict) ne peut pas les créer ; rien n'y est téléchargé avant le clic
 install -d -o root -g root -m 0755 /opt/ianpf-ia-locale
 install -d -o root -g ianpf-ollama -m 0750 /var/lib/ianpf-ia-locale
-# assistant IA (audit interne IA-3) : compte SANS ROOT ianpf-ia (aucun shell, aucun groupe partagé). Il ne lit aucun
+# assistant IA : compte SANS ROOT ianpf-ia (aucun shell, aucun groupe partagé). Il ne lit aucun
 # fichier root : la configuration, le journal et l'état des garde-fous lui sont DONNÉS par ianpf-action sur la
 # socket des effets (liste fermée « lire ») ; ses propres fichiers sont dans /var/lib/ianpf/ia (à lui seul).
 id ianpf-ia >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --user-group ianpf-ia
 install -d -o ianpf-ia -g ianpf-ia -m 0700 /var/lib/ianpf/ia
-# D-IA3 : fichiers de l'assistant posés par une ancienne version dans /var/lib/ianpf -> son dossier, à son compte
+# fichiers de l'assistant posés par une ancienne version dans /var/lib/ianpf -> son dossier, à son compte
 # (fichiers ordinaires seulement, jamais un lien ; un fichier déjà présent à la nouvelle place n'est pas écrasé)
 for f in /var/lib/ianpf/ia-*.json /var/lib/ianpf/ia-*.jsonl /var/lib/ianpf/ia-sel; do
   [ -f "$f" ] && [ ! -L "$f" ] || continue
@@ -512,7 +512,7 @@ for f in /var/lib/ianpf/ia-*.json /var/lib/ianpf/ia-*.jsonl /var/lib/ianpf/ia-se
 done
 # ianpf-action (root, CAP_DAC_OVERRIDE, ReadWritePaths=/var/lib/ianpf) lit et écrit ce dossier sans en changer les droits
 # DHCP de la box (désactivé par défaut) : utilisateur sans droit.
-# Audit interne ROO-1 : le DOSSIER est à root (root:ianpf-dhcp 0750) ; le seul fichier du compte dnsmasq est « baux »
+# le DOSSIER est à root (root:ianpf-dhcp 0750) ; le seul fichier du compte dnsmasq est « baux »
 # (dnsmasq le réécrit sur place). Root n'agit donc plus dans un dossier qu'un autre compte peut remanier
 # (lien, tube nommé posés à la place de « hotes » ou « actif »).
 id ianpf-dhcp >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --user-group ianpf-dhcp
@@ -571,11 +571,11 @@ cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$NOUV"/; cp -
 echo "$VERSION_SRC" > "$NOUV/VERSION"
 find "$NOUV" -name __pycache__ -prune -exec rm -rf {} +
 find "$NOUV" -type f -name '*.bak*' -delete    # copies de sauvegarde d'un arbre de travail : jamais installées
-# fins de ligne Unix pour les seuls fichiers TEXTE (audit interne MAJ-12 : un binaire n'est jamais réécrit)
+# fins de ligne Unix pour les seuls fichiers TEXTE (un binaire n'est jamais réécrit)
 find "$NOUV" -type f -exec grep -Il . {} + 2>/dev/null | while IFS= read -r f; do sed -i 's/\r$//' "$f"; done
 chmod +x "$NOUV"/bin/ianpf-* "$NOUV"/banc/*.sh; chmod 644 "$NOUV"/bin/ianpf-conf.sh "$NOUV"/banc/*.py "$NOUV"/agent/*.py
 chmod 755 "$NOUV"; chown -R root:root "$NOUV"; chmod -R go-w "$NOUV"
-# audit interne MAJ-12 : empreintes de ce qui a été posé, pour contrôler l'intégrité de la box après coup
+# empreintes de ce qui a été posé, pour contrôler l'intégrité de la box après coup
 ( cd "$NOUV" && find . -type f ! -name EMPREINTES-INSTALLATION -print0 | sort -z | xargs -0 sha256sum ) > "$NOUV/EMPREINTES-INSTALLATION"
 chmod 644 "$NOUV/EMPREINTES-INSTALLATION"
 DEST=/opt/ianpf-versions/$VERSION_SRC
@@ -601,7 +601,7 @@ if [ -f "$SRC/etc/cle-licences-editeur.pem" ] && [ ! -L "$SRC/etc/cle-licences-e
 elif [ ! -e /etc/ianpf/cle-licences-editeur.pem ]; then
   echo "  !! clé publique des licences absente : vérification par signature inactive"
 fi
-# audit interne MAJ-7 : liste de révocation livrée par l'éditeur, FUSIONNÉE (jamais d'empreinte retirée)
+# liste de révocation livrée par l'éditeur, FUSIONNÉE (jamais d'empreinte retirée)
 if [ -f "$SRC/etc/cles-revoquees.txt" ]; then
   touch /etc/ianpf/cles-revoquees.txt
   tr -d '\r' < "$SRC/etc/cles-revoquees.txt" | sed 's/#.*//; s/[[:space:]]//g' | grep -iE '^sha256:[0-9a-fA-F]{64}$' \
@@ -612,7 +612,7 @@ if [ -f "$SRC/etc/cles-revoquees.txt" ]; then
 fi
 if [ ! -e /etc/ianpf/cle-versions.pem ]; then
   echo "  !! clé publique des versions absente : les mises à jour signées seront refusées"
-else   # MAJ-1 : empreinte de l'ancre posée, à comparer avec celle publiée par l'éditeur (site, notice papier)
+else   # empreinte de l'ancre posée, à comparer avec celle publiée par l'éditeur (site, notice papier)
   echo "  Clé des versions : SHA256:$(openssl pkey -pubin -in /etc/ianpf/cle-versions.pem -outform DER 2>/dev/null | sha256sum | cut -c1-64)"
   echo "  -> doit être IDENTIQUE à l'empreinte publiée par ElectroniSafe hors du dépôt (site, notice papier)"
 fi
@@ -630,7 +630,7 @@ install -m 644 "$SRC"/etc/doh-ip.txt /etc/ianpf/doh-ip.txt
 install -d -m 755 /var/lib/ianpf/pays
 if [ ! -e /etc/ianpf/ianpf.conf ]; then
   cp "$SRC"/etc/ianpf.conf /etc/ianpf/ianpf.conf
-  # audit interne DUR-2 : valeurs d'exemple de la passerelle mail posées au BANC seulement (le modèle est fermé et vide)
+  # valeurs d'exemple de la passerelle mail posées au BANC seulement (le modèle est fermé et vide)
   if [ $MODE = banc ]; then
     # le modèle livré est en production : valeurs du banc posées ICI seulement
     sed -i -e 's/^MODE=.*/MODE=banc/' -e 's/^NETNS=.*/NETNS=rp-box/' -e 's/^PONT=.*/PONT=br-rp/' /etc/ianpf/ianpf.conf
@@ -652,7 +652,7 @@ if [ ! -e /etc/ianpf/ianpf.conf ]; then
     [ -n "$P_WAN" ] && [ -n "$P_LAN" ] || { echo "Production : au moins 2 cartes Ethernet (Internet et PC) sont nécessaires." >&2; exit 1; }
     sed -i -e "s/^PORT_WAN=.*/PORT_WAN=$P_WAN/" -e "s/^PORT_LAN=.*/PORT_LAN=$P_LAN/" \
       -e "s/^PORT_CAM=.*/PORT_CAM=$P_CAM/" -e "s/^PORT_SRV=.*/PORT_SRV=$P_SRV/" /etc/ianpf/ianpf.conf
-    # revue de sécurité n° 5 : carte de l'administration en cours (hors pont) notée, seule ouverte hors pont par les pare-feux
+    # carte de l'administration en cours (hors pont) notée, seule ouverte hors pont par les pare-feux
     P_ADM=""
     for c in $(python3 -I "$SRC"/agent/ianpf_ports.py admin 2>/dev/null); do
       [[ $c =~ ^[A-Za-z0-9_.-]{1,15}$ ]] || continue
@@ -676,7 +676,7 @@ if [ $MODE = production ]; then
     *) echo "Production : port Internet ou PC introuvable (voir ci-dessus) ; brancher les cartes puis relancer." >&2; exit 1 ;;
   esac
 fi
-# audit interne DUR-2 : box de production posée avec l'ancien modèle (valeurs du banc) -> passerelle mail refermée
+# box de production posée avec l'ancien modèle (valeurs du banc) -> passerelle mail refermée
 if [ $MODE = production ] && grep -Eq '^DOMAINE_MAIL="?exemple-interne\.test"?$' /etc/ianpf/ianpf.conf \
    && grep -Eq '^SERVEUR_MAIL="?10\.99\.0\.30"?$' /etc/ianpf/ianpf.conf; then
   sed -i -e 's/^MAIL_PASSERELLE=.*/MAIL_PASSERELLE=non/' -e 's/^DOMAINE_MAIL=.*/DOMAINE_MAIL=/' -e 's/^SERVEUR_MAIL=.*/SERVEUR_MAIL=/' \
@@ -699,7 +699,7 @@ SAUVEGARDE_SEUIL_PLEIN=85
 EOF
 grep -q '^APPAT_PREFIXE=' /etc/ianpf/ianpf.conf || echo "APPAT_PREFIXE=$(python3 -c "import secrets,string;print(''.join(secrets.choice(string.ascii_lowercase) for _ in range(8)))")-" >> /etc/ianpf/ianpf.conf
 grep -q '^STATS_ANONYMES=' /etc/ianpf/ianpf.conf || printf '\n# Statistiques ANONYMES (installations, actives, totaux du jour) : oui|non, voir README\nSTATS_ANONYMES=non\nSTATS_URL=\n' >> /etc/ianpf/ianpf.conf
-# D-STATS-1 (décision du 09/12/2026) : compteurs anonymes = participation VOLONTAIRE. Une box qui n'a jamais fait de
+# Choix du 09/12/2026 : compteurs anonymes = participation VOLONTAIRE. Une box qui n'a jamais fait de
 # choix explicite (STATS_CHOIX vide ou absent) passe à « non » ; seul un « oui » posé par l'administrateur est gardé.
 grep -q '^STATS_CHOIX=' /etc/ianpf/ianpf.conf || printf 'STATS_CHOIX=\n' >> /etc/ianpf/ianpf.conf
 # Un « oui » posé AVANT ce marqueur par l'administrateur (page Réglages ou Transparence : évènement msg.config
@@ -734,10 +734,10 @@ PY
   fi
 fi
 if ! grep -Eq '^STATS_CHOIX="?[0-9]{4}-' /etc/ianpf/ianpf.conf; then
-  grep -Eq '^STATS_ANONYMES="?oui' /etc/ianpf/ianpf.conf && echo "  compteurs anonymes : aucun choix de l'administrateur enregistré -> désactivés (D-STATS-1)"
+  grep -Eq '^STATS_ANONYMES="?oui' /etc/ianpf/ianpf.conf && echo "  compteurs anonymes : aucun choix de l'administrateur enregistré -> désactivés"
   sed -i 's/^STATS_ANONYMES=.*/STATS_ANONYMES=non/' /etc/ianpf/ianpf.conf
 fi
-# passage 11b : marque du choix daté (ConditionPathExists= de ianpf-stats.service), recalculée depuis la configuration
+# marque du choix daté (ConditionPathExists= de ianpf-stats.service), recalculée depuis la configuration
 install -d -m 755 /var/lib/ianpf
 if grep -Eq '^STATS_ANONYMES="?oui' /etc/ianpf/ianpf.conf && grep -Eq '^STATS_CHOIX="?[0-9]{4}-' /etc/ianpf/ianpf.conf; then
   sed -n 's/^STATS_CHOIX="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/ianpf/ianpf.conf | head -1 > /var/lib/ianpf/stats-oui
@@ -762,13 +762,13 @@ grep -q '^POSTES_PORT=' /etc/ianpf/ianpf.conf || printf '\n# Agent IA-N des post
 [ "$MODE" = "$MODE_DEMANDE" ] || { echo "Refusé : la configuration dit MODE=$MODE, l'installation demandée est « $MODE_DEMANDE »." >&2; exit 1; }
 
 echo "== 3/7 Règles d'intrusion (ET Open) et listes de menaces"
-# D-INSTALL-3 : échec sans blocage (règles présentes gardées, évènement « listes non à jour depuis … »)
-# Passage 10 (09/12/2026) : règles dans un dossier À NOUS (/var/lib/ianpf/suricata-regles, root:ianpf-suricata 750) ;
+# échec sans blocage (règles présentes gardées, évènement « listes non à jour depuis … »)
+# 09/12/2026 : règles dans un dossier À NOUS (/var/lib/ianpf/suricata-regles, root:ianpf-suricata 750) ;
 # le paquet suricata du PPA referme /var/lib/suricata à son compte « suricata » (Suricata, sous ianpf-suricata, n'y
 # lisait plus rien, sans erreur). « socle » pose d'abord le jeu de RÉFÉRENCE embarqué (ou reprend le jeu ET déjà
 # téléchargé) : jamais zéro règle, même hors ligne ; « suricata » le remplace par ET Open complet s'il est validé.
 /opt/ianpf/bin/ianpf-signatures socle 2>/dev/null || true
-# LISTES (passage 13, 10/12/2026) : plus AUCUN téléchargement lancé directement par install.sh (ET Open, ClamAV,
+# LISTES (10/12/2026) : plus AUCUN téléchargement lancé directement par install.sh (ET Open, ClamAV,
 # listes de menaces) : il partait de l'espace réseau du SERVEUR, hors de la box (au banc : hors de la garde). La
 # première mise à jour est lancée explicitement en fin d'installation, par l'unité ianpf-listes (espace réseau de la
 # box), chez un client seulement (voir « première mise à jour des listes » plus bas).
@@ -784,11 +784,11 @@ chmod 644 /etc/ianpf/menaces-locales.txt /etc/ianpf/courrier-marques-local.json 
 # filtrage web par catégories : le fichier inclus par Unbound doit exister (« server: » seul = aucune catégorie)
 install -d -m 755 /var/lib/ianpf/categories
 [ -s /var/lib/ianpf/categories/unbound-categories.conf ] || printf 'server:\n' > /var/lib/ianpf/categories/unbound-categories.conf
-# audit B11 : signatures ClamAV tenues à jour en production (au banc : mise à jour manuelle, pas de trafic réel)
+# signatures ClamAV tenues à jour en production (au banc : mise à jour manuelle, pas de trafic réel)
 # FRESHCLAM (10/12/2026) : choix de l'exploitant (écran Courrier, réglage /etc/ianpf/antivirus-maj, défaut oui) ;
 # « non » = clamav-freshclam arrêté et désactivé, signatures figées (alerte après 7 jours). Au banc : jamais lancé.
 /opt/ianpf/bin/ianpf-antivirus-maj appliquer || echo "  !! antivirus : choix des mises à jour non appliqué" >&2
-# Passage 6 (09/12/2026) : « unbound-anchor » interroge les SERVEURS RACINE en direct (indices intégrés, sans tenir
+# 09/12/2026 : « unbound-anchor » interroge les SERVEURS RACINE en direct (indices intégrés, sans tenir
 # compte de resolv.conf) depuis l'hôte : 69 paquets vers a/b/c…root-servers.net jetés par la garde. L'ancre n'est
 # créée que si elle manque, HORS LIGNE (espace réseau vide : ancre intégrée, KSK 20326 et 38696) ; Unbound la tient
 # ensuite à jour lui-même (auto-trust-anchor-file, RFC 5011) par ses résolveurs amont.
@@ -825,7 +825,7 @@ tiers_zero_systeme() {
            whoopsie.service whoopsie.path update-notifier-download.timer update-notifier-motd.timer fwupd-refresh.timer; do
     systemctl disable --now "$u" >/dev/null 2>&1 || true   # unité absente : sans effet
   done
-  tiers_zero_apt   # passage 11b : masquées (déjà fait avant le premier apt ; sans effet si c'est déjà le cas)
+  tiers_zero_apt   # masquées (déjà fait avant le premier apt ; sans effet si c'est déjà le cas)
   # snapd (magasin de Canonical) : arrêté s'il n'y a AUCUN snap ; sinon rien n'est touché (signalé)
   if command -v snap >/dev/null 2>&1; then
     if [ "$(snap list 2>/dev/null | grep -vc '^Name' || true)" = 0 ]; then
@@ -847,7 +847,7 @@ echo "== 4/7 DNS filtrant, passerelle mail"
 # bin/ianpf-adapter après une mise à jour : sans lui, une box mise à jour ne lisait pas les 16 parts de P17R)
 install -m 644 /opt/ianpf/etc-modeles/apparmor-unbound-ianpf /etc/apparmor.d/local/usr.sbin.unbound
 apparmor_parser -r /etc/apparmor.d/usr.sbin.unbound 2>/dev/null || true
-# audit interne ROO-2 : le suivi des catégories lit ce journal par un GROUPE (plus par CAP_DAC_READ_SEARCH) ;
+# le suivi des catégories lit ce journal par un GROUPE (plus par CAP_DAC_READ_SEARCH) ;
 # logrotate le tronque sur place (copytruncate) : propriétaire et droits restent ceux-ci
 getent group ianpf-dnslog >/dev/null || groupadd --system ianpf-dnslog
 touch /var/log/ianpf/unbound.log; chown unbound:ianpf-dnslog /var/log/ianpf/unbound.log; chmod 0640 /var/log/ianpf/unbound.log
@@ -868,33 +868,33 @@ for f in "$SRC"/etc/rspamd/local.d/*; do
   case "$f" in *.bak_*) continue ;; esac   # jamais une copie de secours des sources
   sauve /etc/rspamd/local.d/$(basename "$f"); cp "$f" /etc/rspamd/local.d/
 done
-# audit interne DUR-6 / D15-ter (décision RGPD 09/12/2026) : Rspamd ne joint RIEN hors de la boucle locale (fuzzy UDP
+# RGPD (09/12/2026) : Rspamd ne joint RIEN hors de la boucle locale (fuzzy UDP
 # 11335, cartes maps.rspamd.com coupés en plus des modules). Il ne parle qu'à Unbound (127.0.0.1:53, listes DNS
 # comprises), Redis (127.0.0.1:6379), clamd (socket Unix /run/clamav/clamd.ctl) et Postfix (127.0.0.1:11332).
 mkdir -p /etc/systemd/system/rspamd.service.d
 cat > /etc/systemd/system/rspamd.service.d/ianpf-reseau.conf <<'EOF'
-# IA-N Pare-feu (audit DUR-6, décision RGPD 09/12/2026) : Rspamd ne joint rien hors de la boucle locale
+# IA-N Pare-feu (RGPD, 09/12/2026) : Rspamd ne joint rien hors de la boucle locale
 [Service]
 IPAddressDeny=any
 IPAddressAllow=localhost
-# D-RSPAMD-SURBL : cartes d'origine (maps.rspamd.com : listes blanches, redirecteurs, freemail, types MIME…) lues dans un
+# cartes d'origine (maps.rspamd.com : listes blanches, redirecteurs, freemail, types MIME…) lues dans un
 # dossier local VIDE au lieu d'être téléchargées (aucune requête DNS/HTTP vers rspamd.com)
 Environment=RSPAMD_MAPS_MIRROR=file:///usr/share/ianpf/rspamd-cartes
 EOF
 install -d -m 755 /usr/share/ianpf/rspamd-cartes
 systemctl daemon-reload 2>/dev/null || true
-# D-RSPAMD-SURBL (RGPD, 09/12/2026) : listes de réputation de tiers (Spamhaus, SURBL, URIBL…) coupées par défaut
+# RGPD (09/12/2026) : listes de réputation de tiers (Spamhaus, SURBL, URIBL…) coupées par défaut
 # (local.d/rbl.conf) ; le choix enregistré de l'administrateur (case de l'écran Courrier) est remis
 /opt/ianpf/bin/ianpf-courrier-tiers appliquer || echo "  !! Rspamd : choix des listes de tiers non appliqué" >&2
 rspamadm configtest >/dev/null 2>&1 || echo "  !! Rspamd : « rspamadm configtest » en échec (modèles local.d) : à vérifier" >&2
 systemctl try-restart rspamd 2>/dev/null || true   # (arrêté à l'étape 1 : démarré à l'étape 7 seulement)
 sauve /etc/postfix/main.cf
-# audit M10 : valeurs d'exemple (domaine, serveur interne) seulement au banc ; en production, sans DOMAINE_MAIL ni
+# valeurs d'exemple (domaine, serveur interne) seulement au banc ; en production, sans DOMAINE_MAIL ni
 # SERVEUR_MAIL, la passerelle ne relaie RIEN (relay_domains vide)
 if [ "$MODE" = banc ]; then DOM=${DOMAINE_MAIL:-exemple-interne.test}; DEST=${SERVEUR_MAIL:-10.99.0.30}
 else DOM=${DOMAINE_MAIL:-}; DEST=${SERVEUR_MAIL:-}; fi
 [[ $DOM =~ ^[A-Za-z0-9.-]{1,253}$ ]] || DOM=""; [[ $DEST =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || DEST=""
-# audit interne DUR-2 : passerelle ouverte seulement si MAIL_PASSERELLE=oui ET domaine ET serveur valides (banc : toujours)
+# passerelle ouverte seulement si MAIL_PASSERELLE=oui ET domaine ET serveur valides (banc : toujours)
 if { [ "${MAIL_PASSERELLE:-non}" = oui ] || [ "$MODE" = banc ]; } && [ -n "$DOM" ] && [ -n "$DEST" ]; then
   postconf -e "relay_domains = $DOM" "transport_maps = inline:{ $DOM=smtp:[$DEST]:25 }" "inet_interfaces = all"
 else
@@ -909,7 +909,7 @@ postconf -e "mydestination =" "smtpd_milters = inet:127.0.0.1:11332" \
   "default_transport = error" "relay_transport = error" "disable_vrfy_command = yes" "smtpd_helo_required = yes" \
   "message_size_limit = 52428800" "smtp_dns_support_level = disabled"
 postconf -X disable_dns_lookups 2>/dev/null || true
-# --- D-COU-1 (audit courrier) : début du bloc Postfix COU-10/13/14 (extrait par banc/essai-passerelle-mail-fermee.py)
+# --- début du bloc Postfix COU-10/13/14 (extrait par banc/essai-passerelle-mail-fermee.py)
 # COU-10 : aucune boîte locale (root@[IP de la box] refusé : la vérification d'adresse échoue -> 550 au RCPT)
 postconf -e "local_transport = error:5.1.1 pas de boite locale" "local_recipient_maps =" "alias_maps =" \
   "alias_database =" "mailbox_size_limit = 10485760"
@@ -937,7 +937,7 @@ postconf -e "smtpd_sender_restrictions = reject_non_fqdn_sender, reject_unknown_
 ( umask 027; { [ -n "$DOMC" ] && printf '%s\n' "$DOMC"; true; } > /etc/ianpf/mail-domaine-interne.map )
 chown root:_rspamd /etc/ianpf/mail-domaine-interne.map 2>/dev/null || true; chmod 640 /etc/ianpf/mail-domaine-interne.map
 # --- fin du bloc Postfix COU-10/13/14
-# audit B19 : STARTTLS proposé aux serveurs qui envoient, et vers le serveur interne (paire PROPRE à la passerelle,
+# STARTTLS proposé aux serveurs qui envoient, et vers le serveur interne (paire PROPRE à la passerelle,
 # autosignée, root seul ; TLS 1.2 au moins). « may » : un expéditeur sans TLS reste accepté (RFC 3207 pour un MX public)
 install -d -m 700 -o root -g root /etc/ianpf/tls-mail
 if [ ! -s /etc/ianpf/tls-mail/cle.pem ] || [ ! -s /etc/ianpf/tls-mail/cert.pem ]; then
@@ -951,7 +951,7 @@ if [ -s /etc/ianpf/tls-mail/cle.pem ]; then
     "smtpd_tls_protocols = >=TLSv1.2" "smtpd_tls_mandatory_protocols = >=TLSv1.2" "smtp_tls_protocols = >=TLSv1.2" \
     "smtp_tls_mandatory_protocols = >=TLSv1.2"
 fi
-# D-COU-1 (COU-15) : bannière sans nom de logiciel ; nom tiré du domaine relayé ; TLS vers le serveur interne au choix
+# bannière sans nom de logiciel ; nom tiré du domaine relayé ; TLS vers le serveur interne au choix
 # (MAIL_TLS_INTERNE=souple par défaut : rien ne casse ; chiffre = TLS obligatoire ; empreinte = certificat épinglé)
 postconf -e 'smtpd_banner = $myhostname ESMTP'
 [ -n "$DOM" ] && postconf -e "myhostname = mail.$DOM"
@@ -965,15 +965,15 @@ case "${MAIL_TLS_INTERNE:-souple}" in
       echo "  !! MAIL_TLS_INTERNE=empreinte sans MAIL_TLS_EMPREINTE valide (SHA-256 « aa:bb:… ») : TLS laissé en « may »" >&2
     fi ;;
 esac
-# audit M11 : contrôleur Rspamd SANS exemption « adresse locale » (secure_ip) : mot de passe exigé de tous (haché
+# contrôleur Rspamd SANS exemption « adresse locale » (secure_ip) : mot de passe exigé de tous (haché
 # dans la configuration, en clair seulement dans /etc/ianpf/courrier, remis au nettoyeur par LoadCredential) ;
 # Redis avec mot de passe (rien d'autre que Rspamd ne s'en sert)
 [ -s /etc/ianpf/courrier/rspamd-controleur ] || ( umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > /etc/ianpf/courrier/rspamd-controleur )
 [ -s /etc/ianpf/courrier/redis ] || ( umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > /etc/ianpf/courrier/redis )
 chmod 600 /etc/ianpf/courrier/rspamd-controleur /etc/ianpf/courrier/redis
-# audit interne DUR-6 / D15-bis (Rspamd 4.1.4+) : seule une empreinte de forme « $<id>$<sel>$<clé> » est écrite ; sinon
+# Rspamd 4.1.4+ : seule une empreinte de forme « $<id>$<sel>$<clé> » est écrite ; sinon
 # l'ancien fichier reste et l'installation le signale (jamais de contrôleur ouvert ni fermé par une ligne invalide)
-# revue de sécurité n° 26 (16/12) : le mot de passe n'est plus passé en argument (« -p », visible dans /proc/*/cmdline par
+# 16/12/2026 : le mot de passe n'est plus passé en argument (« -p », visible dans /proc/*/cmdline par
 # tout compte local) : rspamadm le lit sur un pseudo-terminal (il refuse l'entrée standard ordinaire)
 rspamd_empreinte() {
   python3 -I - /etc/ianpf/courrier/rspamd-controleur <<'PYPW'
@@ -1005,7 +1005,7 @@ HCTRL=$( rspamd_empreinte 2>/dev/null \
 mkdir -p /etc/rspamd/override.d
 if [ -n "$HCTRL" ]; then
   sauve /etc/rspamd/override.d/worker-controller.inc
-  ( umask 027; printf '# IA-N Pare-feu (audit M11) : mot de passe exigé de TOUS, aucune adresse exemptée\npassword = "%s";\nenable_password = "%s";\nsecure_ip = "198.18.255.254";\n' "$HCTRL" "$HCTRL" > /etc/rspamd/override.d/worker-controller.inc )
+  ( umask 027; printf '# IA-N Pare-feu : mot de passe exigé de TOUS, aucune adresse exemptée\npassword = "%s";\nenable_password = "%s";\nsecure_ip = "198.18.255.254";\n' "$HCTRL" "$HCTRL" > /etc/rspamd/override.d/worker-controller.inc )
   chgrp _rspamd /etc/rspamd/override.d/worker-controller.inc 2>/dev/null || true
   rspamadm configtest >/dev/null 2>&1 || echo "  !! Rspamd : « rspamadm configtest » en échec après worker-controller.inc : Rspamd non redémarré par ce contrôle, à vérifier" >&2
 else
@@ -1020,7 +1020,7 @@ if [ -f /etc/redis/redis.conf ]; then
 fi
 usermod -aG clamav _rspamd 2>/dev/null || true
 # l'antivirus doit pouvoir lire les plus grosses pièces jointes acceptées (sinon elles passeraient sans analyse).
-# D-COU-1 : COU-8 limites + alertes (une pièce trop grosse ou chiffrée n'est plus « saine ») ; COU-11 socket 660 groupe clamav
+# COU-8 limites + alertes (une pièce trop grosse ou chiffrée n'est plus « saine ») ; COU-11 socket 660 groupe clamav
 sauve /etc/clamav/clamd.conf
 if [ -f /etc/clamav/clamd.conf ]; then
   for kv in "StreamMaxLength 52M" "MaxFileSize 52M" "MaxScanSize 200M" "AlertExceedsMax yes" "AlertEncrypted yes" \
@@ -1038,7 +1038,7 @@ if [ -S /run/clamav/clamd.ctl ] && [ "$(stat -c %a /run/clamav/clamd.ctl 2>/dev/
   systemctl stop clamav-daemon.service clamav-daemon.socket 2>/dev/null || true
   systemctl start clamav-daemon.socket clamav-daemon.service 2>/dev/null || echo "clamd : socket non recréée (sera en 660 au prochain démarrage)" >&2
 fi
-# D-COU-1 (COU-23) : journaux Rspamd lisibles par _rspamd et adm seulement
+# journaux Rspamd lisibles par _rspamd et adm seulement
 if [ -f /etc/logrotate.d/rspamd ]; then
   sauve_hors /etc/logrotate.d/rspamd
   if grep -qE '^[[:space:]]*create[[:space:]]' /etc/logrotate.d/rspamd; then
@@ -1048,11 +1048,11 @@ if [ -f /etc/logrotate.d/rspamd ]; then
   fi
 fi
 chmod -R o-rwx /var/log/rspamd 2>/dev/null || true
-# D-COU-1 (COU-12) : antivirus attendu par le nettoyeur s'il est installé (injoignable = « non analysé », jamais « sain »)
+# antivirus attendu par le nettoyeur s'il est installé (injoignable = « non analysé », jamais « sain »)
 AV_COURRIER=non; [ -x /usr/sbin/clamd ] && AV_COURRIER=oui
 
 cp "$SRC"/etc/logrotate-ianpf /etc/logrotate.d/ianpf
-# audit interne RES-1/RES-2 (demande D8) : plafonds du journal système (1 Go, 30 jours) ; logrotate toutes les heures
+# plafonds du journal système (1 Go, 30 jours) ; logrotate toutes les heures
 # (une inondation ne remplit plus le disque en une journée) ; rsyslog aligné sur 30 jours
 mkdir -p /etc/systemd/journald.conf.d /etc/systemd/system/logrotate.timer.d
 install -m 0644 "$SRC"/etc/journald-ianpf.conf /etc/systemd/journald.conf.d/ianpf.conf
@@ -1066,11 +1066,11 @@ if [ -f /etc/logrotate.d/rsyslog ]; then
   sed -i -E 's/^([[:space:]]*)rotate 30$/\1rotate 30\n\1maxage 30\n\1maxsize 200M/' /etc/logrotate.d/rsyslog
 fi
 
-# audit interne RES-13 (demande D8) : table des connexions dimensionnée selon la mémoire (32 entrées par Mio, entre
+# table des connexions dimensionnée selon la mémoire (32 entrées par Mio, entre
 # 65 536 et 1 048 576 ; une entrée ≈ 320 octets, soit ~1 % de la RAM) ; la garde alerte à 80 % d'occupation
 RAM_MIO=$(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 4096)
 CT_MAX=$(( RAM_MIO * 32 )); [ "$CT_MAX" -lt 65536 ] && CT_MAX=65536; [ "$CT_MAX" -gt 1048576 ] && CT_MAX=1048576
-printf '# IA-N Pare-feu (audit interne RES-13) : selon la mémoire (%s Mio)\nnet.netfilter.nf_conntrack_max = %s\n' "$RAM_MIO" "$CT_MAX" \
+printf '# IA-N Pare-feu : selon la mémoire (%s Mio)\nnet.netfilter.nf_conntrack_max = %s\n' "$RAM_MIO" "$CT_MAX" \
   > /etc/sysctl.d/90-ianpf-conntrack.conf
 modprobe nf_conntrack 2>/dev/null || true
 sysctl -q -p /etc/sysctl.d/90-ianpf-conntrack.conf >/dev/null 2>&1 || true
@@ -1108,7 +1108,7 @@ ExecStop=/opt/ianpf/banc/machines.sh stop
 WantedBy=multi-user.target
 EOF
 fi
-# audit filtrage M3 : jeu minimal FERMÉ avant le réseau (production ; au banc, l'espace rp-box n'existe pas encore à
+# jeu minimal FERMÉ avant le réseau (production ; au banc, l'espace rp-box n'existe pas encore à
 # ce stade et le banc n'est jamais redémarré) ; retiré par ianpf-pare-feu à la fin d'un chargement réussi
 if [ -z "${NETNS:-}" ]; then
 cat > $UNITS/ianpf-pare-feu-precoce.service <<EOF
@@ -1223,7 +1223,7 @@ RuntimeDirectory=ianpf-suricata
 # configuration régénérée à chaque démarrage (« + » : hors bac à sable, écrit /etc/ianpf/suricata.yaml) :
 # HOME_NET = BOX_RESEAU + réseaux des zones du mode routeur ; en échec, la configuration précédente sert
 ExecStartPre=-+/opt/ianpf/bin/ianpf-suricata-conf
-# passage 10 : jamais zéro règle (dossier des règles absent ou vidé -> jeu de référence embarqué, sans réseau)
+# jamais zéro règle (dossier des règles absent ou vidé -> jeu de référence embarqué, sans réseau)
 ExecStartPre=-+/opt/ianpf/bin/ianpf-signatures socle
 # une file NFQUEUE par cœur (mode « workers ») : même nombre que la règle nft (source unique ianpf-suricata-files) ;
 # file pleine = paquet laissé passer sans inspection par défaut (nfq.fail-open: yes, GEL-SURICATA 10/12/2026), retardé
@@ -1233,7 +1233,7 @@ ExecStart=/bin/sh -c 'exec /usr/bin/suricata -c /etc/ianpf/suricata.yaml \$\$(/o
 # pas signaler Suricata (passé sous ianpf-suricata) : « Operation not permitted », et les règles mises à jour la nuit
 # n étaient jamais rechargées (constaté le 08/12)
 ExecReload=+/bin/kill -USR2 \$MAINPID
-# audit interne (demande D8) : l'inspection est tuée en dernier par le noyau en cas de mémoire pleine
+# l'inspection est tuée en dernier par le noyau en cas de mémoire pleine
 OOMScoreAdjust=-500
 Restart=always
 RestartSec=5
@@ -1290,12 +1290,12 @@ $NSOPT
 # ~10 s de plus à chaque démarrage : retour arrière d'une mise à jour > 90 s, essai P8)
 ExecStartPre=/opt/ianpf/bin/ianpf-unbound-conf
 ExecStart=/usr/sbin/unbound -d -c /etc/ianpf/unbound.conf
-# P8 (passage 10) : Unbound met ~10 s à charger la zone des menaces APRÈS son lancement ; en « simple », systemd le
+# Unbound met ~10 s à charger la zone des menaces APRÈS son lancement ; en « simple », systemd le
 # disait démarré tout de suite, l'interception DNS se posait et les services suivants partaient sur un DNS muet.
 # « notify » (Unbound d'Ubuntu, lié à libsystemd) : démarré = répond. Budget large pour le petit matériel.
 $UNBOUND_TYPE
 TimeoutStartSec=300
-# audit interne (demande D8) : le DNS filtrant est tué en dernier par le noyau en cas de mémoire pleine
+# le DNS filtrant est tué en dernier par le noyau en cas de mémoire pleine
 OOMScoreAdjust=-500
 ExecStartPost=/opt/ianpf/bin/ianpf-dns-interception on
 # filtrage web : plages horaires recalées dès le démarrage (sans échec possible du service)
@@ -1306,14 +1306,14 @@ RestartSec=2
 [Install]
 WantedBy=multi-user.target
 EOF
-# audit M2 (08/12) : les services root qui ne pilotent rien (agent, surveillant des postes, catégories, connecteur
+# 08/12/2026 : les services root qui ne pilotent rien (agent, surveillant des postes, catégories, connecteur
 # portail, statistiques) ne voient ni les sockets root (service d'actions, relais de l'assistance, effets de l'IA,
 # portail VPN, nettoyeur mail), ni le compte administrateur, ni le verrou d'authentification, ni les comptes VPN.
 # En plus, ianpf-action et le relais refusent tout appelant root rangé dans une unité ianpf-* (cgroup).
 SANS_ADMIN='InaccessiblePaths=-/run/ianpf -/run/ianpf-assistance -/run/ianpf-ia -/run/ianpf-vpn -/run/ianpf-courrier
 InaccessiblePaths=-/etc/ianpf/admin.json -/etc/ianpf/code-installation -/etc/issue.d/ianpf.issue -/etc/ianpf/vpn -/etc/ianpf/secrets -/var/lib/ianpf/auth-verrou.json
 InaccessiblePaths=-/etc/crowdsec'
-# audit interne ROO-2/ROO-3 : un uid 0, même sans capacité, reste obéi par systemd. Les services root qui n'ont pas à
+# un uid 0, même sans capacité, reste obéi par systemd. Les services root qui n'ont pas à
 # piloter d'unité ne voient donc NI la socket privée de systemd NI le bus système (D-Bus) NI l'interface varlink
 # du gestionnaire ; leur /run est en lecture seule (ProtectSystem=strict), donc aucune unité passagère à déposer.
 SANS_SYSTEMD='InaccessiblePaths=-/run/systemd/private -/run/systemd/io.systemd.Manager -/run/dbus/system_bus_socket -/var/run/dbus/system_bus_socket'
@@ -1350,13 +1350,13 @@ cat > $UNITS/ianpf-agent.service <<EOF
 [Unit]
 Description=IA-N Pare-feu - agent anti-rancon
 After=ianpf-pare-feu.service ianpf-suricata.service
-# audit interne (demande D8) : jamais abandonné par systemd après des plantages répétés
+# jamais abandonné par systemd après des plantages répétés
 StartLimitIntervalSec=0
 [Service]
 ExecStart=/usr/bin/python3 /opt/ianpf/agent/ianpf_agent.py
 Restart=always
 RestartSec=5
-# audit interne (demande D8) : mémoire et tâches bornées ; tué en DERNIER par le noyau en cas de mémoire pleine
+# mémoire et tâches bornées ; tué en DERNIER par le noyau en cas de mémoire pleine
 MemoryMax=256M
 TasksMax=64
 # W-M2 (vérification de 732d921, 17/12) : descripteurs bornés haut (filet contre une fuite : plus jamais 1024)
@@ -1365,13 +1365,13 @@ OOMScoreAdjust=-500
 UMask=0077
 $SANS_ADMIN
 InaccessiblePaths=-/etc/ianpf/ia.json -/etc/ianpf/portail.json -/etc/ianpf/tls -/etc/ianpf/tls-postes -/etc/ianpf/tls-vpn
-# audit interne ROO-3 : système en lecture seule sauf ses dossiers (avant : ProtectSystem=no, /run et /etc écrivables)
+# système en lecture seule sauf ses dossiers (avant : ProtectSystem=no, /run et /etc écrivables)
 ProtectSystem=strict
 ReadWritePaths=/etc/ianpf /var/lib/ianpf
 ReadWritePaths=-/var/spool/postfix
-# DUR-5 (demande résilience) : le lecteur NFLOG de l'agent écrit /var/log/ianpf/pare-feu.log
+# le lecteur NFLOG de l'agent écrit /var/log/ianpf/pare-feu.log
 ReadWritePaths=-/var/log/ianpf
-# D-SYS-SW-2 : le crochet de coupure du switch (lancé par l'agent) écrit son snmp.conf 600 temporaire ici
+# le crochet de coupure du switch (lancé par l'agent) écrit son snmp.conf 600 temporaire ici
 RuntimeDirectory=ianpf-switch
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
@@ -1442,7 +1442,7 @@ ReadWritePaths=-/srv/ianpf-sauvegardes
 ReadWritePaths=-/var/lib/ianpf-restauration
 # réservations DHCP et marqueur « actif » du DHCP de la box (page Adresses IP)
 ReadWritePaths=-/var/lib/ianpf-dhcp
-# audit interne DUR-1 : remise en 0600 des identifiants CrowdSec (reparer_droits, chaque minute)
+# remise en 0600 des identifiants CrowdSec (reparer_droits, chaque minute)
 ReadWritePaths=-/etc/crowdsec
 # Débannir (09/12/2026) : « cscli allowlists add » écrit dans la base de CrowdSec (liste blanche temporaire
 # ianpf-debannies : le videur ne repose pas une adresse débannie par l'administrateur)
@@ -1472,7 +1472,7 @@ After=network.target ianpf-pare-feu.service ianpf-sauvegardes-montage.service ia
 Wants=ianpf-action.service
 [Service]
 User=ianpf-ui
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-ui
 # droits des fichiers de l'interface remis par root avant chaque démarrage (« + » : hors bac à sable)
@@ -1540,14 +1540,14 @@ ExecStart=-/bin/sed -i '/Code de mise en service/d' /etc/issue.d/ianpf.issue
 # ZONE-CIBLES-RÉSEAU point 3 : un fichier local seulement, aucun réseau
 PrivateNetwork=yes
 EOF
-# assistant IA (audit M3, 08/12) : root SANS AUCUNE CAPACITÉ. Il ne garde de root que la propriété de ses fichiers
+# assistant IA (08/12/2026) : root SANS AUCUNE CAPACITÉ. Il ne garde de root que la propriété de ses fichiers
 # (/var/lib/ianpf, réglages root 0600 lus en propriétaire) ; il ne peut ni toucher nftables / Unbound / systemd, ni
 # entrer dans un autre espace de noms (nsenter : CAP_SYS_ADMIN absent + RestrictNamespaces), ni lire un disque brut
 # (PrivateDevices), ni joindre une socket root (/run remplacé par un dossier vide : seuls la socket des effets
 # /run/ianpf-ia et le résolveur DNS restent visibles, en lecture). Ses effets réseau (isoler, bloquer une adresse ou un
 # domaine) et ses notifications sont DEMANDÉS à ianpf-action (socket /run/ianpf-ia/effets.sock, liste fermée,
 # garde-fous de ianpf_commun réappliqués là-bas, appelant vérifié par uid ET unité). /etc/ianpf : lecture seule.
-# Audit interne IA-3 : uid 0, même sans capacité, pouvait écrire tout l'état root du pare-feu. Le service tourne
+# uid 0, même sans capacité, pouvait écrire tout l'état root du pare-feu. Le service tourne
 # désormais sous le compte SANS ROOT ianpf-ia : il n'écrit que /var/lib/ianpf/ia ; il LIT la configuration, le
 # journal et l'état des garde-fous par la même socket (opérations « lire », « verifier », « noter »), jamais
 # directement ; /etc/ianpf et le reste de /var/lib/ianpf lui sont fermés par les droits Unix.
@@ -1560,7 +1560,7 @@ ConditionPathExists=/etc/ianpf/ia.json
 [Service]
 ExecStart=/usr/bin/python3 /opt/ianpf/agent/ianpf_ia.py
 User=ianpf-ia
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-ia
 SupplementaryGroups=
@@ -1631,11 +1631,11 @@ CPUQuota=25%
 TasksMax=16
 $DURCI
 PrivateDevices=yes
-# audit SYS-8 : trames du réseau analysées en root -> secrets invisibles ; CAP_SYS_ADMIN au banc seulement ($CAP_NS)
+# trames du réseau analysées en root -> secrets invisibles ; CAP_SYS_ADMIN au banc seulement ($CAP_NS)
 CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN $CAP_NS
 InaccessiblePaths=-/etc/ianpf/secrets -/etc/ianpf/admin.json -/etc/ianpf/vpn -/etc/ianpf/courrier -/etc/ianpf/ia.json -/etc/ianpf/code-installation -/etc/crowdsec
 RestrictAddressFamilies=AF_PACKET AF_NETLINK AF_UNIX AF_INET AF_INET6
-# D-SYS-SW-2 / SYS-8 : appels système bornés (setns compris dans @system-service via @process)
+# appels système bornés (setns compris dans @system-service via @process)
 SystemCallFilter=@system-service
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
@@ -1683,7 +1683,7 @@ SystemCallArchitectures=native
 # CAP_DAC_OVERRIDE / CAP_CHOWN : ExecStartPre (root) régénère la configuration et écrit dans /var/lib/ianpf-dhcp
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_CHOWN CAP_DAC_OVERRIDE
 RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX AF_PACKET
-# audit interne ROO-1/ROO-4 : un dnsmasq compromis ne voit ni les secrets ni les sockets root
+# un dnsmasq compromis ne voit ni les secrets ni les sockets root
 $SANS_ADMIN
 InaccessiblePaths=-/etc/ianpf/ia.json -/etc/ianpf/portail.json -/etc/ianpf/tls -/etc/ianpf/tls-postes -/etc/ianpf/tls-vpn -/etc/ianpf/courrier -/etc/ianpf/autodefense -/etc/ianpf/snmp -/etc/ianpf/acme
 [Install]
@@ -1707,7 +1707,7 @@ TasksMax=16
 $DURCI
 ReadWritePaths=/var/lib/ianpf-dhcp
 PrivateDevices=yes
-# audit interne ROO-1 : secrets et sockets root invisibles pour la veille des adresses
+# secrets et sockets root invisibles pour la veille des adresses
 $SANS_ADMIN
 InaccessiblePaths=-/etc/ianpf/ia.json -/etc/ianpf/portail.json -/etc/ianpf/tls -/etc/ianpf/tls-postes -/etc/ianpf/tls-vpn -/etc/ianpf/courrier
 CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_ADMIN CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
@@ -1720,7 +1720,7 @@ EOF
 # renommage, aucune copie figée ; l'ancien n'est repris que s'il est plus récent).
 install -d -m 700 -o root -g root /var/lib/ianpf/stats
 # AD-B1 (vérification de 5f42abc, RGPD) : pas de marque stats-oui (refus d'avant cette version, ou « oui » sans choix
-# daté remis à « non » plus haut, D-STATS-1) : identifiant et journal EFFACÉS (anciens et nouveaux noms), jamais migrés
+# daté remis à « non » plus haut) : identifiant et journal EFFACÉS (anciens et nouveaux noms), jamais migrés
 if [ -f /var/lib/ianpf/stats-oui ]; then
   python3 -I /opt/ianpf/agent/ianpf_stats.py migrer >/dev/null 2>&1 || echo "  !! statistiques anonymes : reprise des anciens fichiers non faite (ianpf_stats.py migrer)"
 else
@@ -1733,7 +1733,7 @@ cat > $UNITS/ianpf-stats.service <<EOF
 [Unit]
 Description=IA-N Pare-feu - statistiques anonymes (si acceptees)
 After=network-online.target
-# passage 11b : sans « oui » daté de l'administrateur (marque tenue par ianpf-action), l'unité ne s'exécute même pas
+# sans « oui » daté de l'administrateur (marque tenue par ianpf-action), l'unité ne s'exécute même pas
 ConditionPathExists=/var/lib/ianpf/stats-oui
 $DEP
 [Service]
@@ -1742,7 +1742,7 @@ $DEP
 $NSOPT
 Type=oneshot
 ExecStart=/usr/bin/python3 /opt/ianpf/agent/ianpf_stats.py quotidien
-# audit interne ROO-3 : AUCUNE capacité (statistiques anonymes : lecture de l'état, un envoi HTTPS), /run invisible
+# AUCUNE capacité (statistiques anonymes : lecture de l'état, un envoi HTTPS), /run invisible
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/var/lib/ianpf/stats
@@ -1839,7 +1839,7 @@ SystemCallErrorNumber=EPERM
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 CapabilityBoundingSet=
 AmbientCapabilities=
-# audit interne ROO-2 : uid 0 sans capacité reste obéi par systemd ; /run est donc remplacé par un dossier vide en
+# uid 0 sans capacité reste obéi par systemd ; /run est donc remplacé par un dossier vide en
 # lecture seule (ni socket privée de systemd, ni bus système) ; la mise à jour automatique est DEMANDÉE par un
 # fichier, vu par l'unité fixe ianpf-maj-auto.path (plus de systemd-run depuis ce service)
 TemporaryFileSystem=/run:ro
@@ -1849,10 +1849,10 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 EOF
-# mise à jour automatique demandée par le portail (audit interne ROO-2) : le service du portail dépose
+# mise à jour automatique demandée par le portail : le service du portail dépose
 # /var/lib/ianpf/portail/maj-auto.json (dossier root 0700) ; cette unité root la relit, l'efface, la revalide
 # (option active, version annoncée, plus récente) et lance l'opération (ianpf-maj-operation), comme avant.
-# audit interne RES-12 : une mise à jour (ou un retour) coupée par le courant PENDANT son contrôle de santé est reprise
+# une mise à jour (ou un retour) coupée par le courant PENDANT son contrôle de santé est reprise
 # au démarrage : contrôle refait, retour à la version validée s'il échoue (« ianpf-maj reprise » ne fait rien sinon)
 cat > $UNITS/ianpf-maj-reprise.service <<EOF
 [Unit]
@@ -1866,7 +1866,7 @@ TimeoutStartSec=600
 [Install]
 WantedBy=multi-user.target
 EOF
-# D12-bis : décisions CrowdSec « ssh-local » (poste interne qui rate SSH) -> port 22 seul bloqué 15 min ; zone
+# décisions CrowdSec « ssh-local » (poste interne qui rate SSH) -> port 22 seul bloqué 15 min ; zone
 # d'administration jamais bannie (liste blanche tenue à jour). Toutes les 15 s.
 cat > $UNITS/ianpf-ssh-local.service <<EOF
 [Unit]
@@ -1891,7 +1891,7 @@ AccuracySec=2
 [Install]
 WantedBy=timers.target
 EOF
-# D-SYS-SW-2 (SYS-6) : entretien du switch toutes les 5 min (relevé de l'historique des emplacements, nouvel essai des
+# entretien du switch toutes les 5 min (relevé de l'historique des emplacements, nouvel essai des
 # coupures échouées pour motif passager, réouvertures manquées). Root (secrets SNMP root 600 désignés par chemin),
 # confiné : système en lecture seule sauf son état, aucune capacité réseau brute, appels système bornés.
 cat > $UNITS/ianpf-switch-entretien.service <<EOF
@@ -1904,7 +1904,7 @@ $DEP
 Type=oneshot
 $NSOPT
 ExecStart=/usr/bin/python3 -I -B /opt/ianpf/agent/ianpf_switch.py --entretien
-# SYS-4 : le module se borne lui-même à 240 s (DELAI_TOTAL) ; marge pour l'arrêt
+# le module se borne lui-même à 240 s (DELAI_TOTAL) ; marge pour l'arrêt
 TimeoutStartSec=300
 Nice=10
 MemoryMax=96M
@@ -1943,7 +1943,7 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target
 EOF
-# D-SYS-SW-6 : garde ARP des switchs rechargée en root (l'entretien, confiné, n'a pas CAP_NET_ADMIN) : à chaque
+# garde ARP des switchs rechargée en root (l'entretien, confiné, n'a pas CAP_NET_ADMIN) : à chaque
 # changement de switchs.conf, et sur la demande déposée par le module (/var/lib/ianpf/switch-garde.demande)
 # Batteries du 17 et du 18/12 (serveur-1) : 6 changements rapprochés de switchs.conf = 6 lancements en quelques
 # secondes -> limite de lancement du service (5 en 10 s par défaut) -> .path en « unit-start-limit-hit », garde ARP
@@ -2015,7 +2015,7 @@ $DEP
 [Service]
 $NSOPT
 User=ianpf-assistance
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-assistance
 ExecStart=/usr/bin/python3 -I -B /opt/ianpf/agent/ianpf_assistance.py demon
@@ -2063,7 +2063,7 @@ $DEP
 [Service]
 $NSOPT
 User=ianpf-postes
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-postes
 EnvironmentFile=-/etc/ianpf/ianpf.conf
@@ -2114,7 +2114,7 @@ Description=IA-N Pare-feu - postes Windows : surveillant (isole un poste attaque
 After=ianpf-pare-feu.service ianpf-postes-recepteur.service
 [Service]
 ExecStart=/usr/bin/python3 -I -B /opt/ianpf/agent/ianpf_postes.py surveillant
-# D-VPN-3 : « conntrack -D » (coupure d'un poste VPN isolé) : CAP_NET_ADMIN de CONFINE_ROOT + netlink (aucun
+# « conntrack -D » (coupure d'un poste VPN isolé) : CAP_NET_ADMIN de CONFINE_ROOT + netlink (aucun
 # RestrictAddressFamilies) suffisent ; dans le netns du banc via CAP_NS ; rien d'ouvert en plus
 Restart=always
 RestartSec=3
@@ -2122,7 +2122,7 @@ MemoryMax=96M
 TasksMax=32
 $SANS_ADMIN
 InaccessiblePaths=-/etc/ianpf/ia.json -/etc/ianpf/portail.json -/etc/ianpf/tls -/etc/ianpf/tls-vpn -/etc/ianpf/courrier
-# audit interne ROO-3 : ProtectSystem=strict (avant : full, /run et /var écrivables), capacités sur liste positive
+# ProtectSystem=strict (avant : full, /run et /var écrivables), capacités sur liste positive
 ProtectSystem=strict
 ReadWritePaths=/etc/ianpf /var/lib/ianpf
 ReadWritePaths=-/var/spool/postfix
@@ -2137,7 +2137,7 @@ cat > $UNITS/ianpf-listes.service <<EOF
 Description=IA-N Pare-feu - mise a jour des listes de menaces et des regles
 $DEP
 [Service]
-# LISTES (passage 13, 10/12/2026) : ET Open, ClamAV, HaGeZi, abuse.ch, Spamhaus téléchargés dans l'espace réseau de
+# LISTES (10/12/2026) : ET Open, ClamAV, HaGeZi, abuse.ch, Spamhaus téléchargés dans l'espace réseau de
 # la box (au banc : rp-box, sous la garde ; chez un client NSOPT est vide : même espace réseau qu'avant)
 $NSOPT
 Type=oneshot
@@ -2145,11 +2145,11 @@ Type=oneshot
 # (LISTES-PROTÉGÉES) ; ianpf-listes lancée ailleurs (essais, à la main) ne résout JAMAIS un nom réel
 Environment=IANPF_NOMS_RESOUDRE=1
 ExecStart=/bin/sh -c '/opt/ianpf/bin/ianpf-signatures suricata; /opt/ianpf/bin/ianpf-signatures clamav; /opt/ianpf/bin/ianpf-listes; systemctl reload ianpf-suricata'
-# LISTES-MÉMOIRE (10/12/2026) : filet mémoire. Pic mesuré au banc (passage 13, serveur-1 : Dell R610, Xeon L5639 de
+# LISTES-MÉMOIRE (10/12/2026) : filet mémoire. Pic mesuré au banc (serveur-1 : Dell R610, Xeon L5639 de
 # 2010) : 722 Mo pour l'ensemble
 # (essai des règles ET Open par suricata -T, essai des signatures par freshclam, listes). Les listes seules, après le
 # traitement en flux : ~50 Mo (hors ligne, 127 450 noms). 1100M = pic mesuré au banc 722 Mo x 1,5, arrondi. Pas de
-# mesure sur N100/N150 (décision de l'éditeur du 10/12/2026 : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150).
+# mesure sur N100/N150 (choix ElectroniSafe, 10/12/2026 : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150).
 # Dépassement = arrêt de l'unité
 # (OOMPolicy=stop) : ianpf-listes-echec garde les listes précédentes et envoie msg.listes_echec (une fois par heure).
 MemoryMax=${IANPF_LISTES_MEMOIRE_MAX:-1100M}
@@ -2181,7 +2181,7 @@ PrivateTmp=yes
 ReadWritePaths=/var/lib/ianpf/categories
 RuntimeDirectory=ianpf-categories
 RuntimeDirectoryMode=0755
-# audit interne ROO-2/ROO-3 : AUCUNE capacité (le journal d'Unbound est lu par le groupe ianpf-dnslog, plus par
+# AUCUNE capacité (le journal d'Unbound est lu par le groupe ianpf-dnslog, plus par
 # CAP_DAC_READ_SEARCH : donc plus d'open_by_handle_at possible), /run réduit à son propre dossier, cgroupfs en
 # lecture seule, filtre d'appels système
 SupplementaryGroups=ianpf-dnslog
@@ -2224,7 +2224,7 @@ $DEP
 [Service]
 $NSOPT
 User=ianpf-blocage
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-blocage
 EnvironmentFile=-/etc/ianpf/ianpf.conf
@@ -2428,22 +2428,22 @@ $DEP
 [Service]
 $NSOPT
 User=ianpf-courrier
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-courrier
-# D-COU-1 : COU-11 socket clamd (groupe clamav) ; COU-12 antivirus exigé s'il est installé ; COU-1/COU-3 chien de garde
+# COU-11 socket clamd (groupe clamav) ; COU-12 antivirus exigé s'il est installé ; COU-1/COU-3 chien de garde
 SupplementaryGroups=clamav
 Environment=IANPF_COURRIER_ANTIVIRUS=$AV_COURRIER
 Type=notify
 NotifyAccess=main
 WatchdogSec=120
 ExecStartPre=+/bin/sh -c 'grep -E "^(MODE|LANGUE|COURRIER_[A-Z_]+)=" /etc/ianpf/ianpf.conf > /run/ianpf-courrier/conf; chown ianpf-courrier /run/ianpf-courrier/conf; chmod 600 /run/ianpf-courrier/conf'
-# audit I9 : les fichiers du nettoyeur appartiennent à son utilisateur (une restauration ou un outil root les laissait
+# les fichiers du nettoyeur appartiennent à son utilisateur (une restauration ou un outil root les laissait
 # en root 0600 : réglages illisibles, ignorés sans signal)
 ExecStartPre=+/bin/sh -c 'd=/var/lib/ianpf-courrier; [ -d "\$\$d" ] && [ ! -L "\$\$d" ] && find "\$\$d" -xdev -maxdepth 2 ! -type l -user root -exec chown ianpf-courrier:ianpf-courrier {} + ; true'
 ExecStart=/usr/bin/python3 -I -B /opt/ianpf/agent/ianpf_courrier.py
 LoadCredential=courrier-cle:/etc/ianpf/courrier/cle
-# contrôleur Rspamd (apprentissage « ce n'était pas une arnaque ») : mot de passe exigé (audit M11)
+# contrôleur Rspamd (apprentissage « ce n'était pas une arnaque ») : mot de passe exigé
 LoadCredential=rspamd-controleur:/etc/ianpf/courrier/rspamd-controleur
 StateDirectory=ianpf-courrier
 StateDirectoryMode=0700
@@ -2597,7 +2597,7 @@ done
 echo "== 6/7 Défense collaborative CrowdSec (lecture des alertes Suricata)"
 # Hub CrowdSec = collection locale ianpf/base SEULE (etc/crowdsec/ianpf-base.yaml : syslog-logs, dateparse-enrich,
 # collections sshd et suricata ; raisons dans le fichier). Tout le reste est retiré (crowdsecurity/linux, geoip-enrich,
-# whitelists, collections web…). « hub upgrade » n'agit plus que sur des éléments SANS données (D15 : versions de l'éditeur).
+# whitelists, collections web…). « hub upgrade » n'agit plus que sur des éléments SANS données (versions de l'éditeur).
 IANPF_HUB_BASE="$SRC/etc/crowdsec/ianpf-base.yaml" /opt/ianpf/bin/ianpf-crowdsec-hub appliquer   || echo "  !! hub CrowdSec : ianpf/base non conforme (voir « ianpf-crowdsec-hub verifier »)"
 mkdir -p /etc/crowdsec/acquis.d
 rm -f /etc/crowdsec/acquis.d/ianpf-amorce.yaml   # amorce de l'étape 1 (machine neuve) : remplacée par nos sources
@@ -2620,7 +2620,7 @@ whitelist:
     # le nom du logiciel doit être dans le champ « signature » de l'alerte (texte de la RÈGLE, jamais contrôlé par l'attaquant)
     - "evt.Line.Raw matches '(?i)\"signature\":\"[^\"]*(teamviewer|anydesk|rustdesk|splashtop|screenconnect|connectwise|logmein|chrome remote|remote desktop|quick ?assist|ninja|datto|kaseya|atera|n-able|manageengine|vnc|supremo|dwservice)'"
 EOF
-# audit interne IA-2 (défense en profondeur) : une règle écrite par l'IA ne fait qu'INFORMER. CrowdSec lit le même
+# une règle écrite par l'IA ne fait qu'INFORMER. CrowdSec lit le même
 # eve.json : ses alertes (sid 9901000-9901999, signature « IA-N IA … ») ne déclenchent jamais de bannissement.
 # (champ exact à confirmer au banc avec « cscli explain » ; le texte brut de la ligne est utilisé, comme ci-dessus)
 cat > /etc/crowdsec/parsers/s02-enrich/ianpf-regles-ia.yaml <<'EOF'
@@ -2632,7 +2632,7 @@ whitelist:
     - "evt.Line.Raw matches '\"signature_id\":9901[0-9]{3}[,}]'"
     - "evt.Line.Raw matches '\"signature\":\"IA-N IA'"
 EOF
-# audit interne DUR-3 + D12-bis (décision du 09/12) : essais de mots de passe SSH sur la box surveillés MÊME depuis le
+# 09/12/2026 : essais de mots de passe SSH sur la box surveillés MÊME depuis le
 # réseau local. Liste blanche du hub (plages privées, crowdsecurity/whitelists) remplacée : boucle locale toujours
 # exemptée ; plages privées exemptées pour tout SAUF les journaux sshd. Une adresse PRIVÉE n'est JAMAIS bannie : le
 # profil « ianpf_ssh_reseau_local » produit une décision « ssh-local » (15 min) que le videur ignore ; ianpf-ssh-local
@@ -2651,7 +2651,7 @@ whitelist:
 EOF
 cat > /etc/crowdsec/parsers/s02-enrich/ianpf-reseau-local.yaml <<'EOF'
 name: ianpf/reseau-local
-description: "IA-N : reseau local jamais banni ; seuls les essais SSH sur la box sont suivis (audit DUR-3, D12-bis)"
+description: "IA-N : reseau local jamais banni ; seuls les essais SSH sur la box sont suivis"
 filter: "evt.Meta.service != 'ssh'"
 whitelist:
   reason: "reseau local (hors SSH de la box)"
@@ -2681,7 +2681,7 @@ if [ ! -e /var/log/auth.log ]; then
   printf 'source: journalctl\njournalctl_filter:\n  - "_SYSTEMD_UNIT=ssh.service"\nlabels:\n  type: syslog\n' > /etc/crowdsec/acquis.d/ianpf-ssh.yaml
 fi
 /opt/ianpf/bin/ianpf-ssh-local >/dev/null 2>&1 || true   # liste blanche de la zone d'administration
-# D-CAPI-1 : choix enregistré posé (défaut : CAPI désactivée par /etc/crowdsec/config.yaml.local, réversible) ;
+# choix enregistré posé (défaut : CAPI désactivée par /etc/crowdsec/config.yaml.local, réversible) ;
 # aucun enregistrement ici ; online_api_credentials.yaml jamais supprimé
 /opt/ianpf/bin/ianpf-crowdsec-capi appliquer --sans-relance || echo "  !! partage CrowdSec : choix non appliqué"
 crowdsec -t >/dev/null 2>&1 || echo "  !! configuration CrowdSec refusée par « crowdsec -t » : vérifier les fichiers ianpf-*.yaml"
@@ -2701,22 +2701,22 @@ if [ -e "$V_YAML" ] && ! grep -qsE '^api_key: *"?[A-Za-z0-9+/=_-]{16,}' "$V_YAML
 fi
 if [ -e /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml ]; then
   sauve /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
-  # D12-bis : le videur n'applique QUE les bannissements ; « ssh-local » (poste interne) est traité par ianpf-ssh-local
-  # Passage 6 (09/12/2026) : le fichier de l'éditeur finit SANS saut de ligne (« listen_port: 60601 ») ; l'ancien
+  # le videur n'applique QUE les bannissements ; « ssh-local » (poste interne) est traité par ianpf-ssh-local
+  # 09/12/2026 : le fichier de l'éditeur finit SANS saut de ligne (« listen_port: 60601 ») ; l'ancien
   # « printf >> » collait « supported_decisions_types: » à cette ligne -> videur 0.0.38 refusé (« [51:16] mapping value
   # is not allowed »). Réécriture par ligne (bin/ianpf-videur-conf, réparation comprise), puis « -t » du videur.
   /opt/ianpf/bin/ianpf-videur-conf /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml --origine installation \
     || echo "  !! videur CrowdSec : configuration refusée, fichier d'avant remis (voir ci-dessus)" >&2
 fi
-# audit interne DUR-1 : identifiants des API CrowdSec (locale et centrale) root seul ; une mise à jour du paquet peut
+# identifiants des API CrowdSec (locale et centrale) root seul ; une mise à jour du paquet peut
 # les recréer en 0644 : ianpf-action les remet en 0600 chaque minute (reparer_droits)
 for f in /etc/crowdsec/local_api_credentials.yaml /etc/crowdsec/online_api_credentials.yaml \
          /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local; do
   if [ -f "$f" ] && [ ! -L "$f" ]; then chown root:root "$f"; chmod 600 "$f"; fi
 done
-# audit interne FIL-4 : le videur n'accroche que « input » (la box seule) ; après chacun de ses démarrages, la chaîne
+# le videur n'accroche que « input » (la box seule) ; après chacun de ses démarrages, la chaîne
 # « ianpf_transit » (crochet forward, trafic ponté ou routé) est reposée dans ses tables par ianpf-pare-feu
-# Passage 7 (09/12/2026) : ce bloc écrivait « ianpf.conf », le MÊME fichier que l'unité posée à l'étape 5 (espace
+# 09/12/2026 : ce bloc écrivait « ianpf.conf », le MÊME fichier que l'unité posée à l'étape 5 (espace
 # réseau de la box : NetworkNamespacePath + dépendances) -> écrasé : videur dans l'espace de l'HÔTE, API locale
 # (127.0.0.1:8080 dans rp-box) injoignable, table nft côté hôte. Fichier à part, l'unité d'espace réseau est gardée.
 mkdir -p /etc/systemd/system/crowdsec-firewall-bouncer.service.d
@@ -2725,7 +2725,7 @@ printf '[Service]\nExecStartPost=-/opt/ianpf/bin/ianpf-pare-feu --crowdsec\n' \
 # (box déjà touchée : « ianpf.conf » est réécrit à chaque installation par la boucle de l'étape 5)
 systemctl daemon-reload 2>/dev/null || true
 # DÉBANNIR ET PPA (09/12/2026) : une mise à jour AUTOMATIQUE (unattended-upgrades, dépôts PPA et packagecloud ci-dessus)
-# de suricata ou de crowdsec ne doit plus casser nos droits ni nos règles (passage 10, 16:59 : /var/lib/suricata refermé,
+# de suricata ou de crowdsec ne doit plus casser nos droits ni nos règles (/var/lib/suricata refermé,
 # 5 règles chargées). (1) après CHAQUE passage de dpkg : ianpf-apres-paquets (dossier des règles, Suricata de l'éditeur
 # arrêté, acquisition, videur, hub ianpf/base, identifiants ; relances si besoin ; journal) ; (2) les mises à jour
 # automatiques héritent de CROWDSEC_SETUP_UNATTENDED_DISABLE (pas de « cscli setup unattended » : hub et données de tiers)
@@ -2734,7 +2734,7 @@ printf 'DPkg::Post-Invoke { "if [ -x /opt/ianpf/bin/ianpf-apres-paquets ]; then 
 mkdir -p /etc/systemd/system/apt-daily-upgrade.service.d
 printf '[Service]\nEnvironment=CROWDSEC_SETUP_UNATTENDED_DISABLE=1\n' > /etc/systemd/system/apt-daily-upgrade.service.d/ianpf-crowdsec.conf
 systemctl daemon-reload 2>/dev/null || true
-# audit interne FIL-9 : nftables.service (« flush ruleset » au démarrage ou à la main) viderait tout le pare-feu
+# nftables.service (« flush ruleset » au démarrage ou à la main) viderait tout le pare-feu
 systemctl mask nftables.service >/dev/null 2>&1 || true
 
 echo "== 7/7 Démarrage"
@@ -2752,7 +2752,7 @@ fi
 # interface (ianpf-ui) : groupe ianpf-ui + setgid sur /etc/ianpf, ianpf.conf et clé TLS lisibles par le groupe,
 # admin.json / ia.json / code d'installation root 0600, dépôt des mises à jour à ianpf-ui (même code que le service)
 python3 -I -B /opt/ianpf/agent/ianpf_action.py --droits || echo "  !! droits de l'interface non appliqués"
-# droits attendus sur /etc/ianpf (passage 8 : dossier remis en 0755 sans setgid, carte mail en root:root) :
+# droits attendus sur /etc/ianpf (dossier remis en 0755 sans setgid, carte mail en root:root) :
 # droits remis une dernière fois puis CONTRÔLÉS ; une dérive fait échouer l'installation (code 3)
 verif_droits_fin() {
   python3 -I -B /opt/ianpf/agent/ianpf_action.py --droits >/dev/null 2>&1 || true
@@ -2762,7 +2762,7 @@ verif_droits_fin() {
     exit 3
   fi
 }
-# audit interne DUR-3 : SSH de la box durci (10-ianpf.conf toujours ; « clés seules » seulement si personne n'est coupé) ;
+# SSH de la box durci (10-ianpf.conf toujours ; « clés seules » seulement si personne n'est coupé) ;
 # « sshd -t » avant tout rechargement, retour à l'état d'avant s'il échoue. Au banc : sshd du serveur, jamais touché.
 if [ "$MODE" = production ]; then
   /opt/ianpf/bin/ianpf-ssh-durcir || echo "  !! durcissement SSH non appliqué (configuration sshd d'avant conservée)"
@@ -2801,14 +2801,14 @@ LISTE="$LISTE ianpf-verif-droits.timer"   # AC-M1 (vérification de a68fa54) : c
 ecran() {   # écran de la box : adresse, empreinte et code de mise en service (tant que la box n'est pas mise en service)
   EMPREINTE=$(openssl x509 -in /etc/ianpf/tls/cert.pem -noout -fingerprint -sha256 | cut -d= -f2)
   mkdir -p /etc/issue.d
-  # revue de sécurité n° 26 (16/12) : fichier créé FERMÉ (umask 077) ; avant, lisible par tous jusqu'au chmod qui suit
+  # 16/12/2026 : fichier créé FERMÉ (umask 077) ; avant, lisible par tous jusqu'au chmod qui suit
   ( umask 077; {
     echo "IA-N Pare-feu — https://$UI_ECOUTE:$UI_PORT"
     echo "Empreinte du certificat : $EMPREINTE"
     if [ -s /etc/ianpf/code-installation ]; then echo "Code de mise en service : $(cat /etc/ianpf/code-installation)"; fi
     echo
   } > /etc/issue.d/ianpf.issue )
-  chmod 600 /etc/issue.d/ianpf.issue   # audit interne AUT-6 : le code n'est lisible que par root (agetty tourne en root)
+  chmod 600 /etc/issue.d/ianpf.issue   # le code n'est lisible que par root (agetty tourne en root)
   echo "Empreinte du certificat (à comparer avec celle du navigateur) : $EMPREINTE"
   [ -s /etc/ianpf/code-installation ] && echo "Code d'installation (à usage unique, aussi affiché sur l'écran de la box) : $(cat /etc/ianpf/code-installation)"
   return 0
@@ -2821,9 +2821,9 @@ if [ $MODE = production ] && ! ip link show br0 >/dev/null 2>&1; then
   verif_droits_fin
   exit 0
 fi
-# LISTES (passage 13, 10/12/2026) : une minuterie « Persistent=true » (re)démarrée RATTRAPE l'échéance manquée et lance
-# son service tout de suite (ianpf-listes au banc, 03:36:25 : 127 450 domaines et ET Open téléchargés hors de la box ;
-# ianpf-stats au passage 11b). Cas général : avant (re)démarrage, la date du dernier passage (fichier « stamp » de
+# LISTES (10/12/2026) : une minuterie « Persistent=true » (re)démarrée RATTRAPE l'échéance manquée et lance
+# son service tout de suite (ianpf-listes au banc : 127 450 domaines et ET Open téléchargés hors de la box ;
+# ianpf-stats aussi). Cas général : avant (re)démarrage, la date du dernier passage (fichier « stamp » de
 # systemd) est mise à maintenant ; la minuterie part à sa prochaine échéance, jamais à l'installation. Une première
 # exécution voulue est lancée explicitement (listes : plus bas).
 minuterie_sans_rattrapage() {   # <unité .timer>
@@ -2851,12 +2851,12 @@ for s in $LISTE; do
       # AC-M3 (vérification de a68fa54) : banc monté avant : partages du banc sortis de /var/lib/ianpf (relance unique)
       [ $s = ianpf-banc-machines ] && { bash /opt/ianpf/banc/machines.sh migrer || echo "  !! partages du banc non déplacés"; } ;;
     # P16-IMAP (10/12/2026) : au banc (--banc), le nettoyeur n'est JAMAIS (re)démarré par l'installation : une vraie
-    # boîte mail peut y être reliée (D-COURRIER-BANC = a). Activé seulement, comme chez un client ; rien d'autre ne
+    # boîte mail peut y être reliée. Activé seulement, comme chez un client ; rien d'autre ne
     # change hors banc (relancé, sauf suspendu par l'administrateur).
     ianpf-courrier) if [ "$COURRIER_SUSPENDU" = oui ]; then echo "  ianpf-courrier : suspendu avant l'installation, laissé suspendu"
                     elif [ "$MODE" = banc ]; then echo "  banc : ianpf-courrier ni démarré ni relancé (aucun accès à une vraie boîte mail)"
                     else systemctl restart $s || echo "  !! $s ne démarre pas"; fi ;;
-    # passage 11b : l'installation ne démarre JAMAIS les compteurs anonymes (un minuteur relancé avec Persistent=true
+    # l'installation ne démarre JAMAIS les compteurs anonymes (un minuteur relancé avec Persistent=true
     # rattrape l'échéance et lance le service tout de suite). Minuteur activé seulement : il part au démarrage
     # suivant, ou quand l'administrateur dit « oui » (ianpf-action) ; un minuteur déjà actif le reste.
     ianpf-stats.timer) : ;;
@@ -2875,7 +2875,7 @@ esac
 systemctl restart crowdsec-firewall-bouncer 2>/dev/null || true
 # filtrage web : premier téléchargement des listes UTILISÉES, en tâche de fond (le minuteur reprend sinon)
 systemctl start --no-block ianpf-categories-maj.service 2>/dev/null || true
-# LISTES (passage 13, 10/12/2026) : première mise à jour des listes et signatures, EXPLICITE et journalisée, dans
+# LISTES (10/12/2026) : première mise à jour des listes et signatures, EXPLICITE et journalisée, dans
 # l'espace réseau de la box (unité ianpf-listes), chez un client seulement et seulement si les listes manquent ou ont
 # plus de 20 h : la protection est complète quelques minutes après l'installation. Au banc : jamais (pas d'Internet,
 # jeu de référence remis par la batterie).

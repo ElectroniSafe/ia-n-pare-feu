@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE : P16Q (10/12/2026). « rspamadm configdump » (banc/essai-rspamd-sans-tiers.py,
 # partie 2) ouvrait une connexion TCP vers le résolveur de l'hôte (127.0.0.53:53, lu dans /etc/resolv.conf avant la
-# configuration) : 5 SYN jetés par la garde du banc, preuve-rejeu-courrier rc=97 au passage 16 quinquies.
+# configuration) : 5 SYN jetés par la garde du banc, preuve-rejeu-courrier rc=97 le 10/12/2026.
 # Un faux « rspamadm » placé en tête du PATH note l'espace réseau de CHAQUE appel :
 #   R1  aucun appel dans l'espace réseau de l'essai (celui de l'hôte) ;
 #   R2  en root (unshare possible) : la partie 2 est bien jouée (5 appels), chacun dans un espace réseau vide ;

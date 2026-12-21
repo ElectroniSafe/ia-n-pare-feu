@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai hors box de SYS-1 / D-SYS-1 (port 80 du renouvellement du certificat) : agent/ianpf_systeme.py
+# IA-N Pare-feu — essai hors box de SYS-1 (port 80 du renouvellement du certificat) : agent/ianpf_systeme.py
 # avec un « ianpf-pare-feu » et un nft simulés, rien d'installé.
 #   python3 banc/essai-acme-port.py
 # Vérifie : ouverture par « ianpf-pare-feu --acme on 15 » (plus de règle en tête de chaîne) ; ouverture refusée =

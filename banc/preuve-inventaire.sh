@@ -257,7 +257,7 @@ t0 = float(sys.argv[1])   # seulement les adresses de CET essai (celles des essa
 print(sum(1 for v in a.values() if v.get("port") == "rp-sat" and v.get("premiere", 0) >= t0))
 EOF
 )
-# passage 10 : « 0 enregistrée » passait (≤ 64) alors que le démon ne voyait plus AUCUN port ajouté : au moins 1 exigé
+# 09/12/2026 : « 0 enregistrée » passait (≤ 64) alors que le démon ne voyait plus AUCUN port ajouté : au moins 1 exigé
 r I20 "Avalanche de 200 fausses adresses ARP (port rp-sat)" "entre 1 et 64 enregistrées (port vu, plafond tenu)" "$enr enregistrée(s)" $([ "$enr" -ge 1 ] && [ "$enr" -le 64 ]; echo $?)
 crit=$(python3 - <<'EOF'
 import json

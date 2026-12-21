@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE (porte) de la revue de sécurité n° 11 (16/12/2026) : le passage en mode routeur
+# IA-N Pare-feu — essai HORS LIGNE (porte) de la revue de sécurité (16/12/2026) : le passage en mode routeur
 #   - garde la configuration de la carte d'administration (ADMIN_CARTE) dans 98-ianpf-admin.yaml ;
 #   - met ses fichiers de côté sous SON suffixe « .ianpf-routeur », sans jamais écraser l'original d'avant
 #     l'installation (« .ianpf-desactive », posé par le pont) ni un fichier déjà mis de côté ;
@@ -123,7 +123,7 @@ verifier("désinstalleur (routeur) : « .ianpf-desactive » remis seulement s'il
          'if [ ! -f /etc/netplan/99-rempart-pont.yaml ] && [ ! -f /etc/netplan/99-ianpf-pont.yaml ]; then' in d[i_r:i_d + 10])
 verifier("commandes système toutes remplacées (netplan get, sysctl du fichier d'essai) : rien de lancé",
          all(c[:2] == ["netplan", "get"] or (c[:3] == ["sysctl", "-q", "-p"] and c[3].startswith(T)) for c in APPELS), APPELS)
-# 7. revue de sécurité n° 6 : sans zone « lan » ni ADMIN_DEPUIS valable, AUCUNE zone d'administration (comme le précoce)
+# 7. revue de sécurité : sans zone « lan » ni ADMIN_DEPUIS valable, AUCUNE zone d'administration (comme le précoce)
 Z = lambda i, t, b, r: {"id": i, "type": t, "pont": b, "reseau": r, "adresse": r.rsplit(".", 1)[0] + ".1", "cidr": r, "l2": []}
 p6 = {"zones": [Z("inv", "invites", "br-inv", "10.20.0.0/24"), Z("cam", "cameras", "br-cam", "10.10.0.0/24")], "wans": []}
 open(CONF, "w").write('UI_ECOUTE="10.20.0.1"\nBOX_IP="10.20.0.1"\n')
@@ -133,7 +133,7 @@ verifier("n° 6 : ADMIN_DEPUIS=« invites » explicite : la zone invités est pe
          M.zones_admin(p6, "invites") == (["br-inv"], []), M.zones_admin(p6, "invites"))
 p6b = {"zones": p6["zones"] + [Z("pc", "lan", "br-pc", "192.168.2.0/24")], "wans": []}
 verifier("n° 6 : avec une zone « lan » : celle-ci seule", M.zones_admin(p6b, "") == (["br-pc"], []), M.zones_admin(p6b, ""))
-# 8. revue de sécurité n° 12 : UI_ECOUTE suit BOX_IP quand elle valait l'ancienne adresse ; l'interface est relancée
+# 8. revue de sécurité : UI_ECOUTE suit BOX_IP quand elle valait l'ancienne adresse ; l'interface est relancée
 M.passerelle_de = lambda w: ""
 p12 = {"zones": [Z("pc", "lan", "br-pc", "192.168.5.0/24")], "wans": [{}]}
 open(CONF, "w").write('UI_ECOUTE="192.168.2.1"\nBOX_IP="192.168.2.1"\nBOX_RESEAU="192.168.2.0/24"\n')

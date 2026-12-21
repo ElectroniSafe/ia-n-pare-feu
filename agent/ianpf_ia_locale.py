@@ -277,7 +277,7 @@ def verdict(ep=None, mat=None, conseil=None):
 # ------------------------------------------------------------------ état (lu par la page, jamais d'effet)
 def _lire_json(p, defaut):
     try:   # jamais à travers un lien ni un tube (PROGRES est écrit par l'utilisateur ianpf-ollama, lu par root ;
-        # audit interne MAJ-5 : O_NONBLOCK + fichier ordinaire, comme lire_sur de ianpf_action)
+        # O_NONBLOCK + fichier ordinaire, comme lire_sur de ianpf_action)
         fd = os.open(p, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(fd, encoding="utf-8") as f:
             if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
@@ -541,7 +541,7 @@ def ecrire_manifeste(mo):
 # ------------------------------------------------------------------ root : moteur, unité, test, configuration
 def _copie_verifiee(src, dst, sha, taille):
     """Copie ROOT du fichier déposé par l'enfant (jamais suivi d'un lien ni d'un tube), bornée à la taille ÉPINGLÉE,
-    empreinte recalculée sur la copie (audit interne MAJ-5 : un fichier sans fin ne remplit plus /opt)."""
+    empreinte recalculée sur la copie (un fichier sans fin ne remplit plus /opt)."""
     try:
         fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
     except OSError:
@@ -734,7 +734,7 @@ def _http_local(chemin, corps=None, delai=10):
 
 
 def ecouteur_legitime(tables=("/proc/net/tcp", "/proc/net/tcp6")):
-    """audit interne MAJ-2 : le port du moteur n'est cru que s'il est tenu par le compte dédié « ianpf-ollama ».
+    """Le port du moteur n'est cru que s'il est tenu par le compte dédié « ianpf-ollama ».
     Chaque socket en écoute sur ce port (127.0.0.1, 0.0.0.0 ou IPv6) doit appartenir à ce compte ; sinon un autre
     compte local occupe le port (avant l'installation, après une désinstallation, pendant un redémarrage)."""
     try:
@@ -787,7 +787,7 @@ def tester_local(tag, attente=90, delai_reponse=900):
 
 def configurer_assistant(tag):
     """L'assistant passe sur l'IA locale (droits conservés ; clés des services en ligne gardées, chiffrées)."""
-    if not ecouteur_legitime():   # audit interne MAJ-2 : jamais enregistrer comme « IA locale » un port occupé par un autre
+    if not ecouteur_legitime():   # jamais enregistrer comme « IA locale » un port occupé par un autre
         raise Erreur("service")
     ancien = _lire_json(C.IA_JSON, {})
     nouv = {"fournisseur": "locale", "droits": "agir" if ancien.get("droits") == "agir" else "lecture",
@@ -948,6 +948,6 @@ def principal(args):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_ia_locale.py")
     sys.exit(principal(sys.argv[1:]))

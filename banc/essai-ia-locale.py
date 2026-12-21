@@ -36,7 +36,7 @@ CONF = os.path.join(TMP, "ianpf.conf")
 open(CONF, "w", encoding="utf-8").write('MODE="banc"\nLANGUE="fr"\n')
 os.environ.update({
     "IANPF_CONF": CONF, "IANPF_LANGUES": os.path.join(RACINE, "ui", "langues"),
-    # passage 30 : journal, verrou et état dans le dossier temporaire (sur une box installée : /var/lib/ianpf refusé)
+    # 16/12/2026 : journal, verrou et état dans le dossier temporaire (sur une box installée : /var/lib/ianpf refusé)
     "IANPF_EVTS": os.path.join(TMP, "evenements.jsonl"), "IANPF_VERROU": os.path.join(TMP, ".verrou"),
     "IANPF_ETAT": os.path.join(TMP, "etat.json"),
     "IANPF_ACTION_SOCK": os.path.join(TMP, "action.sock"), "IANPF_IA_JSON": os.path.join(TMP, "ia.json"),
@@ -313,7 +313,7 @@ try:
 except A.Refus:
     sans_code = False
 verifier("ia_locale état / annuler : sans code", sans_code and not A.SENSIBLES["ia_locale"]({"op": "annuler"}))
-verifier("ia_locale désinstaller : code exigé (audit interne MAJ-2)", bool(A.SENSIBLES["ia_locale"]({"op": "desinstaller"})))
+verifier("ia_locale désinstaller : code exigé (MAJ-2)", bool(A.SENSIBLES["ia_locale"]({"op": "desinstaller"})))
 
 # ------------------------------------------------------------------ 7. clés des services en ligne (faux fournisseur)
 class Fournisseur(http.server.BaseHTTPRequestHandler):
@@ -350,7 +350,7 @@ A.a_ia_conf({"fournisseur": "mistral", "cle": "cle-bonne-123456", "droits": "lec
 brut = open(A.IA_CONF, encoding="utf-8").read()
 conf = json.loads(brut)
 verifier("clé enregistrée CHIFFRÉE (jamais en clair dans ia.json)", "cle-bonne-123456" not in brut
-         and conf.get("cles", {}).get("mistral", "").startswith("v2:") and "cle" not in conf)   # D-IA3 : liée à l'hôte
+         and conf.get("cles", {}).get("mistral", "").startswith("v2:") and "cle" not in conf)   # clé liée à l'hôte
 verifier("clé déchiffrable pour SON fournisseur seulement", IA.cle_de(conf) == "cle-bonne-123456"
          and IA.dechiffrer_cle(conf["cles"]["mistral"], "claude", conf["adresse"]) == ""
          and IA.dechiffrer_cle(conf["cles"]["mistral"], "mistral", "https://autre-hote.example") == "")
@@ -379,13 +379,13 @@ verifier("RTE-2 : même fournisseur, champs non envoyés = modèle et adresse ga
          and c3["adresse"] == "http://127.0.0.1:11434" and c3["droits"] == "agir")
 # audit RTE-4 : la clé d'un service nommé ne suit jamais une adresse non officielle
 A.a_ia_conf({"fournisseur": "claude", "cle": "cle-bonne-123456", "consentement": "oui"})
-try:   # audit interne IA-5 : plus fort que RTE-4 — l'adresse d'un service nommé n'est plus modifiable du tout
+try:   # plus fort que RTE-4 — l'adresse d'un service nommé n'est plus modifiable du tout
     A.a_ia_conf({"fournisseur": "claude", "adresse": "https://93.184.216.34", "consentement": "oui"})
     refuse_adr = False
 except A.Refus as e:
     refuse_adr = e.code == "adresse"
 c4 = json.load(open(A.IA_CONF, encoding="utf-8"))
-verifier("RTE-4/IA-5 : Claude vers une adresse non officielle = REFUSÉ, adresse officielle gardée",
+verifier("Claude vers une adresse non officielle = REFUSÉ, adresse officielle gardée",
          refuse_adr and c4.get("adresse") == A.FOURNISSEURS["claude"]["adresse"] and "mistral" in (c4.get("cles") or {}))
 
 # ------------------------------------------------------------------ 8. page (aperçu) : jamais « installer » sans clic
@@ -421,7 +421,7 @@ try:
 except ImportError as e:
     print("     (partie page sautée :", e, ")")
 
-# ------------------------------------------------------------------ 9. audit interne MAJ-2 / MAJ-5
+# ------------------------------------------------------------------ 9. MAJ-2 / MAJ-5
 vrais_ids = L._ids_utilisateur
 L._ids_utilisateur = lambda: (987, 987)
 def table(*lignes):

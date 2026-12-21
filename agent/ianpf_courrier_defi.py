@@ -79,9 +79,9 @@ def attente():
     return S.lire_json("defi_attente.json", {})
 
 
-ATTENTE_MAX = 5000            # audit I10 : registre « en attente » borné
-PAR_EXPEDITEUR_MAX = 20       # audit COU-18 : entrées gardées par expéditeur (empreinte) au plus
-# audit COU-18 : quand il faut évincer, partent D'ABORD les entrées sans valeur pour un vrai correspondant (non
+ATTENTE_MAX = 5000            # registre « en attente » borné
+PAR_EXPEDITEUR_MAX = 20       # entrées gardées par expéditeur (empreinte) au plus
+# quand il faut évincer, partent D'ABORD les entrées sans valeur pour un vrai correspondant (non
 # authentifié, usurpé, douteux, sans adresse, automatique), les plus anciennes en premier ; un flot d'expéditeurs
 # fabriqués ne chasse plus les attentes légitimes (défi envoyé, authentifié)
 RAISONS_EVINCEES_D_ABORD = ("non_authentifie", "usurpe", "suspect", "sans_adresse", "liste", "automatique", "noreply",
@@ -225,7 +225,7 @@ def langue_expediteur(msg, texte, domaine):
 
 # ------------------------------------------------------------------ classement d'un message
 def entete(msg, nom):
-    return R.entete(msg, nom).strip()        # audit COU-1 : tolérant (en-tête mal formé -> valeur brute)
+    return R.entete(msg, nom).strip()        # tolérant (en-tête mal formé -> valeur brute)
 
 
 def automatique(msg, adresse, objet):
@@ -271,10 +271,10 @@ def classer(msg, v, action, compte, ctx_marques):
     if action == "signale" or (v.get("categorie", "sain") != "sain" and v.get("score", 0) >= S.reglages()["seuil_suspect"]):
         return ("attente", False, "suspect")       # douteux pour le filtre anti-arnaque : jamais de défi
     # liste du défi + liste blanche apprise du nettoyeur (« ce n'était pas une arnaque » : adresse ou « d:<domaine> »)
-    # audit H2 : un contact connu ne passe que si son authentification est vérifiée ET alignée (« inconnu » = en
-    # attente, sans défi : un From forgé ne profite plus de la liste) ; audit M9 : jamais par le seul domaine
+    # un contact connu ne passe que si son authentification est vérifiée ET alignée (« inconnu » = en
+    # attente, sans défi : un From forgé ne profite plus de la liste) ; jamais par le seul domaine
     # d'une messagerie grand public
-    # audit COU-2 : « domaine partagé » = messagerie grand public OU hébergeur multi-locataire (onmicrosoft.com…)
+    # « domaine partagé » = messagerie grand public OU hébergeur multi-locataire (onmicrosoft.com…)
     partage = R.domaine_partage(dom)
     adresse_connue = any(ea in x for x in (e["liste"], a["liste_blanche"]))
     domaine_connu = bool(ed) and not partage and any(ed in x for x in (e["liste"], a["liste_blanche"]))
@@ -283,7 +283,7 @@ def classer(msg, v, action, compte, ctx_marques):
         if (adresse_connue and al == "aligne") or (domaine_connu and R.confiance_forte(auth, dom)):
             return ("passe", "liste_blanche")
         return ("attente", False, "non_authentifie" if al == "inconnu" else "usurpe")
-    # audit COU-2 : « service connu » (domaine d'une marque) = confiance forte, jamais un domaine partagé
+    # « service connu » (domaine d'une marque) = confiance forte, jamais un domaine partagé
     if R.confiance_forte(auth, dom) and any(R.domaine_de_marque(dom, m) for m in ctx_marques):
         return ("passe", "service_connu")
     propre = R.domaine_org(SV.domaine(compte.get("adresse", "")))
@@ -294,7 +294,7 @@ def classer(msg, v, action, compte, ctx_marques):
         return ("attente", False, auto)
     authentifie = al == "aligne" and auth.get("dmarc") != "fail"
     if auto:
-        # audit COU-5 : le passe-droit « message automatique » (List-Id, Precedence bulk, noreply… : en-têtes que
+        # le passe-droit « message automatique » (List-Id, Precedence bulk, noreply… : en-têtes que
         # l'expéditeur écrit librement) n'est accordé qu'APRÈS l'authentification ; sinon en attente, SANS défi
         if authentifie and reglages()["automatiques"] == "laisser":
             return ("passe", "automatique")
@@ -617,7 +617,7 @@ def hote_de_confiance(compte, hote):
 
 
 def mdp_smtp(compte, s):
-    """Audit RTE-3 : le mot de passe n'est présenté qu'au serveur pour lequel il a été donné. Serveur d'envoi
+    """Le mot de passe n'est présenté qu'au serveur pour lequel il a été donné. Serveur d'envoi
     choisi à la main (ni officiel, ni celui de réception) : mot de passe retapé pour CE serveur (« mdp_hote »)."""
     sec = S.lire_secret(compte)
     hote = str(s.get("hote", "")).lower()
@@ -707,10 +707,10 @@ def composer_defi(compte, destinataire, code, langue, msg_origine, lien=None):
     return m.as_bytes()
 
 # ------------------------------------------------------------------ plafonds
-# audit COU-20 : plafond par DOMAINE expéditeur (un domaine authentifié qui fait varier la partie locale épuisait le
+# plafond par DOMAINE expéditeur (un domaine authentifié qui fait varier la partie locale épuisait le
 # plafond quotidien global et privait de défi les vrais correspondants) et par BOÎTE, en plus du plafond global
 PAR_DOMAINE_JOUR = 5
-CODES_FAUX_MAX = 5            # audit COU-20 : défi invalidé après 5 réponses au code faux
+CODES_FAUX_MAX = 5            # défi invalidé après 5 réponses au code faux
 
 
 def debit_permis(e, ea, r, maintenant=None, ed="", cid=""):
@@ -826,7 +826,7 @@ def reponse_defi(b, compte, ref, msg):
     auth = R.lire_authentification(msg, confiance(compte))
     if R.alignement(auth, dom) != "aligne" or auth.get("dmarc") == "fail":
         return False
-    # audit COU-20 : une réponse AUTOMATIQUE (absence du bureau qui recopie l'objet, accusé de réception…) ne vaut
+    # une réponse AUTOMATIQUE (absence du bureau qui recopie l'objet, accusé de réception…) ne vaut
     # jamais réponse au défi : il faut un humain
     if automatique(msg, adr, "") not in ("", "reponse_defi"):
         return False
@@ -838,7 +838,7 @@ def reponse_defi(b, compte, ref, msg):
                     and x.get("etat") == "attente"]
         bon = any(x.get("defi", {}).get("code_h") == ch for _i, x in en_cours)
         if not bon:
-            # audit COU-20 : réponses au code faux comptées ; au-delà de CODES_FAUX_MAX le défi ne vaut plus rien
+            # réponses au code faux comptées ; au-delà de CODES_FAUX_MAX le défi ne vaut plus rien
             for i, x in en_cours:
                 d = x["defi"]
                 d["faux"] = d.get("faux", 0) + 1
@@ -1082,7 +1082,7 @@ OPS_SENSIBLES = {"defi_reglages", "defi_smtp"}
 
 
 def sensible(op, p):
-    return op in OPS_SENSIBLES or (op == "defi_liste" and isinstance(p, dict) and p.get("operation") in ("ajouter", "reconstruire"))         or (op == "defi_decision" and isinstance(p, dict) and p.get("choix") == "accepter")   # audit RTE-6 : liste blanche
+    return op in OPS_SENSIBLES or (op == "defi_liste" and isinstance(p, dict) and p.get("operation") in ("ajouter", "reconstruire"))         or (op == "defi_decision" and isinstance(p, dict) and p.get("choix") == "accepter")   # liste blanche
 
 
 def valider(op, p):
@@ -1200,7 +1200,7 @@ def executer(op, p):
         elif avant.get("mdp_hote") == hote and sec.get("mot_de_passe_smtp"):
             smtp["mdp_hote"] = hote              # même serveur qu'avant : la liaison reste
         elif not hote_de_confiance(c, hote):
-            raise S.ErreurFournisseur("mdp_requis")   # audit RTE-3 : nouveau serveur = mot de passe à retaper
+            raise S.ErreurFournisseur("mdp_requis")   # nouveau serveur = mot de passe à retaper
         S.maj_compte(c["id"], smtp=smtp)
         return {"smtp": True}
     if op == "defi_liste":

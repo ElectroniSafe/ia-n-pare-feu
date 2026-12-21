@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau, sans paquet) : une mise à jour d'un paquet du PPA (suricata) ou
 # de packagecloud (crowdsec, videur) ne casse plus nos droits ni nos règles (exigence produit « DÉBANNIR ET PPA », 09/12).
-# Rejoue EXACTEMENT le changement de 16:59 (passage 10, mise à jour 1:8.0.3-1 -> 1:8.0.8-0ubuntu3) dans un arbre jetable :
+# Rejoue EXACTEMENT le changement de 16:59 (09/12/2026, mise à jour 1:8.0.3-1 -> 1:8.0.8-0ubuntu3) dans un arbre jetable :
 # /var/lib/suricata en 2770 « suricata », /etc/suricata en 750, suricata.rules de la distribution remplacé par un jeu
 # réduit (383 règles de décodage, aucune ET), service suricata.service de l'éditeur réactivé ; et côté CrowdSec un
 # postinst qui réécrit l'acquisition et la configuration du videur, ajoute une acquisition « setup » et un élément de hub
@@ -15,7 +15,7 @@
 set -u
 ICI=$(cd "$(dirname "$0")" && pwd -P); RACINE=${IANPF_ESSAI_RACINE:-$(dirname "$ICI")}
 # en root, ianpf-signatures ignore les variables (chemins de production) : l'essai se relance sous « nobody ».
-# Passage 12 M1 (10/12/2026) : construction en root depuis un dossier temporaire 0700 (preuve-resilience) -> « nobody »
+# M1 (10/12/2026) : construction en root depuis un dossier temporaire 0700 (preuve-resilience) -> « nobody »
 # ne lisait pas les sources, l'essai échouait et la porte refusait la version. Les sources utiles sont d'abord COPIÉES
 # dans un dossier lisible par « nobody » (et effacé par lui à la fin).
 if [ "$(id -u)" = 0 ]; then
@@ -65,7 +65,7 @@ export IANPF_BIN=$FB IANPF_SYSTEMCTL=systemctl IANPF_DPKG_QUERY=dpkg-query IANPF
 export IANPF_APRES_ETAT=$T/lib/apres.empreinte IANPF_APRES_JOURNAL=$T/lib/apres.log IANPF_AGENT=$RACINE/agent
 export IANPF_SURICATA_REGLES=$T/regles/suricata.rules IANPF_REGLES_REFERENCE=$RACINE/regles IANPF_SIGNATURES_ETAT=$T/lib/sig.json
 export IANPF_EVTS=$T/lib/evenements.jsonl IANPF_ETAT=$T/lib/etat.json IANPF_VERROU=$T/lib/.verrou
-# Passage 12 M1 (10/12/2026) : sur le banc, le VRAI crowdsec-firewall-bouncer est installé ; ianpf-videur-conf le trouvait
+# M1 (10/12/2026) : sur le banc, le VRAI crowdsec-firewall-bouncer est installé ; ianpf-videur-conf le trouvait
 # (shutil.which) et, sans root, simulait le refus de « -t » -> configuration d'avant remise, 3 échecs. Sur une machine
 # sans videur (WSL), « -t » était sauté. Le banc ne dépend plus de la machine : faux videur qui accepte toujours.
 printf '#!/bin/sh

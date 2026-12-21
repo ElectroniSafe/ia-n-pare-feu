@@ -1,10 +1,10 @@
 # IA-N Pare-feu — autodéfense autonome par l'IA
 
-Demande d'origine : « si le PC ou le serveur a une carte graphique, l'utiliser pour le modèle IA et assister
-l'anti-attaque ; que le système puisse défendre le client en toute autonomie, avec des garde-fous pour que
-Claude ou une autre IA ne puisse pas tout supprimer et que le client n'ait plus rien ».
+Objectif : utiliser la carte graphique du PC ou du serveur, s'il en a une, pour le modèle d'IA qui aide à
+contrer les attaques ; laisser le système défendre le client en toute autonomie, avec des garde-fous tels
+qu'aucune IA ne puisse tout supprimer ni laisser le client sans rien.
 
-Réponse : un mode **« autodéfense autonome »**, **désactivé par défaut**, que l'administrateur active sur la
+Le pare-feu propose pour cela un mode **« autodéfense autonome »**, **désactivé par défaut**, que l'administrateur active sur la
 page **Assistant IA** (le code de son application lui est redemandé). L'IA (locale conseillée) analyse alors en
 continu les alertes des capteurs et **décide seule**, mais **uniquement** dans une liste fermée d'actions
 réversibles. Tout ce qui pourrait « tout supprimer » n'existe tout simplement pas pour elle : les interdits sont
@@ -20,7 +20,7 @@ dans le **code** et dans le **bac à sable systemd**, jamais dans la consigne do
 | `alerter` | journal + courriel / ntfy (texte de l'IA nettoyé, marqué « à vérifier ») | — | 10 par heure |
 | `proposer` | conseil ou règle « alert » mis en attente : rien ne s'applique sans accord humain | — | 30 en attente |
 
-> **Règles Suricata proposées (audits IA-1 et IA-2, 09/12/2026).** `regle_sure()` analyse la règle et la **reconstruit** à partir d'une **liste blanche** de mots-clés (`LISTE_BLANCHE_REGLE_IA`), chacun avec le motif exact de sa valeur. Aucun antislash n'est accepté, donc ni guillemet ni point-virgule échappé. Les options uniques ne peuvent pas être répétées. Après reconstruction, la règle est redécoupée comme Suricata la lirait, et les deux listes de mots-clés doivent être identiques. `bypass`, `replace`, `flowbits`, `pcre`, `filestore`, `lua`… sont refusés sous toutes leurs formes. `classtype`, `priority`, `metadata`, `sid` et `rev` ne sont jamais pris de l'IA : le serveur impose le niveau « information » (`priority:4`), hors des scénarios CrowdSec de gravité 1 à 3. Les règles déjà acceptées sont revalidées au prochain enregistrement (`revalider_regles_ia`). Essai : `banc/essai-regles-ia.py`.
+> **Règles Suricata proposées (09/12/2026).** `regle_sure()` analyse la règle et la **reconstruit** à partir d'une **liste blanche** de mots-clés (`LISTE_BLANCHE_REGLE_IA`), chacun avec le motif exact de sa valeur. Aucun antislash n'est accepté, donc ni guillemet ni point-virgule échappé. Les options uniques ne peuvent pas être répétées. Après reconstruction, la règle est redécoupée comme Suricata la lirait, et les deux listes de mots-clés doivent être identiques. `bypass`, `replace`, `flowbits`, `pcre`, `filestore`, `lua`… sont refusés sous toutes leurs formes. `classtype`, `priority`, `metadata`, `sid` et `rev` ne sont jamais pris de l'IA : le serveur impose le niveau « information » (`priority:4`), hors des scénarios CrowdSec de gravité 1 à 3. Les règles déjà acceptées sont revalidées au prochain enregistrement (`revalider_regles_ia`). Essai : `banc/essai-regles-ia.py`.
 
 Au-delà d'un plafond : l'action devient une **proposition** (attente d'un humain) et une alerte « plafond
 atteint » est émise (au plus un courriel par heure). Une réponse du modèle qui sort du schéma — action inconnue,

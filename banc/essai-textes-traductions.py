@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — contrôle de PORTE des textes et des traductions (passage 31, 16/12/2026). Hors ligne, sans droits.
+# IA-N Pare-feu — contrôle de PORTE des textes et des traductions (16/12/2026). Hors ligne, sans droits.
 #   python3 -I banc/essai-textes-traductions.py [racine]        (racine par défaut : dossier parent de banc/)
 # 1. Traductions de l'interface (ui/langues/*.json et ui/langues/<module>/*.json) : JSON valide, objet de chaînes,
 #    EXACTEMENT les mêmes clés que fr.json (langue de référence), et dans chaque chaîne les mêmes {variables} que fr.

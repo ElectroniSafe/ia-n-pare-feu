@@ -16,7 +16,7 @@
 # Variables (essais hors ligne) : IANPF_DPKG_VERROUS (chemins séparés par « : »), IANPF_SYSTEMCTL, IANPF_UPTIME.
 # Licence : GPL-3.0-or-later
 import fcntl, os, signal, subprocess, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
 del sys.path[:2]

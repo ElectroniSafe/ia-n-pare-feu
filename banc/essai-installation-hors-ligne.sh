@@ -1,8 +1,8 @@
 #!/bin/bash
-# Essai local (sans banc, compte sans droits, aucun réseau) des décisions D-INSTALL-1 et D-INSTALL-3 (09/12/2026) :
-#   D-INSTALL-1 : install.sh ne télécharge rien d'Ubuntu (apt_sans_ubuntu : simulation « apt-get --print-uris », ARRÊT
+# Essai local (sans banc, compte sans droits, aucun réseau) des choix du 09/12/2026 :
+#   install.sh ne télécharge rien d'Ubuntu (apt_sans_ubuntu : simulation « apt-get --print-uris », ARRÊT
 #                 avec message si un .deb viendrait d'Ubuntu ; relecture des index source par source ; aucun update global)
-#   D-INSTALL-3 : ianpf-signatures (ET Open, ClamAV) échoue sans bloquer : signatures présentes gardées, évènement
+#   ianpf-signatures (ET Open, ClamAV) échoue sans bloquer : signatures présentes gardées, évènement
 #                 « listes non à jour depuis <dernier succès> », code 0, aucun service arrêté ni rechargé.
 # Usage : bash banc/essai-installation-hors-ligne.sh      (Linux ou WSL ; python3)
 # Licence : GPL-3.0-or-later
@@ -20,14 +20,14 @@ v() { if [ "$2" = 0 ]; then ok=$((ok+1)); echo "OK   $1"; else ko=$((ko+1)); ech
 sed 's/\r$//' "$SRC/install.sh" > "$T/install.sh"
 sed 's/\r$//' "$SRC/bin/ianpf-signatures" > "$T/ianpf-signatures"
 
-# ---------------------------------------------------------------- D-INSTALL-1 : texte d'install.sh
+# ---------------------------------------------------------------- texte d'install.sh
 I=$T/install.sh
 c=$(grep -E '^[^#]*apt-get (-[a-z]+ )*(update|upgrade|dist-upgrade|full-upgrade)' "$I" | grep -vc '^[[:space:]]*echo ')
 u=$(grep -cE '^[^#]*apt-get update -q -o Dir::Etc::sourcelist="\$1" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0' "$I")
 v "install.sh : un seul « apt-get update », source par source (Dir::Etc::sourcelist, sourceparts=-, List-Cleanup=0), aucune mise à niveau ($c ligne(s))" $([ "$c" = 1 ] && [ "$u" = 1 ]; echo $?)
 d=$(grep -E '^[^#]*apt-get install' "$I" | grep -v '^[[:space:]]*echo ' | grep -v -- '--print-uris' | grep -vcE 'apt-get install -y -q --no-install-recommends "\$@" >/dev/null( 2> >\(sans_bruit_pk\))?$')
 v "install.sh : tout « apt-get install » passe par apt_sans_ubuntu ($d appel(s) direct(s))" $([ "$d" = 0 ]; echo $?)
-# LISTES (passage 13) : install.sh ne télécharge plus rien lui-même ; ET Open et ClamAV passent par ianpf-signatures,
+# LISTES (10/12/2026) : install.sh ne télécharge plus rien lui-même ; ET Open et ClamAV passent par ianpf-signatures,
 # DANS l'unité ianpf-listes (espace réseau de la box), lancée explicitement et journalisée chez un client, jamais au banc.
 # Même exigence qu'avant : jamais suricata-update ni freshclam en direct ; ianpf-signatures suricata/clamav nulle part
 # ailleurs que dans l'ExecStart de l'unité ; au banc rien n'est lancé ; chez un client, lancement explicite journalisé.
@@ -43,7 +43,7 @@ v "install.sh : ET Open et ClamAV par ianpf-signatures seulement, dans l'unité 
 grep -q "ExecStart=/bin/sh -c '/opt/ianpf/bin/ianpf-signatures suricata; /opt/ianpf/bin/ianpf-signatures clamav; /opt/ianpf/bin/ianpf-listes; " "$I"
 v "ianpf-listes.service : signatures puis listes, chacune sans bloquer la suivante" $?
 
-# ---------------------------------------------------------------- D-INSTALL-1 : apt_sans_ubuntu (faux apt-get)
+# ---------------------------------------------------------------- apt_sans_ubuntu (faux apt-get)
 { grep -E '^sans_bruit_pk\(\) \{.*\}$' "$I"   # P29 : filtre de la seule ligne PackageKit attendue (stderr d'apt)
   awk '/^HOTES_EDITEURS=/{g=1} g{print} g&&/^apt_update_source\(\)/{f=1} f&&/^}/{exit}' "$I"; } > "$T/aide.sh"
 mkdir -p "$T/fauxbin"
@@ -97,7 +97,7 @@ essai_apt rien obligatoire curl gnupg; rc=$?
 v "paquets déjà présents (aucun téléchargement) : installation sans réseau" $([ $rc = 0 ] && installe; echo $?)
 essai_apt ubuntu facultatif python3-weasyprint; rc=$?
 v "facultatif venant d'Ubuntu : sauté sans erreur, rien d'installé" $([ $rc = 0 ] && ! installe && grep -q 'facultatif, non installé' "$T/sortie"; echo $?)
-# P19 (passage 19, 11/12/2026) : gnupg 2.4.8-4ubuntu3.1 INSTALLÉ, candidat 2.4.8-4ubuntu3.2 dans resolute-updates (index
+# P19 (11/12/2026) : gnupg 2.4.8-4ubuntu3.1 INSTALLÉ, candidat 2.4.8-4ubuntu3.2 dans resolute-updates (index
 # relu par l'hôte) : l'ancien code déclarait « paquets d'Ubuntu absents de la machine : dirmngr gnupg … » et ARRÊTAIT.
 U=fr.archive.ubuntu.com/ubuntu; GPG="dirmngr gnupg-l10n gnupg-utils gpg gpg-agent gpgconf gpgsm gpg-wks-client"
 { echo "gnupg ii oui $U $GPG"; for p in $GPG; do echo "$p ii oui $U"; done
@@ -130,7 +130,7 @@ if command -v apt-get >/dev/null && [ "$(id -u)" != 0 ]; then
   v "vrai apt-get (simulation --print-uris) : paquet introuvable = ARRÊT avec message" $([ $rc != 0 ] && grep -q 'dépendances introuvables' "$T/sortie"; echo $?)
 fi
 
-# ---------------------------------------------------------------- D-INSTALL-3 : ianpf-signatures
+# ---------------------------------------------------------------- ianpf-signatures
 mkdir -p "$T/agent" "$T/sb" "$T/rules" "$T/clamav"
 cat > "$T/agent/ianpf_commun.py" <<'EOF'
 import json, os
@@ -140,7 +140,7 @@ def evenement(gravite, type_, machine, cle, auteur="agent", _regrouper=None, _cl
 EOF
 cat > "$T/sb/suricata-update" <<'EOF'
 #!/bin/bash
-# passage 10 : ianpf-signatures fait écrire suricata-update dans un dossier TEMPORAIRE (-o) puis valide et pose
+# 09/12/2026 : ianpf-signatures fait écrire suricata-update dans un dossier TEMPORAIRE (-o) puis valide et pose
 O=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && { O=$2; shift; }; shift; done
 case "$SURI" in ok) echo "alert ip any any -> any any (msg:\"ET essai\"; sid:2000009; rev:2;)" > "${O:-$(dirname "$REGLES_ESSAI")}/suricata.rules"; exit 0 ;;
   vide) echo "alert ip any any -> any any (msg:\"SURICATA decodage\"; sid:2200001; rev:1;)" > "${O:-$(dirname "$REGLES_ESSAI")}/suricata.rules"; exit 0 ;;
@@ -181,7 +181,7 @@ v "ET Open injoignable mais suricata-update rend 0 (constaté au banc) : échec 
 SURI=ok sig suricata
 python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["suricata"]; sys.exit(0 if e["dernier_succes"]>"2026-12-01T03:00:00" and e["dernier_echec"] is None else 1)' "$T/etat.json"
 v "ET Open joignable : nouvelles règles, dernier succès avancé, pas d'évènement" $([ $? = 0 ] && [ "$(grep -c listes_non_a_jour "$T/evs")" = 3 ]; echo $?)
-# passage 10 (09/12) : hors ligne, suricata-update a rendu 0 avec un fichier SANS règle ET (383 règles de décodage) qui
+# 09/12 : hors ligne, suricata-update a rendu 0 avec un fichier SANS règle ET (383 règles de décodage) qui
 # a REMPLACÉ le jeu ET Open de la box ; Suricata tournait ensuite avec les seules règles maison
 h1=$(sha256sum "$T/rules/suricata.rules" | cut -c1-64)
 SURI=vide sig suricata

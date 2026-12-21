@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans banc, compte sans droits) des correctifs MAJ-3/4/6/9/11 de l'audit interne (09/12/2026) sur la
+# Essai local (sans banc, compte sans droits) des correctifs MAJ-3/4/6/9/11 de la revue de code (09/12/2026) sur la
 # chaîne de vérification de bin/ianpf-maj : liste de révocation normalisée et fermée, copie privée par un seul
 # open borné, plancher qui échoue fermé, variables d'essai ignorées par root hors banc. Clés jetables, tout dans $T.
 # Usage : bash banc/essai-maj-chaine.sh      (Linux ou WSL ; openssl, python3, unshare facultatif)
@@ -7,7 +7,7 @@
 set -u
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 # compte SANS droits exigé (sous root, les variables d'essai sont ignorées hors banc : c'est le correctif MAJ-9)
-# passage 30 (16/12) : MAJ-9 joué en VRAI root AVANT de quitter les droits (sur Ubuntu 26.04, « unshare -r » est refusé à
+# 16/12 : MAJ-9 joué en VRAI root AVANT de quitter les droits (sur Ubuntu 26.04, « unshare -r » est refusé à
 # un compte sans droits : le cas était toujours sauté). Espace de montage jetable, /etc recouvert d'une couche
 # jetable (overlay) : hors banc = /etc/ianpf absent ; témoin = ianpf.conf MODE=banc posé par root. Rien n'est écrit
 # dans le vrai /etc.
@@ -24,7 +24,7 @@ if [ "$(id -u)" = 0 ] && [ -z "${MAJ9_ROOT:-}" ]; then
   MAJ9_ROOT="hors=$(grep -q 'ignorées hors banc' <<<"$_h" && echo ok || echo ko);banc=$(grep -q 'ignorées hors banc' <<<"$_b" && echo ko || echo ok)"
   export MAJ9_ROOT
 fi
-# P31-ORPHELINS (16/12/2026) : le compte sans droits (65534) ne lit pas forcément les sources (ex. /home/serveur-1 en 750,
+# P31-ORPHELINS (16/12/2026) : le compte sans droits (65534) ne lit pas forcément les sources (ex. dossier personnel du compte du banc en 750,
 # porte de construction) : root en fait d'abord une copie lisible, jetable, et y joue l'essai.
 if [ "$(id -u)" = 0 ]; then
   _c=$(mktemp -d); chmod 755 "$_c"
@@ -69,8 +69,8 @@ mkdir -p "$T/src"
 # porte du 17/12 : + assistance/ (code du SERVEUR d'assistance : bastion, paiement). Il n'est PAS livré dans l'archive
 # de la box (DOSSIERS de construire-version.sh, voulu : il tourne chez l'éditeur), mais la porte joue ses essais
 # (essai-assistance-minimisation, essai-mistral-bastion) : sans lui, la porte de cette copie refusait à tort
-for d in bin agent ui banc regles etc outils docs postes assistance; do cp -r "$SRC/$d" "$T/src/"; done   # passage 30 : postes/ (agent Windows, revue de sécurité 2, 27)
-cp "$SRC/LICENCE" "$SRC/COPYING" "$SRC/install.sh" "$SRC/README.md" "$SRC/README.en.md" "$T/src/"   # passage 30 : README (revue de sécurité 1)
+for d in bin agent ui banc regles etc outils docs postes assistance; do cp -r "$SRC/$d" "$T/src/"; done   # 16/12/2026 : postes/ (agent Windows, revue de sécurité)
+cp "$SRC/LICENCE" "$SRC/COPYING" "$SRC/install.sh" "$SRC/README.md" "$SRC/README.en.md" "$T/src/"   # 16/12/2026 : README (revue de sécurité)
 find "$T/src" \( -name '*.bak*' -o -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} + 2>/dev/null
 find "$T/src" -type f \( -name '*.sh' -o -path '*/bin/*' \) -exec sed -i 's/\r$//' {} +
 MAJ=$T/src/bin/ianpf-maj
@@ -104,7 +104,7 @@ done
   && grep -q '^  auto-trust-anchor-file:' "$T/ub/resultat-production" \
   && bon "ianpf-unbound-conf : MODE=production + faux DNS présent -> DNSSEC gardée, résolveurs normaux" \
   || mauvais "ianpf-unbound-conf : levée DNSSEC active hors banc"
-# passage 6 : « domain-insecure "." » + ancre de la racine = refus d'unbound-checkconf 1.24 -> l'ancre est retirée
+# 09/12/2026 : « domain-insecure "." » + ancre de la racine = refus d'unbound-checkconf 1.24 -> l'ancre est retirée
 ! grep -qE '^[[:space:]]*(domain-insecure|auto-trust-anchor-file):' "$T/ub/resultat-banc" \
   && grep -q 'forward-addr: 198.51.100.35' "$T/ub/resultat-banc" && ! grep -q 'forward-addr: 9.9.9.9' "$T/ub/resultat-banc" \
   && bon "ianpf-unbound-conf : MODE=banc + faux DNS -> faux DNS seul (témoin)" || mauvais "ianpf-unbound-conf : bloc banc inopérant (témoin)"
@@ -151,7 +151,7 @@ grep -q 'refus "état des mises à jour illisible et pas de seconde copie' "$MAJ
 # MAJ-11 : nettoyage du dossier temporaire de « cle » même après un refus
 grep -q "local o=\$1 sg=\$2 neuve=\${3:-} w; TRAV=\$(mktemp -d); trap 'rm -rf \"\$TRAV\"' EXIT; w=\$TRAV" "$MAJ" && ! grep -q "trap 'rm -rf \"\$w\"' RETURN" "$MAJ" \
   && bon "MAJ-11 cmd_cle : trap EXIT (plus de RETURN) sur une variable globale" || mauvais "MAJ-11 trap"
-# Passage 10 (preuve-maj P14/P16) : « cle » joué pour de vrai. Un ordre ACCEPTÉ doit rendre 0 (le piège EXIT sur une
+# 09/12/2026 (preuve-maj P14/P16) : « cle » joué pour de vrai. Un ordre ACCEPTÉ doit rendre 0 (le piège EXIT sur une
 # variable « local » sortie de portée échouait sous set -u : code 1, dossier temporaire laissé). Faux root (unshare -rm),
 # /etc/ianpf remplacé par un dossier d'essai en MODE=banc (variables d'essai prises), /run et /opt vides : rien du
 # système n'est lu ni écrit.
@@ -183,7 +183,7 @@ else echo "(MAJ P14/P16 : unshare -rm indisponible ici ; joués en VRAI root par
 # MAJ-9 : root hors banc ignore les chemins de remplacement (faux root via unshare ; pas de /etc/ianpf/ianpf.conf banc ici)
 if unshare -r true 2>/dev/null && ! grep -qE '^MODE=["'\'']?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
   attendu "MAJ-9 root hors banc : IANPF_MAJ_* ignorées" refus "ignorées hors banc" -- unshare -r bash "$MAJ" verifier "$A" "$S"
-elif [ -n "${MAJ9_ROOT:-}" ]; then   # passage 30 : joué en vrai root avant la perte des droits (voir en tête)
+elif [ -n "${MAJ9_ROOT:-}" ]; then   # 16/12/2026 : joué en vrai root avant la perte des droits (voir en tête)
   [[ $MAJ9_ROOT == *hors=ok* ]] && bon "MAJ-9 root hors banc (vrai root, /etc/ianpf absent) : IANPF_MAJ_* ignorées" \
     || mauvais "MAJ-9 root hors banc : variables d'essai PRISES par root ($MAJ9_ROOT)"
   [[ $MAJ9_ROOT == *banc=ok* ]] && bon "MAJ-9 témoin : root au banc (ianpf.conf MODE=banc de root) : variables prises" \

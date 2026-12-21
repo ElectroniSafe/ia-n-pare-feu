@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — contrôle des serveurs lancés en arrière-plan par les essais et preuves du banc (P19, 11/12/2026).
-# Passage 19 : un « dns.py » d'essai-depots-dns-hote.sh, lancé par une fonction en arrière-plan et sans redirection,
+# 11/12/2026 : un « dns.py » d'essai-depots-dns-hote.sh, lancé par une fonction en arrière-plan et sans redirection,
 # a survécu à l'essai (parent 1, espace réseau jetable) et tenu le tube de l'appelant pendant 6 h 24. Règles :
 #   1. tout script qui lance un serveur en arrière-plan (python3, dns.py, faux-*, http.server, nc -l, socat, tcpdump,
 #      dnsmasq, rspamd, unshare -n …) pose un nettoyage sur EXIT, INT et TERM (essai_pieger de nettoyage-essai.sh,

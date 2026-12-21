@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, rien ne sort) : aucune unité dont le filtre d'appels système interdit
 # mount (SystemCallFilter=@system-service sans @mount, ou ~@mount) ne lance « ip netns exec ».
-# Passage 11b (10/12/2026) : 28 « ip » tués par seccomp (syscall 165 = mount) pendant l'installation, ~5 par minute
+# 10/12/2026 : 28 « ip » tués par seccomp (syscall 165 = mount) pendant l'installation, ~5 par minute
 # depuis la veille : ianpf-categories (suivre), placé dans l'espace de la box (NetworkNamespacePath=) mais avec
 # TemporaryFileSystem=/run:ro, ne voyait pas /run/netns/<NETNS> ; ianpf_commun.deja_dans_netns() répondait « non »
 # et dans_netns() enveloppait « ip neigh / bridge fdb » par « ip netns exec », tué par le filtre. Effet : table des

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau) : règle produit SORTIE JSON (10/12/2026).
 # Un programme qui RÉPOND en JSON ne met RIEN d'autre sur ce canal : ni journal, ni print de débogage, ni sortie
-# d'une sous-commande héritée. Cause : passage 12, preuve-vpn S2 — ianpf_vpn.journal() écrivait « vpn : application :
+# d'une sous-commande héritée. Cause : 10/12/2026, preuve-vpn S2 — ianpf_vpn.journal() écrivait « vpn : application :
 # ports:… » sur la sortie standard avant la réponse de « --cli » ; jq ne lisait plus rien, la liaison n'était jamais
 # finalisée. Même risque partout où journal() = print() sur stdout (ianpf_action, ianpf_adresses, ianpf_courrier,
 # ianpf_systeme, ianpf-reseau).

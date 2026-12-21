@@ -23,12 +23,12 @@
 #   motif « kit » : au moins 3 des 4 signes de structure (Fw sans historique, nom en
 #   ponctuation, corps en images, gros lien externe)                                       +2
 #   liste blanche (« ce n'était pas une arnaque ») -> score 0, protégé, SAUF lien des listes de menaces ou vers une
-#     adresse IP (audit COU-19 : compte d'un fournisseur habituel piraté)
+#     adresse IP (compte d'un fournisseur habituel piraté)
 #   marque citée ET domaine légitime ET authentification FORTE (alignée + DMARC pass) -> score 0, protégé, SAUF si
-#     les autres signes (Rspamd, liens, structure) atteignent à eux seuls le seuil « suspect » (audit COU-2). Jamais pour
+#     les autres signes (Rspamd, liens, structure) atteignent à eux seuls le seuil « suspect ». Jamais pour
 #     une messagerie grand public ni un hébergeur multi-locataire (gmail.com, onmicrosoft.com… : n'importe qui y écrit)
 #   message analysé seulement en partie (trop gros, MIME trop profond, partie illisible, délai) -> jamais « sain » :
-#     catégorie « non_analyse », signalé (audit COU-6 / COU-8)
+#     catégorie « non_analyse », signalé
 # Seuils (réglables) : >= 10 « arnaque » (déplacé), >= 6 « suspect » (signalé seulement).
 #
 # OCR : Tesseract (Apache-2.0), langues fra+eng, plafonds pour petite machine (voir PLAFONDS_OCR).
@@ -37,16 +37,16 @@ import email, email.policy, hashlib, html, html.parser, io, ipaddress, json, os,
 from email.utils import getaddresses, parseaddr
 from urllib.parse import urlsplit
 
-# audit COU-6 : la structure et les parties texte/HTML sont TOUJOURS analysées (bornées), quelle que soit la taille des
+# la structure et les parties texte/HTML sont TOUJOURS analysées (bornées), quelle que soit la taille des
 # pièces jointes ; au-delà de TAILLE_MAX_MESSAGE seuls les en-têtes sont lus et le message est « non analysé ».
 TAILLE_MAX_MESSAGE = 25 * 1024 * 1024
 TEXTE_MAX = 200_000                       # caractères de texte gardés pour l'analyse (par partie)
-CORPS_MAX = 400_000                       # audit COU-3 : texte total gardé, toutes parties confondues
-PARTIES_MAX = 500                         # audit COU-1 / COU-8 : parties MIME examinées au plus
-PROFONDEUR_MAX = 50                       # audit COU-1 : imbrication MIME au-delà = non analysé (Postfix refuse > 100)
-ENTETE_AR_MAX = 4000                      # audit COU-3 : Authentication-Results tronqué avant toute expression
-HISTORIQUE_MAX = 20_000                   # audit COU-3 : historique cité cherché dans le début du corps seulement
-DELAI_ANALYSE_S = 20.0                    # audit COU-3 : délai par message (vérifié entre les étapes de l'analyse)
+CORPS_MAX = 400_000                       # texte total gardé, toutes parties confondues
+PARTIES_MAX = 500                         # parties MIME examinées au plus
+PROFONDEUR_MAX = 50                       # imbrication MIME au-delà = non analysé (Postfix refuse > 100)
+ENTETE_AR_MAX = 4000                      # Authentication-Results tronqué avant toute expression
+HISTORIQUE_MAX = 20_000                   # historique cité cherché dans le début du corps seulement
+DELAI_ANALYSE_S = 20.0                    # délai par message (vérifié entre les étapes de l'analyse)
 LIENS_MAX = 200
 SEUIL_ARNAQUE = 10.0
 SEUIL_SUSPECT = 6.0
@@ -59,7 +59,7 @@ RACCOURCISSEURS = {"bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "rebrand
 RE_TRANSFERT = re.compile(r"^\s*(fw|fwd|tr|wg|rv|i|vs|enc|doorst|fs|vl|vb|pd|pr|prosl|továbbítás|továbbítva|"
                           r"πρθ|προώθηση|пр|препр|fwd?\s*\d*|transf)\s*[:：]", re.I)
 # historique cité d'un vrai transfert (clients de messagerie courants, plusieurs langues)
-# audit COU-3 : l'ancienne expression (« -{2,}\s*( … ) » et « (^|\n)\s*… ») se rejouait depuis chaque tiret ou chaque
+# l'ancienne expression (« -{2,}\s*( … ) » et « (^|\n)\s*… ») se rejouait depuis chaque tiret ou chaque
 # retour à la ligne : temps QUADRATIQUE (32 Ko de tirets = 114 s, service figé). Version LINÉAIRE : une ligne à la fois
 # (lignes tronquées à 300 caractères, HISTORIQUE_MAX caractères au plus), début de trait ancré (pas de tiret avant),
 # longueurs bornées, aucun « \s » qui franchit une ligne.
@@ -73,7 +73,7 @@ RE_HISTO_ENVOYE = re.compile(r"^[ \t>]{0,20}(envoy[ée]|sent|date|gesendet|invia
 
 
 def historique_cite(corps):
-    """Vrai si le corps contient l'historique d'un vrai transfert. Temps linéaire, entrée bornée (audit COU-3)."""
+    """Vrai si le corps contient l'historique d'un vrai transfert. Temps linéaire, entrée bornée."""
     lignes = [l[:300] for l in str(corps)[:HISTORIQUE_MAX].split("\n")]
     for i, l in enumerate(lignes):
         if "--" in l and RE_HISTO_TRAIT.search(l):
@@ -138,7 +138,7 @@ class HtmlVersTexte(html.parser.HTMLParser):
 
 
 def entete(msg, nom):
-    """Valeur d'un en-tête, TOLÉRANTE (audit COU-1) : un en-tête mal formé (« Reply-To: " », groupe vide suivi de
+    """Valeur d'un en-tête, TOLÉRANTE : un en-tête mal formé (« Reply-To: " », groupe vide suivi de
     @domaine…) faisait lever IndexError / AttributeError à la bibliothèque email et arrêtait la surveillance de la
     boîte. Repli sur la valeur brute, jamais d'exception."""
     try:
@@ -165,7 +165,7 @@ def entetes_tous(msg, nom):
 
 
 def adresse_entete(msg, nom):
-    """(nom affiché, adresse) d'un en-tête d'adresse, sans jamais lever d'exception (audit COU-1)."""
+    """(nom affiché, adresse) d'un en-tête d'adresse, sans jamais lever d'exception."""
     try:
         n, a = parseaddr(entete(msg, nom))
         return str(n), str(a)
@@ -176,14 +176,14 @@ def adresse_entete(msg, nom):
 def _decoder(part):
     try:
         c = part.get_content()
-    except Exception:          # audit COU-1 : tout défaut de décodage -> octets bruts, jamais d'arrêt
+    except Exception:          # tout défaut de décodage -> octets bruts, jamais d'arrêt
         b = part.get_payload(decode=True) or b""
         c = b.decode("utf-8", "replace") if isinstance(b, bytes) else str(b)
     return c if isinstance(c, str) else (c.decode("utf-8", "replace") if isinstance(c, bytes) else "")
 
 
 def _parties(msg, incomplet):
-    """Parties feuilles, parcours ITÉRATIF borné (audit COU-1 : 1000 niveaux imbriqués = RecursionError dans walk()) :
+    """Parties feuilles, parcours ITÉRATIF borné (1000 niveaux imbriqués = RecursionError dans walk()) :
     au-delà de PROFONDEUR_MAX niveaux ou de PARTIES_MAX parties, le reste n'est pas lu et le message est « non analysé »."""
     pile, n = [(msg, 0)], 0
     while pile:
@@ -207,7 +207,7 @@ def _parties(msg, incomplet):
 
 def lire_message(brut, fin=None):
     """Découpe le message : en-têtes utiles, texte visible, liens, images (octets bornés). « incomplet » : ce qui n'a
-    pas pu être lu (jamais compté comme « propre », audit COU-6 / COU-8). fin : échéance (time.monotonic())."""
+    pas pu être lu (jamais compté comme « propre »). fin : échéance (time.monotonic())."""
     incomplet = set()
     if len(brut) > TAILLE_MAX_MESSAGE:
         incomplet.add("taille")
@@ -217,7 +217,7 @@ def lire_message(brut, fin=None):
     try:
         msg = email.message_from_bytes(brut, policy=email.policy.default)
     except RecursionError:
-        # audit COU-1 : l'analyseur de la bibliothèque email est récursif (1000 niveaux MIME = RecursionError) ->
+        # l'analyseur de la bibliothèque email est récursif (1000 niveaux MIME = RecursionError) ->
         # en-têtes seuls, message « non analysé »
         incomplet.add("mime_profond")
         i = brut.find(b"\r\n\r\n")
@@ -229,7 +229,7 @@ def lire_message(brut, fin=None):
     for part in _parties(msg, incomplet):
         if fin is not None and time.monotonic() > fin:
             incomplet.add("delai"); break
-        try:                                # audit COU-1 : une partie mal formée ne fait pas tomber l'analyse
+        try:                                # une partie mal formée ne fait pas tomber l'analyse
             ctype = part.get_content_type()
             nom = str(part.get_filename() or "")
             dispo = str(part.get_content_disposition() or "").lower()
@@ -262,7 +262,7 @@ def lire_message(brut, fin=None):
 
 # ------------------------------------------------------------------ domaines
 _SUFFIXES = None
-# Messageries GRAND PUBLIC (audit M9) : n'importe qui y ouvre une adresse. Jamais de liste blanche « tout le domaine »,
+# Messageries GRAND PUBLIC : n'importe qui y ouvre une adresse. Jamais de liste blanche « tout le domaine »,
 # jamais de « même domaine » dans le défi pour ces domaines (seule l'adresse exacte compte).
 DOMAINES_GRAND_PUBLIC = frozenset("""gmail.com googlemail.com outlook.com outlook.fr hotmail.com hotmail.fr hotmail.be
 live.com live.fr msn.com yahoo.com yahoo.fr ymail.com aol.com aol.fr icloud.com me.com mac.com orange.fr wanadoo.fr
@@ -272,7 +272,7 @@ virgilio.it tiscali.it alice.it seznam.cz wp.pl o2.pl onet.pl interia.pl skynet.
 bluewin.ch hispeed.ch sapo.pt mail.ee abv.bg freemail.hu citromail.hu inbox.lv gmx.at aon.at""".split())
 
 
-# audit COU-2 : hébergeurs MULTI-LOCATAIRES (n'importe qui y ouvre un locataire, un site ou un expéditeur) : jamais une
+# hébergeurs MULTI-LOCATAIRES (n'importe qui y ouvre un locataire, un site ou un expéditeur) : jamais une
 # preuve d'identité, jamais « domaine d'une marque », jamais de liste blanche « tout le domaine ».
 DOMAINES_MULTI_LOCATAIRES = frozenset("""onmicrosoft.com sharepoint.com sharepointonline.com amazonaws.com amazonses.com
 github.io blogspot.com herokuapp.com web.app firebaseapp.com netlify.app vercel.app pages.dev workers.dev
@@ -286,7 +286,7 @@ def domaine_grand_public(d):
 
 
 def domaine_partage(d):
-    """Messagerie grand public OU hébergeur multi-locataire (audit COU-2) : le nom de domaine ne prouve rien."""
+    """Messagerie grand public OU hébergeur multi-locataire : le nom de domaine ne prouve rien."""
     d = domaine_propre(d)
     if not d:
         return False
@@ -365,14 +365,14 @@ RE_AR_METHODE = re.compile(r"^\s*(spf|dkim|dmarc|arc|compauth)\s*=\s*([a-z]+)(.*
 RE_AR_PROP = re.compile(r"\b(header\.d|header\.i|header\.from|smtp\.mailfrom|smtp\.from)\s*=\s*\"?([^\s;\"]+)", re.I)
 
 
-RE_AR_COMMENTAIRE = re.compile(r"\([^()]*\)")         # audit COU-3 : linéaire (l'ancien « \(.*?\) » était quadratique)
+RE_AR_COMMENTAIRE = re.compile(r"\([^()]*\)")         # linéaire (l'ancien « \(.*?\) » était quadratique)
 RE_AR_GUILLEMETS = re.compile(r'"([^"\\]*)"')
 RE_AR_VALEUR_SURE = re.compile(r"[A-Za-z0-9._@=+/:;, \t!#$%&'*?^`{|}~-]*")
 
 
 def _ar_nettoye(v):
     """Valeur d'Authentication-Results sans commentaires (RFC 8601), ou None si elle est mal formée : parenthèses ou
-    guillemets non équilibrés, « ; » ou « = » cachés dans une chaîne entre guillemets, caractères inattendus (audit COU-4).
+    guillemets non équilibrés, « ; » ou « = » cachés dans une chaîne entre guillemets, caractères inattendus.
     Un en-tête mal formé n'est JAMAIS cru."""
     h = str(v)[:ENTETE_AR_MAX].replace("\r", " ").replace("\n", " ")
     for _i in range(5):                                   # commentaires imbriqués : 5 niveaux au plus
@@ -391,7 +391,7 @@ def _ar_nettoye(v):
 
 
 def _microsoft_valide(msg, ar_brut):
-    """Microsoft 365 / Outlook.com ne met pas d'authserv-id : on exige ses marqueurs (audit COU-4, point B18) —
+    """Microsoft 365 / Outlook.com ne met pas d'authserv-id : on exige ses marqueurs (point B18) —
     « compauth= » dans l'en-tête ET une ligne Received d'Exchange Online (protection.outlook.com / outlook.com)
     AU-DESSUS de cet en-tête. Sinon « inconnu »."""
     if "compauth=" not in ar_brut.lower():
@@ -412,7 +412,7 @@ def lire_authentification(msg, serveurs_confiance):
     """Lit SEULEMENT le plus HAUT en-tête Authentication-Results (le plus récent, posé par le fournisseur de la boîte),
     et seulement si son identifiant authserv-id est dans serveurs_confiance (« mx.google.com »…). Les autres en-têtes
     Authentication-Results (plus bas, écrits par l'expéditeur ou un relais) sont IGNORÉS. Liste contenant « * »
-    (Microsoft, qui ne met pas d'identifiant) : marqueurs propres à Exchange Online exigés (audit COU-4).
+    (Microsoft, qui ne met pas d'identifiant) : marqueurs propres à Exchange Online exigés.
     En-tête mal formé : ignoré (« inconnu »)."""
     ar = entetes_tous(msg, "Authentication-Results")
     res = {"source": "", "spf": "", "spf_domaine": "", "dkim": [], "dmarc": "", "dmarc_domaine": ""}
@@ -453,7 +453,7 @@ def lire_authentification(msg, serveurs_confiance):
 
 def alignement(auth, domaine_from):
     """'aligne' | 'non_aligne' | 'inconnu' (alignement relâché DMARC : même domaine d'organisation).
-    audit COU-4 : un DMARC en échec (fail, permerror) l'emporte sur un DKIM ou un SPF aligné -> 'non_aligne'."""
+    Un DMARC en échec (fail, permerror) l'emporte sur un DKIM ou un SPF aligné -> 'non_aligne'."""
     if not auth["source"]:
         return "inconnu"
     if auth.get("dmarc") in ("fail", "permerror"):
@@ -469,7 +469,7 @@ def alignement(auth, domaine_from):
 
 
 def confiance_forte(auth, domaine_from):
-    """audit COU-2 : confiance « par domaine » (marque, service connu, liste blanche d'un domaine entier) = authentification
+    """Confiance « par domaine » (marque, service connu, liste blanche d'un domaine entier) = authentification
     alignée ET DMARC pass, jamais le seul nom de domaine, jamais un domaine partagé (gmail.com, onmicrosoft.com…)."""
     return (alignement(auth, domaine_from) == "aligne" and auth.get("dmarc") == "pass"
             and not domaine_partage(domaine_from))
@@ -498,7 +498,7 @@ def charger_marques(chemin, supplement=None):
         mots = [sans_accent(x) for x in m.get("mots", []) if isinstance(x, str) and 2 <= len(x) <= 60]
         amb = [sans_accent(x) for x in m.get("ambigu_mots", []) if isinstance(x, str) and 2 <= len(x) <= 60]
         doms = [domaine_propre(x) for x in m.get("domaines", []) + m.get("domaines_partages", []) if isinstance(x, str)]
-        # audit COU-2 : une messagerie grand public ne donne jamais confiance (rangée dans « partages » : neutre) ; un
+        # une messagerie grand public ne donne jamais confiance (rangée dans « partages » : neutre) ; un
         # hébergeur multi-locataire n'est jamais un domaine de marque, même ajouté par une liste locale
         out.append({"id": m["id"][:32], "nom": str(m.get("nom", m["id"]))[:80],
                     "domaines": [d for d in doms if d and not domaine_partage(d)],
@@ -514,7 +514,7 @@ def _motif(mots):
 
 
 def domaine_de_marque(d, marque):
-    """audit COU-2 : une messagerie grand public ou un hébergeur multi-locataire n'est JAMAIS le domaine d'une marque
+    """Une messagerie grand public ou un hébergeur multi-locataire n'est JAMAIS le domaine d'une marque
     (même s'il figure par erreur dans une liste locale)."""
     if domaine_partage(d):
         return False
@@ -591,8 +591,8 @@ def preparer_image(octets, plafonds=PLAFONDS_OCR):
             return None
     try:
         from PIL import Image
-        Image.MAX_IMAGE_PIXELS = 16_000_000      # bombe de décompression : refus (audit COU-16 : 40 M -> 16 M)
-        # audit COU-16 : formats courants seulement (ni EPS -> Ghostscript, ni WMF, TIFF, PSD, JPEG 2000…) ; taille
+        Image.MAX_IMAGE_PIXELS = 16_000_000      # bombe de décompression : refus (40 M -> 16 M)
+        # formats courants seulement (ni EPS -> Ghostscript, ni WMF, TIFF, PSD, JPEG 2000…) ; taille
         # annoncée lue AVANT tout décodage
         im = Image.open(io.BytesIO(octets), formats=("PNG", "JPEG", "GIF", "WEBP", "BMP"))
         if im.width * im.height > 4 * plafonds["pixels"]:
@@ -634,7 +634,7 @@ def ocr_tesseract(images, plafonds=PLAFONDS_OCR, binaire="/usr/bin/tesseract"):
     for octets in images:
         if n >= plafonds["images"] or time.monotonic() - debut > plafonds["delai_total"]:
             break
-        n += 1                      # audit COU-16 : toute image examinée compte, acceptée ou refusée
+        n += 1                      # toute image examinée compte, acceptée ou refusée
         png = preparer_image(octets, plafonds)
         if png is None:
             continue
@@ -649,7 +649,7 @@ def ocr_tesseract(images, plafonds=PLAFONDS_OCR, binaire="/usr/bin/tesseract"):
 
 # ------------------------------------------------------------------ analyse
 def adresse_from(msg):
-    nom, adr = adresse_entete(msg, "From")          # audit COU-1 : jamais d'exception sur un From mal formé
+    nom, adr = adresse_entete(msg, "From")          # jamais d'exception sur un From mal formé
     return nom.strip(), adr.strip().lower(), adr.rpartition("@")[2].strip().lower()
 
 
@@ -657,7 +657,7 @@ RE_URL_CONTROLE = re.compile(r"[\x00-\x20\x7f]")
 
 
 def normaliser_url(u):
-    """(url, corrigée) — audit COU-21 : les navigateurs ouvrent « https:\\\\hote\\chemin » ou « //hote/chemin » ;
+    """(url, corrigée) — les navigateurs ouvrent « https:\\\\hote\\chemin » ou « //hote/chemin » ;
     on lit le même hôte qu'eux. « corrigée » = il a fallu corriger (signe suspect)."""
     u0 = str(u)[:2000]
     v = RE_URL_CONTROLE.sub("", u0).replace("\\", "/")
@@ -706,7 +706,7 @@ def analyser(brut, ctx):
     if clam.get("virus"):
         return {**base, "score": 100.0, "categorie": "virus", "raisons": ["virus"], "protege": False,
                 "authentification": "?", "marques": [], "incomplet": sorted(incomplet)}
-    # audit COU-8 : antivirus qui n'a pas pu tout lire (limites de clamd, archive trop profonde, chiffrée…) ou
+    # antivirus qui n'a pas pu tout lire (limites de clamd, archive trop profonde, chiffrée…) ou
     # injoignable alors qu'il est attendu : le message n'est PAS « propre »
     if clam.get("limite"):
         incomplet.add("antivirus_limite")
@@ -719,10 +719,10 @@ def analyser(brut, ctx):
     # 2. liste blanche apprise : adresse ou domaine ; l'authentification doit avoir été vérifiée par un serveur
     #    de confiance ET être alignée (sinon n'importe qui pourrait se faire passer pour un expéditeur en liste blanche)
     lb = ctx.get("liste_blanche") or set()
-    # audit H2 : la liste blanche ne vaut QUE si l'authentification est vérifiée ET alignée ; « inconnu » (aucun
+    # la liste blanche ne vaut QUE si l'authentification est vérifiée ET alignée ; « inconnu » (aucun
     # en-tête Authentication-Results de confiance : compte IMAP sans COURRIER_AUTHSERV…) = analyse normale ;
-    # audit M9 : une entrée « domaine » ne couvre jamais une messagerie grand public (gmail.com, orange.fr…)
-    # audit COU-2 : « domaine public » couvre aussi les hébergeurs multi-locataires ; une entrée « domaine » exige en
+    # une entrée « domaine » ne couvre jamais une messagerie grand public (gmail.com, orange.fr…)
+    # « domaine public » couvre aussi les hébergeurs multi-locataires ; une entrée « domaine » exige en
     # plus DMARC pass (confiance_forte), l'adresse exacte une authentification alignée
     public = domaine_partage(org) if org else False
     base["domaine_public"] = public
@@ -750,7 +750,7 @@ def analyser(brut, ctx):
         ajoute("nom_vide", 1)
     if corps_image:
         ajoute("corps_image", 3); structure += 1
-    _rn, rt = adresse_entete(msg, "Reply-To")        # audit COU-1 : tolérant
+    _rn, rt = adresse_entete(msg, "Reply-To")        # tolérant
     if rt and "@" in rt and org and domaine_org(rt.rpartition("@")[2]) != org:
         ajoute("reply_to_autre_domaine", 1)
 
@@ -764,7 +764,7 @@ def analyser(brut, ctx):
         if not hote:
             continue
         if normaliser_url(l["href"])[1] and not l["href"].lower().startswith(("http://", "https://")):
-            signes_liens["lien_deguise"] = 2           # audit COU-21 : « https:\\hote » ou « //hote » corrigé
+            signes_liens["lien_deguise"] = 2           # « https:\\hote » ou « //hote » corrigé
         domaines_liens.append(hote)
         if menaces and domaine_menace(hote, menaces):
             signes_liens["lien_liste_menaces"] = 8
@@ -790,7 +790,7 @@ def analyser(brut, ctx):
     if bouton_externe:
         structure += 1
 
-    # audit COU-19 : la liste blanche ne couvre jamais un lien des listes de menaces ni vers une adresse IP (compte
+    # la liste blanche ne couvre jamais un lien des listes de menaces ni vers une adresse IP (compte
     # d'un fournisseur habituel piraté) ; le contrôle des liens passe AVANT son retour
     if en_liste_blanche and not (set(signes_liens) & {"lien_liste_menaces", "lien_ip"}):
         return {**base, "score": 0.0, "categorie": "sain" if not incomplet else "non_analyse", "raisons": ["liste_blanche"],
@@ -818,7 +818,7 @@ def analyser(brut, ctx):
         marque = next(x for x in ctx["marques"] if x["id"] == mid)
         marques_info.append(mid)
         if any(sous_domaine_de(dom, x) for x in marque.get("partages", [])):
-            continue                    # audit COU-2 : messagerie grand public de la marque (free.fr…) : neutre
+            continue                    # messagerie grand public de la marque (free.fr…) : neutre
         if domaine_de_marque(dom, marque):
             if confiance_forte(auth, dom):
                 protege = True          # vrai mail de la marque, authentifié (aligné + DMARC pass) par le fournisseur
@@ -843,7 +843,7 @@ def analyser(brut, ctx):
             ajoute("rspamd", round(contribution, 1))
 
     score = round(sum(points.values()), 1)
-    # audit COU-2 : « protégé » n'annule que les points liés aux marques ; si Rspamd, les liens ou la structure
+    # « protégé » n'annule que les points liés aux marques ; si Rspamd, les liens ou la structure
     # suffisent à eux seuls à rendre le message suspect, il n'est PAS protégé
     hors_marques = round(sum(v for k, v in points.items() if not k.startswith(("marque_sans_rapport", "liens_sans_rapport"))), 1)
     if protege and hors_marques < seuil_suspect and not incomplet \
@@ -863,7 +863,7 @@ def analyser(brut, ctx):
     else:
         cat = "sain"
     if cat == "sain" and incomplet:
-        cat = "non_analyse"           # audit COU-6 / COU-8 : ce qui n'a pas pu être analysé n'est jamais « sain »
+        cat = "non_analyse"           # ce qui n'a pas pu être analysé n'est jamais « sain »
     return {**base, "score": score, "categorie": cat, "raisons": raisons + ["non_analyse:" + x for x in sorted(incomplet)],
             "protege": False, "authentification": aligne, "marques": marques_info, "points": points,
             "incomplet": sorted(incomplet)}
@@ -876,7 +876,7 @@ def decision(verdict, seuil_arnaque=SEUIL_ARNAQUE):
     if verdict["categorie"] == "virus" or verdict["score"] >= seuil_arnaque:
         return "deplacer"
     if verdict["categorie"].startswith("suspect_") or verdict["categorie"] in ("non_analyse", "illisible"):
-        return "signaler"             # audit COU-6 / COU-8 / COU-1 : visible sur la page Courrier, jamais « propre »
+        return "signaler"             # visible sur la page Courrier, jamais « propre »
     return "rien"
 
 

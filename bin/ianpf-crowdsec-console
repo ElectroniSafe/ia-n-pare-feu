@@ -7,7 +7,7 @@
 #   ianpf-crowdsec-console verifier   « Vérifier l'état » (clic) : cscli console status + décisions actives comptées
 #                                     (API locale de CrowdSec, dans l'espace réseau de la box ; rien n'est envoyé)
 #   ianpf-crowdsec-console lier       clé lue sur l'ENTRÉE STANDARD (jamais en argument de ce script), puis
-#                                     « cscli console enroll <clé> » ; exige la CAPI active (D-CAPI-1, consentement)
+#                                     « cscli console enroll <clé> » ; exige la CAPI active (consentement)
 #   ianpf-crowdsec-console delier     « cscli console disable --all » (cscli 1.8.3 : coupe tous les envois à la Console)
 # Codes : 0 = fait (JSON sur la sortie standard), 2 = paramètre / clé mal formée, 3 = échec de cscli,
 #         4 = partage CAPI coupé (consentement exigé avant), 5 = cscli absent.
@@ -20,7 +20,7 @@
 import json, os, re, shutil, subprocess, sys, time
 
 
-# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
+# 17/12/2026 : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
 # programme n'importe rien du produit) : hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
 def exiger_root(programme):
     if not hasattr(os, "geteuid") or os.geteuid() == 0 or any(k.startswith("IANPF_") for k in os.environ):
@@ -59,7 +59,7 @@ def sortir(code, objet=None, message=""):
 def netns():
     """Espace réseau de l'API locale (banc : rp-box), lu sans rien exécuter (même motif que ianpf-crowdsec-capi)."""
     try:
-        # PF-B1 (revue du 17/12, restauration) : « \n » seul, comme systemd et ianpf-conf.sh (le découpage Unicode coupait
+        # 17/12/2026 : « \n » seul, comme systemd et ianpf-conf.sh (le découpage Unicode coupait
         # aussi sur U+2028, U+0085… : une ligne de commentaire pouvait devenir un réglage jamais validé)
         for l in reversed(open(CONF, encoding="utf-8").read().split("\n")):
             m = re.fullmatch(r'\s*NETNS="?([A-Za-z0-9_.-]{1,32})"?\s*', l)

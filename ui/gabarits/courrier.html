@@ -11,8 +11,8 @@
 <p class="bandeau alerte">{{ _('co.non_branche') }}</p>
 {% else %}
 {% if comptes|selectattr('observation')|list %}<p class="message attention">{{ _('co.observation_bandeau') }}</p>{% endif %}
-{# D-COU-2 : santé de l'analyse (antivirus, Rspamd) montrée seulement si elle n'est pas « ok » ; pannes répétées en rouge #}
-{# D-ANTIVIRUS-1 : antivirus non choisi = « antivirus non activé » (jamais une panne) ; panne = cause + compteur #}
+{# santé de l'analyse (antivirus, Rspamd) montrée seulement si elle n'est pas « ok » ; pannes répétées en rouge #}
+{# antivirus non choisi = « antivirus non activé » (jamais une panne) ; panne = cause + compteur #}
 {% set antivirus = antivirus if antivirus is defined and antivirus else {} %}{% if antivirus.etat == 'non_choisi' %}<p class="doux" id="sante-antivirus">{{ _('antivirus.non_active')|majuscule }}</p>
 {% elif antivirus.etat == 'panne' %}<p class="message erreur" id="sante-antivirus" role="alert">{{ _('pp.antivirus', cause=antivirus.cause, n=antivirus.n) }}</p>
 {% elif sante.antivirus == 'indisponible' %}<p class="message attention" id="sante-antivirus">{{ _('co.sante.antivirus_indisponible') }}</p>
@@ -267,7 +267,7 @@
   </form>
 </section>
 
-{# D-RSPAMD-TIERS : listes anti-spam de tiers, COUPÉES par défaut ; chaque tiers et ce qui lui part ; code exigé #}
+{# listes anti-spam de tiers, COUPÉES par défaut ; chaque tiers et ce qui lui part ; code exigé #}
 <section class="carte" id="courrier-tiers">
   <h2>{{ _('co.tiers.titre') }}</h2>
   <form method="post" action="/courrier/tiers" class="pile">

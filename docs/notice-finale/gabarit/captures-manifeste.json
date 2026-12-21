@@ -1,5 +1,5 @@
 {
- "_lisezmoi": "Manifeste des captures de la notice finale (FR + EN). Utilisé par gabarit/captures.py. Clé 'a_verifier' = état ou sélecteur à confirmer après l'audit, au moment de la prise. Voir LISTE-CAPTURES.md.",
+ "_lisezmoi": "Manifeste des captures de la notice finale (FR + EN). Utilisé par gabarit/captures.py. Clé 'a_verifier' = état ou sélecteur à confirmer au moment de la prise.",
  "captures": [
   {"id": "C01", "nom": {"fr": "01-mise-en-service-code", "en": "01-setup-code"}, "url": "/installation?etape=1", "cadre": "main#contenu"},
   {"id": "C02", "nom": {"fr": "02-mise-en-service-mot-de-passe", "en": "02-setup-password"}, "url": "/installation?etape=2", "cadre": "main#contenu"},

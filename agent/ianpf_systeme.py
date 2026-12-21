@@ -53,7 +53,7 @@ SNMP_PERSIST = "/var/lib/ianpf/snmp"
 ACME_CONF = "/etc/ianpf/acme"
 ACME_TRAVAIL = "/var/lib/ianpf/acme"
 ACME_JOURNAUX = "/var/log/ianpf/acme"
-# D-SYS-1b (contrat de l'agent filtrage, agent/ianpf_categories.py) : HTTP-01 par --webroot. Le service root crée
+# Voir agent/ianpf_categories.py : HTTP-01 par --webroot. Le service root crée
 # ACME_WEBROOT/.well-known/acme-challenge/ le temps de l'opération ; tant qu'il existe, ianpf-blocage (SANS root)
 # écoute BOX_IP:80 et y sert les jetons en lecture seule. Personne n'écoute BOX_IP:80 dans le délai -> repli
 # --standalone (certbot écoute lui-même le port 80). Dossier retiré à la fin, quoi qu'il arrive.
@@ -72,7 +72,7 @@ UI = "/opt/ianpf/ui" if os.path.isdir("/opt/ianpf/ui") else os.path.join(_ICI, "
 CODES = ["bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "ga", "hr", "hu", "it",
          "lt", "lv", "mt", "nl", "pl", "pt", "ro", "sk", "sl", "sv"]
 RAPPORTS_MAX = 12                  # conservation : les 12 rapports les plus récents, les autres sont effacés
-RAPPORTS_JOURS = 90                # audit SYS-7 : et jamais plus de 90 jours (30 si les rapports sont coupés)
+RAPPORTS_JOURS = 90                # et jamais plus de 90 jours (30 si les rapports sont coupés)
 RAPPORTS_JOURS_COUPES = 30
 SORTIE_MAX = 5 * 1024 * 1024       # fichier d'envoi syslog : 5 Mo puis rotation (1 ancien gardé)
 ENVOIS_MAX = 200                   # lignes gardées dans le journal « ce qui est parti »
@@ -142,7 +142,7 @@ class Refus(Exception):
 
 def journal(*a):
     # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
-    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    # réponses JSON (cause d'un défaut constaté sur la liaison VPN) ; journald garde la sortie d'erreur de même.
     print(*a, file=sys.stderr, flush=True)
 
 
@@ -488,7 +488,7 @@ ROTATIONS_PSEUDO = ("jour", "aucune")
 
 
 def mode_clair(cfg):
-    """Audit SYS-2 : envoi EN CLAIR seulement si la pseudonymisation est désactivée ET qu'un accord de
+    """Envoi EN CLAIR seulement si la pseudonymisation est désactivée ET qu'un accord de
     l'administrateur est tracé ({auteur, date}, posé avec la mention RGPD par enregistrer()). Sinon pseudonymisé."""
     a = cfg.get("clair_accord")
     return (cfg.get("pseudonymiser") is False and isinstance(a, dict)
@@ -526,7 +526,7 @@ def categorie(type_):
 
 def ligne_evenement(ev, cfg, hote, cle=None):
     """Événement de la box -> ligne RFC 5424, ou None si sa catégorie n'est pas choisie (ou clé absente).
-    Audit SYS-2 : champs construits par C.evenement_distant. Pseudonymisé (défaut) : heure, gravité, type, clé du
+    Champs construits par C.evenement_distant. Pseudonymisé (défaut) : heure, gravité, type, clé du
     message, machine pseudonymisée, paramètres typés (nombres et codes ; adresses internes / matérielles et tout
     autre texte -> pseudonymes ; adresses d'Internet lisibles), JAMAIS le texte français. En clair : seulement
     pseudonymisation désactivée + accord tracé (mode_clair)."""
@@ -651,7 +651,7 @@ def _empreinte_ligne(brut):
 
 
 def _reprise_apres_purge(f, taille, vues):
-    """Audit SYS-12 : fichier remplacé (purge RGPD, rotation) -> position juste APRÈS la dernière ligne déjà envoyée
+    """Fichier remplacé (purge RGPD, rotation) -> position juste APRÈS la dernière ligne déjà envoyée
     qu'il contient encore (empreintes), sinon 0 (tout ce qu'il contient est neuf). Lecture ligne à ligne, bornée."""
     if not vues:
         return 0
@@ -667,7 +667,7 @@ def _reprise_apres_purge(f, taille, vues):
 
 
 def nouvelles_lignes(chemin, st, prefixe, depart_fin):
-    """Lignes COMPLÈTES ajoutées depuis la dernière passe. Audit SYS-12 : l'avancement se suit par fichier (inode) et
+    """Lignes COMPLÈTES ajoutées depuis la dernière passe. L'avancement se suit par fichier (inode) et
     POSITION seulement (plus aucun filtre par horodatage : lignes écrites dans le désordre par plusieurs processus, ou
     horloge qui recule, ne sont plus perdues). Fichier remplacé ou raccourci : reprise juste après la dernière ligne
     déjà envoyée qu'il contient encore (empreintes des dernières lignes), pas de doublon. Bloc de 4 Mo sans fin de
@@ -720,13 +720,13 @@ def relais_passe(cfg, hote=None):
     maintenant = time.time()
     if not isinstance(st.get("ts"), (int, float)):   # première activation : rien du passé n'est envoyé
         st = {"ts": maintenant}
-    # audit SYS-12 : recul de l'horloge signalé (il ne bloque plus rien : l'avancement suit la position)
+    # recul de l'horloge signalé (il ne bloque plus rien : l'avancement suit la position)
     h = st.get("horloge")
     if isinstance(h, (int, float)) and maintenant < h - 5:
         C.evenement("important", "systeme", "box", "sys.msg.relais_horloge_recul", secondes=str(int(h - maintenant)))
     st["horloge"] = maintenant
     cle = None
-    if not mode_clair(cfg):              # audit SYS-2 : sans accord tracé, pseudonymisé même si la case est décochée
+    if not mode_clair(cfg):              # sans accord tracé, pseudonymisé même si la case est décochée
         cle = cle_pseudo()
         if cle is None:
             poser_etat("syslog", erreur="cle_pseudo")
@@ -739,7 +739,7 @@ def relais_passe(cfg, hote=None):
             ev = json.loads(brut)
         except ValueError:
             continue
-        # audit SYS-12 : plus de filtre par horodatage (la position et les empreintes évitent les doublons)
+        # plus de filtre par horodatage (la position et les empreintes évitent les doublons)
         if not isinstance(ev, dict) or not isinstance(ev.get("ts"), (int, float)):
             continue
         st["ts"] = max(st["ts"], ev["ts"])
@@ -768,7 +768,7 @@ def relais_passe(cfg, hote=None):
             pass
         lignes.append(ligne_5424(6, maintenant, hote, "ianpf", "test", {"gravite": "info", "categorie": "test"},
                                  {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "texte": "IA-N Pare-feu : message d'essai"}))
-    for pre in ("evt", "eve"):   # audit SYS-12 : ligne de plus de 4 Mo sautée -> évènement (jamais de blocage muet)
+    for pre in ("evt", "eve"):   # ligne de plus de 4 Mo sautée -> évènement (jamais de blocage muet)
         n = st.pop(pre + "_sautees", 0)
         if n:
             C.evenement("important", "systeme", "box", "sys.msg.relais_ligne_sautee",
@@ -968,7 +968,7 @@ def ip_publique(cfg):
 
 
 def ip_seconde_source(cfg):
-    """Audit SYS-9 : seconde source pour confirmer un CHANGEMENT d'adresse publique. Adresse publique d'une carte de la
+    """Seconde source pour confirmer un CHANGEMENT d'adresse publique. Adresse publique d'une carte de la
     box si la détection passe par un service ; sinon l'autre service de détection, seulement si l'administrateur a
     déjà accepté les transferts hors UE (hors_ue). None : pas de seconde source -> confirmation par une seconde lecture
     concordante à la passe suivante (5 min)."""
@@ -1103,7 +1103,7 @@ def ddns(forcer=False):
         return "inchange"
     if not forcer and st.get("erreur") and time.time() - st.get("essai", 0) < DDNS_PAUSE_ERREUR and st.get("ip_essai") == ip:
         return "pause"
-    # audit SYS-9 : un CHANGEMENT d'adresse (déjà publiée) n'est publié qu'une fois confirmé par deux sources
+    # un CHANGEMENT d'adresse (déjà publiée) n'est publié qu'une fois confirmé par deux sources
     if not forcer and st.get("ip") and st.get("ip") != ip and not confirmer_changement_ip(cfg, st, ip):
         return "a_confirmer"
     try:
@@ -1117,7 +1117,7 @@ def ddns(forcer=False):
     poser_etat("ddns", ip=ip, cible=cible, erreur="", maj=time.time(), verifie=time.time(),
                envois=st.get("envois", 0) + 1, ip_a_confirmer="")
     if st.get("ip") and st.get("ip") != ip:
-        # audit SYS-9 : changement de l'adresse publique = évènement IMPORTANT avec l'ancienne et la nouvelle
+        # changement de l'adresse publique = évènement IMPORTANT avec l'ancienne et la nouvelle
         C.evenement("important", "systeme", "box", "sys.msg.ddns_change", nom=nom_complet(cfg), ancienne=st["ip"],
                     nouvelle=ip)
     else:
@@ -1285,7 +1285,7 @@ def _ecoute_80(attente=ACME_ATTENTE_S):
 
 
 def preparer_webroot():
-    """D-SYS-1b : crée le dossier des jetons (0755, root ; certbot y écrit les jetons 0644) et attend que
+    """Crée le dossier des jetons (0755, root ; certbot y écrit les jetons 0644) et attend que
     ianpf-blocage écoute BOX_IP:80. True -> --webroot ; False -> dossier retiré, repli --standalone."""
     try:
         if os.path.islink(ACME_WEBROOT):
@@ -1323,7 +1323,7 @@ def certificat():
     cfg = conf()["certificat"]
     live = os.path.join(ACME_CONF, "live", "ianpf")
     if not cfg["actif"]:
-        acme_port("fermer")   # D-SYS-1 : fonction coupée = port 80 fermé, ancienne règle retirée
+        acme_port("fermer")   # fonction coupée = port 80 fermé, ancienne règle retirée
         repli_autosigne("inactif")
         poser_etat("certificat", statut="inactif")
         return "inactif"
@@ -1334,7 +1334,7 @@ def certificat():
     demande = hashlib.sha256(json.dumps([cfg["nom"], cfg["methode"], serveur_acme(cfg)]).encode()).hexdigest()[:16]
     st = etat("certificat")
     info = info_cert(os.path.join(live, "fullchain.pem"))
-    webroot = cfg["methode"] != "dns" and preparer_webroot()   # D-SYS-1b
+    webroot = cfg["methode"] != "dns" and preparer_webroot()
     if st.get("demande") != demande or not info or cfg["nom"] not in info.get("noms", []):
         cmd = certbot_base() + ["certonly", "--agree-tos", "--no-eff-email", "--cert-name", "ianpf", "-d", cfg["nom"],
                                 "--server", serveur_acme(cfg), "--key-type", "ecdsa", "--elliptic-curve", "secp256r1",
@@ -1348,12 +1348,12 @@ def certificat():
         operation = "demande"
     else:
         cmd = certbot_base() + ["renew", "--cert-name", "ianpf"]
-        if cfg["methode"] != "dns":   # D-SYS-1b : la méthode du moment remplace celle enregistrée au premier certificat
+        if cfg["methode"] != "dns":   # la méthode du moment remplace celle enregistrée au premier certificat
             cmd += args_http01(webroot)
         operation = "renouvellement"
     http = cfg["methode"] != "dns"
     try:
-        # D-SYS-1 : HTTP-01 -> port 80 ouvert AVANT certbot (aussi pour « renew », dont les crochets enregistrés
+        # HTTP-01 -> port 80 ouvert AVANT certbot (aussi pour « renew », dont les crochets enregistrés
         # rappellent acme-port) ; ouverture refusée = certbot NON lancé ; fermé dans tous les cas (finally)
         if http and not acme_port("ouvrir"):
             C.evenement("important", "systeme", "box", "sys.msg.cert_echec", operation="port80", nom=cfg["nom"])
@@ -1366,7 +1366,7 @@ def certificat():
     finally:
         if http:
             acme_port("fermer")
-            retirer_webroot()   # D-SYS-1b : plus de jetons servis ni d'écoute BOX_IP:80 pour eux
+            retirer_webroot()   # plus de jetons servis ni d'écoute BOX_IP:80 pour eux
     info = info_cert(os.path.join(live, "fullchain.pem"))
     valide = bool(info) and cfg["nom"] in info.get("noms", []) and info["fin"] > time.time() + 7 * 86400
     if valide:
@@ -1398,7 +1398,7 @@ ACME_MINUTES = 15   # >= délai de certbot (900 s), jamais plus : le noyau refer
 
 
 def _retirer_ancienne_regle_80():
-    """Audit SYS-1 (D-SYS-1) : une règle « tcp dport 80 accept » posée en TÊTE de box par une ancienne version
+    """Une règle « tcp dport 80 accept » posée en TÊTE de box par une ancienne version
     (commentée « ianpf-systeme acme », ou sans commentaire en toute première règle) est retirée, par handle."""
     poser_regle(COMMENTAIRE_ACME, "")
     r = nft("-a", "list", "chain", "inet", "ianpf", "box")
@@ -1413,7 +1413,7 @@ def _retirer_ancienne_regle_80():
 
 
 def acme_port(quoi):
-    """HTTP-01 (audit SYS-1, contrat D-SYS-1 de l'agent filtrage) : port 80 ouvert depuis Internet par l'ensemble
+    """HTTP-01 (voir agent/ianpf_categories.py) : port 80 ouvert depuis Internet par l'ensemble
     « acme_ouvert » du pare-feu (règle APRÈS menaces, bannis et quarantaines), pour ACME_MINUTES au plus : le noyau
     referme seul même si certbot est tué. Plus aucune règle posée en tête de chaîne. Renvoie True si l'état voulu est
     atteint (« ouvrir » : ouvert ; « fermer » : fermé ou pare-feu absent)."""
@@ -1580,7 +1580,7 @@ def pdf(html, sortie):
 
 
 def purger_rapports(jours=RAPPORTS_JOURS):
-    """Conservation : les RAPPORTS_MAX rapports les plus récents ET de moins de « jours » jours (audit SYS-7 : douze
+    """Conservation : les RAPPORTS_MAX rapports les plus récents ET de moins de « jours » jours (douze
     rapports mensuels faisaient un an de données par machine) ; les autres (JSON, HTML, PDF) sont effacés."""
     try:
         noms = [n[:-5] for n in os.listdir(RAPPORTS) if n.endswith(".json") and RE_ID_RAPPORT.fullmatch(n[:-5])]
@@ -1738,7 +1738,7 @@ def appliquer():
     except (Refus, OSError) as e:
         res["snmp"] = getattr(e, "code", "fichier")
     poser_etat("snmp", statut=res["snmp"])
-    # D-SYS-1 : port 80 refermé à chaque passage (démarrage compris), sauf pendant un renouvellement en cours
+    # port 80 refermé à chaque passage (démarrage compris), sauf pendant un renouvellement en cours
     if not unite_active_systeme("ianpf-certificat.service"):
         acme_port("fermer")
     # 3. DNS dynamique, 4. certificat, 5. rapports : minuteries (dés)activées ; un premier passage tout de suite
@@ -1754,7 +1754,7 @@ def appliquer():
         res[brique] = "ok" if c[brique]["actif"] else "inactif"
     for k in ("hebdo", "mensuel"):
         systemctl("enable" if c["rapports"][k] else "disable", "--now", f"ianpf-rapport-{k}.timer")
-    # audit SYS-7 : purge par âge à chaque passage, plus courte quand les rapports automatiques sont coupés
+    # purge par âge à chaque passage, plus courte quand les rapports automatiques sont coupés
     try:
         purger_rapports(RAPPORTS_JOURS if (c["rapports"]["hebdo"] or c["rapports"]["mensuel"]) else RAPPORTS_JOURS_COUPES)
     except OSError:
@@ -1800,7 +1800,7 @@ def enregistrer(brique, p):
         n["categories"] = [x for x in CATEGORIES if x in cats]
         n["suricata"] = _bool(p, "suricata")
         n["pseudonymiser"] = _bool(p, "pseudonymiser")
-        # audit SYS-2 : rotation des pseudonymes (jour par défaut) et accord TRACÉ pour l'envoi en clair
+        # rotation des pseudonymes (jour par défaut) et accord TRACÉ pour l'envoi en clair
         rot = _txt(p, "pseudo_rotation", 8) or "jour"
         if rot not in ROTATIONS_PSEUDO:
             raise Refus("pseudo_rotation")
@@ -2157,16 +2157,16 @@ After=network-online.target ianpf-ddns.service
 Type=oneshot
 {ns}
 ExecStart={a} certificat
-# D-SYS-1 : port 80 refermé quoi qu'il arrive (fin normale, échec, arrêt, délai dépassé)
+# port 80 refermé quoi qu'il arrive (fin normale, échec, arrêt, délai dépassé)
 ExecStopPost=-/opt/ianpf/bin/ianpf-pare-feu --acme off
 TimeoutStartSec=20min
 Nice=10
 {durci(umask="0027")}
 ReadWritePaths=/etc/ianpf /var/lib/ianpf /var/log/ianpf /run
 InaccessiblePaths=-/etc/ianpf/vpn -/etc/ianpf/admin.json -/etc/ianpf/ia.json
-# CAP_SYS_ADMIN (« ip netns exec ») au BANC seulement (audit SYS-1, D-SYS-1)
+# CAP_SYS_ADMIN (« ip netns exec ») au BANC seulement
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_ADMIN CAP_CHOWN{" CAP_SYS_ADMIN" if nsopt else ""}
-# D-SYS-SW-2 / SYS-8 : appels système et familles d'adresses bornés (« ip netns exec » au banc : montages permis)
+# appels système et familles d'adresses bornés (« ip netns exec » au banc : montages permis)
 SystemCallFilter=@system-service{" @mount" if nsopt else ""}
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 ProtectControlGroups=yes
@@ -2200,7 +2200,7 @@ ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ReadWritePaths=/var/lib/ianpf /var/spool/postfix
-# audit SYS-8 : textes venus du réseau passés dans Jinja et WeasyPrint -> aucun réseau (sendmail = postdrop, fichiers
+# textes venus du réseau passés dans Jinja et WeasyPrint -> aucun réseau (sendmail = postdrop, fichiers
 # locaux ; WeasyPrint ne charge rien d'extérieur), capacités réduites, secrets invisibles (à prouver au banc)
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_CHOWN CAP_FOWNER CAP_SETGID CAP_SETUID
@@ -2209,7 +2209,7 @@ ProtectKernelTunables=yes
 LockPersonality=yes
 RestrictRealtime=yes
 SystemCallArchitectures=native
-# D-SYS-SW-2 / SYS-8 : appels système bornés
+# appels système bornés
 SystemCallFilter=@system-service
 """
     u["ianpf-rapport-hebdo.timer"] = """[Unit]
@@ -2303,6 +2303,6 @@ def principal(args):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_systeme.py")
     sys.exit(principal(sys.argv[1:]))

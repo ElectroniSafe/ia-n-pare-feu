@@ -107,7 +107,7 @@ verifier("proxy milter : ni « ssl = true » (retiré en 4.0) ni token_bucket", 
 verifier("nettoyeur : module « mx_check » coupé par Settings (symboles MX fusionnés en 4.1, requêtes DNS)",
          "mx_check" in CO.RSPAMD_SANS_RESEAU["groups_disabled"] and "fuzzy" in CO.RSPAMD_SANS_RESEAU["groups_disabled"])
 
-# COU-8 (passage 12, 10/12/2026 : archive MaxFiles -> 451 « momentanement indisponible ») : simulation de
+# COU-8 (10/12/2026 : archive MaxFiles -> 451 « momentanement indisponible ») : simulation de
 # lua_scanners/common.lua yield_result (3.8 et 4.x) : « fail » -> symbol_fail, puis patterns_fail ; détection ->
 # symbol, puis patterns. Texte rendu par clamav.lua pour une limite dépassée : « Limits Exceeded: <nom ClamAV> ».
 def bloc(txt, nom):

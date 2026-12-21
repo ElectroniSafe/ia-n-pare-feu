@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# fichiers intermédiaires de WiX (chemins de la machine de construction)
+postes/agent-windows/sortie/*.wixobj
+postes/agent-windows/sortie/*.wixpdb

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans banc) du correctif MAJ-1 de l'audit interne : install.sh --production n'accepte que
+# Essai local (sans banc) du correctif MAJ-1 de la revue de code : install.sh --production n'accepte que
 # l'arbre EXACT d'une étiquette signée v<VERSION>. Clés SSH jetables, dépôt git jetable, rien hors de $T.
 # Usage : bash banc/essai-arbre-signe.sh      (Linux ou WSL ; git, ssh-keygen, unshare)
 # Licence : GPL-3.0-or-later
@@ -25,7 +25,7 @@ cat > "$T/gitconfig" <<EOF
 	defaultBranch = principale
 EOF
 export GIT_CONFIG_GLOBAL=$T/gitconfig GIT_CONFIG_NOSYSTEM=1
-# revue de sécurité n° 1 : le vérificateur exige la clé de l'ÉDITEUR (ici : empreinte de la clé SSH jetable « editeur »)
+# revue de sécurité : le vérificateur exige la clé de l'ÉDITEUR (ici : empreinte de la clé SSH jetable « editeur »)
 export IANPF_ESSAI_EMPREINTE_EDITEUR=$(ssh-keygen -lf "$T/editeur.pub" | awk '{print $2}')
 unset SUDO_USER
 D=$T/depot; mkdir -p "$D/outils"; cp "$V" "$D/outils/"; echo 1.2.3 > "$D/VERSION"; echo "code sain" > "$D/install.sh"
@@ -60,11 +60,11 @@ cas "étiquette légère"                             refus bash "$V" "$D"
 # étiquette signée par une clé hors du trousseau
 g tag -d v1.2.4; g -c user.signingkey="$T/pirate" tag -s v1.2.4 -m "pirate"
 cas "étiquette signée par une clé inconnue"        refus bash "$V" "$D"
-# revue de sécurité n° 1 : étiquette signée par une AUTRE clé pourtant connue du trousseau (dépôt piégé qui livre aussi sa clé)
+# revue de sécurité : étiquette signée par une AUTRE clé pourtant connue du trousseau (dépôt piégé qui livre aussi sa clé)
 echo "pirate@essai $(cat "$T/pirate.pub")" >> "$T/signataires"
 g tag -d v1.2.4; g -c user.signingkey="$T/pirate" tag -s v1.2.4 -m "pirate connu"
 git -C "$D" verify-tag v1.2.4 >/dev/null 2>&1 && pv=0 || pv=1
-cas "étiquette signée par une clé CONNUE du trousseau mais pas l'éditeur (revue de sécurité 1)" refus bash "$V" "$D"
+cas "étiquette signée par une clé CONNUE du trousseau mais pas l'éditeur (revue de sécurité)" refus bash "$V" "$D"
 grep -q "PAS par la clé de l'éditeur" "$T/sortie" && [ $pv = 0 ] \
   && { ok=$((ok+1)); echo "OK   … refus motivé (git verify-tag seul l'acceptait)"; } || { ko=$((ko+1)); echo "ECHEC motif (verify-tag=$pv)"; }
 g checkout --detach v1.2.4 2>/dev/null; cas "… même extrait exactement sur cette étiquette" refus bash "$V" "$D"; g checkout principale
@@ -84,7 +84,7 @@ if command -v gpg >/dev/null; then
   D2=$T/depot2; mkdir -p "$D2/outils"; cp "$V" "$D2/outils/"; echo 2.0.0 > "$D2/VERSION"
   h() { git -C "$D2" -c gpg.format=openpgp "$@" >/dev/null 2>&1; }
   h init; h add -A; h commit -m v2.0.0; h -c user.signingkey="$FP" tag -s v2.0.0 -m pirate; h checkout --detach v2.0.0
-  IANPF_ESSAI_EMPREINTE_EDITEUR=$FE cas "OpenPGP : étiquette signée par une autre clé du trousseau (revue de sécurité 1)" refus bash "$V" "$D2"
+  IANPF_ESSAI_EMPREINTE_EDITEUR=$FE cas "OpenPGP : étiquette signée par une autre clé du trousseau (revue de sécurité)" refus bash "$V" "$D2"
   h tag -d v2.0.0; h -c user.signingkey="$FE" tag -s v2.0.0 -m editeur; h checkout --detach v2.0.0
   IANPF_ESSAI_EMPREINTE_EDITEUR=$FE cas "OpenPGP : étiquette signée par la clé de l'éditeur" ok bash "$V" "$D2"
   # commande du README (format OpenPGP) : même contrôle VALIDSIG
@@ -110,7 +110,7 @@ l_pkg=$(grep -n '== 1/7' "$ICI/install.sh" | head -1 | cut -d: -f1)
 if unshare -r true 2>/dev/null; then
   P=$T/plat2; mkdir -p "$P/outils" "$P/etc"; cp "$ICI/install.sh" "$P/"; cp "$V" "$P/outils/"; echo 1.2.3 > "$P/VERSION"
   echo "-----BEGIN PUBLIC KEY-----" > "$P/etc/cle-versions.pem"
-  # passage 30 (16/12) : sur une machine où la box est installée (M1 de preuve-resilience, au banc), le contrôle
+  # 16/12 : sur une machine où la box est installée (M1 de preuve-resilience, au banc), le contrôle
   # P30-MODE refusait AVANT (« déjà installée en mode banc ») : /etc/ianpf est masqué (tmpfs vide) dans l'espace
   # de noms de l'essai, pour éprouver ce contrôle-ci comme sur une machine neuve.
   rc=0; unshare -r -m bash -c '[ -d /etc/ianpf ] && { mount -t tmpfs none /etc/ianpf || exit 99; }; exec bash "$1" --production' \

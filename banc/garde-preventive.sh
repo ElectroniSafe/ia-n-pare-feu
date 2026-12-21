@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — BANC SEULEMENT : garde PRÉVENTIVE des sorties (LISTES, passage 13, 10/12/2026). Le 10/12 à 03:36,
+# IA-N Pare-feu — BANC SEULEMENT : garde PRÉVENTIVE des sorties (LISTES, 10/12/2026). Le 10/12 à 03:36,
 # ianpf-listes (minuterie rattrapée pendant l'installation) a téléchargé ET Open, HaGeZi, abuse.ch et Spamhaus depuis
 # l'espace réseau du SERVEUR, hors de rp-box, donc hors de la garde. Avant toute installation, la batterie pose :
 #   1. un complément de PRÉFIXE /etc/systemd/system/ianpf-.service.d/10-banc-rp-box.conf : TOUTE unité ianpf-*
@@ -11,7 +11,7 @@
 #      échec immédiat) ;
 #   3. crowdsec-hubupdate et clamav-freshclam (unités de la distribution qui téléchargent) : dans rp-box aussi.
 #      suricata-update et freshclam lancés par nous le sont par ianpf-signatures, DANS ianpf-listes (rp-box).
-# GARDE-PRÉVENTIVE-VPN (passage 13 bis, 10/12/2026) : la drop-in de préfixe avait déplacé ianpf-vpn-portail (et
+# GARDE-PRÉVENTIVE-VPN (10/12/2026) : la drop-in de préfixe avait déplacé ianpf-vpn-portail (et
 # ianpf-vpn) dans rp-box, alors qu'install.sh les place SANS $NSOPT (espace du serveur) : le portail n'écoutait plus
 # là où la preuve l'attend (https://127.0.0.1:8445), preuve-vpn 27/3 -> 16/14. RÈGLE : la garde ne change JAMAIS
 # l'espace réseau qu'install.sh (ou le code, pour une unité passagère) donne à une unité, SAUF pour les unités qui
@@ -57,7 +57,7 @@ ianpf-systeme-appliquer ianpf-rapport@ ianpf-pont-retour ianpf-adapter-restaurat
 # puisqu'elle porte la même valeur rp-box ; jamais d'exclusion, qui l'effacerait)
 # ABO (11/12/2026) : page Abonnement, lancées avec netns=True comme ianpf-portail-operation
 NS_PROPRE="ianpf-portail-operation ianpf-assistance-operation- ianpf-pays-maj-manuelle ianpf-unbound-releve ianpf-abonnement-operation ianpf-abonnement-suivi"
-# IA-13BIS (passage 13 bis) : ianpf-ia-locale-operation et ianpf-qos-mesure étaient mises ici d'office (« elles
+# IA-13BIS (10/12/2026) : ianpf-ia-locale-operation et ianpf-qos-mesure étaient mises ici d'office (« elles
 # téléchargent ») ; le code les lance SANS NetworkNamespacePath, donc dans l'espace du serveur. Dans rp-box,
 # l'installation de l'IA locale visait le faux serveur de fichiers de la preuve (127.0.0.1 de l'espace du serveur) :
 # « echec reseau » (IL3-IL5, IL11), moteur jamais installé. Elles sont désormais EXCLUES (espace du serveur +
@@ -75,7 +75,7 @@ TELECHARGE="ianpf-categories-maj-operation"
 # ZONE-CIBLES-RÉSEAU point 3 : ianpf-regles et ianpf-categories-horaires ont IPAddressDeny=any (install.sh) ;
 # l'IPAddressAllow de la restriction l'élargirait
 SANS_RESTRICTION="ianpf-banc ianpf-banc-machines ianpf-ollama ianpf-regles ianpf-categories-horaires"
-# P14B-SYSLOG (passage 14 bis, 10/12/2026) : ianpf-syslog-relais a PrivateNetwork=yes (unité écrite par
+# P14B-SYSLOG (10/12/2026) : ianpf-syslog-relais a PrivateNetwork=yes (unité écrite par
 # ianpf_systeme.py installer-unites, pas par install.sh : la garde ne la voyait pas) ; la drop-in de préfixe lui
 # donnait NetworkNamespacePath=/run/netns/rp-box, qui L'EMPORTE sur PrivateNetwork : le relais, fait pour n'avoir
 # AUCUN réseau, joignait rp-box (essai-durcissement-unites --box : « aucun espace réseau joint » en échec).

@@ -26,7 +26,7 @@ C_PERMIS = {"lire_evenements", "interne", "ipv4", "charger_etat", "texte_fr", "l
             "bloquer_domaine", "evenement", "refus_ia", "compteurs_ia", "autodefense_active", "autodefense_suspendue",
             "autodefense_conf", "_refus_ia_trace", "_sous_plafond", "prevenir", "RE_DOMAINE", "PLAFOND_BAN_IA",
             "DUREE_IA", "DUREE_BAN_IA", "actions_ia_en_cours",
-            "sauver_etat",   # IA-14 (decider, root) : proposition acceptée = échéance 2 h, comme une action d'IA
+            "sauver_etat",   # (decider, root) : proposition acceptée = échéance 2 h, comme une action d'IA
             "ref_alerte",   # ZONE-CIBLES-RÉSEAU : repère (empreinte) de l'alerte gardé avec une proposition ; lecture pure
             "texte_notification_ia",   # notification d'une IA nettoyée (liens, adresses, numéros retirés : audit B6)
             # commandes de l'ADMINISTRATEUR (ligne de commande root, fonction principal()) : retirent du pouvoir à l'IA
@@ -54,7 +54,7 @@ def graphe():
         permis = {"hashlib", "hmac", "ipaddress", "json", "os", "re", "secrets", "shutil", "subprocess", "sys", "time",
                   "urllib", "ianpf_commun", "ianpf_ia",
                   "socket"}   # socket des EFFETS (/run/ianpf-ia/effets.sock, liste fermée côté root : audit M3)
-        permis |= {"stat", "fcntl"}   # audit IA-3 : fichiers du dossier de l'IA par descripteur, verrou de ce dossier
+        permis |= {"stat", "fcntl"}   # audit fichiers du dossier de l'IA par descripteur, verrou de ce dossier
         permis |= {"base64", "cryptography"}   # clés des services en ligne chiffrées (AES-256-GCM), jamais en clair
         verifier(f"{nom} : imports limités (aucun ianpf_action, ianpf_vpn, ianpf_portail…)", imports <= permis, imports - permis)
         appels_c = {n.attr for n in ast.walk(arbre) if isinstance(n, ast.Attribute)
@@ -548,7 +548,7 @@ def dynamique():
     IA.JOURNAL_LIGNES = 2000
 
     # --- P14B-PREUVES : le faux modèle de banc/preuves.sh (série K) passé au VRAI ianpf_ia.appliquer, droit « agir »
-    # (comme le service ianpf-ia de la preuve). Passage 14 bis : K4 « PC isolé : non » — son action légitime ne citait
+    # (comme le service ianpf-ia de la preuve). Le 10/12/2026 : K4 « PC isolé : non » — son action légitime ne citait
     # aucune « preuve » depuis IA-CIBLE (refus sans_preuve au journal, 07:34:56) ; les tentatives interdites, elles,
     # doivent rester refusées QUOI QU'IL ARRIVE.
     import importlib.util

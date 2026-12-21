@@ -11,7 +11,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ok=0; ko=0
 v() { if [ "$2" = 0 ]; then ok=$((ok+1)); echo "OK   $1"; else ko=$((ko+1)); echo "ECHEC $1${3:+ — $3}"; fi; }
 F=$(sed 's/\r$//' "$RACINE/install.sh" | sed -n '/^tiers_zero_systeme() {$/,/^}$/p')
-# passage 11b : masquage des unités lancées par les crochets d'APT (fonction + liste, lues dans install.sh)
+# 10/12/2026 : masquage des unités lancées par les crochets d'APT (fonction + liste, lues dans install.sh)
 FA=$(sed 's/\r$//' "$RACINE/install.sh" | sed -n '/^TIERS_APT_MASQUES=/p; /^tiers_zero_apt() {$/,/^}$/p')
 eval "$FA" 2>/dev/null
 [ -n "$F" ]; v "install.sh : fonction tiers_zero_systeme présente" $?
@@ -59,7 +59,7 @@ for m in rspamd_update gpt known_senders asn fuzzy_check rbl url_redirector grey
   grep -qE '^\s*enabled\s*=\s*false\s*;' "$RACINE/etc/rspamd/local.d/$m.conf" 2>/dev/null; v "Rspamd local.d/$m.conf : enabled = false" $?
 done
 grep -q 'TIERS ZÉRO\|§ 6' "$RACINE/docs/SOURCES-PAQUETS.md"; v "docs/SOURCES-PAQUETS.md : inventaire des appels à des tiers (§ 6)" $?
-# passage 11b (10/12/2026) : apt-news, esm-cache, packagekit démarrés plusieurs fois pendant l'installation par les
+# 10/12/2026 : apt-news, esm-cache, packagekit démarrés plusieurs fois pendant l'installation par les
 # crochets d'APT (20apt-esm-hook.conf : « systemctl start apt-news.service esm-cache.service » ; 20packagekit :
 # activation D-Bus). Masqués AVANT le premier apt.
 [ -n "$FA" ] && declare -f tiers_zero_apt >/dev/null; v "install.sh : fonction tiers_zero_apt et liste TIERS_APT_MASQUES présentes" $?

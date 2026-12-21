@@ -1,19 +1,19 @@
 #!/bin/bash
-# IA-N Pare-feu — jeu de règles MINIMAL FERMÉ posé au tout début du démarrage, avant le réseau (audit filtrage M3).
+# IA-N Pare-feu — jeu de règles MINIMAL FERMÉ posé au tout début du démarrage, avant le réseau.
 # Sans lui, entre la création des interfaces et le chargement complet du pare-feu (ianpf-pare-feu), tout passait :
 # pont ouvert, quarantaines et bannissements vides ; et si le chargement complet échouait, la box restait sans règle.
 # Ce jeu reste en place tant que le pare-feu complet n'est pas chargé ET ses isolements remis : ianpf-pare-feu le
 # retire à la fin d'un chargement réussi. Chargement complet en échec = ce jeu reste (fermé) et l'alerte part.
 #   entrée de la box : boucle locale, réponses, ICMP / ICMPv6 (voisinage), DHCP / DHCPv6, SSH de secours depuis la
-#   zone d'administration seulement (DUR-4) ;
+#   zone d'administration seulement ;
 #   pont : ARP, voisinage IPv6 et DHCP seulement (les machines obtiennent leur adresse, rien d'autre ne traverse).
 #   ianpf-pare-feu-precoce [--retirer]       (IANPF_NETNS_ESSAI=<espace> : essai dans un espace de noms jetable)
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 NS=${IANPF_NETNS_ESSAI:-}
 X() { if [ -n "$NS" ]; then ip netns exec "$NS" "$@"; else "$@"; fi; }
@@ -23,7 +23,7 @@ if [ "${1:-}" = --retirer ]; then
   exit 0
 fi
 modprobe br_netfilter 2>/dev/null || true
-# audit interne AUT-4 puis DUR-4 (09/12) : SSH de secours FERMÉ par défaut, seulement depuis la ZONE D'ADMINISTRATION
+# 09/12/2026 : SSH de secours FERMÉ par défaut, seulement depuis la ZONE D'ADMINISTRATION
 # (ADMIN_DEPUIS, défaut : zone des PC), jamais depuis un accès Internet, ni depuis les caméras, objets ou invités ;
 # et depuis une interface d'administration HORS zones (carte dédiée, ex. eno2), adresses privées seulement.
 # Réglages lus SANS RIEN EXÉCUTER dans ianpf.conf (motifs stricts) ; illisibles = aucune règle SSH (fermé).
@@ -106,7 +106,7 @@ if [ "$MODE_R" = pont ] && [ -n "$PONT" ]; then
 fi
 # interface d'administration HORS zones (carte dédiée, ex. eno2 du banc) : ni pont, ni accès Internet, ni tunnel ;
 # seulement si toutes les interfaces à exclure sont connues (sinon : rien, fermé)
-# revue de sécurité n° 5 (15/12) : carte d'administration hors zones = LISTE POSITIVE (ADMIN_CARTE, même règle que le
+# 15/12/2026 : carte d'administration hors zones = LISTE POSITIVE (ADMIN_CARTE, même règle que le
 # pare-feu complet) ; avant, toute carte hors pont/zones (docker0, virbr0, partage USB…) était ouverte
 AC=$(lire ADMIN_CARTE "$RE_IF")
 if [ -n "$AC" ] && [ -n "${EXCLUS// /}" ] && [[ " $EXCLUS $P_LAN $P_CAM $P_SRV " != *" $AC "* ]]; then
@@ -114,7 +114,7 @@ if [ -n "$AC" ] && [ -n "${EXCLUS// /}" ] && [[ " $EXCLUS $P_LAN $P_CAM $P_SRV "
     iifname $(q "$AC") ip6 saddr { $PRIV6 } tcp dport 22 accept comment \"SSH de secours : carte d'administration (ADMIN_CARTE)\"
 "
 fi
-# P29-SESSION (15/12) : sessions SSH déjà ouvertes AVANT ce chargement (box neuve : aucun suivi de connexion avant le
+# 15/12/2026 : sessions SSH déjà ouvertes AVANT ce chargement (box neuve : aucun suivi de connexion avant le
 # premier pare-feu ; le noyau reprend alors la session en cours comme « nouvelle » et le refus la coupait : administrateur
 # d'une box à 2 cartes, arrivé par la carte Internet, coupé à l'installation ou à la mise en pont). Seules ces adresses,
 # seulement le port 22, seulement des segments SANS SYN (jamais une nouvelle connexion) : la session continue, rien d'autre.
@@ -127,7 +127,7 @@ delete table inet ianpf_precoce
 table bridge ianpf_precoce
 delete table bridge ianpf_precoce
 table inet ianpf_precoce {
-  # même débit SSH par adresse que le pare-feu complet (DUR-3, D13 : une seule logique SSH)
+  # même débit SSH par adresse que le pare-feu complet (une seule logique SSH)
   set ssh_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 2m; }
   set ssh_debit6 { type ipv6_addr; size 4096; flags dynamic,timeout; timeout 2m; }
   chain entree {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans banc, compte sans droits, aucun réseau) de D-CAPI-1 (décision RGPD du 09/12/2026) :
+# Essai local (sans banc, compte sans droits, aucun réseau) du partage CrowdSec (CAPI, choix RGPD du 09/12/2026) :
 #   installation par défaut : CAPI désactivée par la configuration, AUCUN « cscli capi register » (donc aucune connexion
 #   à api.crowdsec.net) ; case cochée : enregistrement puis activation, vérifiés par la configuration seule (faux cscli,
 #   aucun envoi) ; décochée : désactivée, identifiants GARDÉS ; action root « crowdsec_capi » à code.
@@ -83,7 +83,7 @@ v "surcouche étrangère : gardée de côté (.avant-ianpf) puis remise à l'act
 printf 'url: x\nlogin: l\npassword: p\n' > "$T/cs/online_api_credentials.yaml"; capi oui
 grep -q log_level "$T/cs/config.yaml.local" && [ ! -e "$T/cs/config.yaml.local.avant-ianpf" ]
 v "  … remise intacte" $?
-# passage 6 : « non » veut dire non -> décisions reçues de la CAPI (origines CAPI et lists) purgées, locales gardées
+# 09/12/2026 : « non » veut dire non -> décisions reçues de la CAPI (origines CAPI et lists) purgées, locales gardées
 : > "$T/appels"; capi non
 grep -qx 'decisions delete --origin CAPI' "$T/appels" && grep -qx 'decisions delete --origin lists' "$T/appels" \
   && ! grep -qE 'decisions delete --(all|origin (crowdsec|cscli))' "$T/appels"

@@ -1,4 +1,4 @@
-# IA-N Pare-feu — page « Switchs » (demande D-SYS-SW-1, audit SYS-4, 5, 6, 10)
+# IA-N Pare-feu — page « Switchs »
 # Réglage SNMPv3 des switchs administrables (coupure du port d'une machine isolée), mode faible à part avec
 # avertissement fort, ports protégés, coupure « quand même » d'un équipement déclaré.
 # L'interface n'écrit JAMAIS /etc/ianpf/switchs.conf ni les secrets : tout passe par le service d'actions root
@@ -13,7 +13,7 @@ AUTHS = ("SHA", "SHA-224", "SHA-256", "SHA-384", "SHA-512")
 PRIVS = ("AES", "AES-192", "AES-256")
 RE_UTILISATEUR = re.compile(r"[A-Za-z0-9._-]{1,32}")
 RE_MAC = re.compile(r"([0-9a-f]{2}:){5}[0-9a-f]{2}")
-try:   # D-SYS-SW-7 : règle UNIQUE des ports protégés, partagée avec le service root (qui tranche en dernier ressort)
+try:   # règle UNIQUE des ports protégés, partagée avec le service root (qui tranche en dernier ressort)
     from ianpf_switch import valider_ports_switch
 except Exception:   # module absent : le service root refusera lui-même (code « proteges »)
     valider_ports_switch = None
@@ -156,7 +156,7 @@ def brancher(app, o):
             return retour({"erreur": "adresse"}, "")
         if f.get("confirmer") != "oui":
             return retour({"erreur": "confirmer"}, "")
-        # D-SYS-SW-2 (SYS-5) : action root « switch_couper_accord » (code exigé) ; les autres contrôles restent au module
+        # action root « switch_couper_accord » (code exigé) ; les autres contrôles restent au module
         # ZONE-CIBLES-RÉSEAU : l'alerte qui déclenche la coupure est CITÉE ; le service root la revérifie (même adresse)
         ref = str(f.get("alerte", "")).strip()[:17]
         r = await o.action_sensible(req, s, f, "switch_couper_accord", {"ip": ip, "alerte": ref}, delai=30)

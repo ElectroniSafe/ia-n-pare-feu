@@ -1,11 +1,11 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-ROUTEUR (10/12/2026). Au passage 14 bis, preuve-routeur a échoué
+# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-ROUTEUR (10/12/2026). Ce jour-là, preuve-routeur a échoué
 # (B1, B3, B4, G1, H2, I1, I2, J1) : la référence des listes du banc posait menaces-publiques.txt = 203.0.113.0/24, la
 # plage du faux Internet du banc ROUTEUR (site 203.0.113.80, sonde 203.0.113.53) ; « ip daddr @menaces drop » jetait le
 # trafic des zones AVANT l'inspection (Suricata d'essai de rt-box : 24 files liées, aucun paquet du site reçu).
 #   M1  la plage de référence générée ne contient AUCUNE adresse écrite dans les scripts des bancs et des preuves
 #       (banc-routeur.sh, preuve-routeur.sh, machines.sh, preuves.sh, faux-dns-banc.sh : site, sonde, accès wan, faux Internet du pont)
-#   M2  « verifier » ÉCHOUE si les menaces en service touchent une adresse d'un banc (cas du 14 bis : 203.0.113.0/24)
+#   M2  « verifier » ÉCHOUE si les menaces en service touchent une adresse d'un banc (cas du 10/12/2026 : 203.0.113.0/24)
 #   M3  « remettre » avec une référence ancienne (203.0.113.0/24) : mise de côté, régénérée, menaces hors des bancs
 # Sur l'ancien listes-reference.sh : M1, M2 et M3 échouent.
 # Licence : GPL-3.0-or-later
@@ -48,7 +48,7 @@ lr remettre > /dev/null 2>&1; echo "203.0.113.0/24" > "$L/var/menaces-publiques.
 ( cd "$L/ref" && echo "203.0.113.0/24" > menaces-publiques.txt && sha256sum rpz-menaces.zone menaces-publiques.txt listes-maj > SHA256SUMS )
 lr verifier > "$T/v2" 2>&1; r=$?
 [ $r != 0 ] && grep -q 'ECHEC listes : menaces-publiques.txt touche une adresse des bancs' "$T/v2"
-v $? "M2 menaces 203.0.113.0/24 (cas du 14 bis, même identiques à la référence) : vérification en ÉCHEC" "rc=$r $(grep ECHEC "$T/v2" | head -2 | tr '\n' ' ')"
+v $? "M2 menaces 203.0.113.0/24 (cas du 10/12/2026, même identiques à la référence) : vérification en ÉCHEC" "rc=$r $(grep ECHEC "$T/v2" | head -2 | tr '\n' ' ')"
 # M3
 lr remettre > "$T/v3" 2>&1; r=$?
 [ $r = 0 ] && ls -d "$L"/ref.refusee.* >/dev/null 2>&1 && [ "$(cat "$L/var/menaces-publiques.txt")" = 198.19.254.0/24 ] \

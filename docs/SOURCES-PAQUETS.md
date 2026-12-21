@@ -1,6 +1,6 @@
 # Sources des paquets de sécurité : dépôts signés des éditeurs et veille des correctifs
 
-*Audit interne DUR-6, 09/12/2026. Licence : GPL-3.0-or-later.*
+*09/12/2026. Licence : GPL-3.0-or-later.*
 
 ## 1. Le constat
 
@@ -123,7 +123,7 @@ courriel. Depuis 3.8.1, l'éditeur a publié de nombreuses corrections.
 `/etc/rspamd/local.d/*` et `override.d/worker-controller.inc` du produit sont repris tels quels. Vérifier ensuite
 `rspamadm configtest`. Contrôler que `rspamadm pw` garde la même syntaxe (voir install.sh, M11).
 
-**Facultatif.** Depuis le correctif DUR-2, la passerelle est fermée par défaut. Sur une box sans passerelle,
+**Facultatif.** Depuis le 09/12/2026, la passerelle est fermée par défaut. Sur une box sans passerelle,
 Rspamd ne sert qu'au nettoyeur des boîtes, sur la boucle locale. Le risque y est plus bas.
 
 ### 2.3 bis Empreintes des clés (relevées le 09/12/2026, jamais de mémoire)
@@ -183,7 +183,7 @@ dans `bin/ianpf-suricata-conf`, `agent/ianpf_resilience.py` et `regles/` :
   Vérifier que l'unité IA-N (`-c /etc/ianpf/suricata.yaml`, compte `ianpf-suricata`) reste celle qui tourne, et
   relancer `suricata -T -c /etc/ianpf/suricata.yaml` ;
 - `suricata-update` : vérifier qu'il vient bien du même dépôt (le PPA peut le livrer dans le paquet `suricata`).
-  **Constaté au passage 5 (09/12/2026)** : `suricata` 1:8.0.8-0ubuntu3 du PPA embarque `/usr/bin/suricata-update` (1.3.8, dans `/usr/lib/suricata/python`) sans déclarer Replaces ni Conflicts, et le PPA ne publie pas de paquet `suricata-update`. Avec les dépôts des éditeurs, `install.sh` ne demande donc plus le paquet Ubuntu `suricata-update` (1.3.7). S'il est présent, il est enlevé dans la même transaction (`suricata-update-`) ; jamais `--force-overwrite`. Sans dépôts des éditeurs, le paquet Ubuntu est gardé : `suricata` d'Ubuntu ne fait que le recommander, et `ianpf-signatures` en a besoin.
+  **Constaté le 09/12/2026** : `suricata` 1:8.0.8-0ubuntu3 du PPA embarque `/usr/bin/suricata-update` (1.3.8, dans `/usr/lib/suricata/python`) sans déclarer Replaces ni Conflicts, et le PPA ne publie pas de paquet `suricata-update`. Avec les dépôts des éditeurs, `install.sh` ne demande donc plus le paquet Ubuntu `suricata-update` (1.3.7). S'il est présent, il est enlevé dans la même transaction (`suricata-update-`) ; jamais `--force-overwrite`. Sans dépôts des éditeurs, le paquet Ubuntu est gardé : `suricata` d'Ubuntu ne fait que le recommander, et `ianpf-signatures` en a besoin.
 
 **CrowdSec, universe 1.4.6 → packagecloud 1.8.3 (quatre versions mineures d'écart)** : à vérifier par l'agent du
 service root (install.sh, profils, listes blanches) et l'agent filtrage (tables nft) :
@@ -207,7 +207,7 @@ service root (install.sh, profils, listes blanches) et l'agent filtrage (tables 
   sont locaux et ne sont pas touchés. Contrôler avec `cscli parsers list` et `cscli explain` ;
 - base locale et identifiants machine : repris par le paquet (à vérifier : `cscli machines list`, `cscli bouncers list`,
   et refaire la clé du videur dans `crowdsec-firewall-bouncer.yaml.local` en 0600) ;
-- droits des identifiants (DUR-1) : le nouveau paquet peut recréer `local_api_credentials.yaml` en 0644. La
+- droits des identifiants : le nouveau paquet peut recréer `local_api_credentials.yaml` en 0644. La
   routine des droits doit repasser après l'installation ;
 - `bin/ianpf-desinstaller` : il arrête `crowdsec-firewall-bouncer` (nom d'unité identique dans le paquet de
   l'éditeur, à vérifier) et doit aussi retirer les fichiers de dépôt et de clé (`/etc/apt/sources.list.d/ianpf-*.sources`,
@@ -260,11 +260,11 @@ usage **non commercial**, moins de 5 000 requêtes par jour, contact préalable 
 | PhishTank (`phishing`), **actif par défaut en 3.8** | DNS `phishtank.rspamd.com` | chaque lien du message | **oui** (un lien peut porter un identifiant) | **coupé** : `local.d/phishing.conf` (OpenPhish aussi) |
 | MSBL EBL (`rbl`) | DNS `ebl.msbl.org` | adresses de courriel (sous forme d'empreinte) | **oui** (pseudonyme) | **coupé**, même case cochée : `local.d/rbl.conf` |
 | SURBL HASHBL (`rbl`) | DNS `hashbl.surbl.org` | empreinte de l'URL complète | **oui** (URL complète, même hachée) | **coupé**, même case cochée : `local.d/rbl.conf` |
-| Cartes téléchargées (`multimap`, `phishing`, `rbl`, `whitelist`, `mime_types`, `mid`, `forged_recipients`) | HTTPS `maps.rspamd.com` | rien du courrier : adresse IP de la box, nom demandé au DNS | non | **coupé à la source** (D-RSPAMD-SURBL) : `RSPAMD_MAPS_MIRROR=file:///usr/share/ianpf/rspamd-cartes` (dossier local vide, unité `rspamd.service.d/ianpf-reseau.conf`) ; plus aucune requête vers `maps.rspamd.com` ; et réseau limité à localhost (D15-ter) |
+| Cartes téléchargées (`multimap`, `phishing`, `rbl`, `whitelist`, `mime_types`, `mid`, `forged_recipients`) | HTTPS `maps.rspamd.com` | rien du courrier : adresse IP de la box, nom demandé au DNS | non | **coupé à la source** : `RSPAMD_MAPS_MIRROR=file:///usr/share/ianpf/rspamd-cartes` (dossier local vide, unité `rspamd.service.d/ianpf-reseau.conf`) ; plus aucune requête vers `maps.rspamd.com` ; et réseau limité à localhost |
 | `url_redirector` | HTTP vers les raccourcisseurs (bit.ly…) | liens trouvés dans le message | **oui** | **coupé** : `local.d/url_redirector.conf` (actif par défaut en 4.x dès que Redis est configuré) |
 | SPF, DKIM, DMARC, ARC | DNS du domaine de l'expéditeur, de son nom HELO, PTR de son adresse | nom de domaine de l'expéditeur | non | **gardés** (contrôles de l'expéditeur) |
 
-**Listes de réputation de tiers (module `rbl` entier) : COUPÉES par défaut, case explicite (D-RSPAMD-SURBL, 09/12/2026).**
+**Listes de réputation de tiers (module `rbl` entier) : COUPÉES par défaut, case explicite (09/12/2026).**
 Constat au banc (09/12) : `multi.surbl.org` interrogé avec des domaines tirés des courriels. Même règle que la CAPI de
 CrowdSec : coupé par défaut, réactivable seulement par l'administrateur (écran Courrier, case non cochée, code exigé ;
 `ianpf-courrier-tiers oui|non`, réversible, évènement au journal). Case cochée : `override.d/rbl.conf` réactive le
@@ -284,7 +284,7 @@ module avec ses listes d'origine ; `RSPAMD_EMAILBL`, `RSPAMD_URIBL`, `MSBL_EBL`,
 
 **Avertissement (texte de la case) : Spamhaus refuse les requêtes qui passent par des résolveurs publics et exige une
 clé (DQS) pour un usage commercial ; c'est à l'administrateur de décider.** Si la case est cochée, l'exploitant doit
-inscrire ces destinataires au registre et dans l'AIPD (demande à l'agent IA/RGPD, DEMANDES D-RSPAMD-TIERS-RGPD).
+inscrire ces destinataires au registre et dans l'AIPD.
 
 **Preuve (banc, 09/12/2026, sous la garde) : `banc/preuve-rspamd-tiers.sh`, 8/8.** Rspamd 4.3.2, courriel avec
 liens, trois analyses dans un espace réseau vide, avec un faux DNS qui note chaque nom demandé. Configuration
@@ -325,7 +325,7 @@ réactivées, les 4 listes à adresses ou URL complètes toujours coupées. Essa
 5. **SBOM** : à chaque version publiée, `outils/construire-version.sh` ajoute à la SBOM les versions et origines
    (`apt-cache policy`) des paquets du tableau 1, relevées sur la box de référence.
 
-## 4. Téléchargements (accord de l'éditeur le 09/12/2026 : « Oui, les trois » ; à faire au dégel du banc seulement)
+## 4. Téléchargements (choix ElectroniSafe, 09/12/2026 : les trois ; à faire au dégel du banc seulement)
 
 Aucun de ces fichiers n'a été téléchargé. Les tailles sont approximatives. Pour avoir la taille exacte, lancer
 `apt-get install --print-uris` après le `apt-get update` du dépôt. Cette mise à jour télécharge l'index, ce qui
@@ -345,7 +345,7 @@ est déjà un téléchargement.
 
 Total sans Rspamd : environ 45 à 60 Mo. Avec Rspamd : environ 55 à 75 Mo.
 
-## 5. Hub CrowdSec : collection locale « ianpf/base » (décision B de la éditeur, 09/12/2026)
+## 5. Hub CrowdSec : collection locale « ianpf/base » (choix ElectroniSafe, 09/12/2026)
 
 **Règle.** Le hub CrowdSec de la box se limite à la collection locale `ianpf/base`. Elle est définie dans `etc/crowdsec/ianpf-base.yaml`, avec la raison de chaque élément, et posée dans `/etc/crowdsec/collections/ianpf-base.yaml`. `install.sh` installe et contrôle le hub avec `bin/ianpf-crowdsec-hub appliquer`. Tout autre élément du hub est retiré, y compris sur une box déjà équipée et avant la mise à jour du paquet.
 
@@ -363,15 +363,15 @@ Le videur (`crowdsec-firewall-bouncer-nftables`) n'a besoin d'aucun élément du
 
 **Absents, et pourquoi :**
 - **`crowdsecurity/linux`** : elle entraîne `geoip-enrich` (bases GeoLite2 de MaxMind, environ 74 Mo) et `whitelist-good-actors` (listes de robots et de CDN). Ces deux éléments téléchargent leurs données depuis `hub-data.crowdsec.net`, un nom hors des 7 de la liste blanche. Ils n'ont pas d'utilité sur un pare-feu sans service web exposé.
-- **`crowdsecurity/whitelists`** : remplacée par les parseurs locaux ianpf (D12-bis).
+- **`crowdsecurity/whitelists`** : remplacée par les parseurs locaux ianpf.
 - **Collections web** (http-cve, base-http-scenarios, nginx, apache2…) : la box n'héberge aucun site.
 - **Géographie** : CrowdSec n'en fait aucune. Le module pays du produit (`ianpf-pays`) s'en charge, sans MaxMind.
 
-**Installation du paquet.** Le postinst de crowdsec 1.8.3 lance `cscli hub update`, `cscli hub upgrade`, puis `cscli setup unattended`, qui installerait `crowdsecurity/linux`. `install.sh` exporte avant l'installation la variable officielle `CROWDSEC_SETUP_UNATTENDED_DISABLE=1`, documentée par `cscli setup unattended --help` : l'installation automatique est sautée. Le choix de la CAPI est posé par debconf (`crowdsec/capi=false`, D-CAPI-1).
+**Installation du paquet.** Le postinst de crowdsec 1.8.3 lance `cscli hub update`, `cscli hub upgrade`, puis `cscli setup unattended`, qui installerait `crowdsecurity/linux`. `install.sh` exporte avant l'installation la variable officielle `CROWDSEC_SETUP_UNATTENDED_DISABLE=1`, documentée par `cscli setup unattended --help` : l'installation automatique est sautée. Le choix de la CAPI est posé par debconf (`crowdsec/capi=false`).
 
 **Connexions du hub.** Seuls `version.crowdsec.net` (numéro de version) et `cdn-hub.crowdsec.net` (index et fichiers YAML) sont contactés. Jamais `hub-data.crowdsec.net`, jamais `raw.githubusercontent.com`, à l'installation comme par `crowdsec-hubupdate.timer`.
 
-**Preuve sous la garde (09/12/2026).** Unité passagère, nft limité à son cgroup, 7 noms épinglés en IPv4/IPv6, relevé DNS. Dossier : `~serveur-1/preuves_finales/hub-crowdsec-20261209_154241/`.
+**Preuve sous la garde (09/12/2026).** Unité passagère, nft limité à son cgroup, 7 noms épinglés en IPv4/IPv6, relevé DNS. Dossier : `${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/hub-crowdsec-20261209_154241/` sur le serveur du banc.
 - **Client neuf** (`neuf-*`) : configuration vierge du .deb 1.8.3, puis le déroulé du postinst avec la variable et `ianpf-crowdsec-hub appliquer`. Résultat : 0 paquet jeté, DNS limité à `version.crowdsec.net` et `cdn-hub.crowdsec.net`, aucun fichier de données.
 - **Banc aligné** (`aligner-*`) : même résultat.
 
@@ -390,14 +390,14 @@ Le videur (`crowdsec-firewall-bouncer-nftables`) n'a besoin d'aucun élément du
 | Rspamd : fuzzy, ASN, listes `rbl`, PhishTank, OpenPhish, `url_redirector`, `greylist` | `rspamd.com`, SURBL, Spamhaus… | voir § 2.7 | `local.d/*.conf` (§ 2.7). Les listes `rbl` sont réactivables par la case de l'écran Courrier. |
 | Messages du jour (`motd-news`) | `motd.ubuntu.com` | IP, version d'Ubuntu, modèle de machine | `ENABLED=0`, minuterie coupée |
 | Ubuntu Pro (`ua-timer`, `esm-cache`, `apt_news`) | `contracts.canonical.com`, `motd.ubuntu.com` | IP, identifiant de machine si la box est attachée | minuteries coupées, `pro config set apt_news=false`. Attacher Pro reste un choix du client (§ 2.5). |
-| Crochets d'APT (`20apt-esm-hook.conf` : `apt-news.service`, `esm-cache.service` ; `20packagekit` : `packagekit.service` par D-Bus) | `contracts.canonical.com`, `motd.ubuntu.com`, dépôts d'Ubuntu (PackageKit) | IP | unités **masquées avant le premier apt** de l'installation (passage 11b, 10/12/2026) ; crochets laissés en place, sans effet ; retour : `systemctl unmask apt-news.service esm-cache.service packagekit.service` |
+| Crochets d'APT (`20apt-esm-hook.conf` : `apt-news.service`, `esm-cache.service` ; `20packagekit` : `packagekit.service` par D-Bus) | `contracts.canonical.com`, `motd.ubuntu.com`, dépôts d'Ubuntu (PackageKit) | IP | unités **masquées avant le premier apt** de l'installation (10/12/2026) ; crochets laissés en place, sans effet ; retour : `systemctl unmask apt-news.service esm-cache.service packagekit.service` |
 | Rapports de plantage (`apport`, `whoopsie`) | `daisy.ubuntu.com` | **trace du programme planté** (peut contenir des données) | `enabled=0`, unités coupées. Les plantages restent dans le journal local. |
 | `popularity-contest` (s'il est installé) | `popcon.ubuntu.com` | liste des paquets | `PARTICIPATE="no"` |
 | Proposition de nouvelle version d'Ubuntu | `changelogs.ubuntu.com` | IP | `Prompt=never`. La version change par nos mises à jour signées. |
 | `update-notifier` (paquets de données, motd) | archives Ubuntu, `changelogs.ubuntu.com` | IP | minuteries coupées |
 | `fwupd-refresh` | LVFS (`cdn.fwupd.org`) | IP | minuterie coupée. Les micrologiciels sont mis à jour à la main. |
 | `snapd` (sans snap installé) | magasin Snap de Canonical | IP, identifiant de machine | `snapd.service` / `.socket` / `snap-repair` coupés. Si des snaps sont installés, rien n'est touché et c'est signalé. |
-| CrowdSec : CAPI, console, partage de signaux, métriques d'usage | `api.crowdsec.net` | signaux, métriques | CAPI coupée (D-CAPI-1, `config.yaml.local`). La console et les métriques d'usage passent par la CAPI, donc sont coupées avec elle. La box n'est pas inscrite à la console. `cti` n'est jamais appelé sans clé. |
+| CrowdSec : CAPI, console, partage de signaux, métriques d'usage | `api.crowdsec.net` | signaux, métriques | CAPI coupée (`config.yaml.local`). La console et les métriques d'usage passent par la CAPI, donc sont coupées avec elle. La box n'est pas inscrite à la console. `cti` n'est jamais appelé sans clé. |
 | Unbound : ancre racine (`unbound-anchor`) | serveurs racine | IP | Ancre créée hors ligne à l'installation (`unshare -n`), puis tenue à jour par Unbound via ses résolveurs (RFC 5011) |
 | Statistiques anonymes du produit | portail ElectroniSafe | compteurs anonymes | Seulement si le client accepte (question à la mise en service). Jamais sur le banc (« PORTAIL FERMÉ »). |
 

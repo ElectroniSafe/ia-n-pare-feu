@@ -267,5 +267,5 @@ f=$(python3 -c 'import json; print(json.dumps({"csv": "adresse_materielle;adress
 f=$(op importer "$f")
 r D11 "Import d'une formule de tableur (=HYPERLINK)" "refusé, rien appliqué" "appliqué : $(jq_ "$f" applique), erreur : $(jq_ "$f" erreurs.0.code)" $([ "$(jq_ "$f" applique)" = False ]; echo $?)
 r D11b "Aucune cellule exportée ne commence par =+-@" "aucune" "$(grep -c '^[=+@-]\|;[=+@-]' "$TMPD/e1.csv")" $([ "$(grep -c '^[=+@-]\|;[=+@-]' "$TMPD/e1.csv")" = 0 ]; echo $?)
-# passage 8 (09/12) : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
+# 09/12 : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
 [ "${KO:-1}" = 0 ]

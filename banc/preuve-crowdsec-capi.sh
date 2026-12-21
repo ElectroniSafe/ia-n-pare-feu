@@ -1,6 +1,6 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { echo "sortie-serie.sh absent : $1 non copié" >&2; }; garder_journaux() { echo "sortie-serie.sh absent : $* non copiés" >&2; }; }   # RÈGLE BATTERIE : journaux copiés en entier avant effacement
-# IA-N Pare-feu — preuve au banc de D-CAPI-1 (décision RGPD du 09/12/2026), sur la box installée :
+# IA-N Pare-feu — preuve au banc du partage CrowdSec (CAPI, choix RGPD du 09/12/2026), sur la box installée :
 #   C1-C3 installation par défaut : choix « non », surcouche posée, API locale SANS client en ligne, et AUCUNE connexion
 #         de CrowdSec vers Internet pendant 90 s après un redémarrage (compteur nft sur le cgroup crowdsec.service) ;
 #   C4-C5 case cochée vérifiée par la CONFIGURATION seule : « oui --sans-relance » avec des identifiants présents (factices
@@ -41,7 +41,7 @@ r C1 "installation par défaut : choix et surcouche" '"choix": "non", surcouche 
 c=$(chemin_cred)
 r C2 "API locale sans client en ligne (cscli config show)" "chemin des identifiants vide" "« ${c:-vide} »" $([ -z "$c" ] || [ "$c" = "<nil>" ]; echo $?)
 # C3 : toute connexion de crowdsec.service vers une adresse non privée est comptée pendant 90 s après redémarrage
-# Passage 10 : « ip netns exec » remonte /sys dans un espace de montage neuf SANS cgroup2 (/sys/fs/cgroup vide) : nft
+# 09/12/2026 : « ip netns exec » remonte /sys dans un espace de montage neuf SANS cgroup2 (/sys/fs/cgroup vide) : nft
 # ne trouvait pas « system.slice/crowdsec.service » (« cgroupv2 path fails ») alors que l'unité tournait. Le compteur
 # est posé par nsenter --net (espace réseau de la box, montages de l'hôte : le chemin du cgroup se résout) ; il est lu
 # et retiré comme avant. Seule la façon de poser la mesure change.

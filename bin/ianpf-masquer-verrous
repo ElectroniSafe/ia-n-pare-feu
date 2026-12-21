@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# IA-N Pare-feu — verrous de la box hors de portée des services confinés qui n'en ont pas l'usage (Y-M1, vérification
+# IA-N Pare-feu — verrous de la box hors de portée des services confinés qui n'en ont pas l'usage (vérification
 # de 30a9359, 17/12/2026). Un flock se pose sur un fichier ouvert en SIMPLE LECTURE : un service confiné compromis qui
 # peut lire un verrou peut le tenir sans fin (alertes muettes, agent figé, mises à jour refusées…).
 #
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 from ianpf_verrous import VERROUS, appliquer, creer, masques, tmpfiles   # noqa: E402
 
 
-# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (sans l'importer :
+# 17/12/2026 : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (sans l'importer :
 # les copies d'essai n'emportent que ianpf_verrous) : « --creer » et la réécriture d'unités écrivent (/var/lib/ianpf,
 # /run/ianpf, /etc/systemd) ; hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
 def exiger_root(programme):

@@ -7,7 +7,7 @@
 # et whitelist-good-actors (listes de robots et de CDN, hub-data.crowdsec.net), sans utilité sur un pare-feu qui
 # n'héberge aucun service web exposé. La géographie est assurée par le module pays du produit (ianpf-pays), pas par
 # CrowdSec. Pas non plus de crowdsecurity/whitelists : remplacée par les parseurs locaux ianpf-boucle-locale /
-# ianpf-reseau-local (D12-bis : essais SSH du réseau local surveillés).
+# ianpf-reseau-local (essais SSH du réseau local surveillés).
 # Licence : GPL-3.0-or-later
 name: ianpf/base
 description: "IA-N Pare-feu : journaux système, SSH de la box et alertes Suricata ; aucun fichier de données"

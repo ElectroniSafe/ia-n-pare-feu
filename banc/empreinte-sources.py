@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — empreinte des SOURCES telles qu'install.sh les pose, pour prouver que la version installée sur le
-# banc est bien celle des sources testées (batterie.sh, 10/12/2026 : passage 11 lancé sans INSTALLER_CMD, l'ancienne
+# banc est bien celle des sources testées (batterie.sh, 10/12/2026 : batterie lancée sans INSTALLER_CMD, l'ancienne
 # version installée a été vérifiée sans que la batterie le dise).
 #   empreinte-sources.py sources <dossier-sources>      arbre de travail : bin agent ui banc regles + etc -> etc-modeles
 #                                                         + LICENCE ; copies .bak*, __pycache__ exclues ; fins de ligne

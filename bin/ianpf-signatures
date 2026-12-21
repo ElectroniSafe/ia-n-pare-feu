@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — mise à jour des signatures des éditeurs, qui n'échoue JAMAIS de façon bloquante (D-INSTALL-3, 09/12/2026)
+# IA-N Pare-feu — mise à jour des signatures des éditeurs, qui n'échoue JAMAIS de façon bloquante (09/12/2026)
 #   ianpf-signatures suricata   règles ET Open (suricata-update) ; règles présentes gardées si échec ; jamais zéro règle
 #   ianpf-signatures socle      dossier des règles + jeu de référence embarqué si aucun jeu ET (sans réseau)
 #   ianpf-signatures clamav     signatures ClamAV (freshclam, ou contrôle d'âge si le service clamav-freshclam tourne)
@@ -10,17 +10,17 @@
 # Aucune donnée personnelle : seules des dates et le nom de la source sont écrits.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 ETAT=${IANPF_SIGNATURES_ETAT:-/var/lib/ianpf/signatures-etat.json}
 AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
 REGLES=${IANPF_SURICATA_REGLES:-/var/lib/ianpf/suricata-regles/suricata.rules}
 CLAMDB=${IANPF_CLAMAV_DB:-/var/lib/clamav}
 DELAI=${IANPF_SIGNATURES_DELAI:-600}
-# hors root, les chemins d'essai sont pris ; sous root, seulement au banc (même règle que ianpf-maj, MAJ-9)
+# hors root, les chemins d'essai sont pris ; sous root, seulement au banc (même règle que ianpf-maj)
 AV_CHOIX=${IANPF_ANTIVIRUS_MAJ:-/etc/ianpf/antivirus-maj}
 AV_LIMITE=${IANPF_ANTIVIRUS_AGE_MAX:-7}
 AV_ALERTE=${IANPF_ANTIVIRUS_ALERTE:-}
@@ -123,7 +123,7 @@ socle() {   # dossier des règles + jamais zéro règle (jeu ET existant gardé,
 
 case "${1:-}" in
   suricata)
-    # Passage 10 (09/12/2026) : (1) les règles vivent dans un dossier À NOUS (le paquet du PPA referme /var/lib/suricata
+    # 09/12/2026 : (1) les règles vivent dans un dossier À NOUS (le paquet du PPA referme /var/lib/suricata
     # au compte « suricata » : Suricata, sous ianpf-suricata, n'y lisait plus rien) ; (2) suricata-update écrit dans un
     # dossier TEMPORAIRE : hors ligne, il produisait un suricata.rules sans aucune règle ET (383 règles de décodage)
     # qui REMPLAÇAIT le jeu complet malgré la promesse « règles présentes gardées » ; (3) jamais zéro règle : à défaut

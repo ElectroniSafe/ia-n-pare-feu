@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE : DÉMARRAGE À BLANC de l'agent anti-rançon (passage 8, 09/12/2026 : l'agent mourait
+# IA-N Pare-feu — essai HORS LIGNE : DÉMARRAGE À BLANC de l'agent anti-rançon (09/12/2026 : l'agent mourait
 # au démarrage sur « TypeError: _etape() got an unexpected keyword argument 'n' » et aucun essai ne le voyait).
 #   python3 banc/essai-agent-demarrage.py        (Linux / WSL / Windows ; aucun réseau, rien d'écrit hors d'un dossier
 #                                                 temporaire ; nftables, systemctl et l'envoi des alertes sont simulés)

@@ -1,6 +1,6 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { :; }; garder_journaux() { :; }; }
-# IA-N Pare-feu — MESURE (BANC, passage 14) : relève du DNS filtrant SANS coupure (bin/ianpf-dns-releve, FENÊTRE ET
+# IA-N Pare-feu — MESURE (BANC, 10/12/2026) : relève du DNS filtrant SANS coupure (bin/ianpf-dns-releve, FENÊTRE ET
 # REDÉMARRAGES, 10/12/2026). Un POSTE (rp-pc) interroge la box en continu (toutes les 50 ms, attente 1 s, nom en cache
 # et noms neufs en alternance) pendant que la relève tourne. Témoins : même mesure pendant un redémarrage SIMPLE
 # d'Unbound (coupure attendue de plusieurs secondes : prouve que la sonde voit une coupure).

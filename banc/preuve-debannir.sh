@@ -1,14 +1,14 @@
 #!/bin/bash
-# IA-N Pare-feu — preuve du bouton « Débannir » (exigence produit du 09/12/2026, passage 11) sur le banc (MODE=banc).
+# IA-N Pare-feu — preuve du bouton « Débannir » (exigence produit du 09/12/2026) sur le banc (MODE=banc).
 #   sudo banc/preuve-debannir.sh [fichier.md]
-# Au passage 10, 198.51.100.120 restait dans l'ensemble nft du videur (« ip crowdsec ») après « cscli decisions delete » :
+# Le 09/12/2026, 198.51.100.120 restait dans l'ensemble nft du videur (« ip crowdsec ») après « cscli decisions delete » :
 # son trafic restait jeté 4 h. Ici, une adresse d'essai DÉDIÉE (198.51.100.121, jamais utilisée par une autre série) est :
 #   B1  bannie comme en vrai (décision CrowdSec 4 h + ensemble « bannis » de la box) : son trafic est jeté ;
 #   B2  débannie par le MÊME code que le bouton (ianpf_action.a_debannir, celui de la route /debannir) ;
 #   B3  le trafic repasse en moins de 60 s ;
 #   B4  pendant 60 s de plus, le videur ne la repose pas (aucun ensemble nft ne la contient, aucune décision) ;
 #   B5  le journal d'activité porte la levée : qui (administrateur), quand, quelle adresse, d'où.
-#   B6  (D-DEBANNIR-2) l'exception de 24 h est listée, puis annulée par le code du bouton (journal « exception_annulee ») ;
+#   B6  l'exception de 24 h est listée, puis annulée par le code du bouton (journal « exception_annulee ») ;
 #   B7  après l'annulation, une NOUVELLE attaque (règle 9900030 -> CrowdSec) est de nouveau bannie par le videur.
 # Remis à la fin : adresse retirée de rp-net, liste blanche CrowdSec de l'adresse d'essai retirée.
 # Licence : GPL-3.0-or-later
@@ -96,7 +96,7 @@ for l in sys.stdin:
 r B5 "Journal d'activité : levée inscrite" "1 ligne : quand, administrateur, $IP, depuis $ADMIN, msg.debannie" "${lj:-aucune ligne}" \
   $([ "$(grep -c . <<<"$lj")" = 1 ] && grep -qE "^20[0-9-]+T[0-9:]+ administrateur $IP $ADMIN msg\.debannie " <<<"$lj"; echo $?)
 
-# --- B6 D-DEBANNIR-2 : l'exception de 24 h est visible, puis annulée par le code du bouton (code exigé dans l'interface)
+# --- B6 l'exception de 24 h est visible, puis annulée par le code du bouton (code exigé dans l'interface)
 n0=$(wc -l < "$EVTS" 2>/dev/null || echo 0)
 res=$(python3 -I - <<PY 2>&1 | tail -1
 import json, sys; sys.path.insert(0, "/opt/ianpf/agent"); import ianpf_action as A

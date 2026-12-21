@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — serveur d'ESSAI pour banc/essai-navigateur.py : la VRAIE interface (ui/ianpf_ui.py et ses
-# modules) servie par l'outil d'aperçu (outils/apercu-interface.py : faux service d'actions en mémoire, session
+# modules) servie par l'aperçu (outils/apercu-interface.py : faux service d'actions en mémoire, session
 # d'aperçu), PLUS le vrai portail VPN utilisateur (ui/portail_vpn/portail_vpn.py) branché sur un faux service VPN,
 # avec un JOURNAL d'essai : pour chaque requête, l'en-tête Origin reçu, le résultat de chaque csrf_ok() et chaque
 # appel au (faux) service. C'est ce journal qui prouve qu'un envoi « arrive au service » ou qu'il est rejeté.
@@ -86,7 +86,7 @@ def poser_panne(oui):
         ev = {"ts": t, "t": time.strftime("%Y-%m-%dT%H:%M:%S"), "gravite": "critique", "type": "pare-feu", "machine": "box",
               "cle": "msg.etat_illisible", "params": {"motif": "JSON tronqué"}, "auteur": "box", "texte": ""}
         F["evenements"] = EVTS_SANS_PANNE + chr(10) + json.dumps(ev, ensure_ascii=False)
-    if oui == 2:   # D-PAGES-PANNE : règles refusées par nftables (anciennes gardées) + service en boucle, alertes critiques
+    if oui == 2:   # règles refusées par nftables (anciennes gardées) + service en boucle, alertes critiques
         F["resilience-garde"] = json.dumps({"dernier": {"ts": t, "regles": "refusees", "horloge": "ok",
                                                         "services": "en boucle : ianpf-agent, suricata"}})
         evs = [{"ts": t, "t": time.strftime("%Y-%m-%dT%H:%M:%S"), "gravite": "critique", "type": "pare-feu", "machine": "box",
@@ -96,7 +96,7 @@ def poser_panne(oui):
         F["evenements"] = EVTS_SANS_PANNE + "".join(chr(10) + json.dumps(e, ensure_ascii=False) for e in evs)
     F.pop("videur-etat", None)
     F.pop("antivirus-garde", None)
-    if oui in (6, 7, 8):   # D-ANTIVIRUS-1 : antivirus du courrier en panne (6, compteur), rétabli (7), non choisi (8)
+    if oui in (6, 7, 8):   # antivirus du courrier en panne (6, compteur), rétabli (7), non choisi (8)
         for k in ("disque", "agent-battement", "suricata-compteurs", "resilience-garde", "ssh-etat"):
             F.pop(k, None)
         F["evenements"] = EVTS_SANS_PANNE
@@ -106,7 +106,7 @@ def poser_panne(oui):
             ev = {"ts": t, "t": time.strftime("%Y-%m-%dT%H:%M:%S"), "gravite": "critique", "type": "inspection", "machine": "box",
                   "cle": "msg.inspection_antivirus_inactif", "params": {"cause": "arrete", "n": "7"}, "auteur": "box", "texte": ""}
             F["evenements"] = EVTS_SANS_PANNE + chr(10) + json.dumps(ev, ensure_ascii=False)
-    if oui in (4, 5):   # D-VIDEUR-1 : réglage du videur refusé (4) puis refus levé (5) ; aucune autre panne
+    if oui in (4, 5):   # réglage du videur refusé (4) puis refus levé (5) ; aucune autre panne
         for k in ("disque", "agent-battement", "suricata-compteurs", "resilience-garde", "ssh-etat"):
             F.pop(k, None)
         F["evenements"] = EVTS_SANS_PANNE
@@ -117,7 +117,7 @@ def poser_panne(oui):
                   "cle": "msg.videur_refuse", "params": {"origine": "maj-paquet", "raison": "api_client: invalid value for 'update_frequency'"},
                   "auteur": "box", "texte": ""}
             F["evenements"] = EVTS_SANS_PANNE + chr(10) + json.dumps(ev, ensure_ascii=False)
-    if oui == 3:   # D-DETECTION-1 : seulement l'alerte « détection d'intrusion inactive » (règles et paquets)
+    if oui == 3:   # seulement l'alerte « détection d'intrusion inactive » (règles et paquets)
         for k in ("disque", "agent-battement", "suricata-compteurs", "resilience-garde", "ssh-etat"):
             F.pop(k, None)
         ev = {"ts": t, "t": time.strftime("%Y-%m-%dT%H:%M:%S"), "gravite": "critique", "type": "inspection", "machine": "box",

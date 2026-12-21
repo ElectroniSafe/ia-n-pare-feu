@@ -29,7 +29,7 @@ r() { local v; if [ "$5" = 0 ]; then v="✅"; OK=$((OK+1)); else v="❌"; KO=$((
 cp -p "$Z" "$T/origine"
 remettre() { [ -s "$T/origine" ] && ! cmp -s "$T/origine" "$Z" && "$R" "$T/origine" >/dev/null 2>&1; garder_journaux "$T"; rm -rf "$T"; }
 trap remettre EXIT
-# MESURES DNS (passage 12, M4 « nom ajouté de nouveau résolu -> bloqué ») : le témoin « maj-<n>.mesure-dns.example »
+# MESURES DNS (10/12/2026, M4 « nom ajouté de nouveau résolu -> bloqué ») : le témoin « maj-<n>.mesure-dns.example »
 # n'existe pas chez le faux DNS, qui répond NXDOMAIN à tout nom inconnu (banc/faux-dns.py) : bloqué par la zone ou
 # inconnu de l'amont donnaient la MÊME réponse ; M4 ne pouvait pas réussir, quel que soit l'état réel d'Unbound.
 # Témoin désormais résolu par le faux DNS (example.net -> 198.51.100.80) : « bloqué » = NXDOMAIN, « résolu » = la

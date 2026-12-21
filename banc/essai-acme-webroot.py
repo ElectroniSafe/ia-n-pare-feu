@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai hors ligne D-SYS-1b (audit SYS-1) : la page de blocage sert les jetons ACME HTTP-01
+# IA-N Pare-feu — essai hors ligne de SYS-1 : la page de blocage sert les jetons ACME HTTP-01
 # (certbot --webroot) en lecture seule : chemin exact, jeton [A-Za-z0-9_-], aucun parcours de dossier, aucun lien
 # suivi, text/plain ; BOX_IP:80 écoute tant que le dossier des jetons existe, même sans page de blocage.
 # Tourne sans root, sur 127.0.0.1 et un port libre. Licence : GPL-3.0-or-later

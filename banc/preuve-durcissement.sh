@@ -178,7 +178,7 @@ while True:
     b+=x
 print(json.loads(b).get("erreur") or "ok")'
 a1=$(systemd-run --quiet --wait --pipe --collect --unit="ianpf-essai-m2-$$" /usr/bin/python3 -I -c "$CLIENT" 2>&1 | tail -1)
-# Passage 10 (10/12/2026) : la batterie tourne dans une UNITÉ (batterie-*.service) : « root en session » y était
+# 10/12/2026 : la batterie tourne dans une UNITÉ (batterie-*.service) : « root en session » y était
 # en fait « root dans un service », refusé à raison (ROO-2). Hors session réelle, le client est lancé dans une portée
 # de session d'administration (comme une connexion console/SSH root) ; même demande, même attendu « ok ».
 if grep -qE '/user\.slice/user-[0-9]+\.slice/session-[A-Za-z0-9]+\.scope$' /proc/self/cgroup; then

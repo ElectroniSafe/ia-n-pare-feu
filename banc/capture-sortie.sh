@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — BANC : P15B-SORTIE (10/12/2026). Preuve finale « aucune sortie » par CAPTURE de la sortie de eno2
-# pendant TOUTE la batterie (en-têtes seulement, -s 96). Au passage 15 bis, 21 noms réels (dont le portail) étaient
+# pendant TOUTE la batterie (en-têtes seulement, -s 96). Le 10/12/2026, 21 noms réels (dont le portail) étaient
 # partis par le résolveur de l'HÔTE (systemd-resolved -> 192.168.2.254, routeur du bureau) : la garde par cgroup n'en
 # voyait rien (127.0.0.53 = privé, résolveur hors des unités surveillées).
 #   capture-sortie.sh poser <dossier> [unité-batterie]  tcpdump -Q out lancé en unité « batterie-capture-… » liée
@@ -12,7 +12,7 @@
 #        illisible = 1, jamais « 0 » par défaut). Sortie = destination hors des réseaux locaux de eno2 (lien local et
 #        multidiffusion exclus), OU toute requête DNS (53/853), même vers le routeur du bureau. Voulu (liste fixe) :
 #        adresses passées en « permis » (dépôts pendant l'installation, portail si PORTAIL_REEL_IPS) et NTP de
-#        l'hôte (udp 123, chrony : D-CAPTURE-NTP, compté à part, jamais comme sortie du produit).
+#        l'hôte (udp 123, chrony, compté à part, jamais comme sortie du produit).
 #   capture-sortie.sh retirer <dossier>                 arrêt, empreinte sha256 rangée avec la capture
 # Variables (essai hors ligne) : CS_IF (eno2), CS_TCPDUMP, CS_SYSTEMCTL, CS_SYSTEMD_RUN, CS_RESEAUX (réseaux locaux).
 # Licence : GPL-3.0-or-later

@@ -283,7 +283,7 @@ def admin_existe():
 
 
 def qr_svg(texte):
-    # audit RTE-7 : le secret passe par l'entrée standard, jamais en argument (lisible dans /proc/*/cmdline)
+    # le secret passe par l'entrée standard, jamais en argument (lisible dans /proc/*/cmdline)
     r = subprocess.run(["qrencode", "-t", "SVG", "-m", "2", "-s", "6", "-o", "-"], input=texte, capture_output=True, text=True,
                        timeout=15)
     svg = r.stdout
@@ -311,7 +311,7 @@ def ip_client(req):
 
 
 def inter_sites(req):
-    """Vrai pour un envoi de formulaire venu d'un AUTRE site (audit B1) : connexion et assistant ne comptent pas
+    """Vrai pour un envoi de formulaire venu d'un AUTRE site : connexion et assistant ne comptent pas
     l'essai (une page piégée ne peut pas bloquer l'administrateur). Sec-Fetch-Site si le navigateur l'envoie,
     sinon Origin (absent ou « null » : accepté, comme csrf_ok)."""
     sfs = req.headers.get("sec-fetch-site", "")
@@ -321,7 +321,7 @@ def inter_sites(req):
     return bool(o and o != "null" and o.split("://", 1)[-1] != req.headers.get("host", ""))
 
 
-MDP_MAX = 1024   # longueur maximale d'un mot de passe : la même à la mise en service et à la connexion (audit interne AUT-9)
+MDP_MAX = 1024   # longueur maximale d'un mot de passe : la même à la mise en service et à la connexion
 
 
 def bloque(ip):
@@ -370,7 +370,7 @@ def session(req):
     now = time.time()
     if not s or now > s["exp"] or now - s["vu"] > INACTIVITE:
         return None
-    # revue de sécurité n° 30 (16/12) : une page qui se recharge seule (« ?auto=1 » : suivi d'abonnement, installation
+    # 16/12/2026 : une page qui se recharge seule (« ?auto=1 » : suivi d'abonnement, installation
     # de l'IA locale) n'est pas une activité : l'inactivité n'est plus repoussée sans personne devant l'écran
     if not (req.method == "GET" and req.query_params.get("auto") == "1"):
         s["vu"] = now
@@ -402,7 +402,7 @@ TAILLE_FORMULAIRE = 128 * 1024
 
 class Formulaire(dict):
     """Champs d'un formulaire : f[k] = première valeur (comme avant) ; f.getlist(k) = TOUTES les valeurs (cases à
-    cocher de même nom : postes, jours…). Audit RTE-1 : un dict simple tronquait ces listes à la première case."""
+    cocher de même nom : postes, jours…). Un dict simple tronquait ces listes à la première case."""
 
     def __init__(self, champs=(), listes=None):
         super().__init__(champs)
@@ -453,7 +453,7 @@ def csrf_ok(req, f, s):
 ATTENTE_VIE = 300
 ERREURS_ELEVATION = {"code": "elev.faux", "code_utilise": "elev.utilise", "elevation_bloquee": "elev.bloque"}
 # jusqu'à 5 segments : /vpn/utilisateur/<id>/appareil/ajouter (4 au plus avant : code demandé, rejeu impossible)
-# audit B3 : un point est permis DANS un segment (compte VPN « jean.dupont »), jamais en tête (ni « . » ni « .. »)
+# un point est permis DANS un segment (compte VPN « jean.dupont »), jamais en tête (ni « . » ni « .. »)
 RE_CHEMIN_ACTION = re.compile(r"/[a-z0-9_-][a-z0-9_.-]{0,39}(/[a-z0-9_-][a-z0-9_.-]{0,39}){0,4}")
 
 
@@ -467,7 +467,7 @@ def jeton_session(req):
 
 def reprendre(req, f):
     s = session(req)
-    # revue de sécurité n° 8 (15/12) : jeton vérifié AVANT de consommer la demande ; reprise invalide (demande absente,
+    # 15/12/2026 : jeton vérifié AVANT de consommer la demande ; reprise invalide (demande absente,
     # périmée, autre adresse : double clic sur « Valider », page laissée ouverte) = formulaire SANS jeton, donc
     # REFUSÉ par csrf_ok. Avant, le jeton était rendu seul et /reglages lisait les champs absents comme « non » :
     # isolement automatique, zones strictes et courriel d'alerte coupés sans l'avoir voulu.
@@ -535,7 +535,7 @@ async def entetes(req: Request, suite):
     # formulaires (avec « no-referrer », Chrome envoie « Origin: null » et tous les envois étaient refusés)
     rep.headers["Referrer-Policy"] = "same-origin"
     rep.headers["X-Frame-Options"] = "DENY"
-    rep.headers["Cross-Origin-Opener-Policy"] = "same-origin"   # audit RTE-11
+    rep.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     rep.headers["Strict-Transport-Security"] = "max-age=31536000"
     rep.headers["Cache-Control"] = "no-store"
     rep.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
@@ -646,7 +646,7 @@ def synthese(evts=None, etat=None):
     oranges = [e for e in jour if e.get("gravite") in ("critique", "important") and e not in rouges
                and e.get("cle") not in retablis]
     panne = [cle for nom, cle, ok in services_etat() if not ok]
-    # passage 8 (09/12) : une protection en panne (règles refusées, service en boucle, agent arrêté…) = feu ROUGE
+    # 09/12/2026 : une protection en panne (règles refusées, service en boucle, agent arrêté…) = feu ROUGE
     if etat["isolees"] or rouges or pannes_protection():
         couleur = "rouge"
     elif oranges or panne:
@@ -670,7 +670,7 @@ def couleur_globale():
     return v
 
 
-# ------------------------------------------------------------------ RES-14 (demande D10) : « Protection en panne »
+# ------------------------------------------------------------------ « Protection en panne »
 # Quatre sources écrites par agent/ianpf_resilience.py (aucune donnée personnelle) : disque.json, agent-battement.json,
 # suricata-compteurs.json (0644, lisibles ici), resilience-garde.json (0600 : par le service root, liste LECTURES).
 VAR_IANPF = os.environ.get("IANPF_VAR", "/var/lib/ianpf")
@@ -717,7 +717,7 @@ def pannes_protection():
             v.append(("pp.inspection", {}))
         g = lire_var("resilience-garde").get("dernier") or {}
         if isinstance(g, dict):
-            # passage 8 (09/12) : jeu refusé par nftables = anciennes règles gardées, montré en rouge (jamais en silence)
+            # 09/12/2026 : jeu refusé par nftables = anciennes règles gardées, montré en rouge (jamais en silence)
             if g.get("regles") == "refusees":
                 v.append(("pp.regles_refusees", {}))
             elif g.get("regles") not in (None, "", "ok"):
@@ -727,7 +727,7 @@ def pannes_protection():
                 v.append(("pp.services", {"services": s_[len("en boucle : "):][:150]}))
             if g.get("horloge") not in (None, "", "ok"):
                 v.append(("pp.horloge", {}))
-        # D-ANTIVIRUS-1 : antivirus du courrier choisi mais inactif (ianpf_antivirus_garde) = ROUGE tant que la panne dure ;
+        # antivirus du courrier choisi mais inactif (ianpf_antivirus_garde) = ROUGE tant que la panne dure ;
         # disparaît dès que clamd répond ; antivirus non choisi : jamais de panne (la page dit « antivirus non activé »)
         av = lire_var("antivirus-garde")
         if isinstance(av, dict) and av.get("etat") == "panne":
@@ -752,7 +752,7 @@ def pannes_protection():
         ge = lire_var("inspection-gel")
         if isinstance(ge, dict) and ge.get("etat") in ("suspendue", "coupee"):
             v.append(("pp.inspection_gel" if ge["etat"] == "suspendue" else "pp.inspection_gel_coupee", {}))
-        # D-DETECTION-1 : alerte « détection d'intrusion inactive » (ianpf_suricata_garde) de moins d'une heure = ROUGE
+        # alerte « détection d'intrusion inactive » (ianpf_suricata_garde) de moins d'une heure = ROUGE
         # DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : ... SAUF si la garde a constaté APRÈS elle la détection « active »
         # (detection-etat.json, bin/ianpf-inspection-garde) : panne finie, le rouge disparaît. Sans constat postérieur
         # (garde arrêtée, fichier absent, détection toujours inactive ou en cours de démarrage) : rouge, comme avant.
@@ -809,7 +809,7 @@ def rendu(req, gabarit, s=None, **ctx):
     if pr and time.time() - pr.get("t", 0) <= ATTENTE_VIE and "protegee" not in ctx:
         ctx["protegee"] = pr
     if s and "pannes" not in ctx:
-        _t = traducteur(lang)   # paramètres codés (causes de D-DETECTION-1) traduits dans la langue de la page
+        _t = traducteur(lang)   # paramètres codés (causes de détection inactive) traduits dans la langue de la page
         ctx["pannes"] = [(k, params_lisibles(k, p, _t)) for k, p in pannes_protection()]
     if s and "demarrages" not in ctx:
         ctx["demarrages"] = [k for k in demarrages_protection() if not any(p[0] == "pp.detection" for p in ctx.get("pannes") or [])]
@@ -839,7 +839,7 @@ def statique(nom: str):
     return FileResponse(p) if os.path.exists(p) else Response(status_code=404)
 
 
-# audit RTE-11 : retour = chemin local seulement (pas d'hôte, de barre oblique inverse ni de caractère de contrôle) ;
+# retour = chemin local seulement (pas d'hôte, de barre oblique inverse ni de caractère de contrôle) ;
 # une préférence (langue, mode, thème) envoyée depuis un AUTRE site est ignorée
 RE_RETOUR = re.compile(r"/(?![/\\])[A-Za-z0-9_.~/?=&#%+,:;-]{0,400}")
 
@@ -856,7 +856,7 @@ def pref_inter_sites(req):
 async def changer_langue(req: Request):
     f = await formulaire(req)
     l = f.get("lang", "")
-    retour = f.get("retour", "/")   # audit interne AUT-14 : même contrôle que /mode et /theme
+    retour = f.get("retour", "/")   # même contrôle que /mode et /theme
     rep = RedirectResponse(retour_preference(retour), 303)
     if l in langues() and not pref_inter_sites(req):
         rep.set_cookie("ianpf_l", l, secure=True, samesite="strict", httponly=True, max_age=31536000, path="/")
@@ -919,7 +919,7 @@ def installation(req: Request):
     jeton = req.cookies.get("ianpf_a", "")
     a = ASSISTANT.get(jeton, {"etape": 1})
     ctx = {"etape": a["etape"], "total": 4, "erreur": a.pop("erreur", "")}
-    if a["etape"] == 1 and not ctx["erreur"]:   # sans état d'assistant (audit interne AUT-3) : motif dans l'adresse
+    if a["etape"] == 1 and not ctx["erreur"]:   # sans état d'assistant : motif dans l'adresse
         b = req.query_params.get("b", "")
         if b.isdigit() and 0 < int(b) < 1000:
             ctx["erreur"], ctx["bloque_min"] = "connexion.bloque", int(b)
@@ -942,7 +942,7 @@ async def installation_post(req: Request):
     a = ASSISTANT.get(jeton)
     if a is not None and time.time() - a.get("debut", 0) > ASSISTANT_VIE:
         ASSISTANT.pop(jeton, None); a = None
-    if inter_sites(req):   # audit B1
+    if inter_sites(req):   # envoi venu d'un autre site
         return RedirectResponse("/installation", 303)
     if (a is None or a["etape"] == 1) and not reserver(ip):
         return RedirectResponse("/installation", 303)
@@ -952,7 +952,7 @@ async def installation_post(req: Request):
     if f.get("lang") in langues():
         rep.set_cookie("ianpf_l", f["lang"], secure=True, samesite="strict", httponly=True, max_age=31536000, path="/")
     if a is None or a["etape"] == 1:
-        # le code d'installation est root seul : il est comparé par le service d'actions. Audit interne AUT-3 :
+        # le code d'installation est root seul : il est comparé par le service d'actions ;
         # l'état d'assistant n'est créé qu'APRÈS un code juste (des envois faux n'évincent plus l'assistant en cours)
         code = str(f.get("code", "")).strip().upper()[:64]
         r = await A.appeler_async("verifier_code", {"code": code, "ip": ip}, delai=10)
@@ -977,7 +977,7 @@ async def installation_post(req: Request):
         m1, m2 = f.get("mdp", ""), f.get("mdp2", "")
         if len(m1) < 12:
             a["erreur"] = "assistant.mdp_court"; return rep
-        if len(m1) > MDP_MAX:   # audit interne AUT-9 : jamais un mot de passe que la connexion ne pourrait pas vérifier
+        if len(m1) > MDP_MAX:   # jamais un mot de passe que la connexion ne pourrait pas vérifier
             a["erreur"] = "assistant.mdp_long"; return rep
         if m1 != m2:
             a["erreur"] = "assistant.mdp_different"; return rep
@@ -997,7 +997,7 @@ async def installation_post(req: Request):
             "code": a.get("code", ""), "hash": a["hash"], "totp": a["secret"], "pas": a["pas"],
             "isolement": "oui" if f.get("isolement") == "oui" else "non",
             "zones": "oui" if f.get("zones") == "oui" else "non",
-            "stats": "oui" if f.get("stats") == "oui" else "non",   # D-STATS-2 : opt-in, case non cochée par défaut
+            "stats": "oui" if f.get("stats") == "oui" else "non",   # opt-in, case non cochée par défaut
             "port_wan": str(f.get("port_wan", ""))[:15], "port_lan": str(f.get("port_lan", ""))[:15],   # P26-ADMIN
             "admin_ok": "oui" if f.get("admin_ok") == "oui" else "non",
             "langue": f["lang"] if f.get("lang") in langues() else "", "ip": ip}, delai=300)
@@ -1010,8 +1010,8 @@ async def installation_post(req: Request):
                 a["erreur"] = "assistant.erreur_service"
             return rep
         ASSISTANT.clear()
-        SESSIONS.clear()   # audit interne AUT-11 : aucune session d'un ancien compte ne survit à une nouvelle mise en service
-        # D-CAPI-2 : partage CrowdSec coché dans l'assistant -> confirmé tout de suite dans Réglages avec le code
+        SESSIONS.clear()   # aucune session d'un ancien compte ne survit à une nouvelle mise en service
+        # partage CrowdSec coché dans l'assistant -> confirmé tout de suite dans Réglages avec le code
         # (action root « crowdsec_capi », code exigé) ; non coché (défaut) : rien n'est envoyé à CrowdSec
         suite = "/reglages?capi=confirmer#crowdsec-capi" if f.get("capi") == "oui" else "/"
         rep = nouvelle_session(RedirectResponse(suite, 303))
@@ -1026,7 +1026,7 @@ def connexion(req: Request):
         return RedirectResponse("/installation", 303)
     m = bloque(ip_client(req))
     b = req.query_params.get("b", "")
-    if not m and b.isdigit() and 0 < int(b) < 1000:   # motif renvoyé par le verrou root (audit interne AUT-1)
+    if not m and b.isdigit() and 0 < int(b) < 1000:   # motif renvoyé par le verrou root
         m = int(b)
     return rendu(req, "connexion.html", bloque_min=m, erreur=req.query_params.get("e") == "1")
 
@@ -1036,7 +1036,7 @@ async def connexion_post(req: Request):
     if not admin_existe():
         return RedirectResponse("/installation", 303)
     ip = ip_client(req)
-    if inter_sites(req):   # page piégée d'un autre site : refusée AVANT tout compteur (audit B1)
+    if inter_sites(req):   # page piégée d'un autre site : refusée AVANT tout compteur
         return RedirectResponse("/connexion", 303)
     if not reserver(ip):
         return RedirectResponse("/connexion", 303)
@@ -1046,7 +1046,7 @@ async def connexion_post(req: Request):
         echec(ip, "connexion", deja_compte=True)
         return RedirectResponse("/connexion?e=1", 303)
 
-    if len(str(f.get("mdp", ""))) > MDP_MAX:   # audit interne AUT-9 : refusé, jamais tronqué
+    if len(str(f.get("mdp", ""))) > MDP_MAX:   # refusé, jamais tronqué
         echec(ip, "connexion", deja_compte=True)
         return RedirectResponse("/connexion?e=1", 303)
 
@@ -1066,7 +1066,7 @@ async def connexion_post(req: Request):
         ok, p, b = False, None, 0
     if not ok or p is None:
         echec(ip, "connexion", deja_compte=True)
-        # audit interne AUT-1 : l'administrateur voit « bloqué, X min » (verrou root), plus « identifiants faux »
+        # l'administrateur voit « bloqué, X min » (verrou root), plus « identifiants faux »
         return RedirectResponse(f"/connexion?b={min(b, 999)}" if b > 0 else "/connexion?e=1", 303)
     reussite(ip)
     journaliser("info", "admin", ip, "msg.connexion", auteur="interface")
@@ -1075,7 +1075,7 @@ async def connexion_post(req: Request):
 
 @app.post("/deconnexion")
 async def deconnexion(req: Request):
-    # revue de sécurité n° 29 : jeton anti-CSRF exigé (SameSite=Strict protégeait déjà ; défense en profondeur)
+    # jeton anti-CSRF exigé (SameSite=Strict protégeait déjà ; défense en profondeur)
     f = await formulaire(req)
     if not csrf_ok(req, f, session(req)):
         return RedirectResponse("/", 303)
@@ -1160,7 +1160,7 @@ def evt_detail(e, _, court=False):
         return _("detail.recommande", motif=motif_traduit(p.get("raison", ""), _))
     if "raison" in p:
         p["raison"] = motif_traduit(p["raison"], _)
-    p = params_lisibles(cle, p, _)   # paramètres codés en clair (D-DETECTION-1 : causes ; listes ; options du portail)
+    p = params_lisibles(cle, p, _)   # paramètres codés en clair (causes de détection ; listes ; options du portail)
     if not cle:
         return e.get("texte", "")
     t = langues().get(_.lang, {}) if hasattr(_, "lang") else {}
@@ -1347,7 +1347,7 @@ ORIGINES_VIDEUR = ("installation", "maj-paquet", "manuel")
 
 
 def videur_refuse(_):
-    """D-VIDEUR-1 : réglage du videur CrowdSec refusé (videur-etat.json, lecture root « lire ») -> {raison, quand,
+    """Réglage du videur CrowdSec refusé (videur-etat.json, lecture root « lire ») -> {raison, quand,
     origine} lisibles tant que « refus » vaut vrai ; {} sinon (fichier absent, illisible ou refus levé)."""
     v = lire_var("videur-etat")
     if v.get("refus") is not True:
@@ -1358,7 +1358,7 @@ def videur_refuse(_):
 
 
 def listes_non_a_jour(_):
-    """D-INSTALL-4 : sources dont la dernière mise à jour a échoué -> [(nom lisible, depuis)] (signatures-etat.json)."""
+    """Sources dont la dernière mise à jour a échoué -> [(nom lisible, depuis)] (signatures-etat.json)."""
     out = []
     for src, v in sorted(lire_var("signatures-etat").items()):
         if isinstance(v, dict) and v.get("dernier_echec"):
@@ -1390,7 +1390,7 @@ def listes_ecartees(_):
 
 
 def params_lisibles(cle, p, _):
-    """Paramètres codés traduits avant l'affichage (D-INSTALL-4bis : source / date des listes ; D-SYS-6 : option)."""
+    """Paramètres codés traduits avant l'affichage (source / date des listes ; option)."""
     if cle == "msg.listes_non_a_jour":
         src, dep = str(p.get("source", "")), str(p.get("depuis", ""))
         p = dict(p, source=_("listes.src." + src) if _("listes.src." + src) != "listes.src." + src else src,
@@ -1399,15 +1399,15 @@ def params_lisibles(cle, p, _):
         s = str(p.get("source", ""))
         p = dict(p, source=_("ecartees.source." + (s if s in ("locale", "rpz", "crowdsec") else "publiques")))
     elif cle == "msg.videur_refuse" and p.get("origine") in ORIGINES_VIDEUR:
-        p = dict(p, origine=_("videur.origine." + p["origine"]))   # D-VIDEUR-1 : origine en clair
+        p = dict(p, origine=_("videur.origine." + p["origine"]))   # origine en clair
     elif cle in ("msg.inspection_detection_inactive", "pp.detection"):
-        # D-DETECTION-1 : causes « regles », « paquets », « stats » (une ou plusieurs, séparées par des virgules) en clair
+        # causes « regles », « paquets », « stats » (une ou plusieurs, séparées par des virgules) en clair
         cs = [c.strip() for c in str(p.get("cause", "")).split(",") if c.strip()]
         p = dict(p, cause=", ".join(_("detection.cause." + c) if c in ("regles", "paquets", "stats", "reference") else c for c in cs))
         if "regles" in p and str(p["regles"]) in ("", "inconnu"):
             p["regles"] = _("detection.inconnu")
     elif cle in ("msg.inspection_antivirus_inactif", "msg.antivirus_relance", "pp.antivirus"):
-        c = str(p.get("cause", ""))   # D-ANTIVIRUS-1 : cause en clair
+        c = str(p.get("cause", ""))   # cause en clair
         p = dict(p, cause=_("antivirus.cause." + c) if c in ("arrete", "muet", "signatures") else c)
     elif cle == "msg.listes_echec":   # LISTES-MÉMOIRE (10/12/2026) : cause de l'interruption en clair
         c = str(p.get("cause", ""))
@@ -1667,14 +1667,14 @@ async def debannir(req: Request):
     if not (C.ipv4(ip) or (":" in ip and C.ip_bannissable(ip))):
         return RedirectResponse(retour + "?r=refus#bannies", 303)
     r = await action_sensible(req, s, f, "debannir", {"ip_cible": ip, "ip": ip_client(req)}, delai=90) or {}
-    # D-DEBANNIR-1 : levée complète = ok ; action passée mais adresse encore bloquée quelque part = INCOMPLET ; refus
+    # levée complète = ok ; action passée mais adresse encore bloquée quelque part = INCOMPLET ; refus
     m = "ok" if r.get("fait") else "incomplet" if r.get("ok") else "refus"
     return RedirectResponse(retour + "?r=" + m + "#bannies", 303)
 
 
 @app.post("/debannir/annuler-exception")
 async def debannir_annuler_exception(req: Request):
-    """D-DEBANNIR-2 : retire l'exception temporaire (liste blanche CrowdSec posée par « Débannir ») avant son
+    """Retire l'exception temporaire (liste blanche CrowdSec posée par « Débannir ») avant son
     échéance ; code exigé (action root « debannir_annuler_exception », {"ip_cible", "ip"})."""
     s, redir = exiger(req)
     if redir:
@@ -1691,7 +1691,7 @@ async def debannir_annuler_exception(req: Request):
 
 
 def bannies_lisibles(_, evts):
-    """D-DEBANNIR-1/2 : adresses bannies (action root « bannissements », lecture sans code) avec leur cause (dernier
+    """Adresses bannies (action root « bannissements », lecture sans code) avec leur cause (dernier
     « msg.banni » du journal pour cette adresse), leur origine et leur échéance ; plus les exceptions en cours."""
     r = A.appeler("bannissements", {}, delai=30) or {}
     raisons = {}
@@ -1727,7 +1727,7 @@ async def bannissements_json(req: Request):
 
 @app.post("/etat/reinitialiser")
 async def etat_reinitialiser(req: Request):
-    """Demande D10 / D8.5 : sortir de l'arrêt fermé quand l'état de la box est illisible (code exigé)."""
+    """Sortir de l'arrêt fermé quand l'état de la box est illisible (code exigé)."""
     s, redir = exiger(req)
     if redir:
         return redir
@@ -1750,7 +1750,7 @@ async def isoler(req: Request):
     return RedirectResponse(retour_sur(f), 303)
 
 # ---------- réglages
-# refus du service root sur « conf » / « ntfy_jeton » montrés en clair (D-SYS-6) ; autre refus = « echec »
+# refus du service root sur « conf » / « ntfy_jeton » montrés en clair ; autre refus = « echec »
 ERREURS_REGLAGES = ("ntfy_hote", "ntfy_sujet", "jeton", "echec")
 
 
@@ -1761,10 +1761,10 @@ def reglages(req: Request):
         return redir
     c = C.lire_conf()
     ntfy = str(c.get("ALERTE_NTFY", "") or "")
-    capi = A.appeler("crowdsec_capi", {"choix": "etat"}, delai=20)   # lecture libre (D-CAPI-2bis)
-    stats = A.appeler("stats_anonymes", {"choix": "etat"}, delai=20)   # lecture libre (D-STATS-2)
+    capi = A.appeler("crowdsec_capi", {"choix": "etat"}, delai=20)   # lecture libre
+    stats = A.appeler("stats_anonymes", {"choix": "etat"}, delai=20)   # lecture libre
     q = req.query_params
-    # D-SYS-2 (SYS-3) : sujet ntfy court = devinable, et le détail des alertes n'y part jamais
+    # sujet ntfy court = devinable, et le détail des alertes n'y part jamais
     return rendu(req, "reglages.html", s, c=c, ok=req.query_params.get("ok") == "1",
                  erreur_mail=req.query_params.get("e") == "mail", ntfy_court=bool(ntfy) and not C.ntfy_sujet_sur(ntfy),
                  erreur_conf=req.query_params.get("e") if req.query_params.get("e") in ERREURS_REGLAGES else "",
@@ -1782,14 +1782,14 @@ async def reglages_post(req: Request):
     f = await formulaire(req)
     if not csrf_ok(req, f, s):
         return RedirectResponse("/reglages", 303)
-    # revue de sécurité n° 8 : formulaire complet exigé ; un formulaire tronqué ne vaut JAMAIS « non » ni « courriel vide ».
-    # Passage 30 (essai en vrai navigateur) : « courriel » ne peut pas servir de marque, un champ VIDE est écarté par
+    # 15/12/2026 : formulaire complet exigé ; un formulaire tronqué ne vaut JAMAIS « non » ni « courriel vide ».
+    # Essai en vrai navigateur : « courriel » ne peut pas servir de marque, un champ VIDE est écarté par
     # parse_qs -> sans courriel d'alerte, plus aucun réglage ne s'enregistrait. Marque = « complet », DERNIER champ.
     if f.get("isolement") not in ("oui", "non") or f.get("zones") not in ("oui", "non") or f.get("complet") != "1":
         return RedirectResponse("/reglages", 303)
     changes, nouveaux = [], {}
     conf = C.lire_conf()
-    # D-STATS-2 : STATS_ANONYMES n'est plus ici (formulaire à part, /reglages/stats, action « stats_anonymes »)
+    # STATS_ANONYMES n'est plus ici (formulaire à part, /reglages/stats, action « stats_anonymes »)
     for cle, champ in (("ISOLEMENT_AUTO", "isolement"), ("ZONES_STRICTES", "zones")):
         v = "oui" if f.get(champ) == "oui" else "non"
         if conf.get(cle) != v:
@@ -1798,7 +1798,7 @@ async def reglages_post(req: Request):
     if mail == "" or re.fullmatch(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,180}\.[A-Za-z]{2,24}", mail):
         if conf.get("ALERTE_COURRIEL", "") != mail:
             nouveaux["ALERTE_COURRIEL"] = mail; changes.append("ALERTE_COURRIEL")
-    # D-SYS-2 : détail des alertes (machine, adresse, motif) envoyé au service tiers seulement sur choix (défaut : vide)
+    # détail des alertes (machine, adresse, motif) envoyé au service tiers seulement sur choix (défaut : vide)
     detail = "oui" if f.get("alerte_detail") == "oui" else ""
     if str(conf.get("ALERTE_DETAIL", "") or "") != detail:
         nouveaux["ALERTE_DETAIL"] = detail; changes.append(f"ALERTE_DETAIL={detail or 'non'}")
@@ -1816,7 +1816,7 @@ async def reglages_post(req: Request):
             nouveaux["LISTE_BLANCHE"] = lb; changes.append("LISTE_BLANCHE")
         ntfy = f.get("ntfy", "").strip()
         if f.get("ntfy_generer") == "oui" and re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9._/-]*", ntfy):
-            # D-SYS-2 : sujet aléatoire (≥ 22 caractères, imprévisible) à la place du dernier élément de l'adresse
+            # sujet aléatoire (≥ 22 caractères, imprévisible) à la place du dernier élément de l'adresse
             base = ntfy.rstrip("/").rsplit("/", 1)[0] if ntfy.rstrip("/").count("/") > 2 else ntfy.rstrip("/")
             sujet = "ianpf-" + secrets.token_hex(12)
             while not C.ntfy_sujet_sur(base + "/" + sujet):
@@ -1837,7 +1837,7 @@ async def reglages_post(req: Request):
         await A.appeler_async("unite", {"op": "restart", "nom": "ianpf-agent"}, delai=150)
     return RedirectResponse("/reglages?ok=1", 303)
 
-# ---------- partage avec la communauté CrowdSec (D-CAPI-2 / 2bis) : désactivé par défaut, code exigé pour changer
+# ---------- partage avec la communauté CrowdSec : désactivé par défaut, code exigé pour changer
 @app.post("/reglages/crowdsec")
 async def reglages_crowdsec(req: Request):
     s, redir = exiger(req)
@@ -1856,7 +1856,7 @@ async def reglages_crowdsec(req: Request):
         return RedirectResponse("/reglages?ec=" + (e if e in ("enregistrement", "parametre") else "echec") + "#crowdsec-capi", 303)
     return RedirectResponse("/reglages?ok=1", 303)
 
-# ---------- compteurs anonymes (D-STATS-2) : opt-in ; « oui » et « non » exigent le code (action root « stats_anonymes »)
+# ---------- compteurs anonymes : opt-in ; « oui » et « non » exigent le code (action root « stats_anonymes »)
 @app.post("/reglages/stats")
 async def reglages_stats(req: Request):
     s, redir = exiger(req)
@@ -1875,7 +1875,7 @@ async def reglages_stats(req: Request):
     return RedirectResponse("/reglages?ok=1", 303)
 
 
-# ---------- jeton du serveur ntfy (D-SYS-6) : jamais relu ni réaffiché ; vide = retirer ; code exigé côté root
+# ---------- jeton du serveur ntfy : jamais relu ni réaffiché ; vide = retirer ; code exigé côté root
 @app.post("/reglages/ntfy-jeton")
 async def reglages_ntfy_jeton(req: Request):
     s, redir = exiger(req)
@@ -1893,7 +1893,7 @@ async def reglages_ntfy_jeton(req: Request):
         return RedirectResponse("/reglages?e=" + (e if e in ERREURS_REGLAGES else "echec") + "#ntfy-jeton", 303)
     return RedirectResponse("/reglages?ok=1", 303)
 
-# ---------- passerelle mail (demande D14, DUR-2) : mode avancé, formulaire à part (un refus ne bloque rien d'autre)
+# ---------- passerelle mail : mode avancé, formulaire à part (un refus ne bloque rien d'autre)
 RE_DOMAINE = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
 
 
@@ -2112,7 +2112,7 @@ async def ia_autodefense(req: Request):
     if op == "reglages":
         p["reglages"] = {k: " ".join(str(f.get(k, "")).replace(",", " ").split())[:1100]
                          for k in ("POSTES_ADMIN", "SERVEURS_CRITIQUES")}
-        if "POSTES_ADMIN_MAC" in f:   # D-SYS-2 / VPN-17 : « ip=mac ip=mac », minuscules (format revérifié côté root)
+        if "POSTES_ADMIN_MAC" in f:   # « ip=mac ip=mac », minuscules (format revérifié côté root)
             couples = " ".join(str(f.get("POSTES_ADMIN_MAC", "")).lower().replace(",", " ").split())[:1500]
             if couples and not re.fullmatch(r"(\d{1,3}(\.\d{1,3}){3}=([0-9a-f]{2}:){5}[0-9a-f]{2})( \d{1,3}(\.\d{1,3}){3}=([0-9a-f]{2}:){5}[0-9a-f]{2})*", couples):
                 return RedirectResponse("/ia?e=reglage#autodefense", 303)
@@ -2130,7 +2130,7 @@ async def ia_autodefense(req: Request):
         liste = [x for x in liste if x != cible] + ([cible] if op.endswith("ajouter") else [])
         p = {"op": "reglages", "ip": ip_client(req), "reglages": {cle: " ".join(liste[:64])}}
         if cle == "POSTES_ADMIN" and "POSTES_ADMIN_MAC" in reg:
-            # VPN-17 : adresse matérielle relevée avec l'IP (« ip=mac »), l'exemption IA n'est accordée que si les deux
+            # adresse matérielle relevée avec l'IP (« ip=mac »), l'exemption IA n'est accordée que si les deux
             # concordent (contrôle côté root). Envoyé seulement si le service root connaît déjà ce réglage.
             couples = dict(x.split("=", 1) for x in str(reg.get("POSTES_ADMIN_MAC", "")).split() if "=" in x)
             mac = str((annuaire()["ip"].get(cible) or {}).get("mac", "")).lower() if op.endswith("ajouter") else ""
@@ -2160,7 +2160,7 @@ async def ia_proposition(req: Request):
     # l'attente se fait hors de la boucle d'événements : l'interface ne gèle plus
     ident = str(f.get("id", ""))[:32]
     if re.fullmatch(r"[0-9a-f]{12}", ident):
-        # accepter (isoler, bloquer une adresse, ajouter une règle) = action SENSIBLE (audit B2) : code exigé ;
+        # accepter (isoler, bloquer une adresse, ajouter une règle) = action SENSIBLE : code exigé ;
         # refuser une proposition : sans code
         await action_sensible(req, s, f, "ia_decision", {"id": ident, "accepter": f.get("decision") == "accepter"}, delai=200)
     return RedirectResponse("/ia", 303)
@@ -2228,4 +2228,4 @@ if __name__ == "__main__":
     uvicorn.run(app, host=c.get("UI_ECOUTE", "127.0.0.1"), port=int(c.get("UI_PORT", "8443")),
                 ssl_keyfile="/etc/ianpf/tls/cle.pem", ssl_certfile="/etc/ianpf/tls/cert.pem",
                 log_level="warning", server_header=False, proxy_headers=False,
-                limit_concurrency=128, timeout_keep_alive=5)   # audit interne AUT-14 : connexions muettes bornées
+                limit_concurrency=128, timeout_keep_alive=5)   # connexions muettes bornées

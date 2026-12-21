@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai hors box de la suite SYS (service root) : relais syslog (SYS-12 avancement par position,
 # SYS-2 pseudonymisation par ianpf_commun), portail qui PROPOSE seulement (SYS-11), DNS dynamique confirmé par deux
-# sources (SYS-9), --webroot avec repli --standalone (D-SYS-1b), réglages ntfy (D-SYS-3), coupure de port avec
-# accord (D-SYS-SW-2). Rien d'installé, rien sur le réseau.
+# sources (SYS-9), --webroot avec repli --standalone, réglages ntfy, coupure de port avec
+# accord. Rien d'installé, rien sur le réseau.
 #   python3 banc/essai-sys-suite.py
 # Licence : GPL-3.0-or-later
 import json, os, socket, sys, tempfile, time
@@ -172,24 +172,24 @@ verifier("SYS-9 : pas de seconde source -> 1re lecture en attente", not S.confir
 verifier("SYS-9 : même lecture à la passe suivante -> confirmé",
          S.confirmer_changement_ip(cfgd, S.etat("ddns"), "82.1.1.1"))
 
-# ------------------------------------------------------------------ webroot / standalone (D-SYS-1b)
+# ------------------------------------------------------------------ webroot / standalone
 S.ACME_WEBROOT = os.environ["IANPF_ACME_WEBROOT"]
 S.dossier = lambda c, mode=0o700, uid=0, gid=0: os.makedirs(c, mode=mode, exist_ok=True)
 S._ecoute_80 = lambda attente=0: True
 w = S.preparer_webroot()
-verifier("D-SYS-1b : ianpf-blocage écoute -> --webroot, dossier des jetons créé",
+verifier("ianpf-blocage écoute -> --webroot, dossier des jetons créé",
          w and os.path.isdir(os.path.join(S.ACME_WEBROOT, ".well-known", "acme-challenge"))
          and "--webroot" in S.args_http01(w) and "--standalone" not in S.args_http01(w))
 S.retirer_webroot()
-verifier("D-SYS-1b : dossier retiré après l'opération", not os.path.exists(S.ACME_WEBROOT))
+verifier("dossier retiré après l'opération", not os.path.exists(S.ACME_WEBROOT))
 S._ecoute_80 = lambda attente=0: False
 w = S.preparer_webroot()
-verifier("D-SYS-1b : personne n'écoute -> repli --standalone, dossier retiré",
+verifier("personne n'écoute -> repli --standalone, dossier retiré",
          not w and not os.path.exists(S.ACME_WEBROOT) and "--standalone" in S.args_http01(w))
-verifier("D-SYS-1b : crochets acme-port dans les deux modes",
+verifier("crochets acme-port dans les deux modes",
          all("acme-port ouvrir" in " ".join(S.args_http01(x)) for x in (True, False)))
 
-# ------------------------------------------------------------------ service d'actions (D-SYS-3, D-SYS-SW-2)
+# ------------------------------------------------------------------ service d'actions
 import ianpf_action as A          # noqa: E402
 A.C.evenement = C.evenement
 A.adresses = lambda h, p: {__import__("ipaddress").ip_address("192.168.1.5")} if "interne" in h else \
@@ -207,20 +207,20 @@ def refus(f, *a):
 
 ecrits = []
 C.ecrire_conf = A.C.ecrire_conf = lambda k, v: ecrits.append((k, v))
-verifier("D-SYS-3 : hôte ntfy interne refusé",
+verifier("hôte ntfy interne refusé",
          refus(A.a_conf, {"reglages": {"ALERTE_NTFY": "https://ntfy.interne/AbCdEfGh1234567890xyzW"}}) == "ntfy_hote")
-verifier("D-SYS-3 : sujet ntfy court refusé",
+verifier("sujet ntfy court refusé",
          refus(A.a_conf, {"reglages": {"ALERTE_NTFY": "https://ntfy.example/court"}}) == "ntfy_sujet")
-verifier("D-SYS-3 : sujet ntfy long, hôte public accepté", refus(A.a_conf, {"reglages": {"ALERTE_NTFY": SUJET}}) is None)
-verifier("D-SYS-3 : ALERTE_DETAIL oui accepté, valeur libre refusée",
+verifier("sujet ntfy long, hôte public accepté", refus(A.a_conf, {"reglages": {"ALERTE_NTFY": SUJET}}) is None)
+verifier("ALERTE_DETAIL oui accepté, valeur libre refusée",
          refus(A.a_conf, {"reglages": {"ALERTE_DETAIL": "oui"}}) is None
          and refus(A.a_conf, {"reglages": {"ALERTE_DETAIL": "tout"}}) == "reglage")
 A.NTFY_JETON = os.path.join(TMP, "etc", "ntfy-jeton")
 A.a_ntfy_jeton({"jeton": "tk_abcdefghijklmnop"})
-verifier("D-SYS-3 : jeton ntfy écrit en 0600", oct(os.stat(A.NTFY_JETON).st_mode & 0o777) == "0o600")
-verifier("D-SYS-3 : jeton invalide refusé", refus(A.a_ntfy_jeton, {"jeton": "a b"}) == "parametre")
+verifier("jeton ntfy écrit en 0600", oct(os.stat(A.NTFY_JETON).st_mode & 0o777) == "0o600")
+verifier("jeton invalide refusé", refus(A.a_ntfy_jeton, {"jeton": "a b"}) == "parametre")
 A.a_ntfy_jeton({"jeton": ""})
-verifier("D-SYS-3 : jeton vide = retiré", not os.path.exists(A.NTFY_JETON))
+verifier("jeton vide = retiré", not os.path.exists(A.NTFY_JETON))
 A.C.charger_etat = lambda: {"isolees": {"192.168.1.30": {"jusqu": 0}, "192.168.1.31": {"jusqu": time.time() + 60}}}
 lances = []
 A.lancer_unite = lambda u, cmd, d, netns=False, proprietes=(): lances.append((u, cmd, proprietes)) or True
@@ -240,20 +240,20 @@ verifier("ZONE-CIBLES-RÉSEAU : coupure sans alerte citée / avec l'alerte d'une
          refus(A.a_switch_couper_accord, {"cible": "192.168.1.30"}) == "cible_non_prouvee"
          and refus(A.a_switch_couper_accord, {"cible": "192.168.1.30", "alerte": SW["192.168.1.40"]}) == "cible_non_prouvee"
          and not lances, lances)
-verifier("D-SYS-SW-2 : machine non isolée -> refus",
+verifier("machine non isolée -> refus",
          refus(A.a_switch_couper_accord, {"cible": "192.168.1.40", "alerte": SW["192.168.1.40"]}) == "non_isolee")
-verifier("D-SYS-SW-2 : isolement à durée limitée -> refus",
+verifier("isolement à durée limitée -> refus",
          refus(A.a_switch_couper_accord, {"cible": "192.168.1.31", "alerte": SW["192.168.1.31"]}) == "non_isolee")
-verifier("D-SYS-SW-2 : isolée sans limite -> --couper-accord en unité confinée",
+verifier("isolée sans limite -> --couper-accord en unité confinée",
          refus(A.a_switch_couper_accord, {"cible": "192.168.1.30", "alerte": SW["192.168.1.30"]}) is None and lances
          and lances[-1][1][-2:] == ["--couper-accord", "192.168.1.30"] and "-I" in lances[-1][1]
          and any(p.startswith("SystemCallFilter") for p in lances[-1][2]), lances)
-verifier("D-SYS-SW-2 : verifier_mdp, switch_couper_accord, ntfy_jeton exigent le code (sans condition)",
+verifier("verifier_mdp, switch_couper_accord, ntfy_jeton exigent le code (sans condition)",
          all(A.SENSIBLES.get(k, 0) is None for k in ("verifier_mdp", "switch_couper_accord", "ntfy_jeton")))
 verifier("SYS-11 : portail accord accepté = code ; retiré = sans code",
          A.SENSIBLES["portail"]({"op": "accord", "accepter": True}) and not A.SENSIBLES["portail"]({"op": "accord", "accepter": False}))
 
-# ------------------------------------------------------------------ action « switchs » (D-SYS-SW-5)
+# ------------------------------------------------------------------ action « switchs »
 A.SWITCHS_CONF = os.path.join(TMP, "etc", "switchs.conf")
 A.SWITCHS_SECRETS = os.path.join(TMP, "etc", "switchs")
 BON = {"op": "enregistrer", "adresse": "192.168.1.2", "utilisateur": "ianpf", "auth": "SHA-256", "priv": "AES",
@@ -263,12 +263,12 @@ for cle_, val_, code_ in (("adresse", "8.8.8.8", "adresse"), ("utilisateur", "a 
                           ("priv", "DES", "priv"), ("mdp_auth", "court", "mdp"), ("mdp_priv", "a b c d e f g", "mdp"),
                           ("proteges", "Gi1/0/1;" + "re" + "boot", "proteges"), ("proteges", "Gi 1/0/1", "proteges"), ("max_mac", 0, "max_mac"), ("max_mac", True, "max_mac"),
                           ("mac", "zz", "mac")):
-    verifier(f"D-SYS-SW-5 : {cle_}={val_!r} refusé ({code_})", refus(A.a_switchs, dict(BON, **{cle_: val_})) == code_)
-verifier("D-SYS-SW-5 : nouveau switch sans mots de passe refusé",
+    verifier(f"{cle_}={val_!r} refusé ({code_})", refus(A.a_switchs, dict(BON, **{cle_: val_})) == code_)
+verifier("nouveau switch sans mots de passe refusé",
          refus(A.a_switchs, dict(BON, mdp_auth="", mdp_priv="")) == "mdp")
-verifier("D-SYS-SW-5 : enregistrement valide", refus(A.a_switchs, BON) is None)
+verifier("enregistrement valide", refus(A.a_switchs, BON) is None)
 conf_ = open(A.SWITCHS_CONF, encoding="utf-8").read()
-verifier("D-SYS-SW-5 : aucun mot de passe dans switchs.conf, conf et secrets en 0600",
+verifier("aucun mot de passe dans switchs.conf, conf et secrets en 0600",
          "motdepasse" not in conf_ and oct(os.stat(A.SWITCHS_CONF).st_mode & 0o777) == "0o600"
          and all(oct(os.stat(os.path.join(A.SWITCHS_SECRETS, "192.168.1.2." + q)).st_mode & 0o777) == "0o600"
                  for q in ("auth", "priv")))
@@ -276,26 +276,26 @@ import ianpf_switch as W          # noqa: E402
 W.SWITCHS_CONF = A.SWITCHS_CONF
 W._fichier_sur = lambda c: os.path.isfile(c)          # hors root : propriétaire non vérifiable
 sws_, refus_ = W.charger_switchs({"SWITCH_SNMP_FAIBLE": "non"})
-verifier("D-SYS-SW-5 : relu par ianpf_switch (SNMPv3 authPriv SHA-256/AES, ports, max_mac, mac)",
+verifier("relu par ianpf_switch (SNMPv3 authPriv SHA-256/AES, ports, max_mac, mac)",
          len(sws_) == 1 and sws_[0]["auth"] == "SHA-256" and sws_[0]["mdp_auth"] == "motdepasse-auth1"
          and sws_[0]["proteges"] == {24, 25} and sws_[0]["max_mac"] == 3 and sws_[0]["mac"] == "aa:bb:cc:dd:ee:ff"
          and not refus_, (sws_, refus_))
-verifier("D-SYS-SW-5 : mots de passe vides sur un switch connu = inchangés",
+verifier("mots de passe vides sur un switch connu = inchangés",
          refus(A.a_switchs, dict(BON, mdp_auth="", mdp_priv="", max_mac=5)) is None
          and W.charger_switchs({"SWITCH_SNMP_FAIBLE": "non"})[0][0]["mdp_priv"] == "motdepasse-priv1")
 e_ = A.a_switchs({"op": "etat"})
-verifier("D-SYS-SW-5 : état sans aucun secret", "motdepasse" not in json.dumps(e_) and e_["switchs"][0]["max_mac"] == "5", e_)
+verifier("état sans aucun secret", "motdepasse" not in json.dumps(e_) and e_["switchs"][0]["max_mac"] == "5", e_)
 A.C.lire_conf = lambda: {}
-verifier("D-SYS-SW-5 : mode faible = booléen strict", refus(A.a_switchs, {"op": "faible", "oui": "oui"}) == "parametre"
+verifier("mode faible = booléen strict", refus(A.a_switchs, {"op": "faible", "oui": "oui"}) == "parametre"
          and refus(A.a_switchs, {"op": "faible", "oui": True}) is None and ("SWITCH_SNMP_FAIBLE", "oui") in ecrits)
-verifier("D-SYS-SW-5 : retirer efface la ligne et les secrets",
+verifier("retirer efface la ligne et les secrets",
          refus(A.a_switchs, {"op": "retirer", "adresse": "192.168.1.2"}) is None
          and "192.168.1.2" not in open(A.SWITCHS_CONF).read() and not os.listdir(A.SWITCHS_SECRETS))
-verifier("D-SYS-SW-5 : retirer un switch inconnu -> inconnu",
+verifier("retirer un switch inconnu -> inconnu",
          refus(A.a_switchs, {"op": "retirer", "adresse": "192.168.1.2"}) == "inconnu")
-verifier("D-SYS-SW-5 : écriture = code, lecture sans", A.SENSIBLES["switchs"]({"op": "enregistrer"})
+verifier("écriture = code, lecture sans", A.SENSIBLES["switchs"]({"op": "enregistrer"})
          and A.SENSIBLES["switchs"]({"op": "faible"}) and not A.SENSIBLES["switchs"]({"op": "etat"}))
-verifier("D-SYS-SW-5 : la page envoie {ip, alerte} pour couper -> accepté",
+verifier("la page envoie {ip, alerte} pour couper -> accepté",
          refus(A.a_switch_couper_accord, {"ip": "192.168.1.30", "alerte": SW["192.168.1.30"]}) is None)
 
 print(f"\n{ok} réussi(s), {ko} échec(s)")

@@ -8,7 +8,7 @@
 <section class="carte">
   <h2>{{ _('tr.stats_titre') }}</h2>
   <p>{% if stats_actif %}<span class="etiquette g-important">{{ _('tr.actif') }}</span>{% else %}<span class="etiquette">{{ _('tr.coupe') }}</span>{% endif %}</p>
-  {# D-STATS-2 : même case que l'assistant et les Réglages (opt-in, code exigé pour changer) #}
+  {# même case que l'assistant et les Réglages (opt-in, code exigé pour changer) #}
   <form method="post" action="/transparence/stats" class="pile" id="form-stats">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if erreur_stats %}<p class="message erreur" role="alert">{{ _('stats.e.' + erreur_stats) }}</p>{% endif %}

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — garde légère contre le GEL de Suricata (GEL-SURICATA, décision de l'éditeur du 10/12/2026),
+# IA-N Pare-feu — garde légère contre le GEL de Suricata (choix ElectroniSafe, 10/12/2026),
 # lancée toutes les 15 s par ianpf-inspection-gel.timer (la garde complète, ianpf-inspection-garde, ne passe que chaque
 # minute et dort 20 s : trop lente pour tenir « moins d'une minute »).
 #
 # Le cas : Suricata FIGÉ (SIGSTOP, interblocage, disque bloqué) GARDE ses lecteurs sur les files NFQUEUE ; la règle nft
 # « queue … bypass » ne joue que pour une file SANS lecteur : le trafic attend dans la file, puis (file pleine) passe
-# sans inspection (« fail-open », défaut) ou est jeté (mode strict). Constat du banc (P14B-GARDE-IDS) : lecteurs
+# sans inspection (« fail-open », défaut) ou est jeté (mode strict). Constat du banc : lecteurs
 # présents, plus rien de décodé.
 #
 # Comportement (par défaut, Internet continue sans inspection ; seule l'inspection Suricata est concernée : filtrage nft,
@@ -30,7 +30,7 @@
 import json, os, re, subprocess, sys, time
 
 
-# Z-B4 (vérification de c287570) : même règle que tout le produit (module léger ianpf_variables, joué à l'import) ;
+# même règle que tout le produit (module léger ianpf_variables, joué à l'import) ;
 # avant : une copie à part qui retirait TOUTES les IANPF_*
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402
@@ -212,7 +212,7 @@ def decider(e, m, est_strict):
             n.update(etat="normal", depuis=t)
             act += [("evenement", "important", "msg.inspection_remise", {"mode": etat}), ("json", "ok")]
         elif etat == "suspendue" and est_strict:
-            # revue de sécurité n° 7 (16/12) : inspection stricte choisie PENDANT la panne : l'exception (accept) est
+            # 16/12/2026 : inspection stricte choisie PENDANT la panne : l'exception (accept) est
             # retirée et n'est plus jamais remise ; trafic inspecté COUPÉ, comme le veut le mode strict
             if m["handle"] is not None:
                 act.append(("retirer", m["handle"]))
@@ -295,6 +295,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_inspection_gel.py")
     sys.exit(main())

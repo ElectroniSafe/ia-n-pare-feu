@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Essai du branchement Mistral AI de l'assistance (décisions de l'éditeur du 09/12/2026) : fournisseur par défaut
+# Essai du branchement Mistral AI de l'assistance (choix ElectroniSafe du 09/12/2026) : fournisseur par défaut
 # Mistral (France, UE) ; clé saisie masquée, chiffrée, jamais réaffichée ni journalisée ; appel au format Mistral
 # (outils) vers un FAUX service LOCAL (aucun envoi externe, aucune vraie clé) ; compteur mensuel ; limite technique
 # d'appels par session ; plus aucun plafond de dépense. Windows ou Linux (la saisie masquée réelle : Linux/WSL).
@@ -192,7 +192,7 @@ ag.boucle()
 verifier("appel compté dans la session et dans le compteur du mois", s["appels_ia"] == 1
          and sum(v.get("mistral", {}).get("appels", 0) for v in A.lire_compteur(D3).values()) == 1, (s.get("appels_ia"), A.lire_compteur(D3)))
 
-# ------------------------------------------------------------------ 5. Mistral par défaut, OUI explicite, IA-11 gardé
+# ------------------------------------------------------------------ 5. Mistral par défaut, OUI explicite, gardé
 verifier("bastion : agent IA lancé seulement sur le OUI explicite au fournisseur annoncé",
          'consent_ia = corps.get("modele_ia") is True and bool(fournisseur) and fournisseur == self.agent_fournisseur' in b_src
          and 'if ia and s["modele_ia"] and self.agent_fabrique:' in b_src)
@@ -207,7 +207,7 @@ except Exception as x:   # dépendances de l'agent absentes : vérification par 
     a_src = open(os.path.join(RACINE, "agent", "ianpf_assistance.py"), encoding="utf-8").read()
     verifier("Pare-feu : fournisseur par défaut = mistral", 'get("ASSISTANCE_IA_FOURNISSEUR", "mistral")' in a_src, x)
 ia_src = open(os.path.join(RACINE, "agent", "ianpf_ia.py"), encoding="utf-8").read()
-verifier("IA autonome du pare-feu : plafond QUOTIDIEN d'appels (IA-11) gardé", "BUDGET_JOUR_EN_LIGNE = 30" in ia_src)
+verifier("IA autonome du pare-feu : plafond QUOTIDIEN d'appels gardé", "BUDGET_JOUR_EN_LIGNE = 30" in ia_src)
 
 # ------------------------------------------------------------------ 6. saisie masquée réelle (Linux : getpass)
 if os.name == "posix":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — contrôle de PORTE (passage 31, 16/12/2026) : AUCUN essai orphelin. Hors ligne, sans droits.
+# IA-N Pare-feu — contrôle de PORTE (16/12/2026) : AUCUN essai orphelin. Hors ligne, sans droits.
 #   python3 -I banc/essai-references-essais.py [racine]
 # Tout fichier banc/essai-* et banc/preuve-* doit être JOUÉ par la porte (outils/construire-version.sh) ou par la
 # batterie (banc/batterie.sh : liste LISTE, branches de séries, fonctions), directement ou par un script lui-même joué

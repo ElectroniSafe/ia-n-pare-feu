@@ -104,7 +104,7 @@ switch() {
   echo "Commutateur des PC prêt : rp-pc 10.99.0.10, rp-pc2 10.99.0.11, rp-pc3 10.99.0.12 (rp-sw1 -> rp-lan)."
 }
 
-# IPv6 du banc (passage 8 : rejeu-passerelle-rspamd4-v6 SAUTÉE, « aucune adresse IPv6 globale pour la box »). Adresses de
+# IPv6 du banc (09/12/2026 : rejeu-passerelle-rspamd4-v6 SAUTÉE, « aucune adresse IPv6 globale pour la box »). Adresses de
 # DOCUMENTATION seulement (RFC 3849, 2001:db8::/32, jamais routées sur Internet et classées « privées » par la garde) :
 #   réseau de la box  2001:db8:99::/64   box 2001:db8:99::1 (br-rp), Freebox simulée 2001:db8:99::fe (rp-fai fai-in)
 #   faux Internet     2001:db8:100::/64  Freebox 2001:db8:100::1 (fai-out), rp-net 2001:db8:100::50/66/25/80 (net0)

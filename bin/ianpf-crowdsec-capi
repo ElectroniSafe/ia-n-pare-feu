@@ -1,6 +1,6 @@
 #!/bin/bash
-# IA-N Pare-feu — partage avec la communauté CrowdSec (CAPI, CrowdSec SAS, France) : DÉSACTIVÉ par défaut (D-CAPI-1,
-# décision RGPD du 09/12/2026 : nous sommes le fabricant, le choix revient à l'exploitant, case non cochée).
+# IA-N Pare-feu — partage avec la communauté CrowdSec (CAPI, CrowdSec SAS, France) : DÉSACTIVÉ par défaut
+# (choix RGPD du 09/12/2026 : nous sommes le fabricant, le choix revient à l'exploitant, case non cochée).
 #   ianpf-crowdsec-capi etat                  choix enregistré (oui|non) + identifiants présents ou non
 #   ianpf-crowdsec-capi appliquer             pose le choix enregistré (défaut non) ; n'enregistre JAMAIS (install.sh)
 #   ianpf-crowdsec-capi oui [--sans-relance]  enregistre si nécessaire (cscli capi register), puis active
@@ -11,10 +11,10 @@
 # si les identifiants manquent : seul cas de connexion à api.crowdsec.net, sur demande explicite de l'administrateur).
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CS=${IANPF_CROWDSEC_DIR:-/etc/crowdsec}
 CHOIX=${IANPF_CAPI_CHOIX:-/etc/ianpf/crowdsec-capi}
@@ -23,9 +23,9 @@ if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianp
   CS=/etc/crowdsec; CHOIX=/etc/ianpf/crowdsec-capi      # sous root hors banc : jamais de chemins d'essai
   CONF=/etc/ianpf/ianpf.conf; CSCLI=cscli
 fi
-# Passage 10 (09/12) : l'API locale de CrowdSec écoute dans l'espace réseau de la box (NETNS, banc : rp-box). « cscli
+# 09/12/2026 : l'API locale de CrowdSec écoute dans l'espace réseau de la box (NETNS, banc : rp-box). « cscli
 # decisions delete » lancé dans l'espace de l'hôte échouait (connection refused, jusqu'à 300 s par origine) : les
-# décisions de la liste communautaire (CAPI) n'étaient JAMAIS purgées quand le partage est « non » (D-CAPI-1, RGPD).
+# décisions de la liste communautaire (CAPI) n'étaient JAMAIS purgées quand le partage est « non » (RGPD).
 # NETNS lu sans rien exécuter (motif strict) ; vide (production) : cscli lancé tel quel, comme avant.
 NS_CS=$(sed -n 's/^[[:space:]]*NETNS=["]\{0,1\}\([A-Za-z0-9_.-]\{1,32\}\)["]\{0,1\}[[:space:]]*$/\1/p' "$CONF" 2>/dev/null | tail -1)
 CSX=("$CSCLI"); [ -n "$NS_CS" ] && CSX=(ip netns exec "$NS_CS" "$CSCLI")
@@ -34,7 +34,7 @@ CRED=$CS/online_api_credentials.yaml
 MARQUE="# IA-N Pare-feu (D-CAPI-1) : CAPI désactivée"
 
 choix() { local c; c=$(head -c 8 "$CHOIX" 2>/dev/null | tr -cd 'a-z'); [ "$c" = oui ] && echo oui || echo non; }
-# Passage 8 (09/12) : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
+# 09/12/2026 : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
 # (install -d impose le mode d'un dossier existant) : le dossier parent n'est créé que s'il manque, jamais retouché.
 ecrire_choix() { [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"; printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }
 identifiants() { [ -s "$CRED" ] && grep -q '^[[:space:]]*login:' "$CRED" 2>/dev/null; }
@@ -49,7 +49,7 @@ desactiver() {   # surcouche posée ; une surcouche étrangère (pas la nôtre) 
     "# activer : ianpf-crowdsec-capi oui (interface : Réglages, code exigé). Identifiants gardés : $CRED" > "$LOCAL.tmp" \
     && chmod 644 "$LOCAL.tmp" && mv -f "$LOCAL.tmp" "$LOCAL"
 }
-# Passage 6 (09/12/2026) : CAPI coupée, mais 22 040 décisions « CAPI (community blocklist) » de l'ancien enregistrement
+# 09/12/2026 : CAPI coupée, mais 22 040 décisions « CAPI (community blocklist) » de l'ancien enregistrement
 # restaient appliquées par le videur. Décision : « non » veut dire non -> elles sont PURGÉES quand le partage est coupé
 # (origines CAPI et lists : listes reçues de la CAPI ; opération locale sur la base de CrowdSec, aucun réseau). Les
 # décisions locales (crowdsec : alertes Suricata / SSH ; cscli : administrateur) ne sont jamais touchées.

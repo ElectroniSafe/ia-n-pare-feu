@@ -6,7 +6,7 @@
     BOX=192.168.1.2  CODE=K7QF-ABCD-EFGH-JKLM  [EMPREINTE=<sha256>]  [NOM=Compta-PC2]  [PORT=8444]  [LANGUE=fr]
     [REAPPAIRER=1]  (force un nouvel appairage d'un poste déjà appairé)   [PURGER=1]  (à la désinstallation : efface aussi
     C:\ProgramData\IA-N\Agent, jeton, état, journal)
-  Dossier de données : créé fermé ou contrôlé par l'installation (audit VPN-2) ; un dossier piégé annule l'installation.
+  Dossier de données : créé fermé ou contrôlé par l'installation ; un dossier piégé annule l'installation.
   Poste DÉJÀ appairé (jeton présent ET dossier contrôlé sûr) : BOX et CODE sont ignorés, l'appairage est gardé (mise à jour, script GPO relancé
   à chaque démarrage : pas de doublon dans le pare-feu IA-N, donc pas d'isolement du PC).
   Sans BOX ni CODE : fichiers et service installés, appairage à faire ensuite (IA-N-Agent.exe, option appairer).
@@ -116,7 +116,7 @@
       <ComponentRef Id="Langue_sv"/>
     </Feature>
 
-    <!-- audit VPN-2 : dossier de données C:\ProgramData\IA-N\Agent créé FERMÉ par l'installation (propriétaire
+    <!-- dossier de données C:\ProgramData\IA-N\Agent créé FERMÉ par l'installation (propriétaire
          Administrateurs, héritage coupé, SYSTEM et Administrateurs seuls) ; s'il existe déjà (créé à l'avance par un
          utilisateur standard ?), il est CONTRÔLÉ (propriétaire, liste d'accès, liens, fichiers) et l'installation est
          ANNULÉE s'il n'est pas sûr. Pas de CreateFolder/PermissionEx : ils « répareraient » en silence un dossier piégé

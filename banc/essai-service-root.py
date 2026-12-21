@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai LOCAL du domaine « service root » de l'audit interne (09/12/2026). À lancer en ROOT sous
+# IA-N Pare-feu — essai LOCAL du domaine « service root » de la revue de code (09/12/2026). À lancer en ROOT sous
 # Linux ou WSL (crée des espaces de montage et change d'utilisateur) ; aucun service n'est touché, rien n'est
 # installé : chemins redirigés vers un dossier temporaire, unités générées depuis install.sh dans un dossier.
 #   ROO-1 : root n'agit plus par nom de chemin dans le dossier du DHCP : lien posé à la place de « hotes »,
 #           tube nommé, reste « .tmp » piégé -> le fichier secret factice root 0600 ne change ni de droits ni de
 #           contenu, et rien ne bloque.
-#   ROO-2 / ROO-3 / IA-3 (appelants) : action.sock refuse root venant de ianpf-agent, ianpf-stats,
+#   ROO-2 / ROO-3 / (appelants) : action.sock refuse root venant de ianpf-agent, ianpf-stats,
 #           ianpf-postes-surveillant, ianpf-portail, ianpf-categories, ianpf-ia et d'une unité passagère
 #           (systemd-run) ; accepte une session d'administration ; la socket des effets n'accepte que le compte
 #           ianpf-ia depuis ianpf-ia.service.
-#   ROO-2 / IA-3 (systemd) : pour chaque unité générée, ses protections sont rejouées (/run en tmpfs lecture
+#   ROO-2 / (systemd) : pour chaque unité générée, ses protections sont rejouées (/run en tmpfs lecture
 #           seule, chemins inaccessibles, compte) devant un FAUX systemd (socket privée + bus système) ;
 #           l'essai ÉCHOUE si le processus peut encore se connecter à l'un des deux, ou, pour ianpf-ia, s'il peut
 #           écrire dans /etc/ianpf. La preuve sur une vraie box : banc/essai-confinement-systemd.sh.
@@ -113,7 +113,7 @@ verifier("ROO-1 install.sh : dossier du DHCP à root (root:ianpf-dhcp 0750)",
          "install -d -o root -g ianpf-dhcp -m 0750 /var/lib/ianpf-dhcp" in inst
          and "-o ianpf-dhcp -g ianpf-dhcp -m 0750 /var/lib/ianpf-dhcp" not in inst)
 
-# ------------------------------------------------------------------ appelants (ROO-2, ROO-3, IA-3)
+# ------------------------------------------------------------------ appelants
 A.UIDS.update({0})
 PID = [100]
 
@@ -182,7 +182,7 @@ except A.Refus:
 verifier("effets : « lire » hors liste (admin) refusé", not lecture_libre)
 verifier("effets : « lire conf » rend la configuration", A.effet_ia("lire", {"quoi": "conf"}).get("conf", {}).get("MODE") == "banc")
 
-# ------------------------------------------------------------------ demande D2 (IA-5, IA-6, IA-7, IA-14, IA-15)
+# ------------------------------------------------------------------ demande D2
 import json
 A.IA_CONF = os.path.join(TMP, "ia.json")
 fait = []
@@ -203,9 +203,9 @@ try:
     C.autodefense_active = lambda: False
     with open(A.IA_CONF, "w") as f:
         json.dump({"fournisseur": "mistral", "droits": "lecture"}, f)
-    verifier("IA-7 isoler « ia-auto » refusé si l'autodéfense est inactive",
+    verifier("isoler « ia-auto » refusé si l'autodéfense est inactive",
              refus(lambda: A.effet_ia("isoler", {"ip": "192.168.9.9", "auteur": "ia-auto", "raison": "x"})) == "non_autorise")
-    verifier("IA-7 isoler « ia » refusé si l'assistant est en lecture seule",
+    verifier("isoler « ia » refusé si l'assistant est en lecture seule",
              refus(lambda: A.effet_ia("isoler", {"ip": "192.168.9.9", "auteur": "ia", "raison": "x"})) == "non_autorise")
     C.autodefense_active = lambda: True
     # P31-ORPHELINS (16/12/2026) : depuis ZONE-CIBLES-RÉSEAU, root revérifie la preuve de la cible ; sans preuve -> refus.
@@ -213,20 +213,20 @@ try:
              refus(lambda: A.effet_ia("isoler", {"ip": "192.168.9.9", "auteur": "ia-auto", "raison": "x"})) == "cible_non_prouvee")
     import ianpf_ia
     _vp = ianpf_ia.verifier_preuve
-    ianpf_ia.verifier_preuve = lambda *a: ""   # preuve tenue pour valable : ici on juge le filtre IA-6 (preuve : essai-cibles-explicites)
+    ianpf_ia.verifier_preuve = lambda *a: ""   # preuve tenue pour valable : ici on juge le filtre (preuve : essai-cibles-explicites)
     try:
         A.effet_ia("isoler", {"ip": "192.168.9.9", "auteur": "ia-auto", "preuve": "essai",
                               "raison": "Allez sur secure-login.example.se ou appelez le 0612345678"})
     finally:
         ianpf_ia.verifier_preuve = _vp
     r = fait[-1][2] if fait else ""
-    verifier("IA-6 texte du modèle filtré côté root (domaine nu .se, numéro) + mention « écrit par l'IA »",
+    verifier("texte du modèle filtré côté root (domaine nu .se, numéro) + mention « écrit par l'IA »",
              "example.se" not in r and "0612345678" not in r and "IA" in r, r)
     n = 0
     for _ in range(12):
         if not refus(lambda: A.effet_ia("prevenir", {"quoi": "alerte", "texte": "x"})):
             n += 1
-    verifier("IA-7 notifications de l'IA plafonnées côté root (10 par heure)", n == 10, n)
+    verifier("notifications de l'IA plafonnées côté root (10 par heure)", n == 10, n)
 finally:
     C.isoler, C.autodefense_active, C.prevenir = _iso, _actif, _prev
 
@@ -237,24 +237,24 @@ e = A.empreinte_session(pe)
 if e:
     A.ELEVATIONS[e] = time.monotonic() + 600
     A.FRAIS[e] = [time.monotonic() - 300, False]
-    verifier("IA-15 élévation vieille de 5 min : PAS de code frais", not A.eleve_frais(pe))
+    verifier("élévation vieille de 5 min : PAS de code frais", not A.eleve_frais(pe))
     A.FRAIS[e] = [time.monotonic(), False]
-    verifier("IA-15 élévation toute neuve : code frais accepté une fois", A.eleve_frais(pe))
-    verifier("IA-15 code frais déjà consommé : refusé pour une 2e action", not A.eleve_frais(pe))
+    verifier("élévation toute neuve : code frais accepté une fois", A.eleve_frais(pe))
+    verifier("code frais déjà consommé : refusé pour une 2e action", not A.eleve_frais(pe))
     g = A.ACTIONS["assistance"]
-    verifier("IA-15 ouvrir l'assistance avec une élévation déjà utilisée : code redemandé",
+    verifier("ouvrir l'assistance avec une élévation déjà utilisée : code redemandé",
              refus(lambda: g({"op": "autoriser", "session": S})) == "elevation_requise")
-    verifier("IA-14 « confirmer » un isolement de l'IA exige le code",
+    verifier("« confirmer » un isolement de l'IA exige le code",
              "confirmer" in A.OPS_AUTODEFENSE_SENSIBLES)
 else:
     verifier("format de session de l'essai", False, "RE_SESSION")
 with open(A.IA_CONF, "w") as f:
     json.dump({"fournisseur": "mistral", "droits": "lecture"}, f)
-verifier("IA-5 Claude vers une adresse non officielle : refusé",
+verifier("Claude vers une adresse non officielle : refusé",
          refus(lambda: A.a_ia_conf({"fournisseur": "claude", "adresse": "https://exemple-pirate.com/v1",
                                     "consentement": "oui"})) == "adresse")
 
-# ------------------------------------------------------------------ unités (ROO-2, ROO-3, IA-3)
+# ------------------------------------------------------------------ unités
 UNITES = ["ianpf-agent.service", "ianpf-stats.service", "ianpf-postes-surveillant.service", "ianpf-portail.service",
           "ianpf-categories.service", "ianpf-ia.service", "ianpf-dhcp.service", "ianpf-adresses.service",
           "ianpf-maj-auto.path", "ianpf-maj-auto.service"]

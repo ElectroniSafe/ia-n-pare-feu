@@ -304,7 +304,7 @@ def root_exige():
     # 120 s par programme (un programme qui attend vraiment reste vu : code 124 ≠ 77).
     rc, out, err = espace_prive("cd /tmp; LIM=120; " + "; ".join(lignes), delai=3600)
     codes = dict(l.rsplit(" ", 1) for l in out.splitlines() if " " in l)
-    # contrôle root déjà en tête AVANT ce lot (« Lancer avec sudo » / « root requis », code 1) : accepté tel quel
+    # contrôle root déjà en tête AVANT ce correctif (« Lancer avec sudo » / « root requis », code 1) : accepté tel quel
     deja = {n for n in bins_bash() if re.search(r'^\[ "\$\(id -u\)" = 0 \] \|\| \{ echo "[^"]*(sudo|root requis)[^"]*"[^}]*exit 1; \}',
                                               texte("bin", n), re.M)}
     faux = {k: v for k, v in codes.items() if k != "fichiers" and v != "77" and not (k in deja and v == "1")}

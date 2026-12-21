@@ -29,12 +29,12 @@ namespace IAN.Agent
         public static volatile bool Sur;
 
         /// <summary>Dossier de données : SYSTEM et Administrateurs seulement (jeton, état, journal).
-        /// Audit VPN-2 : un utilisateur standard peut créer C:\ProgramData\IA-N\Agent AVANT l'installation (il en reste
+        /// Un utilisateur standard peut créer C:\ProgramData\IA-N\Agent AVANT l'installation (il en reste
         /// propriétaire et garde la main sur config.json, jeton.bin, etat.json). Le dossier absent est créé FERMÉ d'emblée
         /// (propriétaire Administrateurs, héritage coupé, SYSTEM + Administrateurs) ; un dossier qui existe déjà n'est
         /// JAMAIS réutilisé sans contrôle : propriétaire, liste d'accès, liens et fichiers. Refus = DossierNonSur
         /// (le service ne démarre pas, l'appairage est refusé, journal d'événements Windows).
-        /// Le dossier d'essai (IANPF_AGENT_DOSSIER) suit EXACTEMENT les mêmes règles (audit VPN-20).</summary>
+        /// Le dossier d'essai (IANPF_AGENT_DOSSIER) suit EXACTEMENT les mêmes règles.</summary>
         public static void Preparer()
         {
             string raison = ControleDossier.PreparerEtVerifier(Racine);
@@ -53,7 +53,7 @@ namespace IAN.Agent
         public DossierNonSur(string chemin, string raison) : base(chemin + " : " + raison) { }
     }
 
-    /// <summary>Audit VPN-2 : création et contrôle du dossier de données (et de son parent IA-N).</summary>
+    /// <summary>Création et contrôle du dossier de données (et de son parent IA-N).</summary>
     public static class ControleDossier
     {
         static readonly SecurityIdentifier Systeme = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
@@ -113,7 +113,7 @@ namespace IAN.Agent
             catch (Exception e) { return "création impossible (" + e.GetType().Name + " : " + e.Message + ")"; }
         }
 
-        // ---- reprise d'un dossier laissé par la version 0.4.0 (appelée par PreparerEtVerifier : à l'installation ET au démarrage du service, revue de sécurité n° 28 ;
+        // ---- reprise d'un dossier laissé par la version 0.4.0 (appelée par PreparerEtVerifier : à l'installation ET au démarrage du service ;
         // elle ne fait que RESTREINDRE et seulement dans les cas sûrs ci-dessous) :
         // l'ancienne version laissait le dossier IA-N ouvert (droits hérités de ProgramData) et, installée par
         // installer-agent.ps1, le compte PERSONNEL de l'administrateur propriétaire du dossier et des fichiers. On ne reprend
@@ -241,7 +241,7 @@ namespace IAN.Agent
         {
             string ligne = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) + " " + texte;
             if (Console_) Console.WriteLine(ligne);
-            if (!Dossiers.Sur) return;   // audit VPN-2 : jamais d'écriture dans un dossier non vérifié
+            if (!Dossiers.Sur) return;   // jamais d'écriture dans un dossier non vérifié
             lock (verrou)
             {
                 try
@@ -394,7 +394,7 @@ namespace IAN.Agent
             return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
         }
 
-        /// <summary>Audit VPN-16 : vrai si ni le dossier ni aucun de ses parents (jusqu'à la racine du volume) n'est un lien
+        /// <summary>Vrai si ni le dossier ni aucun de ses parents (jusqu'à la racine du volume) n'est un lien
         /// ou un point de jonction.</summary>
         public static bool SansLien(string dossier)
         {

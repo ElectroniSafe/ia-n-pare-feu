@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) : MAJ-FAUX-VERTS (10/12/2026). Au passage 14 bis, la construction refusée
+# IA-N Pare-feu — essai HORS LIGNE (porte) : MAJ-FAUX-VERTS (10/12/2026). Ce jour-là, la construction refusée
 # n'a produit aucune archive ; P3, P4, P10c et P14 de banc/preuve-maj.sh ont pourtant été comptés RÉUSSIS (le refus
 # venait du fichier manquant). Les VRAIS contrôles de preuve-maj.sh (fonctions ref_ok / rr et lignes P3, P4, P10c,
 # P14) sont joués ici sans droits :
@@ -33,7 +33,7 @@ jouer() {   # <dossier de travail> : joue les 4 contrôles, écrit « n° verdic
     done ) 2>>"$T/err"
 }
 # F1 : rien de construit
-mkdir -p "$T/f1"; FV_P14_ORDRE_OK=1 jouer "$T/f1"   # cas du passage 14 bis : ordre accepté, archive absente
+mkdir -p "$T/f1"; FV_P14_ORDRE_OK=1 jouer "$T/f1"   # cas du 10/12/2026 : ordre accepté, archive absente
 n=$(grep -c ' 1 prérequis absent : archive' "$T/f1/res" 2>/dev/null || true)
 v "F1 sans archive : P3, P4, P10c, P14 en ÉCHEC « prérequis absent : archive »" $([ -n "$aides" ] && [ "${n:-0}" = 4 ]; echo $?) \
   "$(tr '\n' '/' < "$T/f1/res" 2>/dev/null | cut -c1-300) $(head -c 200 "$T/err" 2>/dev/null)"

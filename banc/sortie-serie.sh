@@ -4,7 +4,7 @@
 # (*.log, *.txt, *.out, *.err) sont copiés EN ENTIER dans la sortie de la série :
 #   - $IANPF_SORTIE_SERIE (posé par banc/batterie.sh : <passage>/<série>/sortie.log) s'il est inscriptible ;
 #   - sinon sur la sortie d'erreur, que la batterie range dans <passage>/<série>.log puis dans sortie.log.
-# Jamais tronqué, jamais filtré : c'est là qu'on lit le détail d'un échec (passage 12 : « 147 réussis, 17 échoués »
+# Jamais tronqué, jamais filtré : c'est là qu'on lit le détail d'un échec (10/12/2026 : « 147 réussis, 17 échoués »
 # d'essai-courrier.py sans une seule ligne d'échec dans le dossier).
 # Licence : GPL-3.0-or-later
 

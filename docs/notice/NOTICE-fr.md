@@ -1,6 +1,6 @@
 # IA-N Pare-feu — Notice d'installation et d'utilisation
 
-**Version du logiciel : 0.4.1.** Notice pour le gérant d'une petite entreprise ou l'installateur qui pose sa première box. Aucune connaissance en réseau n'est demandée : suivez les étapes dans l'ordre.
+**Version du logiciel : 0.4.2.** Notice pour le gérant d'une petite entreprise ou l'installateur qui pose sa première box. Aucune connaissance en réseau n'est demandée : suivez les étapes dans l'ordre.
 
 > **À savoir avant de commencer.** IA-N Pare-feu est un logiciel libre et gratuit (licence GPL-3.0). C'est un **prototype prouvé sur un banc d'essai** : il n'est pas encore en service chez un client. La box **limite les dégâts** d'une attaque. Elle ne remplace ni une sauvegarde débranchée, ni Microsoft Defender bien réglé sur chaque PC.
 
@@ -136,7 +136,7 @@ La box tourne sur **Ubuntu 26.04 LTS** (version essayée). Debian 13 et Ubuntu 2
 Récupérez les sources du logiciel, puis lancez l'installation :
 
 ```
-V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+V=0.4.2; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
 > **À savoir.** Le dépôt public n'est **pas encore publié**. En attendant, copiez le dossier cloné et vérifié, **avec son dossier `.git`**, sur la machine (clé USB), puis lancez `sudo ./install.sh --production` dans ce dossier.
@@ -748,7 +748,7 @@ La désinstallation remet les configurations d'origine des services utilisés. S
 Ce que le pare-feu ne fait pas, ou pas encore, dit franchement.
 
 - **Limite : usurpation d'adresse entre deux postes d'un même switch.** Deux appareils branchés sur le même switch, derrière le pare-feu, se parlent directement : ce trafic ne passe pas par le pare-feu, qui ne peut donc ni le voir ni l'arrêter. Un appareil malveillant peut ainsi se faire passer pour un autre auprès de ses voisins de switch (usurpation ARP). Remède : sur un switch administrable, activez l'**inspection ARP dynamique** (DAI, *Dynamic ARP Inspection*) et, si le switch le propose, le **DHCP snooping**.
-- **Limite : mise à jour de sécurité du DNS filtrant.** Quand une mise à jour de sécurité du paquet unbound est installée, l'ancienne version reste active jusqu'au redémarrage du service. Après une mise à jour de paquets, le pare-feu relance lui-même les services concernés, un par un. Pour le DNS filtrant, ce serait, selon la mesure en cours, une relève sans coupure ou, à défaut, un redémarrage à 3 h du matin. <!-- À RÉALIGNER après la mesure du passage 14 (relève sans coupure prouvée ou non). -->
+- **Limite : mise à jour de sécurité du DNS filtrant.** Quand une mise à jour de sécurité du paquet unbound est installée, l'ancienne version reste active jusqu'au redémarrage du service. Après une mise à jour de paquets, le pare-feu relance lui-même les services concernés, un par un. Pour le DNS filtrant, ce serait, selon la mesure en cours, une relève sans coupure ou, à défaut, un redémarrage à 3 h du matin.
 
 ---
 

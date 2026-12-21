@@ -53,10 +53,10 @@ DOSSIER = os.environ.get("IANPF_PORTAIL_DOSSIER", "/var/lib/ianpf/portail")
 ETC = os.environ.get("IANPF_ETC", "/etc/ianpf")
 ETAT_P = os.path.join(DOSSIER, "etat.json")
 VERIFICATION = os.path.join(DOSSIER, "verification.json")
-# Revue du 17/12/2026 (H2, M5) : restauration en DEUX temps. « restaurer » déchiffre et DÉPOSE la sauvegarde
+# Revue du 17/12/2026 : restauration en DEUX temps. « restaurer » déchiffre et DÉPOSE la sauvegarde
 # ouverte (root 0600, 1 h au plus) avec son résumé (date authentifiée, fichiers ajoutés, changés, supprimés) ;
 # « appliquer-restauration » ne l'applique qu'après la confirmation de l'administrateur.
-# N4 (vérification du 17/12) : proposition, résumé, copie d'avant et date de la dernière restauration sont dans un
+# 17/12/2026 : proposition, résumé, copie d'avant et date de la dernière restauration sont dans un
 # dossier root 0700 HORS de portée du service du portail (face au réseau : InaccessiblePaths) ; seules les unités
 # d'opération lancées par le service d'actions l'écrivent, et l'interface lit le résumé par le service d'actions.
 DOSSIER_RESTAURATION = os.environ.get("IANPF_RESTAURATION_DOSSIER", "/var/lib/ianpf-restauration")
@@ -64,17 +64,17 @@ AVANT_RESTAURATION = os.path.join(DOSSIER_RESTAURATION, "avant-restauration.tar.
 PROPOSITION = os.path.join(DOSSIER_RESTAURATION, "restauration-proposee.json")
 RESUME_RESTAURATION = os.path.join(DOSSIER_RESTAURATION, "resume.json")
 DERNIERE_RESTAUREE = os.path.join(DOSSIER_RESTAURATION, "derniere-restauree.json")
-# PF-M1 / PF-H3 (revue du 17/12, restauration) : la demande de l'interface (licence, code de récupération, case des
+# 17/12/2026 : la demande de l'interface (licence, code de récupération, case des
 # 30 jours, empreinte montrée) et le code de récupération à montrer ne transitent plus par le dossier du service du
 # portail (qui pouvait les lire, les remplacer ou y poser un lien) : dossier root 0700 masqué à ce service.
 DEMANDE = os.path.join(DOSSIER_RESTAURATION, "demande.json")
 CODE_A_MONTRER = os.path.join(DOSSIER_RESTAURATION, "code-a-montrer")
 PROPOSITION_S = 3600
 ANCIENNE_S = 30 * 86400                      # au-delà : confirmation renforcée
-# M6 : réglages de ianpf.conf propres à CETTE installation, jamais repris d'une sauvegarde (valeurs d'avant remises)
+# réglages de ianpf.conf propres à CETTE installation, jamais repris d'une sauvegarde (valeurs d'avant remises)
 CONF_GARDEES = ("MODE", "NETNS", "PORTAIL_URL", "MAJ_URL", "MAJ_MIROIRS", "MAJ_SOURCES_PUBLIQUES",
-                "MAJ_DEPOT",   # PF-M6 : dépôt public des mises à jour, propre à CETTE installation comme MAJ_URL
-                # V-M3 (vérification de 937cc39, 17/12) : la valeur de CE pare-feu reste en place, celle de l'archive
+                "MAJ_DEPOT",   # dépôt public des mises à jour, propre à CETTE installation comme MAJ_URL
+                # 17/12/2026 : la valeur de CE pare-feu reste en place, celle de l'archive
                 # n'est JAMAIS reprise, pour tout ce qui (1) envoie des données vers l'extérieur, (2) désigne une
                 # ancre de confiance, (3) dit qui peut joindre l'administration ou échapper aux blocages, (4) abaisse
                 # une protection :
@@ -86,41 +86,41 @@ CONF_GARDEES = ("MODE", "NETNS", "PORTAIL_URL", "MAJ_URL", "MAJ_MIROIRS", "MAJ_S
                 # (3) accès à l'administration, exemptions de blocage
                 "ADMIN_DEPUIS", "UI_ECOUTE", "UI_PORT", "POSTES_ADMIN", "POSTES_ADMIN_MAC", "LISTE_BLANCHE",
                 # (4) abaissements : SSH par mot de passe, inspection allégée, SNMP v2c, désignation des switchs (qui
-                #     reçoivent un secret SNMP) et coupure de port (V-M2)
+                #     reçoivent un secret SNMP) et coupure de port
                 "SSH_CLES_SEULES", "CONTOURNEMENT", "SWITCH_SNMP", "SWITCH_SNMP_FAIBLE", "SWITCH_COUPURE",
-                # W-M3 (vérification de 732d921, 17/12) : compléments. (3) carte d'administration ; machines exemptées
+                # 17/12/2026 : compléments. (3) carte d'administration ; machines exemptées
                 # d'isolement (même nature que LISTE_BLANCHE) ; (4) niveau de protection ; alertes et durée de
                 # l'historique ; passerelle de courrier
                 "ADMIN_CARTE", "DNS_INTERNES", "PASSERELLE", "BOX_IP", "SERVEURS_CRITIQUES", "SERVEUR_MAIL",
                 "SERVEURS_DHCP", "ENREGISTREURS", "ISOLEMENT_AUTO", "ZONES_STRICTES", "DOH_IP_BLOQUE",
                 "ALERTE_PLAFOND_HEURE", "JOURNAL_JOURS", "JOURNAL_MAX_MO", "MAIL_PASSERELLE", "DOMAINE_MAIL",
-                # X-B10 (vérification de 1c4adb8, 17/12) : propre à l'installation (préfixe des appâts), exemption
+                # 17/12/2026 : propre à l'installation (préfixe des appâts), exemption
                 # (ports protégés des switchs, comme SERVEURS_CRITIQUES), conservation (INVENTAIRE_JOURS, comme
                 # JOURNAL_JOURS), dépense (IA_BUDGET_JOUR). Sur une box réinstallée, une valeur gardée et absente
                 # localement n'est PAS reprise : elle est montrée sous « gardés » et se ressaisit à la main.
                 "APPAT_PREFIXE", "SWITCH_PORTS_PROTEGES", "INVENTAIRE_JOURS", "IA_BUDGET_JOUR")
-# W-M3 : familles gardées par leur préfixe (seuils de détection, gel des sauvegardes, durées de conservation)
+# familles gardées par leur préfixe (seuils de détection, gel des sauvegardes, durées de conservation)
 CONF_GARDEES_PREFIXES = ("SEUIL_", "SAUVEGARDE_GEL_", "SAUVEGARDE_GARDER_")
 
 
 def est_gardee(k):
     return k in CONF_GARDEES or k.startswith(CONF_GARDEES_PREFIXES)
-# M6 : une restauration ne SUPPRIME que dans cette liste fermée de fichiers de réglages (absents de la sauvegarde)
-# PF-H1 / PF-M3 (revue du 17/12, restauration) : smb-sauvegardes.conf (généré, lu par smbd root), ia.json et
+# une restauration ne SUPPRIME que dans cette liste fermée de fichiers de réglages (absents de la sauvegarde)
+# 17/12/2026 : smb-sauvegardes.conf (généré, lu par smbd root), ia.json et
 # autodefense/suspendue (pouvoirs de l'IA et interrupteur humain : code frais ailleurs) ne sont plus jamais supprimés
 SUPPRIMABLES = frozenset(("reseau.json", "regles.json", "services.json", "pays.json", "categories.json",
                           "qos.json", "menaces-locales.txt", "switchs.conf", "ports-mac.conf",
                           "mail-domaine-interne.map", "courrier-marques-local.json",
                           "postes/decisions.json", "regles/ia-validees.rules"))
 TLS_GARDES = ("tls/", "tls-postes/", "tls-vpn/", "tls-mail/")
-# H2 : noms qu'un fichier de réglages lu comme EnvironmentFile ne doit jamais définir (chargeur, interpréteurs,
+# noms qu'un fichier de réglages lu comme EnvironmentFile ne doit jamais définir (chargeur, interpréteurs,
 # chemins du programme lui-même) : la ligne est retirée de ianpf.conf restauré
 RE_CLE_ENV_INTERDITE = re.compile(r"(LD_|PYTHON|BASH|PERL|RUBY|NODE_|GCONV|MALLOC|SYSTEMD_|LISTEN_|NOTIFY_SOCKET|"
                                   r"CREDENTIALS_DIRECTORY|SSL_|OPENSSL|LC_|XDG_|DBUS_|GIT_|IANPF_|SHELL|HOSTALIASES|"
                                   r"RES_OPTIONS|LOCALDOMAIN|LOCPATH|NLSPATH|TERMINFO|PROMPT_COMMAND|CDPATH|GLOBIGNORE|"
                                   r"(HTTPS?|FTP|ALL|NO)_PROXY$|(ENV|PATH|HOME|IFS|TZ|LANG|LANGUAGE|TMPDIR|PS4|USER)$)")
 RE_LIGNE_CONF = re.compile(r"([A-Z_][A-Z0-9_]{1,39})=(.*)")
-# B7 (vérification du 17/12) : LISTE BLANCHE des réglages de ianpf.conf repris d'une sauvegarde (clés lues par
+# 17/12/2026 : LISTE BLANCHE des réglages de ianpf.conf repris d'une sauvegarde (clés lues par
 # bin/ianpf-conf.sh, bin/ianpf-sauvegardes, etc/ianpf.conf, install.sh, l'interface et les lecteurs de ianpf.conf du
 # dépôt). Toute autre clé est IGNORÉE et signalée dans le résumé. Une clé ajoutée au produit doit être ajoutée ici.
 CONF_CONNUES = frozenset("""
@@ -138,14 +138,14 @@ SERVEURS_DHCP SERVEURS_VERS_PC SERVEUR_MAIL SEUIL_BALAYAGE_ARP SEUIL_BALAYAGE_CI
 STATS_ANONYMES STATS_CHOIX STATS_URL SURICATA_FILES SWITCH_COUPURE SWITCH_MAX_MAC_PORT SWITCH_MAX_PORTS
 SWITCH_PORTS_PROTEGES SWITCH_SNMP SWITCH_SNMP_FAIBLE UI_ECOUTE UI_PORT VPN_INTERFACE ZONES_STRICTES
 """.split())
-# PF-M6 (revue du 17/12, restauration) : contrôle de VALEUR propre à certaines clés (les autres : jeu de caractères sûr
+# 17/12/2026 : contrôle de VALEUR propre à certaines clés (les autres : jeu de caractères sûr
 # commun). Valeurs reprises d'après les lecteurs : bin/ianpf-suricata-conf (CONTOURNEMENT), bin/ianpf-ssh-durcir
 # (SSH_CLES_SEULES), bin/ianpf-maj (MAJ_DEPOT « propriétaire/dépôt »).
-# V-B7 : bin/ianpf-ssh-durcir ne connaît que « auto » et « non » (« oui » était accepté puis ignoré)
+# bin/ianpf-ssh-durcir ne connaît que « auto » et « non » (« oui » était accepté puis ignoré)
 CONF_VALEURS = {"CONTOURNEMENT": r"(?i:oui|non)?", "SSH_CLES_SEULES": r"(?:auto|non)?",
                 "MAJ_DEPOT": r"(?:[A-Za-z0-9_.-]{1,64}/[A-Za-z0-9_.-]{1,100})?"}
 ADAPTER = "/opt/ianpf/bin/ianpf-adapter"
-# audit interne ROO-2 : le service du portail ne joint plus systemd (/run masqué). Il DÉPOSE ici la demande de mise à
+# le service du portail ne joint plus systemd (/run masqué). Il DÉPOSE ici la demande de mise à
 # jour automatique ; l'unité fixe ianpf-maj-auto.path la voit et lance ianpf-maj-auto.service (root), qui la relit,
 # la revalide et lance l'opération comme avant (unité ianpf-maj-operation).
 DEMANDE_MAJ = os.path.join(DOSSIER, "maj-auto.json")
@@ -154,7 +154,7 @@ DEMANDE_MAJ_S = 3600
 # voyage en en-tête et n'est jamais écrit), une ligne par envoi, 50 dernières lignes seulement.
 # Format FIXE, lu par la page commune « Ce qui est envoyé » :
 #   {"t": "AAAA-MM-JJTHH:MM:SS", "adresse": "<url complète>", "corps": {...}, "resultat": "ok" | <code d'erreur>}
-# V-H1 (vérification de 937cc39, 17/12) : dans le dossier du service (avant : /var/lib/ianpf/portail-envoyes.jsonl,
+# 17/12/2026 : dans le dossier du service (avant : /var/lib/ianpf/portail-envoyes.jsonl,
 # ouvert en suivant les liens par les unités root) ; lu et réécrit sans suivre de lien, borné
 JOURNAL_ENVOIS = os.environ.get("IANPF_PORTAIL_JOURNAL", os.path.join(DOSSIER, "envoyes.jsonl"))
 JOURNAL_ANCIEN = "/var/lib/ianpf/portail-envoyes.jsonl"   # jamais relu ; retiré par ianpf-adapter
@@ -190,7 +190,7 @@ RE_PARTIE = re.compile(r"[A-Za-z0-9._@+-]{1,128}")
 GRAVITES = ("critique", "important", "info")
 CATEGORIES = ("camera", "objet", "pc", "inconnu")
 OPTIONS = ("maj_auto", "sauvegarde", "alertes")
-# audit SYS-11 : le portail PROPOSE seulement (etat["propositions"]) ; une option n'agit que si l'administrateur l'a
+# le portail PROPOSE seulement (etat["propositions"]) ; une option n'agit que si l'administrateur l'a
 # acceptée SUR LA BOX (fichier root écrit par le service d'actions, code exigé, lecture seule pour ce service).
 ACCORDS = os.path.join(ETC, "portail-accords.json")
 REPONSE_ATTENDUE = {"ok", "options", "expire", "annonce"}
@@ -264,7 +264,7 @@ class DelaiTotal:
 
 
 # ------------------------------------------------------------------ fichiers
-# PF-H3 (revue du 17/12, restauration) : /var/lib/ianpf/portail appartient de fait au service du portail (il y crée,
+# 17/12/2026 : /var/lib/ianpf/portail appartient de fait au service du portail (il y crée,
 # renomme et remplace ce qu'il veut, liens symboliques compris, et peut remplacer le dossier lui-même). Les unités
 # root d'opération n'y suivent donc JAMAIS un lien : chaque fichier est ouvert RELATIVEMENT à un descripteur du dossier
 # parent (ouvert sans suivre de lien, contrôlé : dossier, propriétaire = nous), avec O_NOFOLLOW, puis contrôlé par
@@ -319,7 +319,7 @@ def lire_octets(p, maxi=LECTURE_MAX):
     try:
         with _Parent(p) as d:
             fd = d.ouvrir(os.O_RDONLY | O_NONBLOCK)
-            with C.fdopen_ordinaire(fd, "rb") as f:     # W-M2 : fstat AVANT fdopen
+            with C.fdopen_ordinaire(fd, "rb") as f:     # fstat AVANT fdopen
                 st = os.fstat(f.fileno())
                 if not stat.S_ISREG(st.st_mode) or not _a_nous(st):
                     return None
@@ -366,7 +366,7 @@ def ecrire_json(p, v, mode=0o600):
 
 
 def effacer(p):
-    """Écrase puis supprime (effort raisonnable : sur SSD, l'écrasement n'est pas garanti). PF-H3 : ouvert sans suivre
+    """Écrase puis supprime (effort raisonnable : sur SSD, l'écrasement n'est pas garanti). Ouvert sans suivre
     de lien, relativement au dossier contrôlé ; seul un fichier ordinaire à nous est écrasé ; un lien est seulement
     retiré (sa cible n'est jamais touchée)."""
     try:
@@ -387,15 +387,15 @@ def effacer(p):
         pass
 
 
-VERROU_ATTENTE_S = 120   # V-B5 : au-delà, « occupe » (un appel au portail dure DELAI_TOTAL au plus)
+VERROU_ATTENTE_S = 120   # au-delà, « occupe » (un appel au portail dure DELAI_TOTAL au plus)
 _verrou_p = threading.local()
 
 
 class Verrou:
-    """Un seul acteur à la fois (service, opération lancée par l'interface, essai). PF-H3 : verrou flock posé sur le
+    """Un seul acteur à la fois (service, opération lancée par l'interface, essai). Verrou flock posé sur le
     DOSSIER lui-même (ouvert sans suivre de lien) : aucun fichier n'est ouvert ni créé (avant : « .verrou » ouvert en
     ajout en suivant le lien, d'où la création d'un fichier root au chemin choisi par le service du portail).
-    V-B5 (vérification de 937cc39, 17/12) : le service du portail peut lui aussi prendre ce verrou (même dossier) ;
+    17/12/2026 : le service du portail peut lui aussi prendre ce verrou (même dossier) ;
     plus jamais d'attente sans fin : essais non bloquants pendant « attente » secondes, puis ErreurPortail « occupe »
     (ou, avec continuer=True, on continue SANS le verrou : « délier » après l'arrêt du service). NB : _a_nous() admet
     l'uid 0, qui est aussi celui du service du portail : ce contrôle n'arrête que les autres comptes, jamais le service."""
@@ -404,7 +404,7 @@ class Verrou:
         self.continuer = continuer
 
     def __enter__(self):
-        # X-B8 (vérification de 1c4adb8, 17/12) : RÉENTRANT dans un même fil (sauvegarder() le prend autour de
+        # 17/12/2026 : RÉENTRANT dans un même fil (sauvegarder() le prend autour de
         # archive_conf, aussi quand l'opération « sauvegarder » le tient déjà : un second flock se bloquerait lui-même)
         self.fd = None
         self.imbrique = getattr(_verrou_p, "n", 0) > 0
@@ -506,7 +506,7 @@ JOURNAL_OCTETS_MAX = 2 * 1024 * 1024
 
 
 def journaliser(adresse, corps, resultat):
-    """V-H1 : le journal est ouvert relativement à SON dossier, sans suivre de lien (fichier ordinaire à nous), verrouillé
+    """Le journal est ouvert relativement à SON dossier, sans suivre de lien (fichier ordinaire à nous), verrouillé
     par flock sur lui-même (jamais le verrou global de /var/lib/ianpf), lu borné (2 Mio, fin du fichier) puis réécrit en
     place. Toute erreur (lien, contenu non UTF-8, disque plein) est rattrapée : un envoi n'échoue jamais pour le journal."""
     ligne = json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "adresse": adresse, "corps": corps,
@@ -519,7 +519,7 @@ def journaliser(adresse, corps, resultat):
                 st = os.fstat(f.fileno())
                 if not stat.S_ISREG(st.st_mode) or not _a_nous(st) or st.st_nlink != 1:
                     raise OSError(1, "journal des envois refusé (pas un fichier ordinaire à nous)")
-                # Z-B2 (vérification de c287570) : attente BORNÉE ; verrou toujours tenu = ajout simple en fin de
+                # attente BORNÉE ; verrou toujours tenu = ajout simple en fin de
                 # fichier, sans réécriture (l'envoi n'attend jamais le journal ; la ligne n'est pas perdue)
                 if fcntl and not C.flock_borne(f.fileno(), C.VERROU_SECONDAIRE_S):
                     f.seek(0, 2)
@@ -585,7 +585,7 @@ def _lire(req, entetes_rep=None):
         with OUVREUR.open(req, timeout=DELAI) as r:
             if r.status != 200:
                 raise ErreurPortail("statut")
-            if isinstance(entetes_rep, dict):   # B8 : quelques en-têtes courts seulement (jamais le corps)
+            if isinstance(entetes_rep, dict):   # quelques en-têtes courts seulement (jamais le corps)
                 for k, v in list(r.headers.items())[:64]:
                     entetes_rep[str(k).lower()[:64]] = str(v)[:256]
             morceaux, total = [], 0
@@ -629,7 +629,7 @@ def lire_reponse(rep, etat, attendues=REPONSE_ATTENDUE):
     if "options" in rep:
         o = rep["options"]
         if isinstance(o, dict) and all(isinstance(o.get(k), bool) for k in OPTIONS):
-            etat["propositions"] = {k: o[k] for k in OPTIONS}   # audit SYS-11 : proposition, jamais activation
+            etat["propositions"] = {k: o[k] for k in OPTIONS}   # proposition, jamais activation
             etat["options"] = options_actives(etat)
             ignorees += ["options." + nom_sur(k) for k in o if k not in OPTIONS]
         else:
@@ -665,9 +665,9 @@ def accords_locaux():
 
 
 def options_actives(etat):
-    """Audit SYS-11 : une option n'agit que si le portail la propose ET que l'administrateur l'a acceptée localement."""
+    """Une option n'agit que si le portail la propose ET que l'administrateur l'a acceptée localement."""
     prop = etat.get("propositions")
-    if not isinstance(prop, dict):   # état d'avant SYS-11 : l'ancienne réponse ne vaut que proposition
+    if not isinstance(prop, dict):   # ancien état : l'ancienne réponse ne vaut que proposition
         prop = etat.get("options") if isinstance(etat.get("options"), dict) else {}
     acc = accords_locaux()
     return {k: bool(prop.get(k) is True and k in acc) for k in OPTIONS}
@@ -826,16 +826,16 @@ def exclu(rel):
             or nom.startswith("cle-versions") or rel.startswith("vpn/") or rel == "vpn"
             # paires TLS propres au récepteur des postes et au portail VPN (durcissement 07/12) : jamais archivées
             or rel.startswith(("tls-postes/", "tls-vpn/"))
-            # P25 (revue R2 #2) : masqués pour le service qui sauvegarde (InaccessiblePaths de ianpf-portail) : jamais
+            # masqués pour le service qui sauvegarde (InaccessiblePaths de ianpf-portail) : jamais
             # dans une sauvegarde, donc jamais effacés par une restauration (avant : courrier, ACME, SNMP et réglages
             # système supprimés à chaque restauration)
             or rel in ("systeme.json",) or rel.startswith(("courrier/", "acme/", "snmp/"))
-            # M6 (revue du 17/12) : clés de confiance (clé publique des licences de l'éditeur, toute clé « cle-* »),
+            # 17/12/2026 : clés de confiance (clé publique des licences de l'éditeur, toute clé « cle-* »),
             # clé TLS du courrier, autorité de l'assistance, plancher anti-retour des mises à jour : jamais archivés,
             # jamais repris ni supprimés par une restauration
             or (nom.startswith("cle-") and nom.endswith((".pem", ".asc")))
             or rel.startswith(("tls-mail/", "assistance/")) or rel in ("tls-mail", "assistance", "maj-plancher")
-            # PF-H1 / PF-M7 (revue du 17/12, restauration) : fichiers GÉNÉRÉS lus par des démons root (Samba, Unbound,
+            # 17/12/2026 : fichiers GÉNÉRÉS lus par des démons root (Samba, Unbound,
             # Suricata, dnsmasq) et secrets (clé des clés d'IA, mots de passe PPPoE) : jamais archivés, jamais repris
             or rel in ("smb-sauvegardes.conf", "unbound.conf", "unbound-noms-locaux.conf", "suricata.yaml",
                        "dnsmasq-ianpf.conf", "secrets")
@@ -843,7 +843,7 @@ def exclu(rel):
             or nom.endswith((".tmp", ".partiel", ".essai")) or ".bak_" in nom)
 
 
-# PF-H1 (revue du 17/12, restauration) : LISTE POSITIVE des fichiers qu'une restauration peut écrire, chacun VALIDÉ
+# 17/12/2026 : LISTE POSITIVE des fichiers qu'une restauration peut écrire, chacun VALIDÉ
 # selon son type. Tout le reste (fichiers lus par des démons root, réglages et pouvoirs de l'IA, autodéfense, codes des
 # postes, inconnus…) est IGNORÉ et signalé dans le résumé (« ignores »), jamais écrit tel quel.
 RESTAURABLES_JSON = frozenset(("reseau.json", "regles.json", "services.json", "pays.json", "categories.json",
@@ -854,7 +854,7 @@ RESTAURABLES_TEXTE = {
     "mail-domaine-interne.map": r"[A-Za-z0-9.@_ -]*(?:#[ -~]*)?",
     "switchs.conf": r"[A-Za-z0-9.:,=/_@ -]*(?:#[ -~]*)?",
     "ports-mac.conf": r"(?:[A-Z_]{1,40}=[0-9a-fA-F:]{0,17})?(?:#[ -~]*)?",
-    # W-M3 (vérification de 732d921, 17/12) : les fichiers de CHOIX inspection-strict, antivirus-maj, crowdsec-capi et
+    # 17/12/2026 : les fichiers de CHOIX inspection-strict, antivirus-maj, crowdsec-capi et
     # courrier-tiers (niveau de protection ; envois vers un tiers sur accord de l'administrateur) ne sont PLUS repris
     # d'une sauvegarde (ni sauvegardés) : le choix de CE pare-feu reste, à refaire à la main après une réinstallation
 }
@@ -862,20 +862,20 @@ RE_SECRET_SWITCH = re.compile(r"[!$%&()*+,\-./0-9:;<=>?@A-Z\[\]^_`a-z{|}~]{8,128
 RE_REGLE_SURICATA = re.compile(r"(?:alert|drop|reject|rejectsrc|rejectdst|rejectboth) [ -~]{1,8000}")
 # mots-clés Suricata qui exécutent un script (lua), écrivent des fichiers (filestore, dataset) ou que l'on refuse
 MOTS_SURICATA_INTERDITS = re.compile(r"(?i)(?:^|[;( ])(?:lua|luajit|filestore|dataset|datarep|iprep)\s*[:;]")
-# V-B1 (vérification de 937cc39, 17/12) : mots-clés qui rendent l'inspection AVEUGLE ou réécrivent le trafic (Suricata
+# 17/12/2026 : mots-clés qui rendent l'inspection AVEUGLE ou réécrivent le trafic (Suricata
 # en ligne) : « bypass » (flux plus inspecté), « noalert » / « flowbits:noalert » (règle muette), « replace »
 MOTS_SURICATA_AVEUGLES = re.compile(r"(?i)(?:^|[;( ])(?:bypass|noalert|replace)\s*[:;]|flowbits\s*:\s*noalert")
-# V-B1 : règles FOURNIES par la version (install.sh, ianpf-maj) : jamais reprises d'une sauvegarde
+# règles FOURNIES par la version (install.sh, ianpf-maj) : jamais reprises d'une sauvegarde
 REGLES_DE_LA_VERSION = ("regles/ianpf.rules",)
-# W-B7 (vérification de 732d921, 17/12) : SEUL fichier de règles repris d'une sauvegarde : celui des règles validées par
+# 17/12/2026 : SEUL fichier de règles repris d'une sauvegarde : celui des règles validées par
 # l'IA (les autres regles/*.rules ne sont jamais chargés par Suricata : fichiers morts) ; « config » et « threshold »
 # refusés en plus des mots aveuglants
 REGLES_RESTAURABLES = ("regles/ia-validees.rules",)
 RE_REGLE_IA_RESTAUREE = re.compile(r"(alert .*?) sid:(99010\d\d|9901[1-9]\d\d); rev:(\d{1,3});\)")
-# X-M1 (vérification de 1c4adb8, 17/12) : « threshold » n'est plus refusé en bloc (ianpf_ia.regle_sure le permet et
+# 17/12/2026 : « threshold » n'est plus refusé en bloc (ianpf_ia.regle_sure le permet et
 # contrôle sa forme par RE_THRESHOLD ; le refuser écartait de la sauvegarde tout le fichier des règles validées)
 MOTS_SURICATA_REFUSES_RESTAURATION = re.compile(r"(?i)(?:^|[;( ])(?:config|detection_filter)\s*:")
-# V-M2 (vérification de 937cc39, 17/12) : switchs.conf restauré. Une ligne : <adresse IPv4 privée> <v2c|v3> options ;
+# 17/12/2026 : switchs.conf restauré. Une ligne : <adresse IPv4 privée> <v2c|v3> options ;
 # options d'une liste fermée ; « port » = 161 seulement ; un secret désigné par chemin seulement sous la forme
 # /etc/ianpf/switchs/<nom> (secrets restaurables) ou /etc/ianpf/<nom>.auth|.priv|.commu (forme documentée), jamais un
 # autre fichier root (avant : n'importe quel fichier 0600 d'un mot, envoyé comme communauté SNMP en clair)
@@ -898,18 +898,18 @@ RESEAUX_SWITCH = C.RESEAUX_SWITCH   # règle commune : C.adresse_switch_permise
 
 
 def adresse_switch_ok(a):
-    """W-B6 : adresse d'un switch = IPv4 des trois plages privées de la RFC 1918 seulement (ni 192.0.2/24, ni
+    """Adresse d'un switch = IPv4 des trois plages privées de la RFC 1918 seulement (ni 192.0.2/24, ni
     198.18/15, ni 240/4, ni 0.0.0.0… que Python dit « privées » et qui partiraient vers la passerelle)."""
-    # vérification de 1c4adb8 (17/12) : même règle que le service des switchs (C.adresse_switch_permise : RFC 1918,
+    # 17/12/2026 : même règle que le service des switchs (C.adresse_switch_permise : RFC 1918,
     # lien local 169.254/16, 100.64/10 déclaré interne dans la configuration LOCALE)
     return C.adresse_switch_permise(a)
 
 
 def switchs_conf_refuse(donnees, archive=()):
-    """V-M2 : "" si switchs.conf est sûr, sinon la raison. archive = noms des fichiers de la sauvegarde : un secret
+    """"" si switchs.conf est sûr, sinon la raison. archive = noms des fichiers de la sauvegarde : un secret
     /etc/ianpf/switchs/<nom> doit venir de la MÊME sauvegarde ou exister déjà sur ce pare-feu avec la même adresse
     (jamais un secret de ce pare-feu redirigé vers une autre machine).
-    W-B6 (vérification de 732d921, 17/12) : archive = noms GARDÉS (validés) seulement ; un secret local n'est repris
+    17/12/2026 : archive = noms GARDÉS (validés) seulement ; un secret local n'est repris
     que pour la même adresse ET le même rôle (mdp_auth, mdp_priv, communaute : jamais un secret SNMPv3 réemployé en
     communauté v2c) ; adresse dans 10/8, 172.16/12 ou 192.168/16 seulement."""
     if not _texte_lignes(donnees, r"[A-Za-z0-9.:,=/_@ -]*(?:#[ -~]*)?", 256 * 1024):
@@ -927,7 +927,7 @@ def switchs_conf_refuse(donnees, archive=()):
         if len(mots) < 2 or not C.ipv4(mots[0]) or mots[1] not in ("v2c", "v3"):
             return "contenu_refuse"
         if not adresse_switch_ok(mots[0]):
-            # Z-M2 : adresse 169.254/16 ou 100.64/10 jugée sans vue du réseau : écartée, et DIT comme tel
+            # adresse 169.254/16 ou 100.64/10 jugée sans vue du réseau : écartée, et DIT comme tel
             if C.switch_sous_condition(mots[0]) and C.reseaux_interfaces_internes() is None:
                 return "reseau_invisible"
             return "contenu_refuse"
@@ -946,7 +946,7 @@ def switchs_conf_refuse(donnees, archive=()):
     return ""
 
 
-# V-B3 : jamais sauvegardé (secrets, pouvoirs de l'IA, interrupteur humain, codes des postes, réservations faites
+# jamais sauvegardé (secrets, pouvoirs de l'IA, interrupteur humain, codes des postes, réservations faites
 # hors /etc/ianpf) : dit dans le résumé, à refaire à la main après une réinstallation
 A_REFAIRE = ("ia", "autodefense", "postes", "adresses")
 
@@ -961,14 +961,14 @@ def compter_regles(fichiers):
 
 
 def nom_restaurable(rel):
-    """V-B2 : la LISTE POSITIVE par le nom seul (sauvegarde ET restauration suivent la même liste)."""
+    """La LISTE POSITIVE par le nom seul (sauvegarde ET restauration suivent la même liste)."""
     return (rel == "ianpf.conf" or rel in RESTAURABLES_JSON or rel in RESTAURABLES_TEXTE
             or (rel.startswith("switchs/") and rel.count("/") == 1)
             or rel in REGLES_RESTAURABLES)
 
 
 def raison_non_restaurable(rel, donnees, archive=()):
-    """PF-H1 : "" si le fichier peut être écrit par une restauration, sinon la raison (montrée par nom seulement)."""
+    """"" si le fichier peut être écrit par une restauration, sinon la raison (montrée par nom seulement)."""
     if not nom_restaurable(rel) or rel == "ianpf.conf":
         return "non_restaurable"
     if rel == "switchs.conf":
@@ -996,7 +996,7 @@ def raison_non_restaurable(rel, donnees, archive=()):
                 if not RE_REGLE_SURICATA.fullmatch(l) or MOTS_SURICATA_INTERDITS.search(l) or MOTS_SURICATA_AVEUGLES.search(l) \
                         or MOTS_SURICATA_REFUSES_RESTAURATION.search(l):
                     return "regle_refusee"   # « pass », bypass, noalert, replace, script, écriture : jamais repris
-                # W-B7 : une règle de l'IA = UN sid de la plage réservée (9901000-9901999), jamais celui d'une règle de
+                # une règle de l'IA = UN sid de la plage réservée (9901000-9901999), jamais celui d'une règle de
                 # la version (qu'un « rev » plus haut remplacerait au chargement), et repasse par ianpf_ia.regle_sure
                 m = RE_REGLE_IA_RESTAUREE.fullmatch(l)
                 if not m or len(re.findall(r"(?:^|[;( ])sid\s*:", l)) != 1 or m.group(2) in sids:
@@ -1006,14 +1006,14 @@ def raison_non_restaurable(rel, donnees, archive=()):
                     sure = ianpf_ia.regle_sure(m.group(1) + ")")
                 except Exception:
                     sure = ""
-                # X-B1 (vérification de 1c4adb8, 17/12) : la ligne doit être IDENTIQUE à sa reconstruction (priority,
+                # 17/12/2026 : la ligne doit être IDENTIQUE à sa reconstruction (priority,
                 # classtype, metadata et préfixe du msg IMPOSÉS par regle_sure, un seul rev) : jamais la gravité ni le
                 # texte de l'archive (avant : une règle « priority:1 ; classtype » de l'archive était reprise telle quelle)
                 if not sure or l != sure[:-1] + f" sid:{m.group(2)}; rev:{m.group(3)};)":
                     return "regle_refusee"
                 sids.add(m.group(2))
                 n += 1
-        return "" if n else "regles_vides"   # V-B1 : un fichier vide ou tout en commentaires viderait les règles
+        return "" if n else "regles_vides"   # un fichier vide ou tout en commentaires viderait les règles
     return "non_restaurable"
 
 
@@ -1026,7 +1026,7 @@ def fichiers_conf():
             rel = os.path.relpath(p, ETC).replace(os.sep, "/")
             if os.path.islink(p) or not os.path.isfile(p) or exclu(rel):
                 continue
-            # V-B2 (vérification de 937cc39, 17/12) : la sauvegarde suit la MÊME liste positive que la restauration
+            # 17/12/2026 : la sauvegarde suit la MÊME liste positive que la restauration
             # (avant : ia.json, autodefense/, postes/codes.json… partaient sans pouvoir revenir ; RGPD art. 5.1.c)
             if all(RE_PARTIE.fullmatch(x) for x in rel.split("/")) and nom_restaurable(rel):
                 out.append(rel)
@@ -1034,8 +1034,8 @@ def fichiers_conf():
 
 
 def ecartes_locaux(noms=None, raisons=None):
-    """X-M1 (vérification de 1c4adb8, 17/12) : fichiers de CE pare-feu qu'une sauvegarde n'emporterait pas (contrôle de
-    la restauration : W-B9) ; même jugement qu'archive_conf (switchs.conf en dernier, avec les noms gardés). Une
+    """17/12/2026 : fichiers de CE pare-feu qu'une sauvegarde n'emporterait pas (contrôle de
+    la restauration) ; même jugement qu'archive_conf (switchs.conf en dernier, avec les noms gardés). Une
     restauration ne les SUPPRIME jamais : absents de l'archive parce qu'écartés, pas parce que retirés depuis."""
     noms = fichiers_conf() if noms is None else noms
     gardes, ecartes = [], []
@@ -1047,22 +1047,22 @@ def ecartes_locaux(noms=None, raisons=None):
         r = "illisible" if d is None else raison_non_restaurable(rel, d, set(gardes))
         if r:
             ecartes.append(rel)
-            if raisons is not None:   # Y-B3 : raison dite dans la page
+            if raisons is not None:   # raison dite dans la page
                 raisons[rel] = r
         else:
             gardes.append(rel)
     return ecartes
 
 
-REGLES_NON_JUGEES = []   # Z-B6 : fichiers de règles locales que le contrôle n'a PAS pu juger (rien retiré), dits au journal
+REGLES_NON_JUGEES = []   # fichiers de règles locales que le contrôle n'a PAS pu juger (rien retiré), dits au journal
 
 
 def neutraliser_regles_locales(rel):
-    """Y-B3 (vérification de 30a9359) : règles d'inspection LOCALES gardées à la restauration parce qu'elles ne passent
-    pas le contrôle (héritées d'avant les correctifs IA-1 / IA-2, ou posées à la main) : chaque règle refusée est
+    """Règles d'inspection LOCALES gardées à la restauration parce qu'elles ne passent
+    pas le contrôle (héritées d'avant correctifs du 10/12/2026, ou posées à la main) : chaque règle refusée est
     RETIRÉE (commentaires et règles saines gardés), jamais laissée en service après une restauration que
     l'administrateur croit complète. Rend le nombre de règles retirées.
-    Z-B6 (vérification de c287570) : fichier impossible à juger (non ASCII, contrôle des règles de l'IA introuvable) :
+    Fichier impossible à juger (non ASCII, contrôle des règles de l'IA introuvable) :
     RIEN retiré, nom noté dans REGLES_NON_JUGEES (dit au journal) ; un sid en double (deuxième occurrence) est retiré ;
     le fichier obtenu est REJUGÉ en entier avant écriture (sinon rien n'est écrit) ; les lignes retirées sont gardées
     dans le dossier du service (regles-retirees-<date>.txt), jamais perdues."""
@@ -1099,7 +1099,7 @@ def neutraliser_regles_locales(rel):
         print("règles locales : résultat encore refusé, rien retiré : %s" % rel, file=sys.stderr, flush=True)
         REGLES_NON_JUGEES.append(rel)
         return 0
-    # AA-B8 (vérification de 9646e3b) : copie de garde impossible = RIEN retiré (« jamais perdues » tenu) ; seules
+    # copie de garde impossible = RIEN retiré (« jamais perdues » tenu) ; seules
     # les REGLES_RETIREES_GARDEES dernières copies sont gardées
     try:
         os.makedirs(DOSSIER, mode=0o700, exist_ok=True)
@@ -1126,7 +1126,7 @@ REGLES_RETIREES_GARDEES = 10
 
 
 def purger_regles_retirees(garder=REGLES_RETIREES_GARDEES):
-    """AA-B8 : copies « regles-retirees-<date>.txt » : les plus récentes gardées, les autres retirées (jamais un lien)."""
+    """Copies « regles-retirees-<date>.txt » : les plus récentes gardées, les autres retirées (jamais un lien)."""
     try:
         noms = sorted(n for n in os.listdir(DOSSIER) if re.fullmatch(r"regles-retirees-\d{8}-\d{6}\.txt", n))
     except OSError:
@@ -1143,14 +1143,14 @@ def purger_regles_retirees(garder=REGLES_RETIREES_GARDEES):
     return n
 
 
-# Y-B3 (vérification de 30a9359) : liste des noms OMIS par la sauvegarde, portée par l'archive (jamais un fichier de
+# liste des noms OMIS par la sauvegarde, portée par l'archive (jamais un fichier de
 # /etc/ianpf) : à la restauration, un nom déclaré omis n'est JAMAIS supprimé (une version plus stricte que celle qui
 # restaure a pu omettre un fichier que la version locale juge valide)
 OMIS_NOM = "ianpf-sauvegarde-omis.txt"
 
 
 def archive_conf(omis=None):
-    """omis (liste) : W-B9 (vérification de 732d921, 17/12) : fichiers NON sauvegardés parce qu'ils ne reviendraient
+    """omis (liste) : 17/12/2026 : fichiers NON sauvegardés parce qu'ils ne reviendraient
     pas (contrôle de la restauration), dits dans la page (noms seulement)."""
     buf = io.BytesIO()
     noms = fichiers_conf()
@@ -1159,8 +1159,8 @@ def archive_conf(omis=None):
         with open(os.path.join(ETC, rel), "rb") as f:
             pris[rel] = f.read(ARCHIVE_MAX * 20 + 1)
     gardes = []
-    # V-B2 : mêmes bornes et mêmes contrôles qu'à la restauration (un fichier qui serait ignoré au retour ne part pas :
-    # l'administrateur ne croit plus sauvegardé ce qui ne reviendrait pas) ; W-H1 / W-B6 : switchs.conf jugé en
+    # mêmes bornes et mêmes contrôles qu'à la restauration (un fichier qui serait ignoré au retour ne part pas :
+    # l'administrateur ne croit plus sauvegardé ce qui ne reviendrait pas) ; switchs.conf jugé en
     # dernier, avec les seuls noms gardés
     omis_ici = []
     for rel in [r for r in noms if r != "switchs.conf"] + [r for r in noms if r == "switchs.conf"]:
@@ -1171,10 +1171,10 @@ def archive_conf(omis=None):
             continue
         gardes.append(rel)
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=9) as t:
-        if omis_ici:   # Y-B3 : noms seulement
+        if omis_ici:   # noms seulement
             d = ("".join(r + "\n" for r in sorted(omis_ici))).encode("utf-8")
             ti = tarfile.TarInfo(OMIS_NOM)
-            # Z-B6 (vérification de c287570) : date FIXE (la plus récente des fichiers gardés) : deux sauvegardes d'une
+            # date FIXE (la plus récente des fichiers gardés) : deux sauvegardes d'une
             # même configuration donnent le même contenu
             quand = max([int(os.stat(os.path.join(ETC, r)).st_mtime) for r in gardes] or [0])
             ti.size, ti.mode, ti.mtime, ti.uid, ti.gid, ti.uname, ti.gname = len(d), 0o600, quand, 0, 0, "root", "root"
@@ -1195,11 +1195,11 @@ def archive_conf(omis=None):
     return data
 
 
-CLAIR_MAX = 32 * 1024 * 1024   # PF-B5 : archive décompressée (en-têtes étendus compris) bornée AVANT tarfile
+CLAIR_MAX = 32 * 1024 * 1024   # archive décompressée (en-têtes étendus compris) bornée AVANT tarfile
 
 
 def decompresser_borne(clair):
-    """PF-B5 (revue du 17/12, restauration) : gzip décompressé par morceaux, jamais plus de CLAIR_MAX octets en
+    """17/12/2026 : gzip décompressé par morceaux, jamais plus de CLAIR_MAX octets en
     mémoire ; au-delà ou illisible : archive_invalide."""
     import zlib
     d = zlib.decompressobj(16 + zlib.MAX_WBITS)
@@ -1213,7 +1213,7 @@ def decompresser_borne(clair):
 
 
 def lire_archive(clair, exclus=None):
-    """Valide TOUTE l'archive avant d'écrire quoi que ce soit. exclus (liste) : reçoit les noms exclus (PF-H1 : signalés
+    """Valide TOUTE l'archive avant d'écrire quoi que ce soit. exclus (liste) : reçoit les noms exclus (signalés
     dans le résumé, sauf les fichiers temporaires et copies de secours)."""
     entrees = {}
     total = 0
@@ -1237,8 +1237,8 @@ def lire_archive(clair, exclus=None):
                 total += m.size
                 if total > CLAIR_MAX:
                     raise ErreurPortail("archive_invalide")
-                if m.name == OMIS_NOM:   # Y-B3 : liste des noms omis (jamais écrite dans /etc/ianpf)
-                    if m.size > 65536:   # Z-B6 : jamais tronquée (un dernier nom coupé désignerait un autre fichier)
+                if m.name == OMIS_NOM:   # liste des noms omis (jamais écrite dans /etc/ianpf)
+                    if m.size > 65536:   # jamais tronquée (un dernier nom coupé désignerait un autre fichier)
                         raise ErreurPortail("archive_invalide")
                     entrees[m.name] = (t.extractfile(m).read(65536), 0o600)
                     continue
@@ -1256,7 +1256,7 @@ def lire_archive(clair, exclus=None):
 
 
 def supprimable(rel):
-    """M6 : une restauration ne supprime qu'un fichier de réglages de la liste fermée (jamais un fichier posé par une
+    """Une restauration ne supprime qu'un fichier de réglages de la liste fermée (jamais un fichier posé par une
     version plus récente que la sauvegarde, ni une clé, ni un accès)."""
     return rel in SUPPRIMABLES or (rel.startswith("switchs/") and rel.count("/") == 1)
 
@@ -1268,7 +1268,7 @@ def analyser_ligne_conf(ligne):
     ou un interpréteur (H2). La valeur s'arrête au premier « # » (comme bin/ianpf-conf.sh)."""
     if any((ord(x) < 32 and x != "\t") or ord(x) == 127 for x in ligne) or "\\" in ligne or "\ufffd" in ligne:
         return "refusee", "", ""
-    # PF-B1 (revue du 17/12, restauration) : aucun séparateur de ligne Unicode (U+0085, U+2028, U+2029…), même dans un
+    # 17/12/2026 : aucun séparateur de ligne Unicode (U+0085, U+2028, U+2029…), même dans un
     # commentaire : un lecteur en splitlines() y verrait une ligne de réglage que ce filtre n'a jamais validée
     if len(ligne.splitlines()) > 1:
         return "refusee", "", ""
@@ -1308,12 +1308,12 @@ def valeurs_conf(donnees):
 
 
 def filtrer_conf(donnees, actuelle):
-    """ianpf.conf restauré, RÉÉCRIT (B7, vérification du 17/12) : chaque réglage repris devient une ligne normalisée
+    """ianpf.conf restauré, RÉÉCRIT (17/12/2026) : chaque réglage repris devient une ligne normalisée
     K="v" (même forme que C.ecrire_conf ; la ligne d'origine n'est jamais recopiée) ; seules les clés de la liste
     blanche CONF_CONNUES sont reprises (les autres sont ignorées et signalées) ; lignes refusées retirées ; réglages
     propres à CETTE installation (CONF_GARDEES) remis aux valeurs d'avant (actuelle = contenu actuel) ; commentaires
     et lignes vides gardés (sans espace en tête). Renvoie (octets, clés refusées, clés inconnues)."""
-    # V-B7 (vérification de 937cc39, 17/12) : une valeur gardée est RECOPIÉE TELLE QUELLE depuis le fichier de CE
+    # 17/12/2026 : une valeur gardée est RECOPIÉE TELLE QUELLE depuis le fichier de CE
     # pare-feu (ligne d'origine, sans repasser par le filtre : avant, un miroir ou un dépôt hors motif disparaissait
     # en silence) ; le fichier de la box n'est pas une donnée de l'archive
     gardees = gardees_brutes(actuelle)
@@ -1362,13 +1362,13 @@ def gardees_brutes(actuelle):
 
 
 def gardees_differentes(archive, actuelle):
-    """V-M3 : NOMS des réglages gardés dont la sauvegarde portait une autre valeur (montrés dans le résumé)."""
+    """NOMS des réglages gardés dont la sauvegarde portait une autre valeur (montrés dans le résumé)."""
     a, b = valeurs_conf(archive), valeurs_conf(actuelle)
     return sorted(k for k in a if est_gardee(k) and a[k] != b.get(k))
 
 
 def difference_conf(nouvelle, actuelle):
-    """B6 (vérification du 17/12) : NOMS des réglages de ianpf.conf ajoutés, changés, retirés (jamais les valeurs)."""
+    """17/12/2026 : NOMS des réglages de ianpf.conf ajoutés, changés, retirés (jamais les valeurs)."""
     a, n = valeurs_conf(actuelle), valeurs_conf(nouvelle)
     return (sorted(k for k in n if k not in a), sorted(k for k in n if k in a and n[k] != a[k]),
             sorted(k for k in a if k not in n))
@@ -1384,12 +1384,12 @@ def lire_fichier(rel):
 
 def preparer_entrees(clair):
     """Archive validée, ianpf.conf filtré, fichiers gardés retirés : exactement ce qui serait écrit.
-    Renvoie (entrées, infos) ; infos : clés refusées et inconnues de ianpf.conf (B7), fichiers IGNORÉS (PF-H1 : hors de
+    Renvoie (entrées, infos) ; infos : clés refusées et inconnues de ianpf.conf, fichiers IGNORÉS (hors de
     la liste positive ou contenu refusé ; ni écrits, ni supprimés). Seul chemin vers appliquer_archive (restauration
     ET « réappliquer la configuration » de l'assistance, PF-H2)."""
     ignores = []
     entrees = lire_archive(clair, ignores)
-    # Y-B3 : noms que la sauvegarde déclare omis : ni écrits, ni SUPPRIMÉS ici (comptés avec les ignorés)
+    # noms que la sauvegarde déclare omis : ni écrits, ni SUPPRIMÉS ici (comptés avec les ignorés)
     omis = entrees.pop(OMIS_NOM, (b"", 0))[0].decode("utf-8", "replace").splitlines()
     for n in omis:
         n = n.strip()
@@ -1405,7 +1405,7 @@ def preparer_entrees(clair):
         if r.startswith(TLS_GARDES) or exclu(r):
             continue
         if r == "switchs.conf":
-            continue                                   # W-H1 / W-B6 : jugé APRÈS les secrets, avec les noms gardés
+            continue                                   # jugé APRÈS les secrets, avec les noms gardés
         rr = raison_non_restaurable(r, v[0], set(entrees)) if r != "ianpf.conf" else ""
         if rr:
             ignores.append(r)
@@ -1419,33 +1419,33 @@ def preparer_entrees(clair):
             raisons["switchs.conf"] = rr
         else:
             garde["switchs.conf"] = entrees["switchs.conf"]
-    # Z-M2 (vérification de c287570) : jamais d'omission silencieuse : chaque fichier écarté avec sa raison
+    # jamais d'omission silencieuse : chaque fichier écarté avec sa raison
     return garde, {"refusees": refusees, "inconnues": inconnues, "ignores": sorted(ignores)[:200],
                    "gardees": gardees[:60], "raisons_ignores": dict(sorted(raisons.items())[:200])}
 
 
 def resume(entrees, ignores=()):
-    """H2 / M5 : ce que la restauration changerait (montré AVANT toute application)."""
+    """Ce que la restauration changerait (montré AVANT toute application)."""
     actuels = [r for r in fichiers_conf() if not r.startswith(TLS_GARDES)]
     ajoutes = sorted(r for r in entrees if r not in actuels)
-    # ianpf.conf réécrit en lignes normalisées (B7) : « changé » seulement si un RÉGLAGE change (pas la forme)
+    # ianpf.conf réécrit en lignes normalisées : « changé » seulement si un RÉGLAGE change (pas la forme)
     changes = sorted(r for r in entrees if r in actuels and (
         valeurs_conf(lire_fichier(r) or b"") != valeurs_conf(entrees[r][0]) if r == "ianpf.conf"
         else lire_fichier(r) != entrees[r][0]))
-    ecartes = set(ecartes_locaux())   # X-M1 : jamais supprimé (pas pu être sauvegardé)
+    ecartes = set(ecartes_locaux())   # jamais supprimé (pas pu être sauvegardé)
     supprimes = sorted(r for r in actuels if r not in entrees and r not in ignores and supprimable(r)
                        and r not in ecartes)
     return ajoutes, changes, supprimes
 
 
-# PF-B7 + GARDE-RESTAURATION (17/12) : droits d'un fichier NOUVEAU venu d'une sauvegarde = ceux que pose
+# 17/12/2026 : droits d'un fichier NOUVEAU venu d'une sauvegarde = ceux que pose
 # l'installation (install.sh, reparer_droits), JAMAIS ceux de l'archive. Un 0600 uniforme rendait illisibles des
 # fichiers légitimes : règles Suricata (lues par Suricata sans root, 0644), listes lues par le nettoyeur de courrier
 # (0644), domaine interne lu par Rspamd (0640, groupe _rspamd). Secrets des switchs et QoS : root seul.
 MODES_NOUVEAUX = {"menaces-locales.txt": 0o644, "courrier-marques-local.json": 0o644, "doh-ip.txt": 0o644,
                   "mail-domaine-interne.map": 0o640, "qos.json": 0o600}
 GROUPES_NOUVEAUX = {"mail-domaine-interne.map": "_rspamd",
-                    "postes/decisions.json": "ianpf-postes"}   # V-B9 : lu par le récepteur des postes (groupe)
+                    "postes/decisions.json": "ianpf-postes"}   # lu par le récepteur des postes (groupe)
 
 
 def mode_nouveau(rel):
@@ -1467,11 +1467,11 @@ def _gid_nouveau(rel):
 def _ecrire_partiel(p, donnees, mode, droits_archive=False, rel=None):
     """Écrit p + « .partiel » (jamais à travers un lien) ; un fichier qui existe garde propriétaire, groupe, droits."""
     tmp = p + ".partiel"
-    # PF-B7 (revue du 17/12, restauration) : un fichier NOUVEAU venu d'une sauvegarde reçoit les droits de
+    # 17/12/2026 : un fichier NOUVEAU venu d'une sauvegarde reçoit les droits de
     # l'installation (mode_nouveau), jamais ceux de l'archive (ni exécution, ni écriture du groupe ou des autres) ;
     # seule la copie d'avant (prise sur CE pare-feu) remet ses propres droits (retour arrière)
     m = ((mode & 0o755) | 0o600) if droits_archive else (mode_nouveau(rel) if rel else 0o600)
-    # Passage 8 (09/12) : la restauration recréait chaque fichier en root:root, avec les droits de l'ARCHIVE
+    # 09/12/2026 : la restauration recréait chaque fichier en root:root, avec les droits de l'ARCHIVE
     # (mail-domaine-interne.map perdait le groupe _rspamd : Rspamd « Permission denied »). Un fichier qui existe
     # garde son propriétaire, son groupe et ses droits (ceux posés par l'installation) ; seul le contenu change.
     try:
@@ -1506,7 +1506,7 @@ def _ecrire_partiel(p, donnees, mode, droits_archive=False, rel=None):
 
 
 def retablir_avant(nouveaux):
-    """B6 : remet /etc/ianpf comme avant la restauration (copie avant-restauration.tar.gz) et retire les fichiers
+    """Remet /etc/ianpf comme avant la restauration (copie avant-restauration.tar.gz) et retire les fichiers
     que la restauration avait ajoutés. Vrai si tout a été remis."""
     ok = True
     try:
@@ -1535,7 +1535,7 @@ def retablir_avant(nouveaux):
 def appliquer_archive(entrees, ignores=()):
     """Rend /etc/ianpf identique à l'archive (sauf tls*/ : certificats et clés de CETTE box gardés, et sauf les
     exclusions ; suppressions limitées à SUPPRIMABLES). Une copie de l'état d'avant est gardée (DOSSIER_RESTAURATION).
-    B6 (revue du 17/12) : tout est d'abord écrit en « .partiel » (rien ne change si une écriture échoue), puis
+    17/12/2026 : tout est d'abord écrit en « .partiel » (rien ne change si une écriture échoue), puis
     renommé ; une erreur pendant les renommages remet la copie d'avant. Échec : ErreurPortail « echec_retabli »
     (configuration d'avant en place) ou « echec_non_retabli »."""
     os.makedirs(os.path.dirname(AVANT_RESTAURATION), mode=0o700, exist_ok=True)
@@ -1548,7 +1548,7 @@ def appliquer_archive(entrees, ignores=()):
     for rel, (donnees, mode) in sorted(entrees.items()):
         if rel.startswith(TLS_GARDES) or exclu(rel):   # jamais d'accès ni de clé repris d'une sauvegarde
             continue
-        # PF-H1 : défense en profondeur ; W-H1 (vérification de 732d921) : avec les noms GARDÉS (sinon un switch à
+        # défense en profondeur ; avec les noms GARDÉS (sinon un switch à
         # secrets par fichier rendait toute restauration impossible sur une box réinstallée)
         if rel != "ianpf.conf" and raison_non_restaurable(rel, donnees, set(entrees)):
             raise ErreurPortail("archive_invalide")
@@ -1559,7 +1559,7 @@ def appliquer_archive(entrees, ignores=()):
         if os.path.isdir(p) or os.path.islink(p):   # fichier nommé comme un dossier existant, ou lien : refusé d'emblée
             raise ErreurPortail("archive_invalide")
         plan.append((rel, p, donnees, mode))
-    ecartes = set(ecartes_locaux())   # X-M1 : un fichier local écarté de la sauvegarde n'est jamais supprimé
+    ecartes = set(ecartes_locaux())   # un fichier local écarté de la sauvegarde n'est jamais supprimé
     a_supprimer = [r for r in fichiers_conf() if r not in entrees and r not in ignores and not r.startswith(TLS_GARDES)
                    and supprimable(r) and r not in ecartes]
     partiels, faits = [], []
@@ -1569,7 +1569,7 @@ def appliquer_archive(entrees, ignores=()):
             os.makedirs(os.path.dirname(p), mode=0o750, exist_ok=True)
             if nouveau_dossier and rel.startswith("postes/") and _gid_nouveau("postes/decisions.json") is not None \
                     and hasattr(os, "chown"):
-                try:   # V-B9 : dossier des postes recréé = groupe du récepteur (comme reparer_droits)
+                try:   # dossier des postes recréé = groupe du récepteur (comme reparer_droits)
                     os.chown(os.path.dirname(p), -1, _gid_nouveau("postes/decisions.json"))
                 except PermissionError:
                     pass
@@ -1590,7 +1590,7 @@ def appliquer_archive(entrees, ignores=()):
         retabli = retablir_avant([r for r, existait in faits if not existait]) if faits else True
         print("restauration interrompue :", type(e).__name__, file=sys.stderr, flush=True)
         raise ErreurPortail("echec_retabli" if retabli else "echec_non_retabli")
-    # Y-B3 : règles locales gardées mais refusées par le contrôle : retirées (sécurité : une règle qui désactive
+    # règles locales gardées mais refusées par le contrôle : retirées (sécurité : une règle qui désactive
     # l'inspection ne reste pas en service après la restauration)
     neutralisees = 0
     del REGLES_NON_JUGEES[:]
@@ -1620,7 +1620,7 @@ def relier(licence, url):
         raise ErreurPortail("adresse")
     if conf_portail():
         raise ErreurPortail("deja_relie")
-    # H1 (revue du 17/12) : la liaison porte l'identifiant d'installation (le même que /abonnement/v1/activation) ;
+    # 17/12/2026 : la liaison porte l'identifiant d'installation (le même que /abonnement/v1/activation) ;
     # le portail refuse (409 licence_deja_activee) une licence attachée à une autre installation ou reliée ailleurs
     import ianpf_abonnement
     try:
@@ -1669,7 +1669,7 @@ def delier():
             appeler(conf["url"], "/api/v1/deliaison", {"protocole": PROTOCOLE, "site": conf["site"]}, conf["jeton"])
         except Exception:   # M2 (17/12) : AUCUNE réponse du portail ne peut empêcher l'effacement local
             pass
-    # W-B4 (vérification de 732d921, 17/12) : une restauration en cours d'application (unité sans réseau) ou une
+    # 17/12/2026 : une restauration en cours d'application (unité sans réseau) ou une
     # réapplication par l'assistance garde sa copie d'avant (seul retour possible si elle échoue)
     application = any(systemctl("is-active", "--quiet", u) == 0 for u in UNITES_APPLICATION)
     for p in (CONF_PORTAIL, CONF_PORTAIL + ".tmp", CODE_A_MONTRER, DEMANDE, ACCORDS, PROPOSITION, RESUME_RESTAURATION) \
@@ -1688,16 +1688,16 @@ def delier():
 def sauvegarder(conf, etat):
     etat["sauvegarde_essai"] = time.time()
     omis = []
-    # X-B8 (vérification de 1c4adb8, 17/12) : archive construite SOUS le verrou (locale et rapide) : jamais pendant
+    # 17/12/2026 : archive construite SOUS le verrou (locale et rapide) : jamais pendant
     # qu'une unité « appliquer-restauration » réécrit /etc/ianpf (archive mêlant ancien et nouveau)
     with Verrou():
         clair = archive_conf(omis)
-    etat["non_sauvegardes"] = sorted(omis)[:50]      # W-B9 : dit dans la page (noms seulement)
+    etat["non_sauvegardes"] = sorted(omis)[:50]      # dit dans la page (noms seulement)
     quand = int(time.time())
     blob = chiffrer(base64.b64decode(conf["cle_sauvegarde"]), base64.b64decode(conf["sel"]), clair, quand)
     rep = appeler(conf["url"], "/api/v1/sauvegarde", jeton=conf["jeton"], methode="PUT", octets=blob)
     lire_reponse(rep, etat)
-    # PF-M2 (revue du 17/12, restauration) : l'AVANT-DERNIÈRE sauvegarde envoyée (date, empreinte) est gardée : c'est la
+    # 17/12/2026 : l'AVANT-DERNIÈRE sauvegarde envoyée (date, empreinte) est gardée : c'est la
     # seule qu'un repli annoncé par le portail peut servir
     if isinstance(etat.get("derniere_sauvegarde"), (int, float)) and isinstance(etat.get("sauvegarde_empreinte"), str):
         etat["sauvegarde_precedente"] = {"quand": int(etat["derniere_sauvegarde"]), "empreinte": etat["sauvegarde_empreinte"]}
@@ -1714,7 +1714,7 @@ def derniere_restauree():
 
 
 def lire_resume():
-    """Résumé de la sauvegarde ouverte (N4 : lu dans DOSSIER_RESTAURATION, jamais dans l'état du service du portail) ;
+    """Résumé de la sauvegarde ouverte (lu dans DOSSIER_RESTAURATION, jamais dans l'état du service du portail) ;
     {} s'il n'y en a pas ou s'il a expiré."""
     r = lire_json(RESUME_RESTAURATION, {})
     if not r or not isinstance(r.get("expire"), (int, float)) or r["expire"] < time.time():
@@ -1723,8 +1723,8 @@ def lire_resume():
 
 
 def purger_restauration(maintenant=None):
-    """Sauvegarde ouverte et non confirmée : effacée au bout d'1 h (H2). Sans effet (OSError rattrapée) dans le service
-    du portail, qui ne voit pas DOSSIER_RESTAURATION (N4). Code de récupération non consulté (1 h) et demande restée
+    """Sauvegarde ouverte et non confirmée : effacée au bout d'1 h. Sans effet (OSError rattrapée) dans le service
+    du portail, qui ne voit pas DOSSIER_RESTAURATION. Code de récupération non consulté (1 h) et demande restée
     sur le disque (PF-B2 : 5 min) effacés aussi."""
     maintenant = time.time() if maintenant is None else maintenant
     try:
@@ -1741,7 +1741,7 @@ def purger_restauration(maintenant=None):
 
 
 def dechiffrer_cle_locale(conf, blob):
-    """PF-H2 : sauvegarde de CE pare-feu déchiffrée avec la clé gardée localement (assistance) ; (clair, date)."""
+    """Sauvegarde de CE pare-feu déchiffrée avec la clé gardée localement (assistance) ; (clair, date)."""
     if len(blob) < 8 + 16 + 8 + 12 + 16 or blob[:8] != MAGIC or blob[8:24] != base64.b64decode(conf["sel"]):
         raise ErreurPortail("sauvegarde_illisible")
     entete, nonce = blob[:32], blob[32:44]
@@ -1755,9 +1755,9 @@ def dechiffrer_cle_locale(conf, blob):
 
 
 def restaurer(code, cle_locale=False, origine="administrateur"):
-    """1er temps (H2, M5) : télécharge, déchiffre, vérifie et RÉSUME la sauvegarde ; rien n'est appliqué. La sauvegarde
+    """1er temps : télécharge, déchiffre, vérifie et RÉSUME la sauvegarde ; rien n'est appliqué. La sauvegarde
     ouverte attend la confirmation de l'administrateur (appliquer_restauration) 1 h au plus.
-    PF-H2 : cle_locale=True (« réappliquer la configuration » de l'assistance) : clé gardée sur CE pare-feu au lieu du
+    cle_locale=True (« réappliquer la configuration » de l'assistance) : clé gardée sur CE pare-feu au lieu du
     code ; même chemin ensuite (résumé, deux temps, filtres), l'application reste le geste de l'administrateur."""
     conf = conf_portail()
     if not conf:
@@ -1770,12 +1770,12 @@ def restaurer(code, cle_locale=False, origine="administrateur"):
     effacer(RESUME_RESTAURATION)
     entetes = {}
     blob = appeler(conf["url"], "/api/v1/sauvegarde", jeton=conf["jeton"], methode="GET", brut=True, entetes=entetes)
-    # B8 (vérification du 17/12) : la dernière sauvegarde est abîmée sur le portail, qui sert la précédente
+    # 17/12/2026 : la dernière sauvegarde est abîmée sur le portail, qui sert la précédente
     repli = entetes.get("x-ianpf-repli", "").strip() == "1"
     clair, quand = dechiffrer_cle_locale(conf, blob) if cle_locale else dechiffrer(code, blob)
     empreinte = hashlib.sha256(clair).hexdigest()
     etat = lire_etat()
-    # anti-rejeu : jamais une sauvegarde plus ancienne que la dernière envoyée par CETTE box ; exception (B8) : la
+    # anti-rejeu : jamais une sauvegarde plus ancienne que la dernière envoyée par CETTE box ; exception : la
     # sauvegarde de repli annoncée par le portail, si elle est plus récente que la dernière restaurée ici
     derniere = etat.get("derniere_sauvegarde")
     if isinstance(derniere, (int, float)) and quand + 60 < int(derniere):
@@ -1784,10 +1784,10 @@ def restaurer(code, cle_locale=False, origine="administrateur"):
         restauree = derniere_restauree()
         if restauree is not None and quand <= restauree:
             raise ErreurPortail("sauvegarde_ancienne_repli")
-        # PF-M2 (revue du 17/12, restauration) : le repli ne sert QUE l'avant-dernière sauvegarde envoyée par ce
+        # 17/12/2026 : le repli ne sert QUE l'avant-dernière sauvegarde envoyée par ce
         # pare-feu (date ET empreinte), jamais une plus ancienne ; il exige la confirmation renforcée (voir plus bas)
         prec = etat.get("sauvegarde_precedente")
-        # V-B4 (vérification de 937cc39, 17/12) : SANS référence (box tout juste mise à jour, état effacé), le repli est
+        # 17/12/2026 : SANS référence (box tout juste mise à jour, état effacé), le repli est
         # REFUSÉ (avant : toute sauvegarde authentique plus ancienne passait). La référence reste dans l'état : elle est
         # écrite à chaque sauvegarde, y compris par le service du portail (qui détient la clé des sauvegardes) ; la
         # ranger dans le dossier root n'ôterait rien à un service compromis, la confirmation renforcée reste exigée.
@@ -1804,32 +1804,32 @@ def restaurer(code, cle_locale=False, origine="administrateur"):
     autre = isinstance(derniere_empreinte, str) and bool(derniere_empreinte) and derniere_empreinte != empreinte[:16]
     maintenant = time.time()
     ancienne = maintenant - quand > ANCIENNE_S
-    # PF-M2 : repli et « autre empreinte » traités comme une sauvegarde ancienne (confirmation renforcée) ; PF-B4 : la
+    # repli et « autre empreinte » traités comme une sauvegarde ancienne (confirmation renforcée) ; la
     # décision est prise à l'ouverture et rangée dans la proposition (la page montre la seconde case selon CETTE valeur)
     renforcee = bool(ancienne or repli or autre)
     ecrire_json(PROPOSITION, {"t": maintenant, "quand": quand, "empreinte": empreinte, "renforcee": renforcee,
                               "origine": origine, "clair": base64.b64encode(clair).decode()}, 0o600)
-    # N4 : le résumé est écrit à côté de la proposition (dossier root 0700), plus dans l'état du service du portail
+    # le résumé est écrit à côté de la proposition (dossier root 0700), plus dans l'état du service du portail
     raisons_locales = {}
     r = {"date": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(quand)),
          "jours": max(0, int((maintenant - quand) // 86400)),
          "ancienne": ancienne, "renforcee": renforcee, "autre_empreinte": autre, "repli": repli,
          "ignores": infos["ignores"], "origine": origine,
-         "ignores_raisons": infos.get("raisons_ignores", {}),   # Z-M2 : raison de chaque fichier écarté
+         "ignores_raisons": infos.get("raisons_ignores", {}),   # raison de chaque fichier écarté
          "ajoutes": ajoutes[:200], "changes": changes[:200], "supprimes": supprimes[:200],
          "nombres": [len(ajoutes), len(changes), len(supprimes)], "refusees": infos["refusees"],
          "inconnues": infos["inconnues"], "conf_ajoutees": conf_aj[:200], "conf_changees": conf_ch[:200],
          "conf_retirees": conf_re[:200], "empreinte": empreinte[:16], "expire": maintenant + PROPOSITION_S,
-         # V-M3 : réglages propres à ce pare-feu gardés alors que la sauvegarde en portait une autre valeur
+         # réglages propres à ce pare-feu gardés alors que la sauvegarde en portait une autre valeur
          "gardees": infos.get("gardees", []),
-         # X-M1 : fichiers de CE pare-feu absents de la sauvegarde parce qu'écartés (non sauvegardables) : GARDÉS
+         # fichiers de CE pare-feu absents de la sauvegarde parce qu'écartés (non sauvegardables) : GARDÉS
          "locaux_gardes": sorted(x for x in ecartes_locaux(raisons=raisons_locales) if x not in entrees)[:200],
-         # Y-B3 : POURQUOI chacun est gardé (raison du contrôle), dit dans la page avec « à vérifier »
+         # POURQUOI chacun est gardé (raison du contrôle), dit dans la page avec « à vérifier »
          "locaux_raisons": {k: v for k, v in raisons_locales.items() if k not in entrees},
-         # V-B1 : nombre de règles d'inspection locales avant / après
+         # nombre de règles d'inspection locales avant / après
          "regles": [compter_regles({r: lire_fichier(r) or b"" for r in fichiers_conf() if r.startswith("regles/")}),
                     compter_regles({r: v[0] for r, v in entrees.items() if r.startswith("regles/")})],
-         # V-B3 : ce qu'aucune sauvegarde ne contient (à refaire à la main après une réinstallation)
+         # ce qu'aucune sauvegarde ne contient (à refaire à la main après une réinstallation)
          "a_refaire": list(A_REFAIRE)}
     ecrire_json(RESUME_RESTAURATION, r, 0o600)
     if etat.pop("restauration", None) is not None:   # résumé d'une version précédente (dans l'état) : retiré
@@ -1847,11 +1847,11 @@ def abandonner_restauration():
 
 def appliquer_restauration(confirmer_ancienne=False, empreinte=None):
     """2e temps : applique la sauvegarde ouverte et MONTRÉE (même empreinte), après confirmation ; une sauvegarde de
-    plus de 30 jours exige la confirmation renforcée. ianpf.conf filtré, réglages propres à la box gardés (M6).
-    PF-M3 : empreinte = les 16 caractères du résumé AFFICHÉ (formulaire) ; autre proposition = refus
+    plus de 30 jours exige la confirmation renforcée. ianpf.conf filtré, réglages propres à la box gardés.
+    Empreinte = les 16 caractères du résumé AFFICHÉ (formulaire) ; autre proposition = refus
     « restauration_changee » (None : ligne de commande root, sans page)."""
     p = lire_json(PROPOSITION, {})
-    # PF-B4 : âge borné des DEUX côtés (une horloge reculée ne prolonge plus la proposition ; 5 min de tolérance)
+    # âge borné des DEUX côtés (une horloge reculée ne prolonge plus la proposition ; 5 min de tolérance)
     if not p or not isinstance(p.get("t"), (int, float)) or not -300 <= time.time() - p["t"] <= PROPOSITION_S \
             or not isinstance(p.get("quand"), int) or not isinstance(p.get("clair"), str):
         abandonner_restauration()
@@ -1872,18 +1872,18 @@ def appliquer_restauration(confirmer_ancienne=False, empreinte=None):
     entrees, infos = preparer_entrees(clair)
     abandonner_restauration()
     neutralisees = appliquer_archive(entrees, infos["ignores"])
-    if neutralisees:   # Y-B3 : dit au journal (et donc dans l'interface)
+    if neutralisees:   # dit au journal (et donc dans l'interface)
         evenement("important", "msg.portail_regles_neutralisees", n=neutralisees)
-    if REGLES_NON_JUGEES:   # Z-B6 : fichiers de règles locales impossibles à juger : rien retiré, dit au journal
+    if REGLES_NON_JUGEES:   # fichiers de règles locales impossibles à juger : rien retiré, dit au journal
         evenement("important", "msg.portail_regles_non_jugees", fichiers=", ".join(sorted(set(REGLES_NON_JUGEES))))
-    try:   # B8 : date de la dernière sauvegarde appliquée ici (repli plus ancien refusé ensuite)
+    try:   # date de la dernière sauvegarde appliquée ici (repli plus ancien refusé ensuite)
         ecrire_json(DERNIERE_RESTAUREE, {"quand": p["quand"], "t": int(time.time())}, 0o600)
     except OSError:
         pass
     evenement("important", "msg.portail_restauree")
     for s in ("ianpf-pare-feu.service", "ianpf-agent.service"):
         systemctl("restart", s)
-    lancer_adapter()   # M6 : adaptation du système comme après une mise à jour
+    lancer_adapter()   # adaptation du système comme après une mise à jour
 
 
 def alertes(conf, etat):
@@ -1941,7 +1941,7 @@ def proposer_maj(etat):
     if not sources_maj_disponibles():
         etat["maj"] = {"version": v, "t": time.time(), "resultat": "maj_url_absent"}
         return
-    try:   # demande déposée (fichier root 0600) ; ianpf-maj-auto.path la prend (audit interne ROO-2)
+    try:   # demande déposée (fichier root 0600) ; ianpf-maj-auto.path la prend
         ecrire_json(DEMANDE_MAJ, {"version": v, "t": time.time()}, 0o600)
         res = "lancee"
     except OSError:
@@ -2022,7 +2022,7 @@ def maj_auto(v):
     r = subprocess.run([MAJ_BIN, "installer", a, a + ".sig"], capture_output=True, text=True, timeout=1200)
     res = {0: "installee", 3: "retour_automatique"}.get(r.returncode, "refusee")
     if r.returncode == 0:
-        # audit interne MAJ-4 : la version en service doit être EXACTEMENT celle annoncée par le portail
+        # la version en service doit être EXACTEMENT celle annoncée par le portail
         try:
             en_place = os.path.basename(os.readlink("/opt/ianpf").rstrip("/"))
         except OSError:
@@ -2046,7 +2046,7 @@ def verifier_maj():
 
 
 def cycle(forcer=False):
-    """W-B5 (vérification de 732d921, 17/12) : le verrou n'est tenu QUE pour lire et écrire l'état (jamais pendant les
+    """17/12/2026 : le verrou n'est tenu QUE pour lire et écrire l'état (jamais pendant les
     appels au portail, qui pouvaient dépasser les 120 s d'attente des opérations : « occupe » à tort, demande perdue).
     À l'écriture, seules les clés changées par le cycle sont reportées sur l'état RELU (une opération terminée entre-
     temps garde son résultat) ; rien n'est écrit si la box a été déliée pendant le cycle."""
@@ -2059,7 +2059,7 @@ def cycle(forcer=False):
                 effacer(CODE_A_MONTRER)
         except OSError:
             pass
-        # sauvegarde ouverte et non confirmée : effacée au bout d'1 h (H2) ; N4 : hors de portée du service du
+        # sauvegarde ouverte et non confirmée : effacée au bout d'1 h ; hors de portée du service du
         # portail, elle est purgée par les unités d'opération et par le service d'actions (lecture du résumé)
         purger_restauration(maintenant)
         if etat.pop("restauration", None) is not None:   # résumé d'une version précédente : retiré de l'état
@@ -2067,7 +2067,7 @@ def cycle(forcer=False):
         if not conf:
             return None   # non relié : aucune connexion, jamais
     avant = json.loads(json.dumps(etat, default=str))
-    # M2 (revue du 17/12) : l'état est TOUJOURS écrit (essai, prochaine échéance, temporisation), quelle que soit
+    # 17/12/2026 : l'état est TOUJOURS écrit (essai, prochaine échéance, temporisation), quelle que soit
     # l'exception ; avant, une réponse coupée faisait recommencer le rapport toutes les 30 s, sans limite
     try:
         _cycle_relie(conf, etat, maintenant, forcer)
@@ -2115,7 +2115,7 @@ def _cycle_relie(conf, etat, maintenant, forcer):
             else:   # injoignable, lent, 500, 429… : mode dégradé, on revient plus tard
                 pause_apres_echec(etat, e)
                 etat["prochain_rapport"] = etat["pause_jusqu"]
-        except Exception as e:   # M2 : toute autre exception passe aussi par la temporisation d'échec
+        except Exception as e:   # toute autre exception passe aussi par la temporisation d'échec
             etat["erreur"] = "inattendue"
             print("rapport portail :", type(e).__name__, file=sys.stderr, flush=True)
             pause_apres_echec(etat, e)
@@ -2147,7 +2147,7 @@ def _cycle_relie(conf, etat, maintenant, forcer):
 
 
 def _echec_envoi(etat, e, maintenant, alerte=False):
-    """M2 : échec d'une alerte ou d'une sauvegarde. Refus (401/403) d'une alerte : plus d'alerte avant 6 h ; refus d'une
+    """Échec d'une alerte ou d'une sauvegarde. Refus (401/403) d'une alerte : plus d'alerte avant 6 h ; refus d'une
     sauvegarde : nouvel essai dans 1 h (sauvegarde_essai) ; toute autre erreur : temporisation d'échec."""
     if isinstance(e, ErreurPortail):
         etat["erreur"] = e.code
@@ -2185,7 +2185,7 @@ def lire_demande(action):
 
 
 def resultat(quoi, res):
-    with Verrou():   # X-B8 : lecture-écriture de l'état sous le verrou (une écriture n'en écrase plus une autre)
+    with Verrou():   # lecture-écriture de l'état sous le verrou (une écriture n'en écrase plus une autre)
         e = lire_etat()
         e["operation"] = {"quoi": quoi, "resultat": res, "quand": time.strftime("%Y-%m-%d %H:%M:%S")}
         ecrire_etat(e)
@@ -2194,10 +2194,10 @@ def resultat(quoi, res):
 def principal(argv):
     cmd = argv[1] if len(argv) > 1 else "demon"
     demande = "--demande" in argv
-    if cmd != "demon":   # N4 : chaque opération purge la sauvegarde ouverte expirée (le démon ne la voit plus)
+    if cmd != "demon":   # chaque opération purge la sauvegarde ouverte expirée (le démon ne la voit plus)
         purger_restauration()
     try:
-        # W-B5 : opération marquée « en cours » dès le départ ; une unité tuée (RuntimeMaxSec) sans résultat est rendue
+        # opération marquée « en cours » dès le départ ; une unité tuée (RuntimeMaxSec) sans résultat est rendue
         # « interrompue » par le service d'actions (aucune unité active)
         if cmd in ("relier", "delier", "sauvegarder", "restaurer", "appliquer-restauration", "abandonner-restauration"):
             try:
@@ -2224,14 +2224,14 @@ def principal(argv):
             with Verrou():
                 code = relier(licence, url)
                 if demande:   # l'interface l'affiche une fois puis l'efface ; jamais dans le journal
-                    # PF-H3 : dossier root masqué au service du portail, écriture atomique sans suivre de lien
+                    # dossier root masqué au service du portail, écriture atomique sans suivre de lien
                     ecrire_octets(CODE_A_MONTRER, code.encode("ascii"), 0o600)
                 else:
                     print("CODE=" + code)
             resultat("relier", "ok")
             return 0
         if cmd == "delier":
-            # V-B5 : le service est arrêté D'ABORD (un service compromis qui tiendrait le verrou ne bloque plus
+            # le service est arrêté D'ABORD (un service compromis qui tiendrait le verrou ne bloque plus
             # « délier »), puis verrou pris si possible en 30 s, sinon « délier » se fait sans lui (effacements idempotents)
             systemctl("stop", "ianpf-portail.service")
             with Verrou(attente=30, continuer=True):
@@ -2264,7 +2264,7 @@ def principal(argv):
             if demande:
                 d = lire_demande("appliquer-restauration")
                 ancienne, empreinte = d.get("ancienne") is True, d.get("empreinte")
-                empreinte = empreinte if isinstance(empreinte, str) else ""   # PF-M3 : toujours exigée de l'interface
+                empreinte = empreinte if isinstance(empreinte, str) else ""   # toujours exigée de l'interface
             else:
                 ancienne, empreinte = "--ancienne" in argv, None
             with Verrou():
@@ -2293,7 +2293,7 @@ def principal(argv):
     except (ErreurPortail, OSError, ValueError) as e:   # B6 (17/12) : toute erreur laisse un résultat pour l'interface
         code = e.code if isinstance(e, ErreurPortail) else "echec_" + type(e).__name__.lower()[:30]
         print("REFUSÉ :", code, file=sys.stderr)
-        # X-B8 : « abandonner-restauration » écrit aussi son résultat (avant : état « en cours » rendu « interrompue »)
+        # « abandonner-restauration » écrit aussi son résultat (avant : état « en cours » rendu « interrompue »)
         if cmd in ("relier", "delier", "sauvegarder", "restaurer", "appliquer-restauration", "abandonner-restauration"):
             quoi = "restaurer" if cmd.endswith("-restauration") else cmd
             try:
@@ -2308,6 +2308,6 @@ def principal(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_portail.py")
     sys.exit(principal(sys.argv))

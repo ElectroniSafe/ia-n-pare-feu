@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans banc, sans réseau) du contrôle par NOM de batterie.sh (éditeur, 09/12/2026) : un nom n'est
+# Essai local (sans banc, sans réseau) du contrôle par NOM de batterie.sh (choix ElectroniSafe, 09/12/2026) : un nom n'est
 # toléré que s'il est déclaré pour la série ET servi par le faux DNS ; demandé ailleurs = échec, même déclaré ; non
 # déclaré = échec ; les 7 dépôts seulement pendant l'installation ; suspension des déclencheurs de signatures et listes.
 # Fonctions lues dans banc/batterie.sh (aucune copie). Usage : bash banc/essai-noms-attendus.sh
@@ -41,11 +41,11 @@ v "autre série : un des 7 dépôts en direct = échec (installation seulement)"
 r=$(serie preuve-filtrage "" "example.com c2-test.banc-ianpf.example 80.100.51.198.in-addr.arpa")
 v "toutes séries : témoins, noms réservés, PTR documentation via le faux DNS = 0 échec" $([ "$r" = 0 ]; echo $?)
 r=$(serie preuve-filtrage "" "maps.rspamd.com")
-v "après l'installation : maps.rspamd.com (Rspamd) = échec (D-RSPAMD-SURBL : miroir local des cartes)" $([ "$r" = 1 ]; echo $?)
+v "après l'installation : maps.rspamd.com (Rspamd) = échec (miroir local des cartes)" $([ "$r" = 1 ]; echo $?)
 r=$(serie installation "" "maps.rspamd.com")
 v "installation : maps.rspamd.com (Rspamd) = échec (plus attendu : rspamd arrêté avant les paquets)" $([ "$r" = 1 ]; echo $?)
 r=$(serie installation "" "sa-update.surbl.org 1.0.0.127.ix.dnsbl.manitu.net")
-v "installation : SURBL / manitu (listes de tiers de Rspamd, passage 6) = échec" $([ "$r" = 2 ]; echo $?)
+v "installation : SURBL / manitu (listes de tiers de Rspamd, 09/12/2026) = échec" $([ "$r" = 2 ]; echo $?)
 r=$(serie installation "" "_https._tcp.github.com")
 v "installation : SRV APT d'un nom HORS des 7 dépôts = échec" $([ "$r" = 1 ]; echo $?)
 r=$(serie preuve-filtrage "" "_https._tcp.packagecloud.io")
@@ -70,7 +70,7 @@ grep -q "unshare -m --propagation private bash -c 'mount --bind \"\$1\" /etc/res
 v "installation : install.sh résout par le faux DNS local (espace de montage privé)" $?
 grep -q '\$G ip daddr != \$FAUX_LOCAL meta l4proto { tcp, udp } th dport { 53, 853 } counter name dns_cg log group 7 drop' "$B"
 v "relevé direct : requêtes vers le faux DNS local exclues (prouvées par son journal) ; toute autre JETÉE (P15B-SORTIE)" $?
-# passage 7 : fin de batterie, garde retirée AVANT la reprise des sorties réelles ; tout paquet jeté = échec
+# 09/12/2026 : fin de batterie, garde retirée AVANT la reprise des sorties réelles ; tout paquet jeté = échec
 F=$(sed 's/\r$//' "$B")
 lg() { grep -n -m1 -- "$1" <<<"$F" | cut -d: -f1; }
 a=$(lg '^\[ "${SANS_GARDE:-0}" = 1 \] || x nft delete table inet batterie_garde'); b=$(lg '^sorties_reprendre$'); c=$(lg '^capi_verifier fin$')
@@ -84,7 +84,7 @@ grep -q 'if \[ "${ns:-1}" != 0 \] || \[ "${nj:-1}" != 0 \]; then sortie_97 "JET�
 v "tout paquet jeté fait échouer la série (rc=97 même après un autre échec, P15B-SORTIE) puis ARRÊT, installation comprise" $?
 grep -q 'if \[ "$u" = ianpf-courrier.service \]; then courrier_arreter' <<<"$F" && grep -q '    courrier_arreter; note "ianpf-courrier arrêté avant' <<<"$F"
 v "nettoyeur arrêté par courrier_arreter (attente de la fin de ses connexions avant la remise à zéro)" $?
-# ---- PORTAIL RÉEL (éditeur, 09/12/2026) : jamais déclaré attendu, jamais contacté (nom ou adresse, hôte compris)
+# ---- PORTAIL RÉEL (choix ElectroniSafe, 09/12/2026) : jamais déclaré attendu, jamais contacté (nom ou adresse, hôte compris)
 eval "$(awk '/^NOMS_ATTENDUS="/{f=1} f{print} f&&/"$/&&!/^NOMS_ATTENDUS="[^"]*$/{exit} f&&/faux-dns\.py"$/{exit}' <<<"$F")"
 eval "$(sed -n '/^PORTAIL_NOM=/,/^# fin portail_reel/p' <<<"$F")"
 [ -n "${NOMS_ATTENDUS:-}" ] && [ -z "$(portail_declare)" ]
@@ -105,7 +105,7 @@ pr() {   # $1 série ; $2 noms directs (hôte, 127.0.0.53) ; $3 noms servis par 
   portail_reel "$1"
 }
 r=$(pr preuve-pays "portail.electronisafe.cloud" "" "")
-v "hôte : portail.electronisafe.cloud demandé à 127.0.0.53 = « PORTAIL RÉEL CONTACTÉ » (cas du passage 8)" $([ "$r" = 1 ] && grep -q 'PORTAIL RÉEL CONTACTÉ (nom demandé) portail.electronisafe.cloud' "$T/sortie-internet.txt"; echo $?)
+v "hôte : portail.electronisafe.cloud demandé à 127.0.0.53 = « PORTAIL RÉEL CONTACTÉ » (cas du 09/12/2026)" $([ "$r" = 1 ] && grep -q 'PORTAIL RÉEL CONTACTÉ (nom demandé) portail.electronisafe.cloud' "$T/sortie-internet.txt"; echo $?)
 r=$(pr preuve-stats "" "stats.electronisafe.cloud" "")
 v "box : *.electronisafe.cloud servi par le faux DNS = contacté" $([ "$r" = 1 ]; echo $?)
 r=$(pr preuves "electronisafe.fr" "" "")
@@ -167,7 +167,7 @@ r=$(rs preuve-contournement "localhost" "16:00:01.1 IP 10.99.0.1.40000 > 203.0.1
 v "Rspamd : localhost accepté n'ouvre rien d'autre (paquet hors boucle locale = échec)" $([ "$r" = 1 ]; echo $?)
 r=$(rs preuve-courrier "" "")
 v "Rspamd : rien demandé = 0" $([ "$r" = 0 ]; echo $?)
-# RSPAMD-TIERS (passage 12) : inverses des plages privées, servis par l'Unbound de la box (RFC 6303)
+# RSPAMD-TIERS (10/12/2026) : inverses des plages privées, servis par l'Unbound de la box (RFC 6303)
 printf 'server:\n  verbosity: 1\n' > "$T/unbound.conf"; UNBOUND_CONF_BOX=$T/unbound.conf
 r=$(rs rejeu-passerelle-rspamd4 "1.0.99.10.in-addr.arpa 5.1.20.172.in-addr.arpa 9.8.168.192.in-addr.arpa 1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.d.f.ip6.arpa")
 v "Rspamd : inverses PRIVÉS (10/8, 172.16/12, 192.168/16, fd00::/8) servis par la box = 0 défaut, comptés à part" \

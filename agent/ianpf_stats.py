@@ -9,7 +9,7 @@
 # Jamais : adresse IP interne, adresse matérielle, nom de machine, domaine, fichier, licence.
 # L'identifiant n'est lié ni à la machine, ni au client, ni à l'adresse : il sert seulement à
 # compter les installations actives. Le serveur ne garde pas l'adresse IP de l'envoi.
-# Réglage : STATS_ANONYMES=oui|non, NON par défaut (D-STATS-1) ; STATS_CHOIX = date du choix de l'administrateur
+# Réglage : STATS_ANONYMES=oui|non, NON par défaut ; STATS_CHOIX = date du choix de l'administrateur
 # (interface : assistant de mise en service, Réglages, Transparence ; action root « stats_anonymes », avec code).
 # Jamais bloquant : 20 s au plus par envoi ; si le serveur est injoignable, lent ou saturé (5xx, 429),
 # 2 nouvelles tentatives seulement, après 10-30 min puis 1-2 h tirées au hasard, puis abandon jusqu'au
@@ -21,9 +21,9 @@ import ipaddress, json, os, random, re, signal, sys, threading, time, uuid, urll
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_commun as C
 
-# AA-B4 (vérifications de 9646e3b et c7475cb, 17/12/2026) : état et journal des envois dans LEUR dossier
+# (vérifications de 9646e3b et c7475cb, 17/12/2026) : état et journal des envois dans LEUR dossier
 # /var/lib/ianpf/stats (root 0700) : l'unité ianpf-stats n'a plus l'écriture que sur lui (ReadWritePaths réduit).
-# AC-B1 à AC-B3 (vérification de a68fa54) : anciens emplacements (version d'avant) lus en repli tant que le NOUVEAU
+# anciens emplacements (version d'avant) lus en repli tant que le NOUVEAU
 # FICHIER manque (plus : tant que le dossier manque) ; « migrer » (root, install.sh et ianpf-adapter) les DÉPLACE par
 # renommage atomique (plus de lien dur ni de copie figée de l'identifiant) ; l'ancien n'est repris que s'il est plus
 # récent que le nouveau (retour arrière puis nouvelle mise à jour), sinon retiré. Retour arrière : ianpf-adapter note
@@ -63,7 +63,7 @@ def _dossier(chemin=None):
 
 
 def migrer(anciens=None, noter=None):
-    """AA-B4 / AC-B2 : anciens fichiers -> dossier stats/ par RENOMMAGE atomique ; l'ancien n'écrase le nouveau que s'il
+    """Anciens fichiers -> dossier stats/ par RENOMMAGE atomique ; l'ancien n'écrase le nouveau que s'il
     est plus récent (retour arrière puis mise à jour), sinon il est retiré (aucune copie figée). Rend les couples
     (ancien, nouveau) déplacés (ianpf-adapter les note pour un retour arrière)."""
     _dossier(ETAT)
@@ -83,7 +83,7 @@ def migrer(anciens=None, noter=None):
         if sn is None or sa.st_mtime > sn.st_mtime:
             os.replace(ancien, neuf)
             faits.append((ancien, neuf))
-            if noter:          # AD-B8 (vérification de 5f42abc) : dit AUSSITÔT (noté même si la suite échoue)
+            if noter:          # dit AUSSITÔT (noté même si la suite échoue)
                 noter(ancien, neuf)
         else:
             os.remove(ancien)          # copie périmée du nouveau : jamais gardée
@@ -95,7 +95,7 @@ def migrer(anciens=None, noter=None):
 
 
 def effacer(fichiers=None):
-    """AC-B1 (RGPD) : statistiques arrêtées = identifiant et journal des envois effacés, anciens ET nouveaux noms
+    """RGPD : statistiques arrêtées = identifiant et journal des envois effacés, anciens ET nouveaux noms
     (restes d'écriture compris). Un « oui » plus tard tire un nouvel identifiant."""
     faits = []
     for f in fichiers or (ETAT, JOURNAL, ANCIEN_ETAT, ANCIEN_JOURNAL):
@@ -287,7 +287,7 @@ def tracer(url, corps, resultat):
 
 
 def _accord():
-    """AD-B1 (vérification de 5f42abc, RGPD) : accord TOUJOURS en vigueur ? Relu après la requête : un « non » donné
+    """Accord TOUJOURS en vigueur ? Relu après la requête : un « non » donné
     pendant l'envoi (état et journal effacés) n'est jamais suivi d'une réécriture avec l'ancien identifiant."""
     c = C.lire_conf()
     return c.get("STATS_ANONYMES", "non") == "oui" and bool(c.get("STATS_CHOIX", ""))
@@ -295,7 +295,7 @@ def _accord():
 
 def envoyer(evenement):
     c = C.lire_conf()
-    # D-STATS-1 (09/12/2026) : participation VOLONTAIRE. Rien ne part sans un « oui » ET un choix explicite de
+    # 09/12/2026 : participation VOLONTAIRE. Rien ne part sans un « oui » ET un choix explicite de
     # l'administrateur (STATS_CHOIX, daté par le service d'actions) : un « oui » hérité d'un ancien défaut ne vaut rien.
     if c.get("STATS_ANONYMES", "non") != "oui" or not c.get("STATS_CHOIX", ""):
         return "désactivé"
@@ -341,7 +341,7 @@ def envoyer(evenement):
 
 def quotidien():
     """Appelé une fois par jour : installation (première fois), mise à jour, battement « actif »."""
-    # AE-B1 (vérification de a1168d0, RGPD) : accord retiré autrement que par l'interface (refus écrit à la main dans
+    # RGPD : accord retiré autrement que par l'interface (refus écrit à la main dans
     # ianpf.conf, marque restée) : identifiant et journal effacés au passage (l'unité écrit dans stats/ ; un ancien nom
     # hors de ce dossier, non effaçable ici, l'est à la prochaine mise à jour)
     if not _accord():
@@ -364,7 +364,7 @@ def quotidien():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_stats.py")
     cmd = sys.argv[1] if len(sys.argv) > 1 else "quotidien"
     if cmd == "apercu":   # montre exactement ce qui partirait, sans rien envoyer
@@ -373,9 +373,9 @@ if __name__ == "__main__":
         print(quotidien())
     elif cmd in ("installation", "maj", "desinstallation"):
         print(envoyer(cmd))
-    elif cmd == "migrer":   # AA-B4 : install.sh et ianpf-adapter (root) ; une ligne « ancien nouveau » par déplacement
-        migrer(noter=lambda a, n: print(a, n, flush=True))   # AD-B8 : écrite dès le déplacement
-    elif cmd == "effacer":  # AC-B1 / AD-B1 : statistiques non acceptées (install.sh, ianpf-adapter)
+    elif cmd == "migrer":   # install.sh et ianpf-adapter (root) ; une ligne « ancien nouveau » par déplacement
+        migrer(noter=lambda a, n: print(a, n, flush=True))   # écrite dès le déplacement
+    elif cmd == "effacer":  # statistiques non acceptées (install.sh, ianpf-adapter)
         print(json.dumps({"ok": True, "effaces": effacer()}))
     else:
         sys.exit("usage : ianpf_stats.py quotidien | installation | maj | desinstallation | apercu | migrer | effacer")

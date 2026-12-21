@@ -26,13 +26,13 @@ MESSAGES_OK = {"tiers", "antivirus_maj", "ajoute", "relie", "revoque", "revoque_
 # mode « défi humain » (agent/ianpf_courrier_defi.py) : valeurs par défaut du formulaire, bornes revérifiées par le service
 DEFI_ENTIERS = {"par_heure": (1, 60, 10), "par_jour": (1, 500, 30), "par_expediteur_h": (1, 720, 24), "liberation_jours": (0, 60, 0)}
 CATEGORIES = ("arnaque", "usurpation", "hameconnage", "spam", "virus", "suspect_arnaque", "suspect_usurpation",
-              "suspect_hameconnage", "suspect_spam", "sain", "non_analyse", "illisible")   # D-COU-2 : illisible
+              "suspect_hameconnage", "suspect_spam", "sain", "non_analyse", "illisible")   # illisible
 
 
 def raison_lisible(_, code):
     """« marque_sans_rapport:doctolib:image » -> texte traduit avec le nom de la marque et l'endroit."""
     morceaux = str(code).split(":")
-    if morceaux[0] == "non_analyse" and len(morceaux) > 1:   # D-COU-2 : « non_analyse:taille » -> raison précise
+    if morceaux[0] == "non_analyse" and len(morceaux) > 1:   # « non_analyse:taille » -> raison précise
         t = _("co.raison.non_analyse." + morceaux[1])
         return t if t != "co.raison.non_analyse." + morceaux[1] else code
     cle = "co.raison." + morceaux[0]
@@ -80,7 +80,7 @@ def brancher(app, o):
                        tiers=await tiers_etat(), antivirus_maj=await antivirus_maj_etat())
 
     def antivirus_garde(_):
-        """D-ANTIVIRUS-1 : état de la garde (antivirus-garde.json, lecture root « lire ») -> {etat, cause lisible, n}."""
+        """État de la garde (antivirus-garde.json, lecture root « lire ») -> {etat, cause lisible, n}."""
         try:
             v = json.loads(o.lire_texte("antivirus-garde") or "{}")
         except (ValueError, TypeError):
@@ -92,7 +92,7 @@ def brancher(app, o):
                 "cause": _("antivirus.cause." + c) if c in ("arrete", "muet", "signatures") else c[:40]}
 
     async def tiers_etat():
-        """D-RSPAMD-TIERS : listes anti-spam de tiers, lecture libre (sans code) ; "" si l'état est illisible."""
+        """Listes anti-spam de tiers, lecture libre (sans code) ; "" si l'état est illisible."""
         t = await o.action_async("courrier_tiers", {"choix": "etat"}, delai=20)
         return t.get("choix", "") if t.get("ok") and t.get("choix") in ("oui", "non") else ""
 
@@ -249,7 +249,7 @@ def brancher(app, o):
         verdict = f.get("verdict", "")
         r = await appeler(req, s, f, "decision", {"entree": f.get("entree", ""), "verdict": verdict,
                                                   "portee": f.get("portee", "adresse")}, delai=90,
-                          sensible=verdict == "ham" and f.get("portee") == "domaine")   # audit RTE-6 : code
+                          sensible=verdict == "ham" and f.get("portee") == "domaine")   # code exigé
         if r.get("ok"):
             return o.RedirectResponse("/courrier?m=" + ("remis" if verdict == "ham" else "confirme"), 303)
         return o.RedirectResponse("/courrier?m=" + str(r.get("erreur", "erreur"))[:40], 303)
@@ -323,7 +323,7 @@ def brancher(app, o):
         if choix not in ("liberer", "accepter", "refuser"):   # refus par défaut : un choix inconnu ne libère RIEN
             return o.RedirectResponse("/courrier?m=parametre", 303)
         r = await appeler(req, s, f, "defi_decision", {"entree": f.get("entree", ""), "choix": choix}, delai=90,
-                          sensible=choix == "accepter")   # audit RTE-6 : liste blanche = code à 6 chiffres
+                          sensible=choix == "accepter")   # liste blanche = code à 6 chiffres
         return await defi_suite(r, "defi_" + choix)
 
     @app.post("/courrier/defi/liste")
@@ -355,7 +355,7 @@ def brancher(app, o):
             return o.RedirectResponse("/courrier?m=parametre#defi", 303)
         p = {"compte": f.get("compte", ""), "hote": n["hote"], "port": n["port"], "tls": n["tls"],
              "identifiant": f.get("identifiant", "").strip()[:254],
-             # audit RTE-3 : retapé si ce serveur n'est ni celui de la messagerie ni celui de réception
+             # retapé si ce serveur n'est ni celui de la messagerie ni celui de réception
              "mot_de_passe": "".join(f.get("mot_de_passe", "").split())[:300]}
         r = await appeler(req, s, f, "defi_smtp", p, sensible=True)
         return await defi_suite(r, "defi_smtp")

@@ -156,7 +156,7 @@ PY
 # ------------------------------------------------------------------ préparation
 printf '{"delai_muet_s": %d, "apprentissage_jours": 7}\n' $DELAI > "$T/etc/reglages.json"
 H8444=$(ip netns exec rp-box nft --echo --handle insert rule inet ianpf box tcp dport $PORT accept comment \"preuve-postes\" 2>/dev/null | grep -o 'handle [0-9]*' | cut -d' ' -f2)
-recepteur_lancer() {   # passage 30 : fonction, relancée avant les essais 23-25 (limite d'appairages en mémoire)
+recepteur_lancer() {   # 16/12/2026 : fonction, relancée avant les essais 23-25 (limite d'appairages en mémoire)
   ip netns exec rp-box env IANPF_POSTES_ECOUTE="$BOX" BOX_IP="$BOX" MODE=banc setpriv --reuid="$RU" --regid="$RG" --clear-groups --inh-caps=-all \
     --bounding-set=-all --no-new-privs python3 -I "$T/code/ianpf_postes.py" recepteur >> "$T/recepteur.log" 2>&1 </dev/null &
   RP=$!
@@ -257,9 +257,9 @@ r 22 "5 connexions simultanées d'une même adresse, puis une connexion « goutt
   "la 5e refusée tout de suite ; la lente (requête valide après TLS, 1 octet / 2 s) coupée vers 15 s, pas avant" "$o" \
   $([ "${f:-0}" -ge 1 ] && [ "$c" != None ] && [ -n "$c" ] && [ "$c" -ge 13 ] && [ "$c" -le 21 ]; echo $?)
 
-# revue de sécurité n° 17 (15/12) : un code consommé le reste (retrait du poste, redémarrage) ; deux appairages simultanés
+# revue de sécurité (15/12) : un code consommé le reste (retrait du poste, redémarrage) ; deux appairages simultanés
 # avec un code à 1 place : un seul passe
-# passage 30 (16/12) : les essais 3 à 22 ont déjà usé la limite de 10 appairages par heure et par adresse (23 recevait
+# 16/12 : les essais 3 à 22 ont déjà usé la limite de 10 appairages par heure et par adresse (23 recevait
 # « 429 debit ») : le récepteur d'essai est relancé (limite en mémoire remise à zéro ; codes et consommations restent
 # sur disque, ce que 25 prouve).
 kill "$RP" 2>/dev/null; wait "$RP" 2>/dev/null; recepteur_lancer
@@ -271,16 +271,16 @@ P2=$(python3 -c "import json,sys; p=json.load(open('$T/var/postes.json')); print
 python3 -I "$MOD" action "{\"op\":\"poste\",\"id\":\"$P2\",\"quoi\":\"retirer\"}" >/dev/null 2>&1
 for _ in $(seq 1 30); do python3 -c "import json,sys; sys.exit(sys.argv[1] in json.load(open('$T/var/postes.json')))" "$P2" 2>/dev/null && break; agent chemin /v1/inconnu >/dev/null; sleep 1; done
 o2=$(agent appairer-direct "$C2")
-r 23 "Code unique consommé, poste RETIRÉ, puis code rejoué (revue de sécurité 17)" "1er 200, poste retiré, 2e 403 code_epuise" "$o / retiré=$P2 / $o2" \
+r 23 "Code unique consommé, poste RETIRÉ, puis code rejoué (revue de sécurité)" "1er 200, poste retiré, 2e 403 code_epuise" "$o / retiré=$P2 / $o2" \
   $([ "${o%% *}" = 200 ] && [ -n "$P2" ] && [ "$o2" = "403 code_epuise" ]; echo $?)
 C3=$(code_nouveau deploiement)
-# passage 30 : « wait » sans argument attendait AUSSI le récepteur et le surveillant (jamais finis) : série tuée au
+# 16/12/2026 : « wait » sans argument attendait AUSSI le récepteur et le surveillant (jamais finis) : série tuée au
 # bout d'une heure (rc=124). On n'attend que les 5 appairages.
-# passage 30 : 4 et non 5 : le récepteur ne donne que 4 places simultanées par adresse (CONNEXIONS_PAR_IP, audit M12,
+# 16/12/2026 : 4 et non 5 : le récepteur ne donne que 4 places simultanées par adresse (CONNEXIONS_PAR_IP, audit M12,
 # prouvé par 22) ; la 5e était refusée faute de place, ni acceptée ni « code_epuise ».
 PIDS=""; for i in 1 2 3 4; do agent appairer-direct "$C3" </dev/null > "$T/simul.$i" 2>&1 & PIDS="$PIDS $!"; done; wait $PIDS
 n=$(cat "$T"/simul.* | grep -c '^200'); e=$(cat "$T"/simul.* | grep -c 'code_epuise')
-r 24 "4 appairages SIMULTANÉS (4 places par adresse), code à 1 place (revue de sécurité 17)" "exactement 1 accepté, 3 code_epuise" "acceptés=$n épuisés=$e" \
+r 24 "4 appairages SIMULTANÉS (4 places par adresse), code à 1 place (revue de sécurité)" "exactement 1 accepté, 3 code_epuise" "acceptés=$n épuisés=$e" \
   $([ "$n" = 1 ] && [ "$e" = 3 ]; echo $?)
 c=$(python3 -c "import json; print(json.load(open('$T/var/codes-essais.json')).get('conso',{}).get('${C2:0:4}'))" 2>/dev/null)
 r 25 "Consommation gardée sur disque (redémarrage du récepteur sans effet)" "conso[code]=1 dans codes-essais.json" "conso=$c" "$(vrai "$c" = 1)"

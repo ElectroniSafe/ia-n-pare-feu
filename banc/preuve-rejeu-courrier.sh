@@ -13,7 +13,7 @@ trap 'rm -rf "$J"' EXIT
   echo "# Rejeu courrier — $(date -Is)"
   for e in essai-courrier-audit.py essai-courrier.py essai-courrier-rspamd4.py essai-rspamd-sans-tiers.py; do
     timeout 900 python3 -I -B "banc/$e" > "$J/$e.log" 2>&1; rc_e=$?
-    garder "$J/$e.log" "$e"   # RÈGLE BATTERIE : sortie COMPLÈTE de l'essai (passage 12 : 17 échecs sans détail)
+    garder "$J/$e.log" "$e"   # RÈGLE BATTERIE : sortie COMPLÈTE de l'essai (10/12/2026 : 17 échecs sans détail)
     if [ "$rc_e" = 0 ]; then
       echo "- ✅ $e : $(tail -1 "$J/$e.log")"
     else

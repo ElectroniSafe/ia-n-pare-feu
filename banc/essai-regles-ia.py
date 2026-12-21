@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai LOCAL des règles Suricata proposées par une IA (audits IA-1 et IA-2), sans root ni réseau.
-# IA-1 : chaque contournement cité par l'audit (bypass, replace, flowbits, pcre, filestore passés en contrebande
+# IA-N Pare-feu — essai LOCAL des règles Suricata proposées par une IA, sans root ni réseau.
+# chaque contournement cité par l'audit (bypass, replace, flowbits, pcre, filestore passés en contrebande
 #        derrière un guillemet échappé) et des variantes (espaces, casse, guillemets, points-virgules échappés,
 #        options répétées, mots-clés inconnus, en-tête piégé) doivent être REFUSÉS ; des règles légitimes passent.
 #        Contre-épreuve indépendante : toute règle acceptée, redécoupée à la manière de Suricata (« ; » non précédé
 #        d'un antislash), ne contient que des mots-clés de la liste blanche.
-# IA-2 : classtype, priority, metadata, sid, rev venant de l'IA sont retirés ; priority:4 (niveau « information »,
+# classtype, priority, metadata, sid, rev venant de l'IA sont retirés ; priority:4 (niveau « information »,
 #        hors des scénarios CrowdSec de gravité 1 à 3) est imposée ; les anciennes règles acceptées sont revalidées.
 #   python banc/essai-regles-ia.py          (Windows ou Linux, Python 3.9+)
 # Code de sortie 0 = tout passe.
@@ -93,7 +93,7 @@ VARIANTES = {
 }
 for nom, r in {**CONTREBANDE, **VARIANTES}.items():
     sortie = IA.regle_sure(r)
-    verifier(f"IA-1 refus : {nom}", sortie == "", sortie)
+    verifier(f"refus : {nom}", sortie == "", sortie)
 
 # ------------------------------------------------------------------ 3. règles légitimes
 LEGITIMES = [
@@ -112,7 +112,7 @@ LEGITIMES = [
 ]
 for r in LEGITIMES:
     sortie = IA.regle_sure(r)
-    verifier(f"IA-1 légitime acceptée : {r[:70]}…", bool(sortie), r)
+    verifier(f"légitime acceptée : {r[:70]}…", bool(sortie), r)
     if sortie:
         noms = noms_suricata(sortie)
         verifier("  contre-épreuve Suricata : seulement des mots-clés permis", noms and set(noms) <= PERMIS, noms)
@@ -134,28 +134,28 @@ for r in tout:
     n = noms_suricata(s) if s else []
     if s and not set(n) <= PERMIS:
         fuites.append(r)
-verifier(f"IA-1 balayage : {len(tout)} règles piégées, aucune ne passe avec un mot-clé interdit", not fuites, fuites[:3])
+verifier(f"balayage : {len(tout)} règles piégées, aucune ne passe avec un mot-clé interdit", not fuites, fuites[:3])
 
-# ------------------------------------------------------------------ 5. IA-2 : champs CrowdSec imposés par le serveur
+# ------------------------------------------------------------------ 5. champs CrowdSec imposés par le serveur
 r = IA.regle_sure(f'{H} (msg:"m"; content:"abcdef"; classtype:trojan-activity; priority:1; metadata:signature_severity Major; '
                   f'sid:2000001; rev:9;)')
-verifier("IA-2 règle avec classtype/priority/metadata/sid/rev de l'IA : acceptée", bool(r), r)
-verifier("IA-2 classtype retiré", "classtype" not in r, r)
-verifier("IA-2 metadata retiré", "metadata" not in r, r)
-verifier("IA-2 sid/rev de l'IA retirés", "sid:" not in r and "rev:" not in r, r)
-verifier("IA-2 priority imposée à 4 (niveau information), une seule fois", r.count("priority:") == 1 and "priority:4;" in r, r)
+verifier("règle avec classtype/priority/metadata/sid/rev de l'IA : acceptée", bool(r), r)
+verifier("classtype retiré", "classtype" not in r, r)
+verifier("metadata retiré", "metadata" not in r, r)
+verifier("sid/rev de l'IA retirés", "sid:" not in r and "rev:" not in r, r)
+verifier("priority imposée à 4 (niveau information), une seule fois", r.count("priority:") == 1 and "priority:4;" in r, r)
 for p in ("1", "2", "3", " 1", "0"):
     s = IA.regle_sure(f'{H} (msg:"m"; content:"abcdef"; priority:{p};)')
-    verifier(f"IA-2 priority:{p.strip()} proposée → priority:4", "priority:4;" in s and f"priority:{p.strip()};" not in s.replace("priority:4;", ""), s)
-verifier("IA-2 niveau inconnu demandé : refus", IA.regle_sure(f'{H} (msg:"m"; content:"abcdef";)', niveau="alerte") == "")
+    verifier(f"priority:{p.strip()} proposée → priority:4", "priority:4;" in s and f"priority:{p.strip()};" not in s.replace("priority:4;", ""), s)
+verifier("niveau inconnu demandé : refus", IA.regle_sure(f'{H} (msg:"m"; content:"abcdef";)', niveau="alerte") == "")
 # Suricata 8.0.8 (dégel) retire ssh.protoversion et ssh.softwareversion : jamais dans la liste blanche
-verifier("IA-1 ssh.protoversion / ssh.softwareversion absents de la liste blanche",
+verifier("ssh.protoversion / ssh.softwareversion absents de la liste blanche",
          not ({"ssh.protoversion", "ssh.softwareversion"} & set(IA.LISTE_BLANCHE_REGLE_IA)))
-verifier("IA-1 témoin : la même règle sans le mot-clé ssh est acceptée", IA.regle_sure(f'{H} (msg:"m"; content:"OpenSSH_9";)') != "")
+verifier("témoin : la même règle sans le mot-clé ssh est acceptée", IA.regle_sure(f'{H} (msg:"m"; content:"OpenSSH_9";)') != "")
 for mc in ("ssh.protoversion", "ssh.softwareversion"):
-    verifier(f"IA-1 règle avec {mc} (retiré de Suricata 8.0.8) : refusée",
+    verifier(f"règle avec {mc} (retiré de Suricata 8.0.8) : refusée",
              IA.regle_sure(f'{H} (msg:"m"; {mc}; content:"OpenSSH_9";)') == "")
-verifier("IA-2 seul niveau défini = information → priority:4", IA.NIVEAUX_REGLE_IA == {"information": "priority:4"})
+verifier("seul niveau défini = information → priority:4", IA.NIVEAUX_REGLE_IA == {"information": "priority:4"})
 
 # anciennes règles acceptées avant le correctif : revalidées au prochain enregistrement
 anciennes = ("# règles validées\n"
@@ -175,25 +175,25 @@ verifier("revalidation : lignes finales lues par Suricata sans mot-clé interdit
 import tempfile   # noqa: E402
 _tmp = tempfile.mkdtemp(prefix="ianpf-regles-ia-")
 IA.SEL = os.path.join(_tmp, "ia-sel")
-# IA-6 : raison écrite par le modèle, dans les notifications d'isolement / bannissement / blocage
+# raison écrite par le modèle, dans les notifications d'isolement / bannissement / blocage
 for t in ("Allez sur secure-login.example.se pour débloquer", "support.exemple.pl, exemple.uk, exemple.tech, exemple.us",
           "voir https://x.example.com/a et www.exemple.fr", "écrivez à pirate@exemple.org ou au 06 12 34 56 78"):
     r = IA.raison_ia(t)
-    verifier(f"IA-6 raison filtrée : {t[:40]}…", r.startswith(IA.MENTION_IA) and not re.search(
+    verifier(f"raison filtrée : {t[:40]}…", r.startswith(IA.MENTION_IA) and not re.search(
         r"example\.se|exemple\.(pl|uk|tech|us|fr)|https?://|@|06 12", r), r)
-verifier("IA-6 texte technique conservé", "0.4.0" in IA.raison_ia("rançongiciel, version 0.4.0, 3.5 Mo"))
+verifier("texte technique conservé", "0.4.0" in IA.raison_ia("rançongiciel, version 0.4.0, 3.5 Mo"))
 src = open(os.path.join(os.path.dirname(ICI), "agent", "ianpf_ia.py"), encoding="utf-8").read()
-verifier("IA-6 filtre appliqué dans effet_isoler, effet_bannir, effet_bloquer_domaine et decider",
+verifier("filtre appliqué dans effet_isoler, effet_bannir, effet_bloquer_domaine et decider",
          src.count("raison = raison_ia(raison)") == 3 and src.count("raison=raison_ia(p[\"detail\"])") == 2)
-# IA-9 : IPv6 globale d'un poste pseudonymisée, sel du jour
+# IPv6 globale d'un poste pseudonymisée, sel du jour
 corresp = {}
 t = IA.nettoyer("poste 2001:db8:12:34::5 et 2a01:e0a:1:2:3:4:5:6 et fd00::1", corresp)
-verifier("IA-9 aucune IPv6 en clair vers le service d'IA", not re.search(r"2001:db8|2a01:e0a|fd00::1", t), t)
-verifier("IA-9 sel dérivé du jour (différent du sel maître)", IA.sel() != open(IA.SEL).read().strip().encode())
-# IA-11 : plafond quotidien d'un service payant
-verifier("IA-11 service en ligne : 30 appels par jour par défaut", IA.budget_jour(True) == 30, IA.budget_jour(True))
-verifier("IA-11 IA locale : 200", IA.budget_jour(False) == 200)
-verifier("IA-11 réponse plafonnée à 2000 jetons", '"max_tokens": 4000' not in src)
+verifier("aucune IPv6 en clair vers le service d'IA", not re.search(r"2001:db8|2a01:e0a|fd00::1", t), t)
+verifier("sel dérivé du jour (différent du sel maître)", IA.sel() != open(IA.SEL).read().strip().encode())
+# plafond quotidien d'un service payant
+verifier("service en ligne : 30 appels par jour par défaut", IA.budget_jour(True) == 30, IA.budget_jour(True))
+verifier("IA locale : 200", IA.budget_jour(False) == 200)
+verifier("réponse plafonnée à 2000 jetons", '"max_tokens": 4000' not in src)
 
 print(f"\nBilan : {OK[0]} réussis, {OK[1]} échoués.")
 sys.exit(1 if OK[1] else 0)

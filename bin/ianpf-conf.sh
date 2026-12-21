@@ -12,7 +12,7 @@ ENREGISTREURS PORTS_SERVEURS SERVEURS_VERS_PC SEUIL_BALAYAGE_ARP RESEAU_VPN \
 POSTES_ADMIN SERVEURS_CRITIQUES DOMAINES_PROTEGES ADMIN_DEPUIS ADMIN_CARTE RESEAUX_INTERNES6 PAGE_ISOLEE_PORT SURICATA_FILES DNS_DEBIT "
   while IFS= read -r ligne || [ -n "$ligne" ]; do
     ligne=${ligne%%#*}
-    # revue de sécurité n° 23 (15/12) : chiffres permis après la 1re lettre (RESEAUX_INTERNES6 n'était JAMAIS lu)
+    # 15/12/2026 : chiffres permis après la 1re lettre (RESEAUX_INTERNES6 n'était JAMAIS lu)
     [[ $ligne =~ ^[[:space:]]*([A-Z_][A-Z0-9_]*)=(.*)$ ]] || continue
     k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}
     v=${v%"${v##*[![:space:]]}"}; v=${v#\"}; v=${v%\"}
@@ -22,12 +22,12 @@ POSTES_ADMIN SERVEURS_CRITIQUES DOMAINES_PROTEGES ADMIN_DEPUIS ADMIN_CARTE RESEA
   done < "$fichier"
 }
 
-# Y-B5 (vérification de 30a9359, 17/12/2026) : variables « IANPF_* » des ESSAIS refusées par PRÉFIXE dans un script
+# 17/12/2026 : variables « IANPF_* » des ESSAIS refusées par PRÉFIXE dans un script
 # root lancé par une unité systemd du PRODUIT (ianpf-*, hors ianpf-banc*), ianpf.conf à root et sans MODE=banc : elles
 # sont RETIRÉES (valeurs de production prises), ligne sur la sortie d'erreur. Même règle et même liste que
 # ianpf_commun.variables_essai_retirees (Python). Jouée dès que ce fichier est sourcé ; ianpf-adapter et ianpf-maj
 # l'appellent en tête.
-# Z-B4/Z-B5 (vérification de c287570) : IANPF_AUTEUR gardée (auteur d'un geste, service d'actions) ; IANPF_PF_SEC et
+# IANPF_AUTEUR gardée (auteur d'un geste, service d'actions) ; IANPF_PF_SEC et
 # IANPF_DROITS_* (essais seulement) retirées ; chemins gardés à leur valeur ou forme de production seulement (même
 # liste que agent/ianpf_variables.py)
 IANPF_VARIABLES_PRODUIT=" IANPF_ADAPTER_ECHECS IANPF_CARTES IANPF_CLE \
@@ -68,7 +68,7 @@ ianpf_retirer_variables_essai() {   # rend les noms retirés sur la sortie d'err
 }
 ianpf_retirer_variables_essai
 
-# P32F / AA-M1 (vérification de 9646e3b, 17/12/2026) : en tête de chaque programme root du produit qui écrit sous
+# 17/12/2026 : en tête de chaque programme root du produit qui écrit sous
 # /etc/ianpf, /var/lib/ianpf, /run/ianpf : appel égaré hors root = sortie propre (code 77) AVANT toute écriture.
 # Mode d'essai (une variable IANPF_* présente : jamais en production root, retirées ci-dessus) : laissé passer.
 ianpf_exiger_root() {

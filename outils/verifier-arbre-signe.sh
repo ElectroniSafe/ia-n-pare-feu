@@ -1,9 +1,9 @@
 #!/bin/bash
-# IA-N Pare-feu — l'arbre à installer est-il EXACTEMENT une version signée ? (audit interne MAJ-1, 09/12/2026)
+# IA-N Pare-feu — l'arbre à installer est-il EXACTEMENT une version signée ? (09/12/2026)
 # Appelé par « install.sh --production » AVANT toute modification de la machine. Exige :
 #   1. un dépôt git dont HEAD est exactement l'étiquette v<VERSION> (git describe --exact-match) ;
 #   2. une signature valable de cette étiquette PAR LA CLÉ DE L'ÉDITEUR (empreinte primaire F_EDITEUR lue dans le
-#      « VALIDSIG » de GPG : revue de sécurité n° 1, 15/12 ; avant, n'importe quelle clé du trousseau suffisait) ;
+#      « VALIDSIG » de GPG : 15/12/2026 ; avant, n'importe quelle clé du trousseau suffisait) ;
 #   3. aucun fichier modifié, ajouté ou ignoré depuis l'étiquette (git status --porcelain --ignored vide).
 # Sinon : refus, code 1, rien n'est touché. Le clone, la vérification et le « git checkout --detach » sont
 # expliqués dans le README ; ce contrôle rattrape une commande mal collée ou une branche piégée après l'étiquette.
@@ -24,7 +24,7 @@ command -v git >/dev/null || refus "git absent : installer depuis un clone véri
 F_EDITEUR=${IANPF_ESSAI_EMPREINTE_EDITEUR:-FB434D1330D2090F4DFC6A4F6098CD9F21B1A258}
 [[ $F_EDITEUR =~ ^([0-9A-F]{40}|SHA256:[A-Za-z0-9+/]{43})$ ]] || refus "empreinte de l'éditeur illisible"
 U=${SUDO_USER:-}
-# revue de sécurité n° 1 : configuration git du dépôt NEUTRALISÉE (un .git piégé pouvait exécuter du code en root par
+# configuration git du dépôt NEUTRALISÉE (un .git piégé pouvait exécuter du code en root par
 # core.fsmonitor, ou faire passer verify-tag par gpg.program=/bin/true)
 GC=(-c "safe.directory=$R" -c core.fsmonitor= -c core.hooksPath=/dev/null -c gpg.program=gpg -c gpg.ssh.program=ssh-keygen)
 if [ -n "$U" ] && [ "$U" != root ] && [ "$(id -u)" = 0 ]; then G=(sudo -u "$U" -H git -C "$R" "${GC[@]}")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau, sans Suricata) : Suricata ne devient JAMAIS aveugle en
-# silence (passage 10 du 09/12/2026 : règles ET illisibles après la mise à jour du paquet suricata du PPA, 5 règles
+# silence (09/12/2026 : règles ET illisibles après la mise à jour du paquet suricata du PPA, 5 règles
 # maison chargées, 0 alerte sur D1-D4, aucune erreur).
 #   A. Jeu de RÉFÉRENCE embarqué (regles/reference-et-open.rules) : licence BSD d'ET seulement (sids 2000000-2799999,
 #      hors règles de décodage 2200000-2299999), sids des preuves présents, classifications toutes définies.
@@ -59,7 +59,7 @@ verifier("B : 3 fichiers de règles (jeu ET ou référence, maison, IA) — R1 d
          bloc.count('os.path.join(REGLES_DIR, "suricata.rules"), "/etc/ianpf/regles/ianpf.rules"') == 1
          and '"/etc/ianpf/regles/ia-validees.rules"' in bloc)
 ins = lire("install.sh")
-# LISTES (passage 13, 10/12/2026) : la mise à jour ET Open n'est plus lancée directement par install.sh (elle partait de
+# LISTES (10/12/2026) : la mise à jour ET Open n'est plus lancée directement par install.sh (elle partait de
 # l'espace réseau du serveur) ; elle se fait dans l'unité ianpf-listes (espace réseau de la box), lancée explicitement
 # en fin d'installation chez un client. Le socle (référence) reste posé par install.sh, AVANT ce lancement.
 i_socle = ins.find("/opt/ianpf/bin/ianpf-signatures socle 2>/dev/null")
@@ -90,7 +90,7 @@ verifier("C : normal (5000 règles, paquets vus) -> aucune alerte", a == [], a)
 e, a = G.evaluer(t0, st(regles=0), 10, {}, t0, maison=5)
 verifier("C : 0 règle chargée -> alerte « regles »", [x["cause"] for x in a] == ["regles"], a)
 e, a = G.evaluer(t0, st(regles=5), 10, {}, t0, maison=5)
-verifier("C : les 5 règles maison SEULES (passage 10 : base ET illisible) -> alerte « regles »", [x["cause"] for x in a] == ["regles"], a)
+verifier("C : les 5 règles maison SEULES (09/12/2026 : base ET illisible) -> alerte « regles »", [x["cause"] for x in a] == ["regles"], a)
 etat, _ = G.evaluer(t0, st(pkts=100), 1000, {}, t0, maison=5)
 etat, a1 = G.evaluer(t0 + 300, st(pkts=100), 5000, etat, t0 + 300, maison=5)
 etat, a2 = G.evaluer(t0 + 600, st(pkts=100), 9000, etat, t0 + 600, maison=5)
@@ -118,7 +118,7 @@ G.STATS, G.NFQ, G.MAISON = fs, fq, fm
 # (« reference »), prouvée par banc/essai-integrite-regles.py
 G.REFERENCE = os.path.join(RACINE, "regles", "reference-et-open.rules")
 r = G.garde(d)
-verifier("C : bout en bout, situation RÉELLE du passage 10 (5 règles chargées = les seules règles maison) -> alerte",
+verifier("C : bout en bout, situation RÉELLE du 09/12/2026 (5 règles chargées = les seules règles maison) -> alerte",
          [x["cause"] for x in r["alertes"]] == ["regles"] and r["regles"] == 5, r)
 open(fs, "w").write(json.dumps({"timestamp": ts, "event_type": "stats", "stats": st(regles=0, pkts=499760)}) + "\n")
 r = G.garde(d)

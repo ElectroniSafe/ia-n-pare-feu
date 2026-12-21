@@ -1,6 +1,6 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { :; }; garder_journaux() { :; }; }
-# IA-N Pare-feu — MESURE (banc isolé, MODE=banc) des pistes des « MESURES DNS » du passage 12, SANS redémarrer
+# IA-N Pare-feu — MESURE (banc isolé, MODE=banc) des pistes des « MESURES DNS » du 10/12/2026, SANS redémarrer
 # Unbound (tout se fait à chaud par unbound-control, tout est remis par le piège de sortie). Aucune limite relâchée :
 # SERVFAIL < 2 s, nom connu < 2 s, noms locaux sans l'amont, coupure <= 1 s pendant une mise à jour de liste.
 #   banc/mesure-dns-options.sh [fichier-résultat]      (défaut /var/lib/ianpf/mesure-dns-options.md)
@@ -10,7 +10,7 @@
 #      A<j>b nom neuf, amont déjà vu muet      < 2000 ms
 #      A<j>c nom connu (en cache, TTL écoulé si serve-expired) < 2000 ms, réponse
 #      A<j>d nom LOCAL (sain.ianpf.test, local-data) < 200 ms, sans l'amont
-#    DNS-AMONT-MUET (10/12/2026) : le jeu 2 du passage 13 bis est INSTALLÉ (etc/unbound-ianpf.conf). Jugé : AI0
+#    DNS-AMONT-MUET (10/12/2026) : le jeu 2 du 10/12/2026 est INSTALLÉ (etc/unbound-ianpf.conf). Jugé : AI0
 #    (options en service) et AIa-AId (configuration installée). Pour information seulement (ℹ️) : « ancien » (défauts
 #    d'avant le 10/12) et « sonde » (installée + infra-keep-probing).
 # B. LISTE À CHAUD SANS RECHARGEMENT COMPLET (« local_zones » / « local_zones_remove » en masse sur l'entrée standard),
@@ -61,7 +61,7 @@ ok_rep() { [ "$1" -lt "$2" ] && [[ $3 =~ ^(NOERROR|NXDOMAIN|SERVFAIL)$ ]]; }
 # DNS-AMONT-MUET (10/12/2026) : seule la configuration INSTALLÉE est jugée (série AI : options lues, puis AIa-AId).
 # Les autres jeux sont joués POUR INFORMATION (ℹ️, jamais comptés en échec) : « ancien » = valeurs d'Unbound par
 # défaut d'avant le 10/12 (serve-expired no, infra-cache-max-rtt 120000, outbound-msg-retry 5) ; « +sonde » = la
-# configuration installée + infra-keep-probing yes (jeu 3 du passage 13 bis). Chaque jeu repart des options en service.
+# configuration installée + infra-keep-probing yes (jeu 3 du 10/12/2026). Chaque jeu repart des options en service.
 attendu_opt() { case $1 in serve-expired) echo yes ;; serve-expired-ttl) echo 86400 ;; serve-expired-client-timeout) echo 1800 ;;
   infra-cache-max-rtt) echo 1000 ;; outbound-msg-retry) echo 2 ;; *) echo "" ;; esac; }
 lu=""; manq=""

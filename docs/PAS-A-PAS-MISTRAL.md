@@ -1,7 +1,6 @@
 # Brancher Mistral AI sur l'assistance — pas à pas pour l'éditeur
 
-Trois choses à faire **vous-même** : le contrat, la clé, la saisie de la clé. Rien n'a été créé ni accepté à votre
-place. Comptez 15 minutes.
+Trois choses à faire : le contrat, la clé, la saisie de la clé. Comptez 15 minutes.
 
 ## 1. Créer l'espace ElectroniSafe chez Mistral
 

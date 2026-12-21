@@ -6,7 +6,7 @@
   1. vérifie les droits administrateur et la présence de .NET Framework 4.8 ;
   2. copie IA-N-Agent.exe dans un dossier réservé aux administrateurs, puis vérifie CETTE copie (seule exécutée
      ensuite) : signature Authenticode valide d'un éditeur connu, ou SHA-256 exact donné par le pare-feu IA-N
-     (-Sha256Agent, affiché dans la page « Postes Windows ») ; sinon refus (revue de sécurité n° 2) ;
+     (-Sha256Agent, affiché dans la page « Postes Windows ») ; sinon refus ;
   3. copie les fichiers dans « Program Files\IA-N\Agent » (ancienne version gardée en .bak_<date>) ;
   4. appaire le poste avec le pare-feu IA-N (code affiché dans l'interface du pare-feu IA-N, page « Postes Windows ») ;
   5. crée le service « IANAgent » (compte Système local, démarrage automatique, relance sur échec)
@@ -63,7 +63,7 @@ if ($null -eq $net -or $net.Release -lt 528040) {
 }
 $exeSource = Join-Path $Source 'IA-N-Agent.exe'
 if (-not (Test-Path -LiteralPath $exeSource)) { Dire "Refusé : $exeSource introuvable." 'Red'; exit 2 }
-# revue de sécurité n° 2 (16/12/2026) : le dossier source (partage de déploiement, clé USB) peut être modifiable par d'autres
+# 16/12/2026 : le dossier source (partage de déploiement, clé USB) peut être modifiable par d'autres
 # comptes. Tout est d'abord COPIÉ dans un dossier réservé aux administrateurs (Program Files hérite : écriture
 # administrateurs et SYSTEM seuls) ; seule cette copie est vérifiée, exécutée et installée (plus de décalage entre la
 # vérification et l'usage). Empreintes des certificats d'éditeur acceptés : vide tant qu'ElectroniSafe n'en a pas.
@@ -94,7 +94,7 @@ if (-not $editeurConnu -and -not $hashDonne) {
 # Essai VM 07/12/2026 : relancer le script sur un poste appairé créait un 2e poste dans le pare-feu IA-N ; l'ancien,
 # devenu muet alors que le PC reste branché, faisait ISOLER le PC au bout du délai.
 $donnees = Join-Path $env:ProgramData 'IA-N\Agent'
-# audit VPN-2 : le dossier de données est créé FERMÉ (SYSTEM et Administrateurs seuls, héritage coupé) s'il n'existe pas ;
+# le dossier de données est créé FERMÉ (SYSTEM et Administrateurs seuls, héritage coupé) s'il n'existe pas ;
 # s'il existe déjà (un utilisateur standard peut le créer à l'avance et en rester propriétaire), il est CONTRÔLÉ :
 # propriétaire, liste d'accès, liens, fichiers. Dossier douteux = installation refusée, jamais « déjà appairé ».
 & $exe --preparer-dossier

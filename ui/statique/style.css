@@ -470,7 +470,7 @@ article.guide:not(.carte){background:var(--surface);border:1px solid var(--bord)
 .services li:has(>.pastille){justify-content:flex-start}
 .page>form.ligne{margin:0 0 16px}
 
-/* ================================================================ second passage (revue de direction artistique)
+/* ================================================================ compléments (direction artistique)
    Les règles ci-dessous complètent ou remplacent celles du dessus. */
 body{font-variant-numeric:tabular-nums}
 :root{--primaire:#047857;--primaire-survol:#03684b;--sur-primaire:#ffffff}

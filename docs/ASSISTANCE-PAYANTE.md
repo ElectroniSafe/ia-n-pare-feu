@@ -1,8 +1,7 @@
 # Assistance payante par ticket, avec agent IA — phase 2
 
 Rédigé le 07/12/2026. Prolonge `docs/ASSISTANCE.md` (même tunnel sortant, même liste fermée, mêmes journaux).
-**Rien n'est en production** : le portail est géré par une autre session ; ici, seulement du code de référence, un
-faux Stripe et un faux modèle pour les preuves. **Aucune clé réelle** (ni Stripe, ni API Claude) n'a été utilisée.
+**Statut : code de référence, non déployé.** Les preuves utilisent un faux Stripe et un faux modèle, sans clé réelle.
 
 ## 1. Parcours du client
 
@@ -59,7 +58,7 @@ Pare-feu ─────(connecteur portail, journalisé « Ce qui est envoyé �
 | Action dangereuse acceptée sans le client | Session IA : le pare-feu exige le **clic du client** pour CHAQUE action (même redémarrage), annoncée avant dans la conversation. |
 | Injection dans le ticket, le diagnostic ou la conversation | Contenu client **nettoyé** (contrôles retirés, `< >` neutralisés), **encadré** `<donnees_client>`, déclaré non fiable dans la consigne ; sorties d'outils validées ; résultats renvoyés au modèle encadrés aussi. |
 | Demande de développement | `hors_perimetre` : texte **fixe** (lien GitHub pour proposer l'idée), temps **non facturé**. |
-| Dérive des coûts | **Pas de plafond de dépense mensuel** (décision de l'éditeur). Limites **techniques** par session contre les boucles : 40 appels au modèle (`APPELS_SESSION_MAX`, gardé dans la session), jetons (`JETONS_MAX`), tours (`TOURS_MAX`) → escalade vers un humain. **Compteur mensuel** pour l'administrateur d'ElectroniSafe : appels, jetons, coût estimé (`bastion.py compteur-ia`, `GET /admin/compteur-ia` ; prix au million de jetons réglables par `IANPF_IA_PRIX_ENTREE` / `IANPF_IA_PRIX_SORTIE`). Clé API **dédiée** au bastion. |
+| Dérive des coûts | **Pas de plafond de dépense mensuel** (choix ElectroniSafe). Limites **techniques** par session contre les boucles : 40 appels au modèle (`APPELS_SESSION_MAX`, gardé dans la session), jetons (`JETONS_MAX`), tours (`TOURS_MAX`) → escalade vers un humain. **Compteur mensuel** pour l'administrateur d'ElectroniSafe : appels, jetons, coût estimé (`bastion.py compteur-ia`, `GET /admin/compteur-ia` ; prix au million de jetons réglables par `IANPF_IA_PRIX_ENTREE` / `IANPF_IA_PRIX_SORTIE`). Clé API **dédiée** au bastion. |
 | Transparence (AI Act, art. 50) | Premier message **fixe** : « je suis un assistant d'IA … un humain reste joignable » ; mention sur la page avant paiement ; bouton « Parler à un humain » qui arrête l'IA. |
 | Facturation abusive | Escalade, refus de périmètre, arrêt par le client : **aucun bloc supplémentaire** ; les blocs ne sont achetés qu'avec l'accord explicite du client. |
 
@@ -70,7 +69,7 @@ publication). Version **modifiée** ou **inconnue** : seules `diagnostic`, `reto
 possibles (refus `version_modifiee` pour le reste), et c'est **affiché avant le paiement**. **Honnêteté :** un fork
 dont l'auteur contrôle la machine peut mentir dans ce constat ; on s'appuie donc aussi sur la signature des versions,
 les CGV (assistance réservée aux versions officielles non modifiées), les journaux chaînés et `TRADEMARKS.md` (un fork
-doit changer de nom et ne pas utiliser le service officiel). « Retirer Claude et brancher autre chose » n'a aucun
+doit changer de nom et ne pas utiliser le service officiel). Retirer le modèle d'IA et en brancher un autre n'a aucun
 effet sur notre service : l'IA tourne sur notre bastion, pas dans le code distribué.
 
 ## 4. Paiement (Stripe, MODE TEST uniquement)
@@ -80,15 +79,15 @@ effet sur notre service : l'IA tourne sur notre bastion, pas dans le code distri
   `checkout.session.completed` vérifié : en-tête `Stripe-Signature` (`t=…,v1=HMAC-SHA256(whsec, "t.corps")`),
   tolérance 5 min, comparaison à temps constant, **rejeu** d'un événement sans effet, `payment_status=paid`, devise
   `eur`, **montant attendu**, ticket connu. Le service **refuse** toute clé qui ne commence pas par `sk_test_`.
-- Aucune clé de test Stripe n'est présente sur cette machine : `banc/faux-stripe.py` simule l'API et envoie des
+- Les preuves n'utilisent aucune clé Stripe : `banc/faux-stripe.py` simule l'API et envoie des
   événements **signés** (et des fraudes : sans signature, mauvaise signature, périmée, montant faux, rejeu).
 - **Facture (interface Pennylane, à brancher par le portail)** : une ligne par paiement dans
   `factures-a-emettre.jsonl` : `{t, ticket, montant_centimes, devise, mention, offre, objet, stripe_checkout,
   client_stripe}` ; le portail émet la facture comme ses autres factures (mêmes règles HT/TTC que le portail).
-- **Passage en réel (décision de l'éditeur)** : compte Stripe, clés réelles dans le portail seulement, URL de webhook
+- **Passage en réel (choix d'ElectroniSafe)** : compte Stripe, clés réelles dans le portail seulement, URL de webhook
   du portail, retrait du garde-fou `sk_test_` par une option explicite revue, adresses `success_url`/`cancel_url`.
 
-**Politique de remboursement proposée (2 lignes, à valider par l'éditeur) :**
+**Politique de remboursement proposée (2 lignes) :**
 > Si le problème n'est pas résolu et relève d'un défaut du logiciel officiel, ou si l'intervention est escaladée sans
 > être reprise par un humain dans les 2 jours ouvrés, le bloc payé est remboursé. Pas de remboursement pour un
 > problème hors périmètre signalé avant le paiement (version modifiée, développement sur mesure, matériel du client).
@@ -98,16 +97,16 @@ effet sur notre service : l'IA tourne sur notre bastion, pas dans le code distri
 - **ElectroniSafe** : sous-traitant du client (art. 28) pendant l'intervention ; données minimisées (diagnostic
   anonymisé de la phase 1, texte du problème écrit par le client, conversation) ; conservation **30 jours** au plus
   sur le bastion ; le portail ne garde que les données de facturation (obligation comptable : 10 ans).
-- **Mistral AI (France, API hébergée dans l'UE)** = **sous-traitant ultérieur retenu** (décision de l'éditeur du
+- **Mistral AI (France, API hébergée dans l'UE)** = **sous-traitant ultérieur retenu** (choix ElectroniSafe,
   09/12/2026) : `--modele mistral` sur le bastion, `ASSISTANCE_IA_FOURNISSEUR=mistral` (défaut) sur le pare-feu.
   **Aucun transfert hors UE**, donc ni clauses contractuelles types ni analyse de transfert. Contrat de sous-traitance
-  (DPA) de Mistral AI conclu par l'éditeur lui-même (`docs/PAS-A-PAS-MISTRAL.md`) ; le client est **informé avant le
+  (DPA) de Mistral AI conclu par ElectroniSafe (`docs/PAS-A-PAS-MISTRAL.md`) ; le client est **informé avant le
   paiement** (CGV ci-dessous, écran avant le ticket) ; seules les données du ticket minimisé, du diagnostic anonymisé
   et de la conversation sont envoyées. La sécurité ne dépend pas du modèle (liste fermée imposée par le code).
 - Non retenus, gardés dans le code : Anthropic (`claude`, États-Unis : il faudrait DPA + clauses types + analyse de
   transfert) et un modèle auto-hébergé sur le bastion (`bastion`).
 - AIPD à mettre à jour (traitement par IA d'échanges avec des clients) ; registre : fiche de la phase 1 + « agent IA ».
-- **Correctif IA-4 (09/12/2026), dans le code :**
+- **Correctif du 09/12/2026, dans le code :**
   - le pare-feu connaît le fournisseur annoncé (`ASSISTANCE_IA_FOURNISSEUR` dans `ianpf.conf` : `claude`, `mistral` ou
     `bastion` ; **défaut `mistral`**, Mistral AI, France, UE, décision du 09/12/2026) et le renvoie à l'interface
     (`etat_interface()["fournisseur_ia"]` : nom, pays, hors UE, garantie) pour l'afficher **avant** le ticket ;
@@ -119,7 +118,7 @@ effet sur notre service : l'IA tourne sur notre bastion, pas dans le code distri
   - le bastion reçoit `modele_ia` et `fournisseur_ia` à l'inscription et **ne démarre l'agent IA que si** `modele_ia is True`
     **et** le fournisseur annoncé est le sien (`--fournisseur-annonce`, défaut = `--modele`) ; sinon : technicien humain ;
   - essai : `banc/essai-assistance-minimisation.py`.
-- **Interface (à poser par l'agent des pages)** : carte « Qui traite votre demande » avant le formulaire du ticket,
+- **Interface** : carte « Qui traite votre demande » avant le formulaire du ticket,
   choix IA / humain, textes dans les 24 langues, `as.rgpd` corrigé (il promettait « hébergé dans l'Union européenne »
   sans parler du modèle). Liste des garanties contractuelles : `docs/DPA-FOURNISSEUR-IA-ASSISTANCE.md`.
 
@@ -180,12 +179,11 @@ accès ; non-abonné : page publique, code montré une fois, liaison temporaire,
 fichier modifié signalé avant le paiement, session « modifiée », redémarrage refusé ; clé Stripe réelle refusée ;
 journaux chaînés intègres ; factures à émettre (tarif abonné et tarif non abonné).
 
-**Appel réel NON fait :** aucun appel à l'API Claude ni à Mistral (aucune clé de test sur cette machine ; aucune clé
-réelle utilisée sans accord). `ModeleClaude` suit la documentation du SDK officiel (flux, `get_final_message`,
+**Non vérifié avec un vrai modèle :** seule la barrière, indépendante du modèle, est prouvée. `ModeleClaude` suit la documentation du SDK officiel (flux, `get_final_message`,
 réflexion adaptative, `fallbacks`), mais n'a **pas** été exécuté ; la qualité des réponses d'un vrai modèle (questions
 pertinentes, refus spontanés) n'est **pas** prouvée — seule l'est la **barrière** qui ne dépend pas du modèle.
 
 **Mistral (09/12/2026) :** `ModeleMistral` est prouvé contre un **faux service local** (`banc/essai-mistral-bastion.py`) :
 format des messages (outils, rôle « tool »), clé dans l'en-tête seulement, redirection non suivie, erreur sans la clé,
 clé chiffrée et jamais réaffichée, compteur mensuel, limite de 40 appels par session. **Aucun appel à la vraie API**
-n'a été fait : le premier appel réel aura lieu quand l'éditeur aura saisi sa clé (`docs/PAS-A-PAS-MISTRAL.md`).
+n'a été fait : le premier appel réel aura lieu à la saisie de la clé (`docs/PAS-A-PAS-MISTRAL.md`).

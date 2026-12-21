@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (sans root, sans réseau) : durée du retour automatique d'une mise à jour
-# (PREUVE-MAJ, passage 12, 10/12/2026 : P8 à 103 s et P10e à 101 s pour une limite de 90 s).
+# (PREUVE-MAJ, 10/12/2026 : P8 à 103 s et P10e à 101 s pour une limite de 90 s).
 # Décomposition relevée au journal du banc (P8, retour vers 0.4.0) :
 #   ~6 s   vérification, bascule, adaptation (daemon-reload 1,4 s)
 #   ~24 s  redémarrage des services de la version cassée (bloqué par Unbound : chargement de la zone des menaces)

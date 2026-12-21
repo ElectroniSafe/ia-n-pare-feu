@@ -7,12 +7,12 @@ try:
 except ImportError:  # aperçu de l'interface hors Linux
     fcntl = None
 
-# Y-B5 (vérification de 30a9359, 17/12/2026) : variables « IANPF_* » des ESSAIS refusées par PRÉFIXE dans un processus
+# 17/12/2026 : variables « IANPF_* » des ESSAIS refusées par PRÉFIXE dans un processus
 # root de production (avant : une liste fermée, dans l'adaptateur seulement). Production = root, DANS une unité systemd
 # du produit (ianpf-*, hors ianpf-banc*), /etc/ianpf/ianpf.conf à root et sans MODE=banc. Gardées : celles que le PRODUIT pose lui-même (unités,
 # programmes qui en lancent d'autres), les chemins seulement à leur valeur de production. Les autres sont RETIRÉES
 # de l'environnement avant toute lecture (valeurs de production prises), avec une ligne sur la sortie d'erreur.
-# Z-B4 (vérification de c287570) : règle et listes dans le module léger ianpf_variables (importé en premier par chaque
+# règle et listes dans le module léger ianpf_variables (importé en premier par chaque
 # programme du produit qui lit une variable IANPF_*), joué à son import ; noms gardés ici pour les appelants.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ianpf_variables import (VARIABLES_PRODUIT, VALEURS_PRODUIT, MOTIFS_PRODUIT, _unite_produit,   # noqa: E402
@@ -24,7 +24,7 @@ CONF_PATH = os.environ.get("IANPF_CONF", "/etc/ianpf/ianpf.conf")
 ETAT = os.environ.get("IANPF_ETAT", "/var/lib/ianpf/etat.json")       # variables : essais hors ligne seulement
 EVTS = os.environ.get("IANPF_EVTS", "/var/lib/ianpf/evenements.jsonl")
 VERROU = os.environ.get("IANPF_VERROU", "/var/lib/ianpf/.verrou")
-# V-M1 / V-H1 (vérification de 937cc39, 17/12) : le service du portail ne peut plus écrire dans /var/lib/ianpf (sauf
+# 17/12/2026 : le service du portail ne peut plus écrire dans /var/lib/ianpf (sauf
 # son dossier portail/). Ses évènements vont dans CE fichier à lui ; l'agent (root) les relit chaque minute, les
 # valide (type « portail », clés « msg.portail_* » seulement) et les verse au journal (importer_evenements_portail).
 EVTS_PORTAIL = os.environ.get("IANPF_EVTS_PORTAIL_IMPORT", "/var/lib/ianpf/portail/evenements-service.jsonl")
@@ -38,7 +38,7 @@ DUREE_FAIBLE = 4 * 3600          # isolement sur indices falsifiables : limité 
 PLAFOND_AUTO = (3, 600)          # indices FAIBLES : au plus 3 isolements par 10 min, ensuite : alerte seule
 PLAFOND_FAIBLES_ACTIFS = 3       # ... et jamais plus de 3 isolements « faibles » EN COURS en même temps
 PLAFOND_FORT = (10, 600)         # indices FORTS (session réelle) : plafond séparé, non consommable par de faux paquets
-PLAFOND_POSTES_NON_APPROUVES = (2, 600)   # audit VPN-5 : postes Windows NON approuvés, plafond À PART (ne consomme pas
+PLAFOND_POSTES_NON_APPROUVES = (2, 600)   # postes Windows NON approuvés, plafond À PART (ne consomme pas
                                           # le plafond commun : de faux postes ne peuvent pas l'épuiser)
 PLAFOND_IA = (2, 86400)          # au plus 2 isolements décidés par une IA par 24 h
 PLAFOND_BAN = (20, 3600)         # au plus 20 bannissements automatiques par heure
@@ -59,7 +59,7 @@ DOMAINES_PROTEGES = ("debian.org", "ubuntu.com", "canonical.com", "github.com", 
                      "electronisafe.fr", "ipify.org")
 SUFFIXES_PUBLICS = {"co", "com", "org", "net", "gov", "gouv", "ac", "edu", "asso", "nom", "ltd", "plc", "or", "ne",
                     "gob", "gc", "govt", "mil", "gv", "go", "gen", "biz", "info", "int", "nic", "res", "web"}
-# Hébergements et services PARTAGÉS (audit M5) : des milliers de clients sous un même domaine. Une IA ne bloque jamais
+# Hébergements et services PARTAGÉS : des milliers de clients sous un même domaine. Une IA ne bloque jamais
 # ce domaine ni un de ses parents (seulement un nom précis en dessous : « site-pirate.github.io »).
 HEBERGEURS_PARTAGES = frozenset("""windows.net azurewebsites.net azureedge.net cloudapp.net trafficmanager.net
 microsoft.com microsoftonline.com office.com office365.com office.net live.com outlook.com sharepoint.com onmicrosoft.com
@@ -113,7 +113,7 @@ def ecrire_conf(cle, valeur):
     if not re.fullmatch(r"[A-Z_]{2,40}", cle):
         raise ValueError("réglage refusé")
     if cle in CONF_COUPLES:
-        # VPN-17 : « ip=mac ip=mac » ; « = » permis pour CES clés seulement, au format strict (aucun guillemet,
+        # « ip=mac ip=mac » ; « = » permis pour CES clés seulement, au format strict (aucun guillemet,
         # « $ », accent grave, espace multiple ni saut de ligne : rien d'interprétable par bash ni systemd)
         if not re.fullmatch(CONF_COUPLES[cle], valeur):
             raise ValueError("réglage refusé")
@@ -126,7 +126,7 @@ def ecrire_conf(cle, valeur):
             txt = re.sub(rf"(?m)^{cle}=.*$", lambda m: ligne, txt)
         else:
             txt += f"\n{ligne}\n"
-        # audit résilience RES-5 : écriture atomique (fsync + renommage + fsync du dossier), propriétaire gardé
+        # écriture atomique (fsync + renommage + fsync du dossier), propriétaire gardé
         ecrire_atomique(CONF_PATH, txt, mode=0o640, garder_proprietaire=True)
 
 
@@ -135,7 +135,7 @@ RE_PERSO_JOURNAL = re.compile(r"\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b|\b\d
 
 
 def sans_donnees_perso(texte, n=300):
-    """Audit DUR-5 : texte destiné au journal SYSTÈME (journald, gardé hors de la purge du journal de la box) sans
+    """Texte destiné au journal SYSTÈME (journald, gardé hors de la purge du journal de la box) sans
     adresse matérielle ni adresse IP (v4/v6) ; borné."""
     return RE_PERSO_JOURNAL.sub("[adresse]", str(texte))[:n]
 
@@ -155,11 +155,11 @@ def _fsync_dossier(dossier):
 
 
 def ecrire_atomique(chemin, donnees, mode=0o600, garder_proprietaire=False):
-    """Audit résilience RES-5 : écriture ATOMIQUE et durable d'un fichier d'état ou de réglages.
+    """Écriture ATOMIQUE et durable d'un fichier d'état ou de réglages.
     Fichier temporaire du même dossier (jamais à travers un lien), écriture complète, fsync, renommage, fsync du dossier.
     Un échec (disque plein, coupure) laisse l'ancien fichier INTACT et lève OSError. garder_proprietaire : le nouveau
     fichier reprend propriétaire et groupe de l'ancien (ianpf.conf lu par le groupe de l'interface)."""
-    refuser_hors_root(chemin)   # P32F / AA-M1 : jamais un fichier root écrit au nom d'un appelant non root
+    refuser_hors_root(chemin)   # jamais un fichier root écrit au nom d'un appelant non root
     if isinstance(donnees, str):
         donnees = donnees.encode("utf-8")
     tmp = chemin + ".tmp"
@@ -202,7 +202,7 @@ O_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 
 
 def fdopen_ordinaire(fd, mode="rb", **kw):
-    """W-M2 (vérification de 732d921, 17/12) : os.fdopen d'un descripteur de LECTURE seulement s'il désigne un fichier
+    """17/12/2026 : os.fdopen d'un descripteur de LECTURE seulement s'il désigne un fichier
     ORDINAIRE (fstat AVANT fdopen : un dossier y lèverait IsADirectoryError sans fermer le descripteur) ; sinon le
     descripteur est fermé et OSError est levée. Aucune fuite de descripteur dans aucun cas."""
     try:
@@ -218,7 +218,7 @@ def fdopen_ordinaire(fd, mode="rb", **kw):
 
 
 def ouvrir_sans_lien(chemin, mode="r", encoding=None, errors=None):
-    """V-H1 (vérification de 937cc39, 17/12) : open() d'un fichier d'état de /var/lib/ianpf SANS suivre de lien
+    """17/12/2026 : open() d'un fichier d'état de /var/lib/ianpf SANS suivre de lien
     (O_NOFOLLOW) ; en lecture, fichier ORDINAIRE seulement (jamais un tube : O_NONBLOCK + fstat). Modes « r », « rb »,
     « a » (création 0600). Un lien à la place du fichier = OSError (ELOOP), comme un fichier absent pour l'appelant."""
     if mode in ("r", "rb"):
@@ -239,7 +239,7 @@ def ouvrir_sans_lien(chemin, mode="r", encoding=None, errors=None):
 
 
 def flock_borne(f, delai):
-    """flock exclusif à attente BORNÉE (Y-M1, vérification de 30a9359) : un service confiné compromis qui tient un
+    """flock exclusif à attente BORNÉE : un service confiné compromis qui tient un
     verrou ne fige plus son détenteur légitime. Vrai = verrou pris ; Faux = toujours tenu après « delai » secondes."""
     if not fcntl:
         return True
@@ -254,7 +254,7 @@ def flock_borne(f, delai):
             time.sleep(0.05)
 
 
-VERROU_SECONDAIRE_S = 60     # Y-M1 : attente des verrous de module (switchs, filtrage web, assistance, VPN)
+VERROU_SECONDAIRE_S = 60     # attente des verrous de module (switchs, filtrage web, assistance, VPN)
 
 
 def verrou_secondaire_tenu(nom):
@@ -268,7 +268,7 @@ def verrou_secondaire_tenu(nom):
 
 
 def _ouvrir_verrou(chemin):
-    """V-H1 : fichier de verrou ouvert SANS suivre de lien ; un lien, un tube ou un fichier à plusieurs noms posé à sa
+    """Fichier de verrou ouvert SANS suivre de lien ; un lien, un tube ou un fichier à plusieurs noms posé à sa
     place est RETIRÉ (le dossier est à root) puis le verrou est recréé : jamais de création root à un chemin choisi."""
     for _essai in range(3):
         if not O_NOFOLLOW and os.path.islink(chemin):   # hors Linux (essais) : pas d'O_NOFOLLOW, lien retiré AVANT
@@ -291,7 +291,7 @@ def _ouvrir_verrou(chemin):
     raise OSError(1, "verrou impossible (lien ou fichier étranger remis sans cesse)", chemin)
 
 
-# X-M2 (vérification de 1c4adb8, 17/12) : un verrou tenu sans fin (service compromis qui ouvre le fichier en lecture et
+# 17/12/2026 : un verrou tenu sans fin (service compromis qui ouvre le fichier en lecture et
 # pose flock) figeait l'agent et le service d'actions SANS alerte (l'alerte elle-même prend ce verrou). Attente BORNÉE :
 # essais non bloquants pendant VERROU_ATTENTE_S, puis alerte critique écrite SANS le verrou (ajout d'une ligne) et
 # OSError « verrou global indisponible » : une panne visible au lieu d'un gel.
@@ -315,7 +315,7 @@ def _alerte_verrou_bloque(attente):
             f.write(json.dumps(ev, ensure_ascii=False) + "\n")
     except OSError:
         pass
-    # Y-B1 (vérification de 30a9359) : VRAIE alerte par le canal normal (courriel / téléphone), pas seulement une ligne
+    # VRAIE alerte par le canal normal (courriel / téléphone), pas seulement une ligne
     # de journal. prevenir() ne prend jamais le verrou global (registre des alertes : son propre verrou, borné).
     try:
         prevenir(texte_fr("msg.verrou_global_bloque", params), texte_fr("msg.verrou_global_bloque", params),
@@ -326,7 +326,7 @@ def _alerte_verrou_bloque(attente):
 
 class Verrou:
     """Verrou GLOBAL (flock sur /var/lib/ianpf/.verrou) partagé par tous les services.
-    Réentrant dans un même fil (audit résilience RES-5 : charger_etat() journalise une alerte alors que l'appelant
+    Réentrant dans un même fil (charger_etat() journalise une alerte alors que l'appelant
     tient déjà le verrou ; un second flock dans le même processus se bloquerait lui-même).
     X-M2 : attente bornée (VERROU_ATTENTE_S), puis alerte critique et OSError."""
     def __enter__(self):
@@ -335,7 +335,7 @@ class Verrou:
             os.makedirs(os.path.dirname(VERROU), exist_ok=True)
             f = _ouvrir_verrou(VERROU)
             if fcntl:
-                # Y-B1 (vérification de 30a9359) : juste après un abandon, les prises suivantes du même processus
+                # juste après un abandon, les prises suivantes du même processus
                 # n'attendent que 2 s (une opération en plusieurs étapes ne bloque plus 120 s par étape)
                 attente = 2 if time.time() < _verrou_alerte.get("indispo", 0) else VERROU_ATTENTE_S
                 fin = time.monotonic() + attente
@@ -367,7 +367,7 @@ class Verrou:
 def unite_appelante(pid):
     """Unité systemd IA-N (« ianpf-….service ») qui contient le processus pid, lue dans /proc/<pid>/cgroup ;
     "" si le processus n'est dans aucune (session d'administration root, essais) ; "?" si illisible.
-    Audit M2 : les services root SANS rôle d'administration (connecteur portail, catégories, IA…) tournent en uid 0 ;
+    Les services root SANS rôle d'administration (connecteur portail, catégories, IA…) tournent en uid 0 ;
     SO_PEERCRED seul ne les distingue pas d'un administrateur root. Les sockets root (action.sock, relais de
     l'assistance) les refusent par leur cgroup."""
     try:
@@ -389,16 +389,16 @@ def deja_dans_netns(ns):
 
 
 def dans_netns(cmd):
-    # Passage 10 (09/12) : un service déjà placé dans l'espace de la box (ianpf-inventaire : NetworkNamespacePath= +
+    # 09/12/2026 : un service déjà placé dans l'espace de la box (ianpf-inventaire : NetworkNamespacePath= +
     # setns) passait quand même par « ip netns exec », qui doit monter /sys dans un nouvel espace de montage. Sous
-    # SystemCallFilter=@system-service (pas de @mount, durcissement SYS-8) et ProtectKernelTunables, cela échoue :
+    # SystemCallFilter=@system-service (pas de @mount, durcissement) et ProtectKernelTunables, cela échoue :
     # aucune commande ip/bridge/nft n'aboutissait (ports du pont inconnus, ensemble « objets » vu absent). Déjà dans
     # l'espace : commande lancée telle quelle (elle hérite de l'espace réseau du processus).
     c = lire_conf()
     ns = c.get("NETNS")
     if not ns or deja_dans_netns(ns):
         return list(cmd)
-    # Passage 11b (10/12) : ianpf-categories, placé dans l'espace de la box mais avec TemporaryFileSystem=/run:ro, ne
+    # 10/12/2026 : ianpf-categories, placé dans l'espace de la box mais avec TemporaryFileSystem=/run:ro, ne
     # voit pas /run/netns/<ns> : deja_dans_netns() répondait « non », « ip netns exec » était tué par seccomp (mount,
     # ~5 fois par minute) et la table des voisins IPv6 restait vide. Espace introuvable d'ici = « ip netns exec » ne
     # peut de toute façon pas réussir (ip ouvre ce fichier) : commande telle quelle, dans l'espace du processus.
@@ -408,7 +408,7 @@ def dans_netns(cmd):
 
 
 def nft(*args):
-    # Y-B1 (vérification de 30a9359) : borné à 20 s (appelé sous le verrou global : un nft bloqué le tenait sans fin)
+    # borné à 20 s (appelé sous le verrou global : un nft bloqué le tenait sans fin)
     try:
         return subprocess.run(dans_netns(["nft", *args]), capture_output=True, text=True, timeout=20)
     except subprocess.TimeoutExpired as e:
@@ -425,9 +425,9 @@ def ipv4(ip):
         return False
 
 
-# Adresse de gestion d'un switch (reçoit un secret SNMP). W-B6 (vérification de 732d921) : jamais une adresse que la
+# Adresse de gestion d'un switch (reçoit un secret SNMP). Jamais une adresse que la
 # passerelle enverrait sur Internet. RFC 1918 : toujours. Lien local 169.254/16 et espace partagé 100.64/10 (RFC 3927,
-# RFC 6598) : Y-B4 (vérification de 30a9359, 17/12/2026) SEULEMENT si une interface INTERNE de la box porte une adresse
+# RFC 6598) : (17/12/2026) SEULEMENT si une interface INTERNE de la box porte une adresse
 # du même sous-réseau (l'état RÉEL du système, jamais une déclaration restaurable : RESEAUX_INTERNES vient d'une
 # sauvegarde). Sans adresse de la box dans cette plage, la requête SNMP suivrait la route par défaut (côté Internet en
 # mode routeur, communauté v2c en clair) ; et une adresse de lien local se prend toute seule sur le segment.
@@ -472,7 +472,7 @@ def _ip_internes():
 
 
 def ecrire_reseaux_internes():
-    """Z-M2 (vérification de c287570) : l'agent (root, vue réelle du réseau de la box) écrit les sous-réseaux internes
+    """L'agent (root, vue réelle du réseau de la box) écrit les sous-réseaux internes
     dans /var/lib/ianpf/reseaux-internes.json (lisible par les services confinés, écrit à chaque reappliquer) : le
     service du portail et l'application d'une restauration (sans vue du réseau) jugent sur le même relevé."""
     v = _ip_internes()
@@ -483,11 +483,11 @@ def ecrire_reseaux_internes():
     return True
 
 
-RELEVE_INTERNES_MAX_S = 900   # AA-B4 : relevé de l'agent plus vieux que 15 min = ignoré (agent arrêté)
+RELEVE_INTERNES_MAX_S = 900   # relevé de l'agent plus vieux que 15 min = ignoré (agent arrêté)
 
 
 def _reseau_releve_valide(x):
-    """AA-B4 : réseau IPv4 de préfixe 8 à 30 seulement (jamais 0.0.0.0/0 ni une adresse seule)."""
+    """Réseau IPv4 de préfixe 8 à 30 seulement (jamais 0.0.0.0/0 ni une adresse seule)."""
     n = ipaddress.ip_network(str(x), strict=False)
     if n.version != 4 or not 8 <= n.prefixlen <= 30:
         raise ValueError("réseau hors bornes : %s" % n)
@@ -511,8 +511,8 @@ def lire_releve_internes(maintenant=None):
 
 def reseaux_interfaces_internes():
     """Sous-réseaux IPv4 portés par une interface INTERNE de la box (jamais une interface Internet du mode routeur,
-    jamais la boucle locale). AA-B4 (vérification de 9646e3b) : vue propre (« ip » de ce processus) d'abord ; le relevé
-    écrit par l'agent (Z-M2) en REPLI seulement (processus sans vue du réseau), s'il a moins de 15 minutes et ne
+    jamais la boucle locale). Vue propre (« ip » de ce processus) d'abord ; le relevé
+    écrit par l'agent en REPLI seulement (processus sans vue du réseau), s'il a moins de 15 minutes et ne
     contient que des réseaux de préfixe 8 à 30. None = vue du réseau indisponible (dit comme tel par l'appelant,
     jamais pris pour « aucune interface ») ; 30 s en cache."""
     if RESEAUX_INTERNES_ESSAI is not None:
@@ -542,7 +542,7 @@ def adresse_switch_permise(a, conf=None):
         return True
     if not any(ip in r for r in RESEAUX_SWITCH_SOUS_CONDITION):
         return False
-    for n in reseaux_interfaces_internes() or ():   # vue indisponible : refus (dit par l'appelant, Z-M2)
+    for n in reseaux_interfaces_internes() or ():   # vue indisponible : refus (dit par l'appelant)
         if n.version == 4 and ip in n and ip not in (n.network_address, n.broadcast_address) and n.prefixlen < 32:
             return True
     return False
@@ -585,7 +585,7 @@ INTERNES6_FIXES = (ipaddress.ip_network("fe80::/10"), ipaddress.ip_network("fc00
 
 
 def reseaux_internes6():
-    """Audit FIL-2 (demande D4) : réseaux IPv6 du réseau local = lien local (fe80::/10), adresses uniques locales
+    """Réseaux IPv6 du réseau local = lien local (fe80::/10), adresses uniques locales
     (fc00::/7) et préfixes relevés sur le pont + RESEAUX_INTERNES6 (/var/lib/ianpf/dns-ipv6.txt, écrit par
     ianpf-unbound-conf ; jamais plus large que /32, comme ianpf_categories.reseaux_dns6)."""
     try:
@@ -611,7 +611,7 @@ def reseaux_internes6():
 
 
 def interne6(ip):
-    """Adresse IPv6 du réseau local (FIL-2). Toujours faux pour une IPv4 ou une valeur invalide."""
+    """Adresse IPv6 du réseau local. Toujours faux pour une IPv4 ou une valeur invalide."""
     try:
         a = ipaddress.IPv6Address(str(ip).split("%")[0])
     except ValueError:
@@ -670,7 +670,7 @@ ADMINS_RECENTS = os.environ.get("IANPF_ADMINS_RECENTS", "/var/lib/ianpf/admin-ad
 
 def admins_recents(jours=30):
     """Adresses d'où l'administrateur s'est connecté à l'interface ces 30 derniers jours (écrites par ianpf-action à
-    chaque connexion réussie, root 0600). Audit M4 : même si POSTES_ADMIN est vide, une IA n'isole jamais le poste de
+    chaque connexion réussie, root 0600). Même si POSTES_ADMIN est vide, une IA n'isole jamais le poste de
     l'administrateur (il garderait « Suspendre » et « Annuler »)."""
     try:
         with ouvrir_sans_lien(ADMINS_RECENTS, encoding="utf-8") as f:
@@ -689,7 +689,7 @@ def admins_recents(jours=30):
 
 
 def _admins_recents_mac(jours=30):
-    """VPN-17 : {ip: mac} des connexions administrateur récentes enregistrées AVEC l'adresse matérielle
+    """{ip: mac} des connexions administrateur récentes enregistrées AVEC l'adresse matérielle
     (forme {ip: {"ts": …, "mac": …}} écrite par ianpf-action) ; l'ancienne forme {ip: ts} n'y figure pas."""
     try:
         with ouvrir_sans_lien(ADMINS_RECENTS, encoding="utf-8") as f:
@@ -703,7 +703,7 @@ def _admins_recents_mac(jours=30):
 
 
 def postes_admin_mac(c=None):
-    """VPN-17 : couples « ip=mac » du réglage POSTES_ADMIN_MAC -> {ip: mac} (valeurs invalides ignorées)."""
+    """Couples « ip=mac » du réglage POSTES_ADMIN_MAC -> {ip: mac} (valeurs invalides ignorées)."""
     c = c or lire_conf()
     out = {}
     for x in str(c.get("POSTES_ADMIN_MAC", "")).split():
@@ -728,7 +728,7 @@ def mac_actuelle(ip, sonder=True):
 
 
 def postes_admin_exemptes(c=None):
-    """VPN-17 : postes administrateur exemptés des actions d'une IA. Une adresse liée à une adresse matérielle
+    """Postes administrateur exemptés des actions d'une IA. Une adresse liée à une adresse matérielle
     (POSTES_ADMIN_MAC ou connexion récente enregistrée avec sa MAC) n'est exemptée que si la machine qui a CETTE
     adresse a aussi CETTE adresse matérielle (sinon un poste qui prend l'IP de l'administrateur serait intouchable).
     Sans couple déclaré : comportement d'avant (adresse seule), pour rester compatible."""
@@ -805,7 +805,7 @@ def refus_ia(action, cible, c=None):
         return "invalide"                  # « co.uk », « gouv.fr », « gob.es » : un suffixe public entier
     if len(morceaux) == 3 and morceaux[1] in SUFFIXES_PUBLICS and len(morceaux[2]) == 2:
         pass                               # « exemple.co.uk » : un vrai domaine sous un suffixe public
-    for h in HEBERGEURS_PARTAGES:          # audit M5 : jamais un hébergement partagé entier (ni un parent)
+    for h in HEBERGEURS_PARTAGES:          # jamais un hébergement partagé entier (ni un parent)
         if cible == h or h.endswith("." + cible):
             return "hebergeur_partage"
     for d in domaines_proteges_ia(c):
@@ -834,7 +834,7 @@ def autodefense_active():
 
 def _ecrire_autodefense(nom, v):
     os.makedirs(AUTODEFENSE_DIR, mode=0o700, exist_ok=True)
-    ecrire_atomique(os.path.join(AUTODEFENSE_DIR, nom), json.dumps(v, ensure_ascii=False))   # RES-5
+    ecrire_atomique(os.path.join(AUTODEFENSE_DIR, nom), json.dumps(v, ensure_ascii=False))
 
 
 def autodefense_regler(actif, auteur="administrateur"):
@@ -870,7 +870,7 @@ def compteurs_ia(etat=None, maintenant=None):
             "max_blocages_heure": PLAFOND_BAN_IA[0]}
 
 
-# P14B-IA (10/12/2026) : 342 refus de l'IA en 3 min au banc (AU12) noyaient le journal de l'administrateur ET
+# 10/12/2026 : 342 refus de l'IA en 3 min au banc (AU12) noyaient le journal de l'administrateur ET
 # chassaient les vraies preuves de la fenêtre lue par l'IA. Refus IDENTIQUES (action, motif, cible) : une ligne par
 # fenêtre REFUS_IA_S, les suivants comptés (résumé « N évènements identiques regroupés ») ; au-delà de
 # REFUS_IA_CIBLES cibles différentes pour une même (action, motif) dans la fenêtre, les suivantes sont comptées sous
@@ -899,19 +899,19 @@ def _refus_ia_trace(action, cible, code, auteur, raison=""):
 
 
 class EtatIllisible(OSError):
-    """Audit résilience RES-5 : état ET copie de secours illisibles. Arrêt FERMÉ : on n'écrit JAMAIS un état vide
+    """État ET copie de secours illisibles. Arrêt FERMÉ : on n'écrit JAMAIS un état vide
     par-dessus (les quarantaines et bannissements en place dans le pare-feu sont gardés tels quels)."""
 
 
 _CHAMPS_ETAT = (("isolees", dict), ("bannies", dict), ("historique", list), ("domaines", dict), ("bans_ia", list))
 _EN_ATTENTE = {}          # isolements posés dans le pare-feu mais pas encore ENREGISTRÉS (écriture impossible) : ip -> fiche
-_HORS_FICHIER = set()     # AA-M3 : adresses de _EN_ATTENTE que le fichier d'attente n'a PAS pu recevoir (mémoire seule)
+_HORS_FICHIER = set()     # adresses de _EN_ATTENTE que le fichier d'attente n'a PAS pu recevoir (mémoire seule)
 ATTENTE_LECTURE_MAX = 1 << 20
-LIBERATION_GARDEE_S = 86400   # AA-M3 : une ligne « libere » survit aux purges 24 h (mémoire seule d'un autre processus)
-RESTE_PURGE_AGE_S = 60        # AB-B1 : un reste « .purge-<pid> » plus vieux qu'une minute est mort (numéro repris ou non)
+LIBERATION_GARDEE_S = 86400   # une ligne « libere » survit aux purges 24 h (mémoire seule d'un autre processus)
+RESTE_PURGE_AGE_S = 60        # un reste « .purge-<pid> » plus vieux qu'une minute est mort (numéro repris ou non)
 
 
-# Z-M1 (vérification de c287570) : les isolements en attente sont AUSSI déposés dans un fichier (ajout sans verrou),
+# les isolements en attente sont AUSSI déposés dans un fichier (ajout sans verrou),
 # relu par tout charger_etat() (agent, rechargement du pare-feu, autre processus) : un processus qui se termine ou un
 # rechargement ne lève jamais un isolement posé mais pas encore enregistré. Une libération y est notée de même.
 def _attente_fichier():
@@ -919,7 +919,7 @@ def _attente_fichier():
 
 
 def _attente_noter(ip, fiche=None, t=None):
-    """Ajout d'une ligne (fiche ou libération), durable (fsync : AA-B3). Rend True si la ligne est sur le disque."""
+    """Ajout d'une ligne (fiche ou libération), durable (fsync). Rend True si la ligne est sur le disque."""
     try:
         fd = _ouvrir_prive(_attente_fichier(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
         with os.fdopen(fd, "a", encoding="utf-8") as f:
@@ -934,7 +934,7 @@ def _attente_noter(ip, fiche=None, t=None):
 
 
 def _attente_noter_lignes(lignes):
-    """AB-B1 : plusieurs lignes ajoutées en UNE écriture durable (une ouverture, un fsync)."""
+    """Plusieurs lignes ajoutées en UNE écriture durable (une ouverture, un fsync)."""
     try:
         fd = _ouvrir_prive(_attente_fichier(), os.O_WRONLY | os.O_APPEND | os.O_CREAT)
         with os.fdopen(fd, "a", encoding="utf-8") as f:
@@ -948,7 +948,7 @@ def _attente_noter_lignes(lignes):
 
 
 def _fiche_attente(v, maintenant=None):
-    """AA-B3 : une fiche en attente est validée comme une entrée de « isolees » (types sûrs pour reappliquer())."""
+    """Une fiche en attente est validée comme une entrée de « isolees » (types sûrs pour reappliquer())."""
     if not isinstance(v, dict):
         return None
     v = dict(v)
@@ -966,14 +966,14 @@ def _fiche_attente(v, maintenant=None):
         v["params"] = {}
     if "_hist" in v and not (isinstance(v["_hist"], dict) and _nombre(v["_hist"].get("ts"))):
         v.pop("_hist")
-    elif "_hist" in v:   # AB-B1 : entrée d'historique gardée avec la fiche, types sûrs seulement
+    elif "_hist" in v:   # entrée d'historique gardée avec la fiche, types sûrs seulement
         v["_hist"] = {k: x for k, x in v["_hist"].items() if k in ("ts", "auteur", "ip", "force", "mac", "non_approuve")
                       and isinstance(x, (str, int, float, bool))}
     return v
 
 
 def _attente_lignes(chemin):
-    """Lignes du fichier : les DERNIÈRES (AA-B3 : au-delà de ATTENTE_LECTURE_MAX, les plus récentes comptent)."""
+    """Lignes du fichier : les DERNIÈRES (au-delà de ATTENTE_LECTURE_MAX, les plus récentes comptent)."""
     with open(chemin, "rb") as f:
         f.seek(0, os.SEEK_END)
         taille = f.tell()
@@ -992,8 +992,8 @@ def _mtime_ou_zero(p):
 
 def _attente_lire(chemin=None, liberations=None, sure=None):
     """Isolements en attente du fichier : {ip: fiche} (une libération notée après annule). Sans chemin : AUSSI les
-    restes d'une purge interrompue (« .purge-<pid> », AA-B3), lus AVANT le fichier courant (plus récent).
-    liberations (dictionnaire) : reçoit {ip: heure de la dernière libération notée} (AA-M3).
+    restes d'une purge interrompue (« .purge-<pid> »), lus AVANT le fichier courant (plus récent).
+    liberations (dictionnaire) : reçoit {ip: heure de la dernière libération notée}.
     sure (dictionnaire) : AB-B1, reçoit {"sure": False} si un fichier existant n'a PAS pu être lu (absent = vide, sûr)."""
     out = {}
     if chemin:
@@ -1003,7 +1003,7 @@ def _attente_lire(chemin=None, liberations=None, sure=None):
         try:
             d, b = os.path.split(f0)
             restes = [os.path.join(d, n) for n in os.listdir(d or ".") if n.startswith(b + ".purge-")]
-            restes.sort(key=lambda p: (_mtime_ou_zero(p), p))   # AC-B7 : du plus ancien au plus récent
+            restes.sort(key=lambda p: (_mtime_ou_zero(p), p))   # du plus ancien au plus récent
         except OSError:
             restes = []
         fichiers = restes + [f0]
@@ -1038,7 +1038,7 @@ def _attente_liberer(ip):
     """Libération ou échéance : l'adresse n'est plus en attente (mémoire ET fichier)."""
     _EN_ATTENTE.pop(ip, None)
     _HORS_FICHIER.discard(ip)
-    # AA-M3 (vérification de 9646e3b) : la libération est TOUJOURS notée (heure comprise) : un autre processus qui
+    # la libération est TOUJOURS notée (heure comprise) : un autre processus qui
     # garde cet isolement en mémoire le lâche à son prochain charger_etat(), même si le fichier ne l'a jamais reçu
     _attente_noter(ip)
 _alertes_etat = {}        # clé -> dernier envoi (une alerte par heure et par processus)
@@ -1049,7 +1049,7 @@ def _nombre(x):
 
 
 def _valider_etat(e, maintenant=None):
-    """Structure de etat.json vérifiée entrée par entrée (RES-5 : une entrée mal formée faisait planter reappliquer()
+    """Structure de etat.json vérifiée entrée par entrée (une entrée mal formée faisait planter reappliquer()
     et l'agent en boucle). Renvoie (état, nombre d'entrées corrigées) ou (None, 0) si ce n'est pas un état.
     Dans le doute, on reste FERMÉ : un isolement à l'échéance illisible devient sans échéance (libéré par un humain),
     un bannissement ou un blocage de domaine à l'échéance illisible est gardé 1 h."""
@@ -1122,7 +1122,7 @@ def _garder_illisible(chemin):
 
 
 def charger_etat():
-    """État de la box (isolements, bannissements, domaines bloqués…). Audit résilience RES-5 :
+    """État de la box (isolements, bannissements, domaines bloqués…).
     - absent ET sans copie de secours : premier démarrage, état vide (normal) ;
     - illisible, tronqué, mal formé ou absent alors qu'une copie existe : on reprend la COPIE de la dernière version
       valide (etat.json.secours) + alerte critique ;
@@ -1157,18 +1157,18 @@ def charger_etat():
     if n:
         _signaler_etat("msg.etat_entrees_corrigees", n=n)
     if not e.get("_illisible"):
-        # isolements posés mais pas encore enregistrés (RES-4), de ce processus ET des autres (Z-M1 : fichier).
-        # AA-M3 (vérification de 9646e3b) : la mémoire du processus n'est réinjectée QUE si le fichier la confirme
+        # isolements posés mais pas encore enregistrés, de ce processus ET des autres (fichier).
+        # la mémoire du processus n'est réinjectée QUE si le fichier la confirme
         # encore (sinon un AUTRE processus l'a enregistrée ou LIBÉRÉE : elle sort de la mémoire) ; seule une fiche que
         # le fichier n'a jamais pu recevoir reste en mémoire seule.
         libres, sure = {}, {"sure": True}
         fichier = _attente_lire(liberations=libres, sure=sure)
 
-        def liberee(ip, fiche):   # AB-B1 : libérée APRÈS la pose (mémoire OU fiche lue, quel que soit l'ordre des restes)
+        def liberee(ip, fiche):   # libérée APRÈS la pose (mémoire OU fiche lue, quel que soit l'ordre des restes)
             fiche = fiche if isinstance(fiche, dict) else {}
             return ip in libres and libres[ip] >= (fiche.get("ts") if _nombre(fiche.get("ts")) else 0)
         for ip in list(_EN_ATTENTE):
-            # AB-B1 : la mémoire n'est lâchée faute de confirmation QUE si la lecture du fichier est sûre (illisible =
+            # la mémoire n'est lâchée faute de confirmation QUE si la lecture du fichier est sûre (illisible =
             # inconnu : la fiche reste en mémoire, dernier recours)
             if (ip not in fichier and ip not in _HORS_FICHIER and sure["sure"]) or liberee(ip, _EN_ATTENTE[ip]):
                 _EN_ATTENTE.pop(ip, None)     # enregistrée, ou LIBÉRÉE par un autre processus après la pose
@@ -1182,7 +1182,7 @@ def charger_etat():
                 continue
             h = v.pop("_hist", None)
             e["isolees"].setdefault(ip, v)
-            # AA-B3 / AB-B1 : l'entrée d'historique (plafond des isolements automatiques) suit la fiche en attente
+            # l'entrée d'historique (plafond des isolements automatiques) suit la fiche en attente
             if isinstance(h, dict) and _nombre(h.get("ts")) and not any(
                     isinstance(x, dict) and x.get("ts") == h["ts"] and x.get("ip") == ip for x in e["historique"]):
                 e["historique"].append(dict(h, ip=ip))
@@ -1190,7 +1190,7 @@ def charger_etat():
 
 
 def _ouvrir_prive(chemin, drapeaux):
-    """Fichier d'état ou journal de la box : 0600 (audit B4 : adresses, noms de machines, requêtes DNS — RGPD art. 5
+    """Fichier d'état ou journal de la box : 0600 (adresses, noms de machines, requêtes DNS — RGPD art. 5
     et 32), jamais à travers un lien ; un fichier existant trop ouvert est resserré."""
     fd = os.open(chemin, drapeaux | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0), 0o600)
     try:
@@ -1206,10 +1206,10 @@ def _attente_purger(ecrits):
     réécriture des restantes : un ajout concurrent pendant la purge n'est jamais perdu)."""
     f = _attente_fichier()
     d, b = os.path.split(f)
-    # AA-B3 : restes d'une purge INTERROMPUE (processus mort) repris ici, puis retirés (sinon relus pour toujours)
-    # AB-B1 : un reste est MORT si son processus l'est, OU s'il a plus d'une minute (un numéro de processus repris
+    # restes d'une purge INTERROMPUE (processus mort) repris ici, puis retirés (sinon relus pour toujours)
+    # un reste est MORT si son processus l'est, OU s'il a plus d'une minute (un numéro de processus repris
     # après une coupure par un programme qui dure ne le garde plus indéfiniment) ; une purge vivante touche son reste
-    # AC-B7 (vérification de a68fa54) : nom UNIQUE par purge (« .purge-<pid>-<n> ») : le reste d'une purge abandonnée
+    # nom UNIQUE par purge (« .purge-<pid>-<n> ») : le reste d'une purge abandonnée
     # de CE processus n'est plus écrasé par la suivante ; il est repris comme les autres (jamais en cours : une purge à
     # la fois par processus, sous le verrou)
     morts = []
@@ -1228,14 +1228,14 @@ def _attente_purger(ecrits):
                 morts.append((st.st_mtime, p))
     except OSError:
         pass
-    morts = [p for _t, p in sorted(morts)]     # AC-B7 : restes du plus ancien au plus récent
+    morts = [p for _t, p in sorted(morts)]     # restes du plus ancien au plus récent
     if not os.path.exists(f) and not morts:
         return
     tmp = f + ".purge-%d-%d" % (os.getpid(), time.time_ns())
     try:
         os.replace(f, tmp)
         try:
-            os.utime(tmp)          # AB-B1 : reste d'une purge VIVANTE = récent (jamais pris pour mort par un autre)
+            os.utime(tmp)          # reste d'une purge VIVANTE = récent (jamais pris pour mort par un autre)
         except OSError:
             pass
     except FileNotFoundError:
@@ -1246,7 +1246,7 @@ def _attente_purger(ecrits):
     for chemin in morts + ([tmp] if tmp else []):   # ordre : restes anciens, puis le fichier courant
         libres_k = {}
         fiches_k = _attente_lire(chemin, libres_k, sure)
-        # AC-B7 : une libération du FICHIER COURANT (le plus récent) annule les fiches des restes par l'ORDRE ;
+        # une libération du FICHIER COURANT (le plus récent) annule les fiches des restes par l'ORDRE ;
         # entre restes (ordre incertain), par l'heure. Appliquée AVANT les fiches de ce fichier (l'ordre interne au
         # fichier est déjà fait à la lecture : une fiche posée après la libération y reste)
         for ip, t in libres_k.items():
@@ -1256,13 +1256,13 @@ def _attente_purger(ecrits):
         for ip, v in fiches_k.items():
             lu[ip] = v
     if not sure["sure"]:
-        return                     # AB-B1 : un reste illisible n'est jamais retiré (relu à la purge suivante)
+        return                     # un reste illisible n'est jamais retiré (relu à la purge suivante)
     restantes = {ip: v for ip, v in lu.items() if ip not in ecrits}
-    # AA-M3 : les libérations récentes restent notées (un autre processus peut garder l'isolement en mémoire seule)
+    # les libérations récentes restent notées (un autre processus peut garder l'isolement en mémoire seule)
     lignes = [{"ip": ip, "fiche": v} for ip, v in restantes.items()]
     lignes += [{"ip": ip, "libere": True, "t": t} for ip, t in libres.items()
                if time.time() - t < LIBERATION_GARDEE_S and ip not in restantes]
-    # AB-B1 : UNE ouverture et UN fsync pour toute la réécriture (avant : une ouverture et un fsync par ligne)
+    # UNE ouverture et UN fsync pour toute la réécriture (avant : une ouverture et un fsync par ligne)
     if lignes and not _attente_noter_lignes(lignes):
         return                     # rien retiré : les restes seront repris à la purge suivante
     for chemin in morts + ([tmp] if tmp else []):
@@ -1285,13 +1285,13 @@ def _processus_vivant(pid):
 
 
 def sauver_etat(e):
-    """Écriture atomique de l'état PUIS de sa copie de secours (RES-5). Refusée (EtatIllisible) pour un état de repli
+    """Écriture atomique de l'état PUIS de sa copie de secours. Refusée (EtatIllisible) pour un état de repli
     vide issu d'un fichier illisible : on n'écrase jamais les quarantaines par du vide."""
     if e.get("_illisible"):
         raise EtatIllisible("état de la box illisible sans copie valide : écriture refusée, blocages en place gardés")
     donnees = json.dumps(e, ensure_ascii=False, indent=1)
     ecrire_atomique(ETAT, donnees)
-    # Z-M1 (vérification de c287570) : ne sortent de l'attente QUE les isolements réellement présents dans l'état écrit
+    # ne sortent de l'attente QUE les isolements réellement présents dans l'état écrit
     # (un autre fil a pu en poser un après le charger_etat() de l'appelant : il reste en attente)
     ecrits = e.get("isolees") if isinstance(e.get("isolees"), dict) else {}
     for ip in [ip for ip in _EN_ATTENTE if ip in ecrits]:
@@ -1319,7 +1319,7 @@ def reinitialiser_etat_illisible(auteur="administrateur"):
 
 
 _fr = None
-# Textes français des clés ajoutées par l'audit résilience (09/12/2026), utilisés tant que ui/langues/fr.json ne les a
+# Textes français des clés ajoutées le 09/12/2026 (résistance aux pannes), utilisés tant que ui/langues/fr.json ne les a
 # pas encore : un évènement n'est jamais affiché sous la forme brute « msg.… ».
 _TEXTES_DEFAUT = {
     "msg.etat_restaure": "État de la box illisible ({motif}) : dernière copie valide reprise, quarantaines et "
@@ -1410,7 +1410,7 @@ def texte_fr(cle, params):
         return modele
 
 
-# --- Audit résilience RES-2 : inondation d'évènements -------------------------------------------------------------
+# --- inondation d'évènements -------------------------------------------------------------
 # 1) dédoublonnage : une même ligne (type, machine, clé, texte) n'est écrite qu'UNE fois par fenêtre de 5 min, les
 #    suivantes sont comptées puis résumées en une ligne « N évènements identiques regroupés » ;
 # 2) plafonds par période : au plus 60 lignes par machine et 600 lignes au total par minute et par processus ; au-delà,
@@ -1419,7 +1419,7 @@ def texte_fr(cle, params):
 REGROUPER_S = 300
 PLAFOND_MACHINE = (60, 60)
 PLAFOND_TOTAL = (600, 60)
-GROUPES_MAX = 20000                  # mémoire bornée (audit RES-6 : clés choisies par le réseau)
+GROUPES_MAX = 20000                  # mémoire bornée (clés choisies par le réseau)
 JAMAIS_REGROUPES = {"msg.isolee", "msg.isolement_echec", "msg.liberee", "msg.demarrage", "msg.isolement_non_enregistre",
                     "msg.evenements_regroupes", "msg.evenements_plafond", "msg.ia_confirmee", "msg.ia_annulees"}
 _ev_verrou = threading.Lock()
@@ -1432,7 +1432,7 @@ _journal_max = {"t": 0.0, "octets": 64 << 20}
 def _exempt(cle, auteur):
     # décisions et refus d'une IA : trace d'audit complète (transparence, docs/IA-AUTONOME.md), déjà plafonnés à la
     # source (appels au modèle bornés) ; actions d'un humain : idem
-    # P14B-IA : sauf les REFUS de l'IA (regroupés par _refus_ia_trace : identiques comptés, jamais perdus)
+    # sauf les REFUS de l'IA (regroupés par _refus_ia_trace : identiques comptés, jamais perdus)
     if cle == "msg.ia_auto_refus":
         return False
     return (cle in JAMAIS_REGROUPES or str(cle).startswith(("msg.etat_", "msg.disque_", "msg.agent_", "msg.ia_",
@@ -1507,7 +1507,7 @@ def _filtrer(ev, regrouper, cle_reg):
 
 
 def _taille_max_journal():
-    """Plafond de taille du journal des évènements (RES-1) : JOURNAL_MAX_MO de ianpf.conf, sinon 0,5 % du disque
+    """Plafond de taille du journal des évènements : JOURNAL_MAX_MO de ianpf.conf, sinon 0,5 % du disque
     borné entre 16 et 256 Mio (mini-PC 64 Go -> 256 Mio ; banc 8 Go -> 40 Mio). Deux fichiers au plus (actuel + .1)."""
     if time.time() - _journal_max["t"] < 60:
         return _journal_max["octets"]
@@ -1528,9 +1528,9 @@ def _taille_max_journal():
 
 
 def _ecrire_lignes(evs):
-    """Ajoute des lignes au journal sous le verrou global ; rotation par TAILLE (RES-1) : au-delà du plafond, le
+    """Ajoute des lignes au journal sous le verrou global ; rotation par TAILLE : au-delà du plafond, le
     fichier devient evenements.jsonl.1 (l'ancien .1 est effacé). Lève OSError (disque plein…).
-    V-M1 : dans le service du portail (EVTS_SERVICE), les lignes vont dans SON fichier (borné à 1 Mio), jamais dans le
+    Dans le service du portail (EVTS_SERVICE), les lignes vont dans SON fichier (borné à 1 Mio), jamais dans le
     journal de la box (lecture seule pour lui) ; l'agent les y verse après contrôle."""
     if EVTS_SERVICE:
         with Verrou():
@@ -1549,13 +1549,13 @@ def _ecrire_lignes(evs):
     except OSError as x:
         if getattr(x, "errno", None) != 11 or x.filename != VERROU:
             raise
-        # Y-B2 (vérification de 30a9359) : verrou global tenu = lignes AJOUTÉES sans lui (ajout atomique en mode
+        # verrou global tenu = lignes AJOUTÉES sans lui (ajout atomique en mode
         # O_APPEND, pas de rotation) plutôt que perdues
         with os.fdopen(_ouvrir_prive(EVTS, os.O_WRONLY | os.O_APPEND | os.O_CREAT), "a", encoding="utf-8") as f:
             f.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in evs))
     for e in evs:
         # sur la sortie d'ERREUR (journal systemd) : sur la sortie standard, la ligne se mêlait aux réponses JSON des
-        # outils en ligne de commande. Audit DUR-5 (RGPD art. 5.1.c/e) : SANS machine ni texte (adresses IP/MAC, noms
+        # outils en ligne de commande. (RGPD art. 5.1.c/e) : SANS machine ni texte (adresses IP/MAC, noms
         # de fichiers, domaines) — le détail n'est que dans evenements.jsonl, purgé à 30 jours ; journald ne reçoit que
         # gravité, type et clé (de quoi suivre le service sans donnée personnelle).
         print(f"[{e['gravite']}] {e['type']} {e['cle']}", file=sys.stderr, flush=True)
@@ -1563,7 +1563,7 @@ def _ecrire_lignes(evs):
 
 def evenement(gravite, type_, machine, cle, auteur="agent", _regrouper=REGROUPER_S, _cle_regroupement=None, **params):
     """Ajoute une ligne au journal. Le texte est rangé par clé de traduction + paramètres.
-    RES-2 : dédoublonnage (fenêtre _regrouper secondes, 0 = jamais ; _cle_regroupement remplace la clé par défaut
+    Dédoublonnage (fenêtre _regrouper secondes, 0 = jamais ; _cle_regroupement remplace la clé par défaut
     type+machine+clé+texte) et plafonds par minute ; la ligne renvoyée porte « regroupe »: True si elle n'a pas été
     écrite (comptée dans un résumé)."""
     params = {k: str(v)[:300] for k, v in params.items()}
@@ -1586,12 +1586,12 @@ RE_CLE_PORTAIL = re.compile(r"msg\.portail_[a-z_]{1,40}")
 GRAVITES_PORTAIL = ("info", "important")
 
 
-IMPORT_PORTAIL_MAX = 20   # W-B1 : budget de l'import par tour de l'agent (une minute)
+IMPORT_PORTAIL_MAX = 20   # budget de l'import par tour de l'agent (une minute)
 PARAMS_PORTAIL_INTERDITS = ("auteur", "machine", "cle", "gravite", "type_")
 
 
 def ouvrir_fd_ordinaire(chemin, flags, mode=0o600, dir_fd=None):
-    """W-M2 (vérification de 732d921, 17/12) : os.open SANS suivre de lien, puis fstat AVANT tout fdopen : si ce n'est
+    """17/12/2026 : os.open SANS suivre de lien, puis fstat AVANT tout fdopen : si ce n'est
     pas un fichier ordinaire (dossier, tube…), le descripteur est FERMÉ et OSError est levée (jamais de fuite)."""
     kw = {"dir_fd": dir_fd} if dir_fd is not None else {}
     if not O_NOFOLLOW and dir_fd is None and os.path.islink(chemin):   # hors Linux (essais) : lien refusé quand même
@@ -1610,7 +1610,7 @@ _import_bloque_t = {"t": 0.0}
 
 
 def _import_bloque():
-    """X-B9 : l'import des évènements du portail est bloqué (dossier non retirable à la place du fichier…) : évènement
+    """L'import des évènements du portail est bloqué (dossier non retirable à la place du fichier…) : évènement
     IMPORTANT d'auteur « box », au plus une fois par heure (le service ne fait plus disparaître ses traces en silence)."""
     if time.time() - _import_bloque_t["t"] < 3600:
         return
@@ -1622,15 +1622,15 @@ def _import_bloque():
 
 
 def importer_evenements_portail(chemin=None, maxi=500):
-    """V-M1 (vérification de 937cc39, 17/12) : verse au journal de la box les évènements écrits par le service du
+    """17/12/2026 : verse au journal de la box les évènements écrits par le service du
     portail dans SON fichier. Le fichier est d'abord RENOMMÉ (dans le dossier ouvert sans suivre de lien : le service
     continue d'écrire dans un nouveau), puis lu sans suivre de lien (fichier ordinaire, 1 Mio au plus), puis effacé.
     Seules les lignes de type « portail », clé « msg.portail_*  », gravité info/important, paramètres courts (noms en
     minuscules, jamais « _… ») sont reprises (le service compromis ne peut ni forger une alerte critique, ni un
     évènement d'un autre composant).
-    W-M1 / W-M2 (vérification de 732d921, 17/12) : rien de ce que le service écrit ne peut la faire lever (sinon
+    17/12/2026 : rien de ce que le service écrit ne peut la faire lever (sinon
     l'agent écrirait lui-même une alerte critique « étape impossible ») ; un dossier posé à la place du fichier ou de « .import » est retiré
-    (rmdir) ; aucun descripteur n'est perdu. W-B1 : 20 lignes au plus par tour, machine « portail », regroupement
+    (rmdir) ; aucun descripteur n'est perdu. 20 lignes au plus par tour, machine « portail », regroupement
     ordinaire ; le surplus est compté dans UNE ligne de résumé.
     Droits du produit : dossier /var/lib/ianpf/portail à root 0700 (install.sh), agent root : il le lit. Agent lancé
     HORS root (essai-maj-chaine sous nobody, 17/12) = situation normale, rien à importer (aucune étape « impossible ») ;
@@ -1661,7 +1661,7 @@ def importer_evenements_portail(chemin=None, maxi=500):
                     try:
                         os.rmdir(loc(x), **kw)
                     except OSError:
-                        # X-B9 (vérification de 1c4adb8, 17/12) : dossier NON vide posé par le service : retiré en
+                        # 17/12/2026 : dossier NON vide posé par le service : retiré en
                         # entier, par descripteur de dossier, SANS suivre de lien (rmtree résistant aux liens) ;
                         # sinon (plate-forme sans cette garantie) laissé et signalé plus bas
                         if dfd is not None and getattr(shutil.rmtree, "avoids_symlink_attacks", False):
@@ -1676,7 +1676,7 @@ def importer_evenements_portail(chemin=None, maxi=500):
         except FileNotFoundError:
             return 0                                   # rien d'écrit par le service : cas normal
         except OSError:
-            _import_bloque()                           # X-B9 : import impossible = signalé (une fois par heure)
+            _import_bloque()                           # import impossible = signalé (une fois par heure)
             return 0
         try:
             fd = ouvrir_fd_ordinaire(loc(pris), os.O_RDONLY, dir_fd=dfd)
@@ -1738,8 +1738,8 @@ atexit.register(vider_regroupes, True)
 
 def lire_evenements(n=300, depuis=0.0, types=None):
     """Lit la fin du journal seulement (le fichier peut grossir sous une attaque). Juste après une rotation par
-    taille (RES-1), le complément est pris à la fin de evenements.jsonl.1.
-    P14B-IA : « types » = seuls ces types d'évènements, filtrés AVANT de garder les n derniers (et sans la borne des
+    taille, le complément est pris à la fin de evenements.jsonl.1.
+    « types » = seuls ces types d'évènements, filtrés AVANT de garder les n derniers (et sans la borne des
     5000 dernières lignes) : une inondation d'évènements d'autres types ne chasse plus une preuve de la fenêtre."""
     budget = 2_000_000
     morceaux = []
@@ -1781,7 +1781,7 @@ def lire_evenements(n=300, depuis=0.0, types=None):
 
 
 
-# ZONE-CIBLES-RÉSEAU point 2 (décision de l'éditeur, 10/12/2026) : une action déclenchée par une ALERTE
+# Choix ElectroniSafe (10/12/2026) : une action déclenchée par une ALERTE
 # vise la machine de CETTE alerte, citée par son repère et revérifiée ici. Jamais de cible par défaut ni de « dernière
 # connue ». Repère NON secret (horodatage, machine, clé de l'évènement) : l'interface le calcule ; il ne part jamais
 # vers un tiers (le repère envoyé au service d'IA, lui, est salé : ianpf_ia.ref_evenement).
@@ -1835,7 +1835,7 @@ def _ligne_recente(ligne, limite):
 
 
 def _purger_fichier(chemin, limite):
-    """Purge EN FLUX (audit résilience RES-3) : lecture ligne à ligne vers un fichier temporaire SANS le verrou global ;
+    """Purge EN FLUX : lecture ligne à ligne vers un fichier temporaire SANS le verrou global ;
     le verrou n'est pris que pour recopier les lignes arrivées pendant la lecture et renommer. Mémoire constante
     (une ligne à la fois), quelle que soit la taille du journal. Renvoie le nombre de lignes retirées."""
     try:
@@ -1963,11 +1963,11 @@ def nom_machine(ip):
     (DHCP, mDNS, NetBIOS), fabricant. Sans aucun nom connu : l'adresse seule."""
     ip = str(ip)
     app = _json_sur(INVENTAIRE).get("appareils", {})
-    # audit SYS-10 : plusieurs fiches peuvent porter la même IP (un poste peut se faire passer pour un autre) ;
+    # plusieurs fiches peuvent porter la même IP (un poste peut se faire passer pour un autre) ;
     # on retient la fiche dont l'adresse matérielle est CELLE VUE MAINTENANT (ARP de la box, sinon src_lien) ;
     # si aucune ne colle, aucun nom déclaré n'est rendu (jamais le nom d'un serveur pour l'usurpateur)
     fiches = {m: v for m, v in (app.items() if isinstance(app, dict) else []) if isinstance(v, dict) and v.get("ip") == ip}
-    # passage 10 (09/12) : SANS ping (sonder=False). Avec le ping, chaque message nommant une machine isolée attendait
+    # 09/12/2026 : SANS ping (sonder=False). Avec le ping, chaque message nommant une machine isolée attendait
     # 1 s (elle ne répond plus) : isoler() passait de 0,15 s à 2,2 s (2 messages) et le fil d'alertes de l'agent aussi
     vue = mac_actuelle(ip, sonder=False) if ipv4(ip) else ""
     mac, a = "", {}
@@ -2006,7 +2006,7 @@ RE_TEL_NOTIF = re.compile(r"(?:\+|00)?\d[\d .()/-]{7,}\d")
 
 
 def texte_notification_ia(t, n=600):
-    """Texte LIBRE d'un modèle envoyé par courriel / ntfy (audit B6) : sans lien, adresse de courriel ni numéro de
+    """Texte LIBRE d'un modèle envoyé par courriel / ntfy : sans lien, adresse de courriel ni numéro de
     téléphone (un modèle manipulé ne peut pas faire envoyer un hameçonnage « signé » par la box), borné."""
     t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", str(t or ""))
     t = RE_COURRIEL_NOTIF.sub("[adresse retirée]", t)
@@ -2015,7 +2015,7 @@ def texte_notification_ia(t, n=600):
     return t[:n]
 
 
-# --- Audit résilience RES-2 : alertes envoyées HORS du fil de lecture, plafonnées pour TOUS les processus ----------
+# --- alertes envoyées HORS du fil de lecture, plafonnées pour TOUS les processus ----------
 PLAFOND_ALERTES = (20, 3600)          # au plus 20 envois par heure (réglage ALERTE_PLAFOND_HEURE), tous services
 ALERTE_MEME_SUJET_S = 600             # un même sujet : au plus une fois par 10 min
 _file_alertes = queue.Queue(maxsize=200)
@@ -2027,12 +2027,12 @@ def _alertes_fichier():
     return os.path.join(os.path.dirname(EVTS), "alertes-envoyees.json")
 
 
-NTFY_SUJET_MIN = 22         # SYS-3 : un sujet ntfy court se devine (il vaut mot de passe sur un serveur public)
+NTFY_SUJET_MIN = 22         # un sujet ntfy court se devine (il vaut mot de passe sur un serveur public)
 NIVEAUX_ALERTE = {"critique": "critique", "important": "importante", "importante": "importante", "info": "information"}
 
 
 def alerte_detaillee(c=None):
-    """SYS-3 (RGPD) : le détail (machine, adresse, motif) ne part vers le courriel / ntfy (tiers) que si
+    """RGPD : le détail (machine, adresse, motif) ne part vers le courriel / ntfy (tiers) que si
     l'administrateur l'a CHOISI (ALERTE_DETAIL=oui, posé par l'interface avec la mention du destinataire tiers) ;
     par défaut, alerte minimale. Un sujet ntfy trop court force aussi le mode minimal."""
     c = c or lire_conf()
@@ -2061,7 +2061,7 @@ def textes_langue(langue):
 
 
 def langue_site(c=None):
-    """P14B-GARDE-IDS : langue du site (LANGUE de ianpf.conf, choisie à l'installation) ; à défaut le français."""
+    """Langue du site (LANGUE de ianpf.conf, choisie à l'installation) ; à défaut le français."""
     l = str((c or lire_conf()).get("LANGUE", "")).strip().lower()
     return l if re.fullmatch(r"[a-z]{2}", l) and textes_langue(l) else "fr"
 
@@ -2077,7 +2077,7 @@ def texte_langue(cle, params=None, langue=None):
         return modele
 
 
-# P14B-GARDE-IDS (10/12/2026) : le courriel d'alerte était en FRANÇAIS quelle que soit la langue du site, et une panne
+# 10/12/2026 : le courriel d'alerte était en FRANÇAIS quelle que soit la langue du site, et une panne
 # de l'inspection partait en « Une alerte de niveau critique » (mode minimal), sans rien dire de la panne. Une panne
 # de la box (clés msg.inspection_* : compteurs seulement, aucune machine, adresse, nom ni fichier) part désormais avec
 # son objet et son texte dans la langue du site ; toute autre alerte en mode minimal, traduite elle aussi.
@@ -2115,7 +2115,7 @@ def alerte_minimale(gravite="important", langue=None):
             "ce canal.")
 
 
-# SYS-2 (RGPD) : lignes des journaux distants (relais syslog de ianpf_systeme) reconstruites ICI à partir de la clé
+# RGPD : lignes des journaux distants (relais syslog de ianpf_systeme) reconstruites ICI à partir de la clé
 # du message et de paramètres typés, jamais du texte libre (où noms, comptes, fichiers et domaines sont fondus).
 RE_P_IP4 = re.compile(r"(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?!\.?\d)(?![\w])")
 RE_P_IP6 = re.compile(r"(?<![\w:.])((?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}(?:%[\w.-]+)?)(?![\w:])")
@@ -2225,7 +2225,7 @@ def _autoriser_envoi(sujet, maintenant=None, resume=False):
     except OSError:
         return True, 0                       # registre impossible : on n'étouffe pas l'alerte
     try:
-        # Y-M1 : registre tenu par un autre (service confiné compromis) = l'alerte part quand même, sans compte
+        # registre tenu par un autre (service confiné compromis) = l'alerte part quand même, sans compte
         if not flock_borne(verrou, 30):
             return True, 0
         try:
@@ -2272,7 +2272,7 @@ def _envoyer_alerte(sujet, texte, resume=False, gravite="important", cle=None, p
     if resume and not annonce:
         return False
     if not alerte_detaillee(c) and not pb:
-        # SYS-3 : mode minimal (défaut) : rien qui désigne une machine ou une personne ne sort vers le tiers
+        # mode minimal (défaut) : rien qui désigne une machine ou une personne ne sort vers le tiers
         if not resume:                   # le résumé ne porte qu'un nombre : inchangé
             sujet, texte = alerte_minimale(gravite, langue_site(c))
     if annonce:
@@ -2304,11 +2304,11 @@ atexit.register(_attendre_alertes)
 
 
 def prevenir(sujet, texte, attendre=False, gravite=None, cle=None, params=None):
-    """Courriel / ntfy à l'administrateur. RES-2 : jamais dans le fil appelant (sendmail et curl peuvent prendre 35 s :
+    """Courriel / ntfy à l'administrateur. Jamais dans le fil appelant (sendmail et curl peuvent prendre 35 s :
     le fil qui lit eve.json ne doit pas attendre) ; file bornée + fil d'envoi ; plafond global par heure et même sujet
     au plus une fois par 10 min, le surplus étant annoncé (« N alertes regroupées ») avec l'envoi suivant ou dans le
     résumé horaire (prevenir_resume). attendre=True : envoi dans le fil appelant (outils, essais)."""
-    # SYS-3 : gravité du mode minimal = celle de l'évènement écrit juste avant par ce fil (sinon « importante »)
+    # gravité du mode minimal = celle de l'évènement écrit juste avant par ce fil (sinon « importante »)
     gravite = gravite or getattr(_derniere_gravite, "g", "important")
     if attendre:
         return _envoyer_alerte(sujet, texte, gravite=gravite, cle=cle, params=params)
@@ -2335,15 +2335,15 @@ def _prevenir_direct(sujet, texte):
     c = lire_conf()
     dest = c.get("ALERTE_COURRIEL", "").strip()
     if dest and re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", dest):
-        # P14B-GARDE-IDS : objet encodé (RFC 2047) : les 24 langues (grec, bulgare…) passent intactes
+        # objet encodé (RFC 2047) : les 24 langues (grec, bulgare…) passent intactes
         from email.header import Header
         objet = Header(f"[IA-N Pare-feu] {sujet}", "utf-8").encode()
         msg = (f"To: {dest}\nSubject: {objet}\nMIME-Version: 1.0\n"
                f"Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\n{texte}\n")
         try:
-            # SYS-3 : -oi (une ligne réduite à « . » ne coupe plus le message) ; échec = évènement, plus de silence
+            # -oi (une ligne réduite à « . » ne coupe plus le message) ; échec = évènement, plus de silence
             # SORTIE JSON (10/12/2026) : sortie capturée (jamais héritée : un « --cli » répond en JSON sur stdout)
-            # P14B-GARDE-IDS : IANPF_SENDMAIL (banc : récepteur de test pendant la batterie ; défaut : sendmail du système)
+            # IANPF_SENDMAIL (banc : récepteur de test pendant la batterie ; défaut : sendmail du système)
             r = subprocess.run([os.environ.get("IANPF_SENDMAIL") or "/usr/sbin/sendmail", "-oi", "-t"], input=msg, text=True, timeout=20, capture_output=True)
             if getattr(r, "returncode", 0):
                 _echec_canal("courriel", f"code {r.returncode}")
@@ -2353,7 +2353,7 @@ def _prevenir_direct(sujet, texte):
     if re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/[A-Za-z0-9._/-]*", url):
         entetes = ""
         try:
-            entetes = _entetes_ntfy()          # D-SYS-7 : jeton jamais sur la ligne de commande (ps) ni dans un journal
+            entetes = _entetes_ntfy()          # jeton jamais sur la ligne de commande (ps) ni dans un journal
             r = subprocess.run(["curl", "-s", "--fail", "-m", "10", "--proto", "=https", "--data-binary", "@-", "-H",
                                 f"Title: IA-N Pare-feu - {sujet}", *(["-H", "@" + entetes] if entetes else []), url],
                                input=texte, text=True, timeout=15, capture_output=True)   # réponse du serveur ntfy : jamais sur stdout
@@ -2374,7 +2374,7 @@ RE_JETON_NTFY = re.compile(r"[A-Za-z0-9._~+/=-]{8,256}")
 
 
 def _entetes_ntfy():
-    """D-SYS-7 : jeton ntfy (facultatif) -> fichier d'en-têtes temporaire 0600 pour « curl -H @fichier » (curl >= 7.55).
+    """Jeton ntfy (facultatif) -> fichier d'en-têtes temporaire 0600 pour « curl -H @fichier » (curl >= 7.55).
     Absent, illisible ou de forme invalide : "" (envoi sans jeton, comme avant). Le jeton n'est jamais journalisé."""
     try:
         with open(NTFY_JETON, encoding="ascii") as f:
@@ -2398,7 +2398,7 @@ _derniere_gravite = threading.local()
 
 
 def _echec_canal(canal, detail):
-    """SYS-3 : un envoi d'alerte raté laisse une trace (au plus 1 par heure et par canal), sans destinataire ni URL."""
+    """Un envoi d'alerte raté laisse une trace (au plus 1 par heure et par canal), sans destinataire ni URL."""
     t = time.time()
     print(f"alerte {canal} non envoyée : {detail}", file=sys.stderr, flush=True)
     if t - _echecs_canal.get(canal, 0) < 3600:
@@ -2419,7 +2419,7 @@ def _sortie(cmd):
 
 
 def sonde_hors_espace():
-    """P17S (11/12/2026) : vrai si une SONDE réseau (ping) lancée maintenant partirait de l'espace réseau de l'HÔTE
+    """11/12/2026 : vrai si une SONDE réseau (ping) lancée maintenant partirait de l'espace réseau de l'HÔTE
     alors que la box vit dans un espace à part (NETNS réglé) qu'on ne peut ni rejoindre (/run/netns/<ns> absent) ni
     habiter déjà : dans_netns() lancerait alors la commande telle quelle et la sonde sortirait par l'interface de
     l'hôte (au banc : eno2, réseau du bureau). La sonde est alors refusée : seule la table ARP est lue.
@@ -2521,7 +2521,7 @@ def controle_mac(ip, mac, c=None, t=None, complet=True):
         return ""
     autres = ips - {ip}
     if autres:
-        # audit VPN-1 (D-VPN-1) : une machine qui s'est donné une 2e adresse reste UNE machine : acceptée si toutes ses
+        # une machine qui s'est donné une 2e adresse reste UNE machine : acceptée si toutes ses
         # adresses sont internes, non protégées (vérifié plus haut) et apprises sur le MÊME port que l'adresse isolée
         ports_autres = {p for i, m, p in t["liens"] if m == mac}
         if not all(interne(i) for i in autres) or len(ports_autres) > 1 or (ports and ports_autres - ports):
@@ -2556,7 +2556,7 @@ def _sous_plafond(etat, auteur_ia, maintenant, force="forte", auteur="", mac="",
         n, fen = PLAFOND_IA
         pris = [h for h in ia if h["ts"] > maintenant - fen]
     elif non_approuve:
-        # audit VPN-5 : poste Windows non approuvé -> plafond propre, compté à part
+        # poste Windows non approuvé -> plafond propre, compté à part
         n, fen = PLAFOND_POSTES_NON_APPROUVES
         pris = [h for h in hist if h["ts"] > maintenant - fen and h.get("non_approuve")]
     else:
@@ -2564,7 +2564,7 @@ def _sous_plafond(etat, auteur_ia, maintenant, force="forte", auteur="", mac="",
         pris = [h for h in hist if h["ts"] > maintenant - fen and h["auteur"] != "administrateur"
                 and h.get("force", "forte") == force and not h.get("non_approuve")]
         if force != "faible":
-            # audit VPN-1 : compté PAR MACHINE (adresse matérielle, sinon IP) : une machine qui change d'adresse ne
+            # compté PAR MACHINE (adresse matérielle, sinon IP) : une machine qui change d'adresse ne
             # consomme pas un isolement de plus
             machines = {h.get("mac") or h.get("ip") for h in pris}
             return (bool(mac) and mac in machines) or len(machines) < n
@@ -2572,19 +2572,19 @@ def _sous_plafond(etat, auteur_ia, maintenant, force="forte", auteur="", mac="",
 
 
 def _ajout_compte(ensemble, valeur, t):
-    """revue de sécurité n° 4 : ajout dans un ensemble COMPLÉMENTAIRE du pont (quarantaine6, quarantaine_port) ; un échec
+    """Ajout dans un ensemble COMPLÉMENTAIRE du pont (quarantaine6, quarantaine_port) ; un échec
     compte comme isolement non posé, sauf si l'ensemble n'existe pas dans ce mode (aucun effet attendu)."""
     if nft("add", "element", "bridge", "ianpf", ensemble, "{", valeur, *t, "}").returncode == 0:
         return True
     return nft("list", "set", "bridge", "ianpf", ensemble).returncode != 0
 
 
-BANS_NON_REMIS = []   # revue de sécurité n° 4 : bannissements que reappliquer() n'a pas pu reposer
+BANS_NON_REMIS = []   # bannissements que reappliquer() n'a pas pu reposer
 
 
 def _poser(ip, mac, duree, liees=(), port=""):
     """Pose la quarantaine dans le pare-feu. Renvoie False si nftables a refusé un élément.
-    D-VPN-1 : liees = autres IPv4 de la MÊME machine (même adresse matérielle, même port), posées aussi dans
+    liees = autres IPv4 de la MÊME machine (même adresse matérielle, même port), posées aussi dans
     quarantaine et quarantaine_lien ; port = port du pont où cette machine est SEULE (ensemble quarantaine_port,
     posé par ianpf-pare-feu ; absent = sans effet, l'isolement par adresses reste)."""
     t = ["timeout", f"{duree}s"] if duree else []
@@ -2596,8 +2596,8 @@ def _poser(ip, mac, duree, liees=(), port=""):
             ok = nft("add", "element", "bridge", "ianpf", "quarantaine_mac", "{", mac, *t, "}").returncode == 0 and ok
             ok = nft("add", "element", "bridge", "ianpf", "quarantaine_lien", "{", mac, ".", ip, *t, "}").returncode == 0 and ok
             for autre in liees:
-                if ":" in autre:      # IPv6 de la même machine -> quarantaine6 (posé par ianpf-pare-feu, D-VPN-1b)
-                    # revue de sécurité n° 4 : l'échec compte (l'IPv6 d'une machine isolée restait ouverte sans alerte)
+                if ":" in autre:      # IPv6 de la même machine -> quarantaine6 (posé par ianpf-pare-feu)
+                    # l'échec compte (l'IPv6 d'une machine isolée restait ouverte sans alerte)
                     ok = _ajout_compte("quarantaine6", autre, t) and ok
                     subprocess.run(dans_netns(["conntrack", "-D", "-f", "ipv6", "-s", autre]), capture_output=True)
                     continue
@@ -2606,7 +2606,7 @@ def _poser(ip, mac, duree, liees=(), port=""):
                          "}").returncode == 0 and ok
                 subprocess.run(dans_netns(["conntrack", "-D", "-s", autre]), capture_output=True)
         if port and RE_IFACE.match(port):
-            ok = _ajout_compte("quarantaine_port", f'"{port}"', t) and ok   # complément (revue de sécurité n° 4)
+            ok = _ajout_compte("quarantaine_port", f'"{port}"', t) and ok   # complément
     subprocess.run(dans_netns(["conntrack", "-D", "-s", ip]), capture_output=True)
     return ok
 
@@ -2617,7 +2617,7 @@ def _retirer_mac(ip, mac):
 
 
 def _retirer_liees(info):
-    """D-VPN-1 : retire les adresses liées et le port posés avec un isolement."""
+    """Retire les adresses liées et le port posés avec un isolement."""
     mac = info.get("mac", "") if RE_MAC.match(info.get("mac", "") or "") else ""
     for autre in info.get("ips_liees") or []:
         if ":" in str(autre):
@@ -2634,7 +2634,7 @@ def _retirer_liees(info):
 
 
 def _complements(ip, mac, t, c=None):
-    """D-VPN-1 : (autres IPv4 de la machine, port du pont où elle est seule) pour une adresse matérielle VALIDÉE."""
+    """(autres IPv4 de la machine, port du pont où elle est seule) pour une adresse matérielle VALIDÉE."""
     if not mac or not t:
         return [], ""
     prot = protegees()
@@ -2651,7 +2651,7 @@ def _complements(ip, mac, t, c=None):
 
 
 def _ipv6_de_mac(mac, prot=()):
-    """D-VPN-1 : adresses IPv6 internes de la machine (table des voisins IPv6 de la box), pour quarantaine6."""
+    """Adresses IPv6 internes de la machine (table des voisins IPv6 de la box), pour quarantaine6."""
     out = set()
     for l in _sortie(["ip", "-6", "neigh", "show"]).splitlines()[:20000]:
         m = re.match(r"^([0-9a-fA-F:]+) .*lladdr ([0-9a-f]{2}(?::[0-9a-f]{2}){5})", l)
@@ -2667,7 +2667,7 @@ def _ipv6_de_mac(mac, prot=()):
 
 
 def _mac_sure(ip, c, t):
-    """D-VPN-1 point 3 : adresse matérielle de la machine, par l'ARP de la box puis, à défaut ou si refusée, par la
+    """Adresse matérielle de la machine, par l'ARP de la box puis, à défaut ou si refusée, par la
     liaison apprise sur le trafic (src_lien) ; la première qui passe controle_mac(). Renvoie (mac, refus)."""
     candidats = []
     m = mac_de(ip)
@@ -2710,7 +2710,7 @@ def isoler(ip, cle_motif, type_, auteur="agent", force="forte", approuve=None, *
     - indices « faibles » (falsifiables par un tiers) : isolement limité à 4 h ;
     - plafonds : au-delà, simple alerte (une attaque par faux paquets ne peut pas couper toute l'entreprise) ;
       comptés par MACHINE (adresse matérielle) ; approuve=False (poste Windows non approuvé) : plafond à part ;
-    - D-VPN-1 : les autres IPv4 de la même machine (même adresse matérielle, même port) sont isolées avec elle, et
+    - les autres IPv4 de la même machine (même adresse matérielle, même port) sont isolées avec elle, et
       le port du pont aussi quand elle y est seule."""
     c = lire_conf()
     par_ia = str(auteur).startswith("ia")
@@ -2730,8 +2730,8 @@ def isoler(ip, cle_motif, type_, auteur="agent", force="forte", approuve=None, *
     # autodéfense ACTIVÉE par l'administrateur (avec son code) : vaut accord d'isolement automatique pour l'IA
     auto = humain or c.get("ISOLEMENT_AUTO", "oui") == "oui" or (auteur == "ia-auto" and autodefense_active())
     non_enregistre = ""
-    # Y-B1 (vérification de 30a9359) : la sécurité d'abord. Verrou global tenu au-delà de son attente = l'isolement est
-    # FAIT quand même (règle posée dans le pare-feu), gardé en mémoire et enregistré dès que le verrou revient (RES-4),
+    # la sécurité d'abord. Verrou global tenu au-delà de son attente = l'isolement est
+    # FAIT quand même (règle posée dans le pare-feu), gardé en mémoire et enregistré dès que le verrou revient,
     # avec alerte « isolée mais non enregistrée ». Avant : opération abandonnée, machine NON isolée.
     verrou = Verrou()
     sans_verrou = ""
@@ -2771,12 +2771,12 @@ def isoler(ip, cle_motif, type_, auteur="agent", force="forte", approuve=None, *
                     raise OSError(11, sans_verrou)
                 sauver_etat(etat)
             except OSError as x:
-                # RES-4 : l'isolement EST posé dans le pare-feu ; on ne l'avale pas en silence. Gardé en mémoire et
+                # l'isolement EST posé dans le pare-feu ; on ne l'avale pas en silence. Gardé en mémoire et
                 # réinjecté dans le prochain état chargé (enregistré dès que l'écriture redevient possible).
-                # AA-B3 / AB-B1 : l'entrée d'historique (plafond des isolements automatiques) part AVEC la fiche
+                # l'entrée d'historique (plafond des isolements automatiques) part AVEC la fiche
                 _EN_ATTENTE[ip] = dict(etat["isolees"][ip], _hist=etat["historique"][-1])
-                if not _attente_noter(ip, _EN_ATTENTE[ip]):   # Z-M1 : survit au processus et au rechargement
-                    _HORS_FICHIER.add(ip)                        # AA-M3 : mémoire seule, gardée telle quelle
+                if not _attente_noter(ip, _EN_ATTENTE[ip]):   # survit au processus et au rechargement
+                    _HORS_FICHIER.add(ip)                        # mémoire seule, gardée telle quelle
                 non_enregistre = str(x)[:200]
     finally:
         if not sans_verrou:
@@ -2801,7 +2801,7 @@ def isoler(ip, cle_motif, type_, auteur="agent", force="forte", approuve=None, *
                  "Elle ne peut plus parler qu'au pare-feu. Débranchez-la, faites-la nettoyer, "
                  "puis libérez-la depuis l'interface.")
     else:
-        # RES-2 : au plus UNE ligne et UNE alerte par machine et par heure (le journal du banc en comptait 588 par
+        # au plus UNE ligne et UNE alerte par machine et par heure (le journal du banc en comptait 588 par
         # minute pour une seule machine) ; les suivantes sont comptées dans le résumé « N évènements regroupés »
         ev = evenement("critique", type_, ip, "msg.isolement_recommande", auteur=auteur, raison=raison,
                        _regrouper=3600, _cle_regroupement=("recommande", ip))
@@ -2814,7 +2814,7 @@ def isoler(ip, cle_motif, type_, auteur="agent", force="forte", approuve=None, *
 
 def liberer(ip, auteur="admin"):
     if ":" in str(ip) and ip_bannissable(ip):
-        # FIL-2 (D4) : levée d'un bannissement IPv6 (les isolements restent IPv4 / adresse matérielle)
+        # levée d'un bannissement IPv6 (les isolements restent IPv4 / adresse matérielle)
         ip = str(ipaddress.IPv6Address(ip))
         with Verrou():
             e = charger_etat()
@@ -2828,12 +2828,12 @@ def liberer(ip, auteur="admin"):
     with Verrou():
         e = charger_etat()
         info = e["isolees"].pop(ip, {})
-        _attente_liberer(ip)   # Z-M1 : une libération n'est jamais annulée par un isolement « en attente »
+        _attente_liberer(ip)   # une libération n'est jamais annulée par un isolement « en attente »
         for famille, ens, val in (("bridge", "quarantaine", ip), ("inet", "quarantaine_vpn", ip),
                                   ("inet", "bannis", ip)):
             nft("delete", "element", famille, "ianpf", ens, "{", val, "}")
         if isinstance(info, dict):
-            _retirer_liees(info)                 # D-VPN-1 : autres adresses de la machine et port du pont
+            _retirer_liees(info)                 # autres adresses de la machine et port du pont
         if RE_MAC.match(info.get("mac", "") or ""):
             _retirer_mac(ip, info["mac"])
         e["bannies"].pop(ip, None)
@@ -2844,7 +2844,7 @@ def liberer(ip, auteur="admin"):
 
 
 # ------------------------------------------------------------------ DÉBANNIR (09/12/2026, exigence produit)
-# Passage 10 : une adresse bannie par CrowdSec restait dans l'ensemble nft du videur (« ip crowdsec ») alors que sa
+# une adresse bannie par CrowdSec restait dans l'ensemble nft du videur (« ip crowdsec ») alors que sa
 # décision était supprimée (cscli decisions delete) : le trafic restait jeté jusqu'à l'échéance (4 h). Lever un
 # bannissement = (1) ensembles « bannis »/« bannis6 » de la box, (2) décisions CrowdSec de TOUTES origines, (3) liste
 # blanche CrowdSec temporaire (le videur ne la repose pas : ni une liste communautaire, ni une décision rejouée),
@@ -2896,7 +2896,7 @@ def ou_est_bannie(ip, ensembles=None):
         rc = nft("get", "element", fam, tab, ens, "{", str(ip), "}").returncode
         if rc == 0:
             reste.append(f"{fam} {tab} {ens}")
-        elif rc == 124:   # Z-B7 (vérification de c287570) : nft sans réponse = INCONNU, jamais pris pour « absente »
+        elif rc == 124:   # nft sans réponse = INCONNU, jamais pris pour « absente »
             reste.append(f"{fam} {tab} {ens} (?)")
     return reste
 
@@ -2923,7 +2923,7 @@ def debannir(ip, auteur="administrateur", depuis="?"):
             return None
     elif not ipv4(ip):
         return None
-    # Y-B2 (vérification de 30a9359) : levée ET exception inscrites dans la MÊME prise du verrou, AVANT CrowdSec
+    # levée ET exception inscrites dans la MÊME prise du verrou, AVANT CrowdSec
     # (drapeau « en_cours ») : un abandon du verrou entre deux étapes ne laisse plus une liste blanche CrowdSec posée
     # sans exception visible ni annulable dans l'interface.
     fiche = {"jusqu_a": int(time.time()) + _grace_s(), "auteur": str(auteur)[:32],
@@ -2936,7 +2936,7 @@ def debannir(ip, auteur="administrateur", depuis="?"):
         avant = ex.get(ip)
         if isinstance(avant, dict) and avant.get("en_cours"):
             avant = avant.get("avant")        # levée précédente interrompue : son « avant » à elle
-        # AA-B8 (vérification de 9646e3b) : l'exception d'AVANT est gardée dans la fiche « en_cours » : une reprise
+        # l'exception d'AVANT est gardée dans la fiche « en_cours » : une reprise
         # par la veille la remet si CrowdSec refuse (jamais une liste blanche encore valide devenue invisible)
         ex[ip] = dict(fiche, en_cours=True, **({"avant": avant} if isinstance(avant, dict) else {}))
         e["exceptions"] = ex
@@ -2945,11 +2945,11 @@ def debannir(ip, auteur="administrateur", depuis="?"):
     m = RE_DEC_SUPPR.search(((r.stdout or "") + (r.stderr or "")) if r is not None else "")
     decisions = int(m.group(1)) if m else (0 if r is not None and r.returncode == 0 else -1)
     blanche = _liste_blanche_crowdsec(ip)
-    try:   # D-DEBANNIR-2 : exception visible (et annulable) dans l'interface ; sans liste blanche : remise d'avant
+    try:   # exception visible (et annulable) dans l'interface ; sans liste blanche : remise d'avant
         with Verrou():
             e = charger_etat()
             ex = e.get("exceptions") if isinstance(e.get("exceptions"), dict) else {}
-            # Z-B7 (vérification de c287570) : relue sous CETTE prise : une exception changée entre-temps (annulée par
+            # relue sous CETTE prise : une exception changée entre-temps (annulée par
             # l'administrateur, reprise par la veille, autre levée) n'est jamais écrasée par notre état d'avant
             if ex.get(ip) == dict(fiche, en_cours=True, **({"avant": avant} if isinstance(avant, dict) else {})):
                 if blanche:
@@ -2978,11 +2978,11 @@ def debannir(ip, auteur="administrateur", depuis="?"):
     return {"fait": not reste, "decisions": decisions, "liste_blanche": blanche, "reste": reste}
 
 
-DEBANNIR_EN_COURS_MAX_S = 300   # Z-B7 : levée interrompue (verrou abandonné, processus arrêté) reprise par la veille
+DEBANNIR_EN_COURS_MAX_S = 300   # levée interrompue (verrou abandonné, processus arrêté) reprise par la veille
 
 
 def reprendre_debannir_en_cours(maintenant=None):
-    """Z-B7 (vérification de c287570) : exception de levée restée « en_cours » (processus arrêté ou verrou abandonné
+    """Exception de levée restée « en_cours » (processus arrêté ou verrou abandonné
     entre la levée et la fin) : la veille de l'agent la REPREND : liste blanche CrowdSec reposée (idempotent) ; posée =
     exception ordinaire ; refusée = exception retirée (rien de visible qui ne soit vrai). Rend le nombre repris."""
     t = time.time() if maintenant is None else maintenant
@@ -3006,7 +3006,7 @@ def reprendre_debannir_en_cours(maintenant=None):
                 ex[ip] = {k: x for k, x in v.items() if k not in ("en_cours", "avant")}
             elif isinstance(v.get("avant"), dict) and _nombre(v["avant"].get("jusqu_a")) \
                     and v["avant"]["jusqu_a"] > t:
-                ex[ip] = {k: x for k, x in v["avant"].items() if k not in ("en_cours", "avant")}   # AA-B8
+                ex[ip] = {k: x for k, x in v["avant"].items() if k not in ("en_cours", "avant")}
             else:
                 ex.pop(ip, None)
             e["exceptions"] = ex
@@ -3028,7 +3028,7 @@ def _grace_s():
 
 
 def exceptions_debannir():
-    """D-DEBANNIR-2 : exceptions en cours (liste blanche CrowdSec posée par debannir) :
+    """Exceptions en cours (liste blanche CrowdSec posée par debannir) :
     [{"adresse", "jusqu_a" (horodatage), "auteur", "cree"}] ; les échues sont retirées de l'état."""
     t = time.time()
     with Verrou():
@@ -3043,7 +3043,7 @@ def exceptions_debannir():
 
 
 def annuler_exception(ip, auteur="administrateur", depuis="?"):
-    """D-DEBANNIR-2 : retire l'adresse de la liste blanche CrowdSec (une nouvelle attaque est de nouveau bannie par le
+    """Retire l'adresse de la liste blanche CrowdSec (une nouvelle attaque est de nouveau bannie par le
     videur). None = adresse invalide ; sinon {"fait"}. Toujours inscrit au journal (qui, quand, adresse, d'où)."""
     ip = str(ip).strip()
     if ":" in ip:
@@ -3093,7 +3093,7 @@ def bannir(ip, cle_motif, auteur="agent", duree=3600, **params):
     """Bannit une adresse EXTERNE pour un temps limité (jamais une adresse interne ni privée)."""
     par_ia = str(auteur).startswith("ia")
     ip = str(ip)
-    if ":" in ip:        # FIL-2 (D4) : IPv6 globale seulement, jamais une adresse du réseau local
+    if ":" in ip:        # IPv6 globale seulement, jamais une adresse du réseau local
         try:
             ip = str(ipaddress.IPv6Address(ip))      # forme canonique (une seule clé par adresse)
         except ValueError:
@@ -3292,10 +3292,10 @@ def reappliquer():
     with Verrou():
         etat = charger_etat()
         if etat.get("_illisible"):
-            # RES-5 : arrêt FERMÉ. État illisible sans copie valide : rien n'est retiré, rien n'est réécrit ; les
+            # arrêt FERMÉ. État illisible sans copie valide : rien n'est retiré, rien n'est réécrit ; les
             # éléments déjà dans le pare-feu restent (l'alerte critique est partie de charger_etat).
             raise EtatIllisible("état de la box illisible : isolements et bannissements en place gardés, rien réécrit")
-        # RES-11 : horloge non fiable (non synchronisée, ou reculée) -> aucune échéance n'est levée ; les éléments
+        # horloge non fiable (non synchronisée, ou reculée) -> aucune échéance n'est levée ; les éléments
         # sont reposés pour 15 min et réexaminés au passage suivant (toutes les 5 min)
         fiable = horloge_fiable(etat.get("horloge_max", 0), maintenant)
         if fiable:
@@ -3324,7 +3324,7 @@ def reappliquer():
             v["applique"] = _poser(ip, mac, duree, *(_plus if any(_plus) else ()))
         for ip in list(etat["bannies"]):
             b = etat["bannies"][ip]
-            reste = int(b.get("jusqu", 0) - maintenant)        # entrée validée par charger_etat (RES-5)
+            reste = int(b.get("jusqu", 0) - maintenant)        # entrée validée par charger_etat
             if not ip_bannissable(ip):
                 etat["bannies"].pop(ip); continue
             if reste <= 60:
@@ -3332,9 +3332,9 @@ def reappliquer():
                     etat["bannies"].pop(ip); continue
                 reste = 900
             if nft("add", "element", "inet", "ianpf", ensemble_ban(ip), "{", ip, "timeout", f"{reste}s", "}").returncode != 0:
-                BANS_NON_REMIS.append(ip)   # revue de sécurité n° 4 : compté (avant : ignoré)
+                BANS_NON_REMIS.append(ip)   # compté (avant : ignoré)
         sauver_etat(etat)
-    try:   # Z-M2 : relevé des sous-réseaux internes pour les services sans vue du réseau
+    try:   # relevé des sous-réseaux internes pour les services sans vue du réseau
         ecrire_reseaux_internes()
     except Exception as x:
         print("relevé des réseaux internes non écrit :", type(x).__name__, file=sys.stderr, flush=True)
@@ -3350,7 +3350,7 @@ _horloge = {"t": 0.0, "synchro": True}
 
 
 def horloge_fiable(horloge_max=0, maintenant=None):
-    """Audit résilience RES-11. Faux si l'heure a RECULÉ de plus de 5 min sous la plus grande heure déjà vue par
+    """Faux si l'heure a RECULÉ de plus de 5 min sous la plus grande heure déjà vue par
     reappliquer(), ou si systemd dit explicitement « NTPSynchronized=no » APRÈS 30 min de fonctionnement (au démarrage,
     chrony a besoin d'un moment). timedatectl absent (essais, autre système) : fiable."""
     maintenant = maintenant or time.time()

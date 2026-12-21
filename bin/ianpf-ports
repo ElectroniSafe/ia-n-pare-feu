@@ -14,10 +14,10 @@
 #   Toute variable d'essai posée = ni journal de la box, ni courriel.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
 SYSNET=${IANPF_SYSNET:-/sys/class/net}
@@ -79,7 +79,7 @@ for _ in $(seq 1 15); do
 done
 declare -A NOUV=(); manque=""; utilises=" "
 for r in $ROLES; do p=$(lire "$r"); existe "$p" && utilises="$utilises$p "; done
-# revue de sécurité n° 10 (15/12) : la carte d'administration (notée, ou portant la session en cours) n'est JAMAIS reprise
+# 15/12/2026 : la carte d'administration (notée, ou portant la session en cours) n'est JAMAIS reprise
 # pour un rôle du pont : la réparation automatique la mettait dans le pont (réseau du bureau ponté avec les PC)
 for c in $(lire ADMIN_CARTE) $(python3 -I /opt/ianpf/agent/ianpf_ports.py admin 2>/dev/null); do
   [[ $c =~ ^[A-Za-z0-9_.-]{1,15}$ ]] && utilises="$utilises$c "

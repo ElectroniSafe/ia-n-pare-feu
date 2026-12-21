@@ -1,11 +1,11 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (P19, 11/12/2026) : aucun essai du banc ne laisse de processus orphelin.
-# Passage 19 : après banc/essai-depots-dns-hote.sh, « python3 -I /tmp/tmp.X/dns.py bureau … » restait vivant (parent 1,
+# 11/12/2026 : après banc/essai-depots-dns-hote.sh, « python3 -I /tmp/tmp.X/dns.py bureau … » restait vivant (parent 1,
 # dans l'espace réseau jetable du « bureau ») ; il tenait le tube de sortie et le « | tail -1 » de l'appelant a attendu
 # de 01:51 à 08:15. Contrôles :
 #   1. texte : tout essai-*.sh / preuve-*.sh qui lance un serveur en arrière-plan pose un nettoyage EXIT + INT + TERM et
 #      détache ce serveur des descripteurs hérités (banc/verif-arriere-plan.py) ;
-#   2. nettoyage-essai.sh : un serveur lancé par une FONCTION en arrière-plan (cas du passage 19) est tué à la sortie,
+#   2. nettoyage-essai.sh : un serveur lancé par une FONCTION en arrière-plan (cas du 11/12/2026) est tué à la sortie,
 #      à la fin normale comme sur TERM ; témoin : l'ancien schéma (trap EXIT qui ne tue que $!) le laisse orphelin ;
 #   3. (root) essai-depots-dns-hote.sh joué derrière « | tail -1 » : il rend la main, et AUCUN processus ne tient
 #      encore son répertoire temporaire.
@@ -25,7 +25,7 @@ PY=python3; command -v python3 >/dev/null || PY=python
 v "texte : serveurs d'arrière-plan détachés (</dev/null >journal 2>&1) et nettoyage EXIT/INT/TERM partout" $? \
   "$(grep -c ' : ' "$R/texte.txt") défaut(s) : $(grep ' : ' "$R/texte.txt" | head -3 | sed "s#$BANC/##" | tr '\n' ';')"
 
-# 2. schéma du passage 19 : serveur lancé par une fonction en arrière-plan, sortie héritée, appelant derrière un tube
+# 2. schéma du 11/12/2026 : serveur lancé par une fonction en arrière-plan, sortie héritée, appelant derrière un tube
 cat > "$R/serveur.py" <<'PY'
 import sys, time
 time.sleep(float(sys.argv[1]))
@@ -68,7 +68,7 @@ v "essai_pieger, fin normale : tube rendu, aucun processus ne tient le répertoi
 set -- $(jouer nouveau term 2>/dev/null)
 v "essai_pieger, TERM reçu : tube rendu, serveur tué (descendants)" $([ "$2" = 0 ] && [ "$1" -le 5 ]; echo $?) "reste=$2 durée=$1 s"
 
-# 3. essai réel du passage 19 (root : espaces réseau jetables)
+# 3. essai réel du 11/12/2026 (root : espaces réseau jetables)
 E=$BANC/essai-depots-dns-hote.sh
 if [ "$(id -u)" != 0 ]; then
   echo "SAUTÉ (root requis) essai-depots-dns-hote.sh derrière « | tail -1 » sans orphelin"; saut=1
@@ -81,7 +81,7 @@ else
   kill -0 "$p" 2>/dev/null && { essai_tuer $(essai_descendants "$p") "$p"; echo "(tube toujours tenu après 180 s)" > "$R/p18.txt"; }
   wait "$p" 2>/dev/null; d=$(( $(date +%s) - t0 ))
   orph=$(essai_orphelins "$R/tmp-p18"); o=$?
-  v "essai-depots-dns-hote.sh | tail -1 : rend la main, aucun orphelin dans son répertoire temporaire (passage 19 : dns.py, 6 h 24)" \
+  v "essai-depots-dns-hote.sh | tail -1 : rend la main, aucun orphelin dans son répertoire temporaire (11/12/2026 : dns.py, 6 h 24)" \
     "$o" "durée ${d} s ; dernière ligne : $(cat "$R/p18.txt") ; orphelins : $(tr '\n' ';' <<<"$orph")"
 fi
 if [ "$saut" = 0 ]; then echo "Bilan : $ok réussis, $ko échoués."; else echo "Bilan : $ok réussis, $ko échoués, $saut SAUTÉ (root requis) : essai INCOMPLET"; fi

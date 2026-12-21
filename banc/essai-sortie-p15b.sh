@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (aucun réseau, aucun service, rien d'installé) : P15B-SORTIE (10/12/2026).
-# Au passage 15 bis, la porte M1 (lancée en root sur l'hôte du banc) a joué bin/ianpf-listes avec une configuration
+# Le 10/12/2026, la porte M1 (lancée en root sur l'hôte du banc) a joué bin/ianpf-listes avec une configuration
 # d'essai : 21 noms réels, dont le portail, résolus par le résolveur de l'HÔTE (systemd-resolved -> routeur du
 # bureau -> Internet). La batterie l'a relevé (NOMS-DNS-HORS-LISTE=21, PORTAIL RÉEL CONTACTÉ=3) mais a CONTINUÉ :
 # la série avait déjà rc=1 et « [ "$rc" = 0 ] && rc=97 » gardait 1.
@@ -110,12 +110,12 @@ r=$(an "$T/c2" 1890000000); rc=$?
 v "C2 nom présent seulement dans un texte (journal, charge utile vers le LAN) : non compté" \
   "$([ $rc = 0 ] && [ "$(tail -1 <<<"$r")" = sortie=0 ]; echo $?)" "$(tr '\n' ' ' <<<"$r")"
 r=$(CS_NTP_VERROU=0 an "$T/c3" 1890000000 91.189.91.81); rc=$?
-v "C3b SANS le verrou NTP de la garde (MINUTERIES-BANC, D-CAPTURE-NTP (a)) : l'UDP 123 EST une sortie" \
+v "C3b SANS le verrou NTP de la garde (MINUTERIES-BANC) : l'UDP 123 EST une sortie" \
   "$([ $rc = 1 ] && [ "$(tail -1 <<<"$r")" = sortie=1 ]; echo $?)" "$(tr '\n' ' ' <<<"$r")"
 r=$(CS_NTP_VERROU=1 an "$T/c3" 1890000000 91.189.91.81); rc=$?
 r2=$(CS_NTP_VERROU=1 an "$T/c3" 1890000000); rc2=$?
 v "C3 NTP de chrony (sous le verrou de la garde) et dépôt permis non comptés, paquet antérieur ignoré ; sans permis le dépôt EST compté" \
-  "$([ $rc = 0 ] && grep -q 'D-CAPTURE-NTP : 1' <<<"$r" && [ $rc2 = 1 ] && [ "$(tail -1 <<<"$r2")" = sortie=1 ]; echo $?)" "$(echo "$r $r2" | tr '\n' ' ')"
+  "$([ $rc = 0 ] && grep -q 'verrou de la garde, 1 paquet' <<<"$r" && [ $rc2 = 1 ] && [ "$(tail -1 <<<"$r2")" = sortie=1 ]; echo $?)" "$(echo "$r $r2" | tr '\n' ' ')"
 r=$(an "$T/vide" 0); rc=$?; mkdir -p "$T/absent"; r2=$(an "$T/absent" 0); rc2=$?
 v "C4 capture illisible ou absente : sortie=1, code 1" \
   "$([ $rc = 1 ] && [ "$(tail -1 <<<"$r")" = sortie=1 ] && [ $rc2 = 1 ] && [ "$(tail -1 <<<"$r2")" = sortie=1 ]; echo $?)" "$(echo "$r $r2" | tr '\n' ' ')"

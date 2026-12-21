@@ -1,7 +1,6 @@
-# Fournisseur du modèle d'IA de l'assistance payante — Mistral AI (décision de l'éditeur du 09/12/2026)
+# Fournisseur du modèle d'IA de l'assistance payante — Mistral AI (choix ElectroniSafe, 09/12/2026)
 
-Rédigé le 09/12/2026 (audit IA-4), mis à jour le même jour après la décision de l'éditeur. **Rien n'a été signé, demandé
-ni envoyé par l'outil** : l'éditeur conclut lui-même le contrat et crée lui-même la clé (pas à pas :
+Rédigé le 09/12/2026. Le contrat est conclu et la clé créée par l'éditeur (pas à pas :
 `docs/PAS-A-PAS-MISTRAL.md`).
 
 ## 1. Fournisseur retenu : Mistral AI (France, API hébergée dans l'UE)
@@ -21,7 +20,7 @@ Autres options gardées dans le code, non retenues : modèle hébergé sur le ba
 
 ## 2. Contrat de sous-traitance ultérieure (art. 28.2 et 28.4 du RGPD) avec Mistral AI
 
-- [ ] **DPA (Data Processing Agreement) de Mistral AI accepté par l'éditeur** au nom d'ElectroniSafe, pour l'organisation
+- [ ] **DPA (Data Processing Agreement) de Mistral AI accepté par ElectroniSafe**, pour l'organisation
   Mistral dédiée au bastion (pas un compte personnel) : `docs/PAS-A-PAS-MISTRAL.md` étape 2.
 - [ ] Il contient les clauses de l'art. 28.3 : traitement sur instruction seulement, confidentialité, mesures de sécurité
   (art. 32), recours à d'autres sous-traitants avec information préalable et droit d'opposition, aide pour les droits des
@@ -63,6 +62,6 @@ analyse de transfert, mention dans les CGV.
   `docs/RGPD-MODELE-CLIENT.md` déjà à jour.
 - [ ] Mettre à jour l'**AIPD d'ElectroniSafe** pour le service d'assistance (lignes du modèle déjà à jour : fournisseur UE).
 - [ ] Prévenir les clients abonnés du sous-traitant ultérieur (art. 28.2 : information préalable, droit d'opposition).
-- [ ] Clé API **dédiée** au bastion. **Pas de plafond de dépense mensuel** (décision de l'éditeur) : un compteur mensuel
+- [ ] Clé API **dédiée** au bastion. **Pas de plafond de dépense mensuel** (choix ElectroniSafe) : un compteur mensuel
   (appels, jetons, coût estimé) est tenu sur le bastion (`bastion.py compteur-ia`, `GET /admin/compteur-ia`), et une
   limite technique de 40 appels au modèle par session arrête les boucles (escalade vers un humain).

@@ -235,7 +235,7 @@ sed -e 's/^NETNS=.*/NETNS=rp-site2/' -e 's/^BOX_IP=.*/BOX_IP=192.168.72.1/' -e '
     -e 's/^PONT=.*/PONT=s2-lan/' -e 's/^PORT_[A-Z]*=.*//' -e 's/^RESEAUX_INTERNES=.*/RESEAUX_INTERNES=/' \
     -e 's/^PASSERELLE=.*/PASSERELLE=192.168.72.254/' -e 's/^DNS_INTERNES=.*/DNS_INTERNES=/' -e 's/^LISTE_BLANCHE=.*/LISTE_BLANCHE=/' \
     /etc/ianpf/ianpf.conf > "$T/s2/ianpf.conf"
-# Passage 10 : le site 2 gardait la PASSERELLE du siège (10.99.0.254, DANS le réseau 10.99.0.0/24 que le siège lui
+# 09/12/2026 : le site 2 gardait la PASSERELLE du siège (10.99.0.254, DANS le réseau 10.99.0.0/24 que le siège lui
 # annonce) ; depuis l'audit VPN-10, un réseau distant qui contient une adresse dont la box dépend est refusé
 # (« chevauchement », correct : un vrai site 2 a sa propre passerelle). Le site 2 reçoit donc la sienne, dans son LAN ;
 # même liaison, mêmes attentes S1 à S6 (essai hors ligne : banc/essai-vpn-regressions.py).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Essai du côté IA de l'audit interne IA-3 (+ IA-5, IA-14) : le service ianpf-ia, sans root, ne lit plus rien de root
+# Essai du côté IA de la revue de code : le service ianpf-ia, sans root, ne lit plus rien de root
 # et passe par la socket des effets (lire / verifier / noter) ; il écrit dans SON dossier par descripteur ; root
 # (decider) y écrit sans suivre de lien ; une proposition acceptée garde l'échéance de 2 h ; la clé d'un service en
 # ligne est liée à son hôte. Linux (WSL suffit) : sockets Unix, O_NOFOLLOW, dir_fd, tubes.
@@ -181,7 +181,7 @@ props = []
 IA.ajouter_proposition({"type": "conseil", "cible": "", "titre": "t", "detail": "d", "regle": ""})
 verifier("proposition ajoutée sous le verrou du dossier", any(p.get("titre") == "t" for p in IA.lire(IA.PROPS, [])))
 
-# ------------------------------------------------------------------ 5. IA-14 : acceptation = échéance 2 h
+# ------------------------------------------------------------------ 5. acceptation = échéance 2 h
 IA.EFFETS = ""   # decider tourne dans le service d'actions root (sans socket)
 temoins = []
 C.nft = lambda *a: temoins.append(a) or type("R", (), {"returncode": 0, "stdout": ""})()
@@ -193,35 +193,35 @@ IA.ecrire(IA.PROPS, [{"id": "p1", "statut": "attente", "type": "isoler", "cible"
 t = time.time()
 IA.decider("p1", True)
 e = C.charger_etat()["isolees"].get("10.99.0.9", {})
-verifier("IA-14 : isolement accepté à échéance de 2 h", e.get("jusqu") and abs(e["jusqu"] - (t + C.DUREE_IA)) < 60, e)
-verifier("IA-14 : action d'IA (confirmable, levée seule), qui l'a accepté tracé",
+verifier("isolement accepté à échéance de 2 h", e.get("jusqu") and abs(e["jusqu"] - (t + C.DUREE_IA)) < 60, e)
+verifier("action d'IA (confirmable, levée seule), qui l'a accepté tracé",
          e.get("auteur") == "ia" and e.get("accepte_par") == "administrateur", e)
-verifier("IA-14 : élément nftables posé avec délai (jamais sans échéance)", any(x[0] == "poser" and x[2] > 0 for x in temoins), temoins)
+verifier("élément nftables posé avec délai (jamais sans échéance)", any(x[0] == "poser" and x[2] > 0 for x in temoins), temoins)
 IA.decider("p2", True)
 b = C.charger_etat()["bannies"].get("203.0.113.9", {})
-verifier("IA-14 : blocage accepté pour 2 h", b.get("jusqu") and abs(b["jusqu"] - (time.time() + C.DUREE_IA)) < 60, b)
+verifier("blocage accepté pour 2 h", b.get("jusqu") and abs(b["jusqu"] - (time.time() + C.DUREE_IA)) < 60, b)
 verifier("decider : propositions réécrites, toujours lisibles", {p["id"]: p["statut"] for p in IA.lire(IA.PROPS, [])}
          == {"p1": "acceptee", "p2": "acceptee"})
 
-# ------------------------------------------------------------------ 6. IA-5 : clé liée au fournisseur ET à l'hôte
+# ------------------------------------------------------------------ 6. clé liée au fournisseur ET à l'hôte
 v2 = IA.chiffrer_cle("cle-de-test-123456", "mistral", "https://api.mistral.ai")
-verifier("IA-5 : clé v2 lue pour l'adresse officielle", IA.cle_de({"fournisseur": "mistral", "adresse": "https://api.mistral.ai",
+verifier("clé v2 lue pour l'adresse officielle", IA.cle_de({"fournisseur": "mistral", "adresse": "https://api.mistral.ai",
                                                                     "cles": {"mistral": v2}}) == "cle-de-test-123456")
-verifier("IA-5 : clé d'un service nommé refusée vers un autre hôte",
+verifier("clé d'un service nommé refusée vers un autre hôte",
          IA.cle_de({"fournisseur": "mistral", "adresse": "https://evil.example", "cles": {"mistral": v2}}) == "")
-verifier("IA-5 : clé en clair (ancienne) refusée vers un autre hôte",
+verifier("clé en clair (ancienne) refusée vers un autre hôte",
          IA.cle_de({"fournisseur": "claude", "adresse": "https://evil.example", "cle": "cle-de-test-123456"}) == "")
 autre = IA.chiffrer_cle("cle-de-test-123456", "autre", "https://ia.exemple.fr")
-verifier("IA-5 : « autre » v2 lue pour SON hôte", IA.cle_de({"fournisseur": "autre", "adresse": "https://ia.exemple.fr",
+verifier("« autre » v2 lue pour SON hôte", IA.cle_de({"fournisseur": "autre", "adresse": "https://ia.exemple.fr",
                                                              "cles": {"autre": autre}}) == "cle-de-test-123456")
-verifier("IA-5 : « autre » v2 recopiée vers un autre hôte : indéchiffrable",
+verifier("« autre » v2 recopiée vers un autre hôte : indéchiffrable",
          IA.cle_de({"fournisseur": "autre", "adresse": "https://ailleurs.exemple", "cles": {"autre": autre}}) == "")
-verifier("IA-5 : v2 sans adresse : indéchiffrable", IA.dechiffrer_cle(autre, "autre") == "")
+verifier("v2 sans adresse : indéchiffrable", IA.dechiffrer_cle(autre, "autre") == "")
 v1 = IA.chiffrer_cle("cle-de-test-123456", "mistral")
 conf = {"fournisseur": "mistral", "adresse": "https://api.mistral.ai", "cles": {"mistral": v1, "claude": "v1:xx"}}
-verifier("IA-5 : ancienne clé v1 encore lue (adresse officielle)", IA.cle_de(conf) == "cle-de-test-123456")
+verifier("ancienne clé v1 encore lue (adresse officielle)", IA.cle_de(conf) == "cle-de-test-123456")
 m = IA.migrer_cles(conf)
-verifier("IA-5 : migration v1 -> v2 du fournisseur courant", m["mistral"].startswith("v2:") and m["claude"] == "v1:xx"
+verifier("migration v1 -> v2 du fournisseur courant", m["mistral"].startswith("v2:") and m["claude"] == "v1:xx"
          and IA.cle_de({**conf, "cles": m}) == "cle-de-test-123456")
 
 print(f"\nBilan : {R['ok']} réussis, {R['ko']} échoués.")

@@ -31,7 +31,7 @@ py() { python3 -B - "$@" <<<"import sys; sys.path.insert(0, '/opt/ianpf/agent');
 $(cat)"; }
 # Clic de la page : par le compte de l'INTERFACE (ianpf-ui), seul appelant non-root admis par action.sock. En root
 # depuis une unité systemd (la batterie tourne dans batterie-*.service), l'appel est refusé AVANT tout contrôle de
-# code (« refuse », audit interne ROO-2/ROO-3) : l'essai ne mesurerait plus l'exigence du code.
+# code (« refuse », ROO-2/ROO-3) : l'essai ne mesurerait plus l'exigence du code.
 py_ui() { ( cd / && setpriv --reuid=ianpf-ui --regid=ianpf-ui --init-groups python3 -B - "$@" <<<"import sys; sys.path.insert(0, '/opt/ianpf/ui')
 $(cat)" ); }
 [ -f /etc/ianpf/ia.json ] && cp -p /etc/ianpf/ia.json "$TMPD/ia.json.origine"
@@ -161,7 +161,7 @@ r IL5 "Parcours complet (reprise, extraction, service, test)" "pret - installee"
 U=$(systemctl show -p User --value ianpf-ollama); A4=$(ss -ltnH 'sport = :11434' | awk '{print $4}' | sort -u | tr '\n' ' ')
 r IL6 "Service ianpf-ollama" "actif, utilisateur ianpf-ollama, 127.0.0.1:11434 seulement" "$(systemctl is-active ianpf-ollama) ; $U ; $A4" \
   "$(systemctl is-active -q ianpf-ollama && [ "$U" = ianpf-ollama ] && [ "$(echo $A4)" = "127.0.0.1:11434" ]; echo $?)"
-# passage 30 (16/12) : l'essai tournait dans l'espace réseau de l'HÔTE, où 10.99.0.254 n'existe pas : le SYN partait
+# 16/12 : l'essai tournait dans l'espace réseau de l'HÔTE, où 10.99.0.254 n'existe pas : le SYN partait
 # vers la vraie passerelle (eno2) et la garde de la batterie le jetait avant le filtre du service (ARRÊT 97). Il
 # tourne maintenant dans rp-box, où 10.99.0.254 (la « Freebox » du banc) est JOIGNABLE (témoin : sans le filtre, elle
 # répond, connexion acceptée ou refusée) ; avec les règles du service, rien ne lui parvient (délai ou refus local).

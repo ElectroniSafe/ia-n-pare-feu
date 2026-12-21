@@ -25,7 +25,7 @@
 # (ni argument, ni variable d'environnement, ni journal).
 # Licence : GPL-3.0-or-later
 import argparse, fcntl, glob, ipaddress, json, os, re, shutil, subprocess, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
 del sys.path[:2]
@@ -48,7 +48,7 @@ INTERFACES = os.path.join(ETAT_DIR, "reseau-interfaces.json")
 ETAT_WAN = os.path.join(ETAT_DIR, "wan-etat.json")
 NETPLAN = "/etc/netplan"
 NETPLAN_IANPF = "/etc/netplan/99-ianpf-reseau.yaml"
-# revue de sécurité n° 11 (16/12) : la carte d'administration (ADMIN_CARTE, hors pont et hors zones) garde sa configuration
+# 16/12/2026 : la carte d'administration (ADMIN_CARTE, hors pont et hors zones) garde sa configuration
 # en mode routeur (fichier dédié) ; les fichiers mis de côté par le routeur portent leur PROPRE suffixe, jamais
 # « .ianpf-desactive » (celui du pont : l'original d'avant l'installation était écrasé par la copie du pont)
 NETPLAN_ADMIN = "/etc/netplan/98-ianpf-admin.yaml"
@@ -130,7 +130,7 @@ def commun():
 
 def journal(gravite, texte, prevenir=False):
     # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
-    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    # réponses JSON (cause d'un défaut constaté sur la liaison VPN) ; journald garde la sortie d'erreur de même.
     print(texte, file=sys.stderr, flush=True)
     subprocess.run(["logger", "-p", "daemon.crit" if gravite == "critique" else "daemon.notice", "-t", "ianpf-reseau", "--", texte],
                    capture_output=True)
@@ -174,7 +174,7 @@ TYPES_ALIAS = {"pc": "lan"}
 def zones_admin(p, brut):
     """ADMIN_DEPUIS (durcissement 07/12) -> (ponts des zones d'administration, réseaux IPv4 permis).
     Éléments : identifiant de zone, type de zone (lan, serveurs, cameras, invites, dmz ; « pc » = lan) ou réseau IPv4.
-    Vide ou rien de valable : zones de type « lan » ; sans zone « lan », AUCUNE (revue de sécurité n° 6, 16/12 : avant,
+    Vide ou rien de valable : zones de type « lan » ; sans zone « lan », AUCUNE (16/12/2026 : avant,
     la première zone du plan, « invités » par exemple, recevait SSH et l'interface ; le pare-feu précoce n'ouvrait
     rien : même règle partout). L'administration passe alors par la carte d'administration (ADMIN_CARTE) ou
     ADMIN_DEPUIS. Jamais « tout ouvert »."""
@@ -270,10 +270,10 @@ def generer_nft(p, o):
     a("  set quarantaine      { type ipv4_addr; flags timeout; }")
     a("  set quarantaine_mac  { type ether_addr; flags timeout; }")
     a("  set quarantaine_lien { type ether_addr . ipv4_addr; flags timeout; }")
-    # D-VPN-1b : isolement par IPv6 seule et port isolé (mêmes ensembles que le mode pont)
+    # isolement par IPv6 seule et port isolé (mêmes ensembles que le mode pont)
     a("  set quarantaine6     { type ipv6_addr; flags timeout; }")
     a("  set quarantaine_port { type ifname; flags timeout; }")
-    a("  set switchs_ip  { type ipv4_addr; }")                    # D-SYS-SW-3 : rempli par ianpf-pare-feu (switchs_arp)
+    a("  set switchs_ip  { type ipv4_addr; }")                    # rempli par ianpf-pare-feu (switchs_arp)
     a("  set switchs_arp { type ipv4_addr . ether_addr; }")
     a("  set src_vue  { type ipv4_addr; size 8192; flags dynamic,timeout; timeout 10m; }")
     a("  set src_lien { type ipv4_addr . ether_addr . ifname; size 8192; flags dynamic,timeout; timeout 10m; }")
@@ -327,7 +327,7 @@ def generer_nft(p, o):
     a('    meta l4proto ipv6-icmp icmpv6 type { nd-router-advert, nd-redirect } counter drop comment "faux routeur IPv6"')
     a(f'    arp saddr ip {{ {BOX} }} counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
     a(f'    arp saddr ip {{ {BOX} }} counter drop comment "usurpation ARP de la box"')
-    # D-SYS-SW-3 : un poste qui annonce l'adresse d'un switch avec une autre adresse matérielle
+    # un poste qui annonce l'adresse d'un switch avec une autre adresse matérielle
     a(f'    arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter limit rate 5/second log prefix "{LP}l2 " group 46 drop')
     a('    arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter drop comment "usurpation ARP d\'un switch"')
     a("    # anti-usurpation IP : la box n'émet jamais par un port ; une adresse source appartient au réseau de SA zone")
@@ -378,7 +378,7 @@ def generer_nft(p, o):
     a("  set doh6 { type ipv6_addr; flags interval; auto-merge; }")
     a("  # débit des battements des postes Windows : nouvelles connexions par adresse")
     a("  set postes_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 1m; }")
-    # mêmes ensembles que le mode pont (ianpf-pare-feu) : bannis IPv6 (D9), SSH (DUR-3 / D13), débit par source (RES-13)
+    # mêmes ensembles que le mode pont (ianpf-pare-feu) : bannis IPv6, SSH, débit par source
     a("  set bannis6  { type ipv6_addr; flags timeout; }")
     a("  set ssh_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 2m; }")
     a("  set ssh_debit6 { type ipv6_addr; size 4096; flags dynamic,timeout; timeout 2m; }")
@@ -386,7 +386,7 @@ def generer_nft(p, o):
     a("  set ssh_bloque6 { type ipv6_addr; size 4096; flags timeout; timeout 15m; }")
     a("  set conn_debit4 { type ipv4_addr; size 65535; flags dynamic,timeout; timeout 1m; }")
     a("  set conn_debit6 { type ipv6_addr; size 65535; flags dynamic,timeout; timeout 1m; }")
-    a("  set acme_ouvert { type inet_service; flags timeout; }")   # SYS-1 : ianpf-pare-feu --acme on|off
+    a("  set acme_ouvert { type inet_service; flags timeout; }")   # ianpf-pare-feu --acme on|off
     a("")
     a("  chain marque {")
     a("    type filter hook prerouting priority -150; policy accept;")
@@ -418,7 +418,7 @@ def generer_nft(p, o):
     a("    ip6 daddr @bannis6 counter drop")
     if o.doh != "non":
         a("    # DNS chiffré joint par ADRESSE IP d'un résolveur public : refusé depuis les zones (repère 0x20 à 0x50)")
-        # audit filtrage M7 : tous les ports (DNS en clair sur 5353, 5300…), pas seulement 443 et 853
+        # tous les ports (DNS en clair sur 5353, 5300…), pas seulement 443 et 853
         a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto tcp counter reject with tcp reset comment "résolveur public par adresse IP"')
         a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto udp counter drop comment "résolveur public par adresse IP (UDP, QUIC)"')
         a('    meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip6 daddr @doh6 meta l4proto tcp counter reject with tcp reset comment "résolveur public par adresse IPv6"')
@@ -431,13 +431,13 @@ def generer_nft(p, o):
         a(f'    oifname {{ {PPP} }} tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu comment "MSS PPPoE"')
     a("    ct state invalid counter drop")
     a("    ct state established,related accept")
-    # audit résilience RES-13 (D9) : débit de nouvelles connexions par source des ZONES (300/s, rafale de 3000)
+    # débit de nouvelles connexions par source des ZONES (300/s, rafale de 3000)
     a(f'    iifname {{ {BR} }} ct state new meta nfproto ipv4 add @conn_debit4 {{ ip saddr limit rate over 300/second burst 3000 packets }} counter drop comment "connexions nouvelles par poste : plafond (RES-13)"')
     a(f'    iifname {{ {BR} }} ct state new meta nfproto ipv6 add @conn_debit6 {{ ip6 saddr limit rate over 300/second burst 3000 packets }} counter drop comment "connexions nouvelles par poste IPv6 : plafond (RES-13)"')
     a('    meta mark & 0x100 == 0x100 ct state new counter drop comment "objet : aucune connexion nouvelle"')
     a("    # DNS chiffré (DoT) depuis l'intérieur : il contournerait le filtrage DNS")
     a("    meta mark & 0xf0 != 0x10 meta l4proto { tcp, udp } th dport 853 counter drop")
-    a(f'    oifname {{ {WAN} }} meta l4proto {{ tcp, udp }} th dport {{ 5353, 5355 }} counter drop comment "DNS hors port 53 vers Internet (audit filtrage M7)"')
+    a(f'    oifname {{ {WAN} }} meta l4proto {{ tcp, udp }} th dport {{ 5353, 5355 }} counter drop comment "DNS hors port 53 vers Internet"')
     if o.mail == "oui":
         a("    # passerelle mail : le courrier entrant passe obligatoirement par la box")
         a(f"    iifname {{ {WAN} }} tcp dport 25 counter drop")
@@ -491,7 +491,7 @@ def generer_nft(p, o):
     a("    type filter hook forward priority 10; policy accept;")
     ENR = enregistreurs()
     if CAM and ENR:
-        # audit filtrage M4 : seulement caméras <-> ENREGISTREURS déclarés ; tout autre trafic des caméras est inspecté
+        # seulement caméras <-> ENREGISTREURS déclarés ; tout autre trafic des caméras est inspecté
         a("    # flux vidéo caméras <-> enregistreurs déclarés (ENREGISTREURS) non inspecté : économie de processeur")
         a(f'    iifname {{ {CAM} }} ip daddr {{ {ENR} }} counter accept comment "caméra -> enregistreur (non inspecté)"')
         a(f'    oifname {{ {CAM} }} ip saddr {{ {ENR} }} counter accept comment "enregistreur -> caméra (non inspecté)"')
@@ -500,7 +500,7 @@ def generer_nft(p, o):
     a(f"    ct mark & {CT_CONTOURNE:#010x} == {CT_CONTOURNE:#010x} counter accept comment \"contournement (début inspecté par Suricata)\"")
     a("    # tout le reste (trafic ROUTÉ, avant la traduction d'adresse) passe par Suricata, réparti sur les files (hachage")
     a("    # symétrique des adresses) ; s'il est arrêté, le trafic continue (bypass) et la garde alerte")
-    # GEL-SURICATA (10/12/2026) : sans « bypass » en inspection stricte (/etc/ianpf/inspection-strict = oui)
+    # 10/12/2026 : sans « bypass » en inspection stricte (/etc/ianpf/inspection-strict = oui)
     a(f"    meta l4proto {{ tcp, udp, icmp, ipv6-icmp }} counter queue num {files_suricata()}{'' if inspection_stricte() else ' bypass'}")
     a("  }")
     a("")
@@ -542,9 +542,9 @@ def generer_nft(p, o):
     a("    ip6 saddr @menaces6 drop")
     a("    ip saddr @bannis drop")
     a("    ip6 saddr @bannis6 drop")
-    # VPN-21 : ports du VPN selon sa configuration, chaîne remplie par ianpf-pare-feu (vpn_ports), même qu'en pont
+    # ports du VPN selon sa configuration, chaîne remplie par ianpf-pare-feu (vpn_ports), même qu'en pont
     a("    jump box_vpn_ports")
-    # SYS-1 : ACME HTTP-01 depuis les accès Internet seulement, après menaces / bannis / quarantaines ; durée limitée
+    # ACME HTTP-01 depuis les accès Internet seulement, après menaces / bannis / quarantaines ; durée limitée
     a(f'    iifname {{ {WAN} }} tcp dport @acme_ouvert counter accept comment "ACME HTTP-01 (ianpf-pare-feu --acme on, durée limitée)"')
     if o.mail == "oui" or o.banc == "oui":
         a('    tcp dport 25 accept comment "passerelle mail"')
@@ -554,15 +554,15 @@ def generer_nft(p, o):
     a(f'    iifname {{ {BR} }} meta l4proto {{ tcp, udp }} th dport 53 accept comment "DNS filtrant (intérieur seulement)"')
     a(f'    iifname {{ {BR} }} tcp dport 80 accept comment "page de blocage du filtrage web (zones)"')
     a(f'    iifname {{ {BR} }} tcp dport {PP} ct state new add @postes_debit {{ ip saddr limit rate over 60/minute burst 30 packets }} counter drop comment "postes Windows : débit borné"')
-    # VPN-13 : battements et portail VPN seulement depuis les zones PC et serveurs (jamais caméras, invités, dmz)
+    # battements et portail VPN seulement depuis les zones PC et serveurs (jamais caméras, invités, dmz)
     if ADM:
         a(f'    iifname {{ {ADM} }} tcp dport {PP} accept comment "battements des postes Windows (zones PC et serveurs)"')
         a(f'    iifname {{ {ADM} }} tcp dport {o.portail_vpn} accept comment "portail VPN des utilisateurs (zones PC et serveurs ; VPN : plus haut)"')
     if ADM:
         a(f'    iifname {{ {ADM} }} tcp dport 445 accept comment "partage de sauvegarde (zones PC et serveurs)"')
-    # UNE seule logique SSH (même texte que regles_ssh_box de ianpf-pare-feu) : débit par adresse (DUR-3, D13), puis
-    # blocage SSH seul des postes internes qui ratent SSH (ssh_bloque4/6, 15 min, D13) sauf postes d'administration
-    # (POSTES_ADMIN, réseaux de ADMIN_DEPUIS : --ssh-exempts), puis l'accès par ADMIN_DEPUIS (RES-7, DUR-4)
+    # UNE seule logique SSH (même texte que regles_ssh_box de ianpf-pare-feu) : débit par adresse, puis
+    # blocage SSH seul des postes internes qui ratent SSH (ssh_bloque4/6, 15 min) sauf postes d'administration
+    # (POSTES_ADMIN, réseaux de ADMIN_DEPUIS : --ssh-exempts), puis l'accès par ADMIN_DEPUIS
     ex4 = ", ".join(x for x in o.ssh_exempts.replace(",", " ").split() if ":" not in x)
     ex6 = ", ".join(x for x in o.ssh_exempts.replace(",", " ").split() if ":" in x)
     a('    tcp dport 22 ct state new meta nfproto ipv4 add @ssh_debit { ip saddr limit rate over 6/minute burst 10 packets } counter drop comment "SSH : nouvelles connexions bornées par adresse (DUR-3)"')
@@ -691,7 +691,7 @@ def enregistreurs():
 
 
 def filtrage_pont(actif):
-    """audit filtrage H2 : retour au mode pont = br_netfilter chargé et bridge-nf-call-ip(6)tables à 1 (sinon le trafic
+    """Retour au mode pont = br_netfilter chargé et bridge-nf-call-ip(6)tables à 1 (sinon le trafic
     ponté ne passe plus par les tables inet : zones, menaces, pays, Suricata contournés sans alerte)."""
     if actif:
         run(["modprobe", "br_netfilter"])
@@ -791,14 +791,14 @@ def appliquer_netplan(p):
         for f in (SYSCTL,):
             if os.path.exists(f):
                 os.remove(f)
-        filtrage_pont(True)   # audit filtrage H2
+        filtrage_pont(True)
         voulus = []
     netplan_appliquer()
     pppoe_services(voulus)
 
 
 def yaml_admin(p):
-    """revue de sécurité n° 11 : configuration netplan ACTUELLE de la carte d'administration (ADMIN_CARTE), si elle n'est
+    """Configuration netplan ACTUELLE de la carte d'administration (ADMIN_CARTE), si elle n'est
     ni un accès Internet ni une zone du plan ; "" sinon (aucune carte désignée, carte reprise par le plan, netplan
     muet). Lue par « netplan get » (configuration fusionnée de tous les fichiers), AVANT de les mettre de côté."""
     try:
@@ -829,7 +829,7 @@ def restaurer_netplan(dossier):
     for f in glob.glob(os.path.join(dossier, "*.yaml")):
         dest = os.path.join(NETPLAN, os.path.basename(f))
         shutil.copy2(f, dest)
-        # revue de sécurité n° 11 : l'ORIGINAL « .ianpf-desactive » (d'avant l'installation, posé par le pont) n'est plus
+        # l'ORIGINAL « .ianpf-desactive » (d'avant l'installation, posé par le pont) n'est plus
         # supprimé ici : il était détruit au retour au pont et la désinstallation ne pouvait plus le remettre
 
 
@@ -862,7 +862,7 @@ def appliquer_ip(p, p_ancien=None):
     if not p:
         run(["ip", "route", "del", "default", "metric", str(METRIQUE_ACTIVE)])
         ecrire_atomique(INTERFACES, "[]")
-        filtrage_pont(True)   # audit filtrage H2 : retour au pont
+        filtrage_pont(True)   # retour au pont
         return
     for w in p["wans"]:
         doit(["ip", "link", "set", "dev", w["port"], "up"])
@@ -996,7 +996,7 @@ def retour_arriere(sauv, moteur, p_actuel=None):
         elif os.path.exists(SYSCTL):
             os.remove(SYSCTL)
         if not p_ancien:
-            filtrage_pont(True)   # audit filtrage H2 : retour arrière vers le pont
+            filtrage_pont(True)   # retour arrière vers le pont
         try:
             netplan_appliquer()
         except RuntimeError as e:
@@ -1127,7 +1127,7 @@ def synchroniser_conf(p):
     z = zone_admin(p)
     avant = conf()
     valeurs = [("BOX_IP", z["adresse"]), ("BOX_RESEAU", z["reseau"]), ("PASSERELLE", passerelle_de(p["wans"][0]))]
-    # revue de sécurité n° 12 (16/12) : l'interface écoutait l'ancienne adresse de la box (UI_ECOUTE = ancienne BOX_IP) :
+    # 16/12/2026 : l'interface écoutait l'ancienne adresse de la box (UI_ECOUTE = ancienne BOX_IP) :
     # elle suit la nouvelle, sinon elle ne se lie plus au prochain démarrage. Une adresse choisie à part
     # (127.0.0.1, 0.0.0.0, autre) n'est jamais touchée. Renvoie True si l'interface doit être relancée.
     ui_suit = bool(avant.get("UI_ECOUTE")) and avant.get("UI_ECOUTE") == avant.get("BOX_IP") != z["adresse"]
@@ -1148,7 +1148,7 @@ def relancer_services(p, p_ancien, ui_change=False):
     if conf().get("NETNS"):
         return   # banc : le démon ianpf-reseau surveiller relit reseau.json tout seul
     if ui_change:
-        # revue de sécurité n° 12 : adresse d'écoute changée -> l'interface se relie tout de suite (sans attendre : la
+        # adresse d'écoute changée -> l'interface se relie tout de suite (sans attendre : la
         # réponse de confirmation est déjà partie)
         subprocess.run(["systemctl", "--no-block", "restart", "ianpf-ui"], capture_output=True)
     zones = lambda x: [(z["id"], z["cidr"], z["l2"]) for z in x["zones"]] if x else None
@@ -1352,7 +1352,7 @@ def main():
     n.add_argument("--reseau-vpn", default="")
     n.add_argument("--ui-port", type=int, default=8443); n.add_argument("--page-isolee-port", type=int, default=8090)
     n.add_argument("--admin-depuis", default="")
-    n.add_argument("--ssh-exempts", default="")   # D13 : postes d'administration jamais bloqués sur SSH (déjà validés)
+    n.add_argument("--ssh-exempts", default="")   # postes d'administration jamais bloqués sur SSH (déjà validés)
     a = sp.add_parser("appliquer"); a.add_argument("--nouveau"); a.add_argument("--confirmation", action="store_true")
     a.add_argument("--delai", type=int)
     sp.add_parser("confirmer"); sp.add_parser("surveiller"); sp.add_parser("etat")
@@ -1391,6 +1391,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     ianpf_variables.exiger_root("ianpf-reseau")
     sys.exit(main())

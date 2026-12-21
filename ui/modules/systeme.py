@@ -30,7 +30,7 @@ CODES = ("bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "ga", "hr",
 ERREURS = {"parametre", "adresse", "clair_internet", "nom", "nom_tls", "port", "transport", "ca", "categories",
            "reseau", "texte", "courriel", "utilisateur", "fournisseur", "zone", "detection", "secret", "methode",
            "conditions", "dns01", "hors_ue", "unites_absentes", "echec", "inactif", "injoignable", "absent", "occupe",
-           "refuse", "fichier", "accord"}   # accord : journaux en clair sans la case d'accord (D-SYS-2)
+           "refuse", "fichier", "accord"}   # accord : journaux en clair sans la case d'accord
 DEFAUT = {   # affichage seulement (service d'actions injoignable, aperçu) : la vraie configuration vient de root
     "syslog": {"actif": False, "hote": "", "port": 6514, "transport": "tls", "nom_tls": "", "categories": ["securite"],
                "suricata": False, "pseudonymiser": True, "ca_perso": False, "pseudo_rotation": "jour", "clair_accord": None},
@@ -71,7 +71,7 @@ def cfg_depuis_formulaire(onglet, f):
         return {"actif": oui("actif"), "hote": t("hote", 253), "port": t("port", 5), "transport": t("transport", 8),
                 "nom_tls": t("nom_tls", 253), "categories": [c for c in CATEGORIES if oui("cat_" + c)],
                 "suricata": oui("suricata"), "pseudonymiser": oui("pseudonymiser"),
-                # D-SYS-2 : pseudonymes renouvelés chaque jour (défaut) ou stables ; en clair = accord explicite tracé
+                # pseudonymes renouvelés chaque jour (défaut) ou stables ; en clair = accord explicite tracé
                 "pseudo_rotation": "aucune" if f.get("pseudo_rotation") == "aucune" else "jour",
                 # le service root date et trace lui-même l'accord (auteur, date, évènement sys.msg.syslog_clair_accord)
                 "clair_accord": not oui("pseudonymiser") and oui("clair_accord"),
@@ -153,7 +153,7 @@ def brancher(app, o):
                 return o.RedirectResponse("/systeme/" + onglet, 303)
             cfg = cfg_depuis_formulaire(onglet, f)
             if onglet == "journaux" and not cfg["pseudonymiser"] and not cfg["clair_accord"]:
-                # D-SYS-2 : décocher « Pseudonymiser » sans cocher l'accord = refus, rien n'est envoyé au service root
+                # décocher « Pseudonymiser » sans cocher l'accord = refus, rien n'est envoyé au service root
                 r = {"ok": False, "erreur": "accord"}
             else:
                 r = await o.action_sensible(req, s, f, "systeme", {"op": "enregistrer", "brique": BRIQUE[onglet], "cfg": cfg},

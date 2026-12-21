@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité n° 14, 15 et 20 (16/12/2026) sur une COPIE
+# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité du 16/12/2026 sur une COPIE
 # de bin/ianpf-maj dont les chemins pointent dans un dossier jetable (lien, versions, état, verrou, seconde copie du
 # plancher) ; adaptation, redémarrage et contrôle de santé sont remplacés par des témoins.
 #   n° 20 : un ordre « nouvelle clé » rejoué ne révoque pas la clé qu'il vient de poser

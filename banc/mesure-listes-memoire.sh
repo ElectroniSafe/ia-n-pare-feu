@@ -1,13 +1,13 @@
 #!/bin/bash
-# IA-N Pare-feu — OUTIL de mesure (facultatif, AUCUN statut « à mesurer » : décision de l'éditeur du 10/12/2026 : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150) :
+# IA-N Pare-feu — OUTIL de mesure (facultatif, AUCUN statut « à mesurer » : choix ElectroniSafe du 10/12/2026 : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150) :
 # pic mémoire et durée de la mise à jour des listes et signatures (LISTES-MÉMOIRE, 10/12/2026). Au banc (serveur-1,
-# Dell R610, Xeon L5639 de 2010, passage 13) : 722 Mo pour
+# Dell R610, Xeon L5639 de 2010, 10/12/2026) : 722 Mo pour
 # l'unité entière ; hors ligne, les listes seules (127 450 noms, traitement en flux) : ~50 Mo. Le reste vient très
 # probablement de l'essai des règles ET Open (suricata -T) et de l'essai des signatures par freshclam : chaque étape
 # est donc mesurée À PART, dans sa propre unité passagère (même espace réseau que ianpf-listes, sans MemoryMax).
 #   sudo bash banc/mesure-listes-memoire.sh [fichier-résultat]   (défaut /var/lib/ianpf/mesure-listes-memoire.md)
 # Résultat : tableau (étape, pic MemoryPeak, durée, code) + MemoryMax PROPOSÉ = plus grand pic x 1,5 (arrondi à 50 Mo),
-# à reporter dans IANPF_LISTES_MEMOIRE_MAX (install.sh) si l'éditeur le décide.
+# à reporter dans IANPF_LISTES_MEMOIRE_MAX (install.sh) si ElectroniSafe le décide.
 # TÉLÉCHARGE depuis Internet (ET Open, ClamAV, HaGeZi, abuse.ch, Spamhaus) : refusé au banc (MODE=banc, pas d'Internet,
 # garde) ; sur une box de production, mêmes sorties qu'une mise à jour nocturne.
 # Licence : GPL-3.0-or-later

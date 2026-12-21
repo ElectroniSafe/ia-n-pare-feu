@@ -2,7 +2,7 @@
 # IA-N Pare-feu — libère une machine isolée (ou toutes : --toutes) et débannit une adresse.
 # Licence : GPL-3.0-or-later
 set -u
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 [ "$(id -u)" = 0 ] || case " $(compgen -e | tr '\n' ' ')" in *" IANPF_"*) ;; *) echo "$(basename "$0") : à lancer en root (aucune écriture faite)" >&2; exit 77 ;; esac
 A=${1:?usage: ianpf-liberer <adresse>|--toutes}
 if [ "$A" = --toutes ]; then

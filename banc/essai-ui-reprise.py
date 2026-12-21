@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE de l'interface (pilote ASGI, sans réseau ni httpx) : revue de sécurité n° 8 et n° 29.
+# IA-N Pare-feu — essai HORS LIGNE de l'interface (pilote ASGI, sans réseau ni httpx) : revue de sécurité.
 #   n° 8  : la reprise d'une demande mise de côté (/confirmer -> code) vérifie le jeton anti-CSRF AVANT de consommer
 #           la demande ; reprise invalide (jeton faux, double clic, demande périmée) = RIEN n'est écrit ; un formulaire
 #           /reglages tronqué n'est jamais lu comme « non » (isolement, zones) ni « courriel vide ».
@@ -100,7 +100,7 @@ COMPLET = {"csrf": CSRF, "isolement": "non", "zones": "oui", "courriel": "alerte
 st, h = http("POST", "/reglages", COMPLET)
 verifier("demande sensible : renvoyée vers /confirmer, demande mise de côté", h.get("location") == "/confirmer"
          and S.get("attente", {}).get("chemin") == "/reglages", (st, h.get("location")))
-# 2. reprise avec un jeton FAUX : rien d'écrit, demande GARDÉE (revue de sécurité 8)
+# 2. reprise avec un jeton FAUX : rien d'écrit, demande GARDÉE (revue de sécurité)
 n = len(confs())
 http("POST", "/reglages", {"reprise": "1", "csrf": "faux", "code_elevation": "123456"})
 verifier("n° 8 : reprise avec jeton faux : rien d'écrit, demande gardée", len(confs()) == n and "attente" in S, S.get("attente"))
@@ -129,7 +129,7 @@ for nom, champs in (("sans isolement ni zones", {"csrf": CSRF, "courriel": "aler
     st, h = http("POST", "/reglages", champs)
     verifier(f"n° 8 : formulaire tronqué ({nom}) : refusé, rien d'écrit", len(confs()) == n and "ok=1" not in h.get("location", ""),
              (confs()[n:], h.get("location")))
-# 6 ter. passage 30 (vrai navigateur) : courriel d'alerte VIDE (box neuve) = formulaire complet, le réglage s'enregistre
+# 6 ter. 16/12/2026 (vrai navigateur) : courriel d'alerte VIDE (box neuve) = formulaire complet, le réglage s'enregistre
 n = len(confs())
 st, h = http("POST", "/reglages", {"csrf": CSRF, "isolement": "oui", "zones": "oui", "courriel": "", "alerte_detail": "oui",
                                    "complet": "1"})
@@ -137,7 +137,7 @@ verifier("courriel vide (aucun courriel d'alerte) : réglage enregistré, pas pr
          len(confs()) == n + 1 and confs()[-1].get("reglages", {}).get("ALERTE_DETAIL") == "oui" and "ok=1" in h.get("location", ""),
          (confs()[n:], h.get("location")))
 ETAT["eleve"] = False
-# 6 bis. revue de sécurité n° 30 : rechargement automatique (?auto=1) : l'inactivité n'est pas repoussée
+# 6 bis. revue de sécurité : rechargement automatique (?auto=1) : l'inactivité n'est pas repoussée
 for page in ("/abonnement", "/ia"):
     S["vu"] = time.time() - 100
     try:
@@ -156,7 +156,7 @@ js = open(os.path.join(racine, "ui", "statique", "interface.js"), encoding="utf-
 abo = open(os.path.join(racine, "ui", "gabarits", "abonnement.html"), encoding="utf-8").read()
 verifier("n° 30 : les deux rechargements automatiques demandent « auto=1 » (interface.js, abonnement.html)",
          'u.searchParams.set("auto", "1")' in js and "location.reload()" not in js and 'content="10;url=?auto=1"' in abo)
-# 7. déconnexion sans jeton : session ET élévation gardées (revue de sécurité 29) ; avec jeton : détruites
+# 7. déconnexion sans jeton : session ET élévation gardées (revue de sécurité) ; avec jeton : détruites
 n = len(APPELS)
 http("POST", "/deconnexion", {})
 verifier("n° 29 : /deconnexion sans jeton anti-CSRF : session gardée, aucun abandon d'élévation",

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans réseau, sans root) de bin/ianpf-courrier-tiers (D-RSPAMD-SURBL, 09/12/2026) : défaut = listes de
+# Essai local (sans réseau, sans root) de bin/ianpf-courrier-tiers (09/12/2026) : défaut = listes de
 # tiers coupées ; « oui » = override.d/rbl.conf « enabled = true » + choix enregistré ; « non » = retour exact à
 # l'état d'avant (surcouche étrangère rendue) ; « appliquer » suit le choix. Usage : bash banc/essai-courrier-tiers.sh
 # Licence : GPL-3.0-or-later

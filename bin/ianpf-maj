@@ -27,7 +27,7 @@ set -euo pipefail
 umask 022
 export LC_ALL=C
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
-# Y-B5 (vérification de 30a9359) : dans une unité du produit, toute variable IANPF_* d'essai est retirée (préfixe)
+# dans une unité du produit, toute variable IANPF_* d'essai est retirée (préfixe)
 _ici_maj=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_maj/ianpf-conf.sh" ] && . "$_ici_maj/ianpf-conf.sh"
 
@@ -35,7 +35,7 @@ CLE=${IANPF_MAJ_CLE:-/etc/ianpf/cle-versions.pem}
 CLE_SECOURS=${IANPF_MAJ_CLE_SECOURS:-/etc/ianpf/cle-versions-secours.pem}
 REVOQUEES=${IANPF_MAJ_REVOQUEES:-/etc/ianpf/cles-revoquees.txt}   # empreintes refusées à jamais
 CONF=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
-# audit interne MAJ-9 : les chemins de remplacement des ancres de confiance ne valent, pour root, que sur un banc
+# les chemins de remplacement des ancres de confiance ne valent, pour root, que sur un banc
 # (MODE=banc dans /etc/ianpf/ianpf.conf possédé par root) ; en production ils sont ignorés avec un message
 if [ "$(id -u)" = 0 ] && [ -n "${IANPF_MAJ_CLE:-}${IANPF_MAJ_CLE_SECOURS:-}${IANPF_MAJ_REVOQUEES:-}" ]; then
   if ! { [ -f /etc/ianpf/ianpf.conf ] && [ ! -L /etc/ianpf/ianpf.conf ] && [ "$(stat -c %u /etc/ianpf/ianpf.conf)" = 0 ] \
@@ -44,7 +44,7 @@ if [ "$(id -u)" = 0 ] && [ -n "${IANPF_MAJ_CLE:-}${IANPF_MAJ_CLE_SECOURS:-}${IAN
     CLE=/etc/ianpf/cle-versions.pem; CLE_SECOURS=/etc/ianpf/cle-versions-secours.pem; REVOQUEES=/etc/ianpf/cles-revoquees.txt
   fi
 fi
-PLANCHER2=/etc/ianpf/maj-plancher   # seconde copie du plancher anti-retour (audit interne MAJ-6)
+PLANCHER2=/etc/ianpf/maj-plancher   # seconde copie du plancher anti-retour
 LIEN=/opt/ianpf
 VERSIONS=/opt/ianpf-versions
 MAJ=/var/lib/ianpf/maj
@@ -321,7 +321,7 @@ elif cmd == "etat-ecrire":
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(e, f, ensure_ascii=False, indent=1)
         f.flush(); os.fsync(f.fileno())
-        # audit interne ROO-7 : lisible par root et par l'interface (groupe ianpf-ui) seulement, plus par tous
+        # lisible par root et par l'interface (groupe ianpf-ui) seulement, plus par tous
         try:
             import grp
             os.fchown(f.fileno(), 0, grp.getgrnam("ianpf-ui").gr_gid)
@@ -397,12 +397,12 @@ empreinte() {   # [fichier] : empreinte SHA-256 (DER) d'une clé publique
 }
 revoquees() {   # empreintes révoquées normalisées (CR, espaces, majuscules, commentaires) ; refus si illisible
   [ -e "$REVOQUEES" ] || [ -L "$REVOQUEES" ] || return 0
-  local l; l=$(py revoquees "$REVOQUEES") || exit 1   # audit interne MAJ-3 : échec FERMÉ (py a déjà dit pourquoi)
+  local l; l=$(py revoquees "$REVOQUEES") || exit 1   # échec FERMÉ (py a déjà dit pourquoi)
   printf '%s\n' "$l"
 }
 empreinte_revoquee() {   # <SHA256:…> : vrai si révoquée
   local l; l=$(revoquees) || exit 1
-  # Z-B8 (vérification de c287570) : bash pur, sans fichier temporaire ni programme externe (avant : grep sur une
+  # bash pur, sans fichier temporaire ni programme externe (avant : grep sur une
   # chaîne « <<< » ; fichier temporaire impossible ou grep en erreur = code 2 = « non révoquée » : sens ouvert)
   case $'\n'"$l"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
   return 1
@@ -417,7 +417,7 @@ revoquee() {   # <clé> : vrai si son empreinte figure dans la liste de révocat
 cmd_cle() {   # cle <ordre.txt> <ordre.sig> [nouvelle.pem]
   exiger_root; verrou
   [ $# -ge 2 ] || usage
-  # EXIT (pas RETURN) : nettoyé aussi après un refus (audit interne MAJ-11). Passage 10 (09/12) : le dossier est dans la
+  # EXIT (pas RETURN) : nettoyé aussi après un refus. 09/12/2026 : le dossier est dans la
   # variable GLOBALE TRAV, pas dans une « local » : à la sortie normale du script, la variable locale n'existe plus et,
   # sous « set -u », le piège EXIT échouait (« w: unbound variable ») -> code 1 pour un ordre ACCEPTÉ et appliqué
   # (preuve-maj P14/P16), dossier temporaire jamais effacé.
@@ -443,7 +443,7 @@ cmd_cle() {   # cle <ordre.txt> <ordre.sig> [nouvelle.pem]
     openssl pkey -pubin -in "$w/neuve.pem" -noout -text 2>/dev/null | grep -q ED25519 || refus "pas une clé publique Ed25519"
     [ "$(empreinte "$w/neuve.pem")" = "$e" ] || refus "la clé jointe ne correspond pas à l'ordre signé"
     empreinte_revoquee "$e" && refus "cette clé est révoquée"
-    # revue de sécurité n° 20 (16/12) : ordre REJOUÉ (même nouvelle clé déjà en place) : rien à faire ; avant, la clé
+    # 16/12/2026 : ordre REJOUÉ (même nouvelle clé déjà en place) : rien à faire ; avant, la clé
     # principale qui venait d'être posée devenait « l'ancienne » et était révoquée
     if [ -r "$CLE" ] && [ "$(empreinte "$CLE")" = "$e" ]; then
       echo "clé principale déjà en place : $e (ordre déjà appliqué, rien changé)"; return 0
@@ -471,19 +471,19 @@ adapter() {   # <version>
   timeout 180 bash "$x" "$1" >/dev/null 2>&1 || { echo "adaptation du système refusée par la version $1" >&2; return 1; }
   systemctl daemon-reload >/dev/null 2>&1 || true
 }
-# V-B8 (vérification de 937cc39, 17/12) : au RETOUR ARRIÈRE, les fichiers d'ajout systemd et tmpfiles.d posés par
+# 17/12/2026 : au RETOUR ARRIÈRE, les fichiers d'ajout systemd et tmpfiles.d posés par
 # l'adaptateur de la version ANNULÉE sont défaits d'après son manifeste (ajoutés retirés, changés remis à l'état
 # d'avant), puis daemon-reload : la box revient exactement aux unités de la version d'avant. Seul l'adaptateur qui
 # porte le marqueur IANPF-ADAPTER-DEFAIRE est appelé (un adaptateur plus ancien prendrait « defaire » pour une
 # version). Jamais bloquant.
-ADAPTER_MANIF=/var/lib/ianpf-adapter   # W-B3 (vérification de 732d921) : manifestes root 0700 hors de /var/lib/ianpf
+ADAPTER_MANIF=/var/lib/ianpf-adapter   # manifestes root 0700 hors de /var/lib/ianpf
 defaire_adapter() {   # <version annulée>
   local x="$VERSIONS/$1/bin/ianpf-adapter"
   [[ $1 =~ $RE_VERSION ]] || return 0
-  # W-B2 : version sans « defaire » (ou retirée) : copie root de l'adaptateur le plus récent, si elle existe
+  # version sans « defaire » (ou retirée) : copie root de l'adaptateur le plus récent, si elle existe
   { [ -f "$x" ] && [ ! -L "$x" ] && grep -q 'IANPF-ADAPTER-DEFAIRE' "$x"; } || x="$ADAPTER_MANIF/ianpf-adapter"
   [ -f "$x" ] && [ ! -L "$x" ] && grep -q 'IANPF-ADAPTER-DEFAIRE' "$x" || return 0
-  # X-B6 (vérification de 1c4adb8) : 150 s (l'adaptateur attend jusqu'à 60 s son verrou, puis défait)
+  # 150 s (l'adaptateur attend jusqu'à 60 s son verrou, puis défait)
   timeout 150 bash "$x" defaire "$1" >/dev/null 2>&1 || echo "fichiers d'ajout de la version $1 pas tous défaits" >&2
   systemctl daemon-reload >/dev/null 2>&1 || true
 }
@@ -499,7 +499,7 @@ adapter_briques() {   # <version>
 }
 comparer() { py comparer "$1" "$2"; }               # affiche <, = ou >
 plancher2() { [ -f "$PLANCHER2" ] && [ ! -L "$PLANCHER2" ] && head -c 64 "$PLANCHER2" | tr -d '\r\n ' || true; }
-plancher() {   # plus haute version jamais installée (ne fait que monter) : état ET seconde copie (audit interne MAJ-6)
+plancher() {   # plus haute version jamais installée (ne fait que monter) : état ET seconde copie
   if ! py etat-valide "$ETAT" && [ -z "$(plancher2)" ]; then
     refus "état des mises à jour illisible et pas de seconde copie du plancher : installation refusée (réparer $ETAT)"
   fi
@@ -533,7 +533,7 @@ controler() {   # <archive> <signature> <dossier-travail> -> affiche la version
   fichier_sur "$s" 64
   [ "$(stat -c %s -- "$s")" = 64 ] || refus "signature : 64 octets attendus (Ed25519 brute)"
   [ -r "$CLE" ] || [ -r "$CLE_SECOURS" ] || refus "aucune clé publique des versions : $CLE"
-  py copier-sur "$a" "$w/archive.tar.gz" "$TAILLE_MAX"; py copier-sur "$s" "$w/archive.sig" 64   # audit interne MAJ-4
+  py copier-sur "$a" "$w/archive.tar.gz" "$TAILLE_MAX"; py copier-sur "$s" "$w/archive.sig" 64
   [ "$(stat -c %s -- "$w/archive.sig")" = 64 ] || refus "signature : 64 octets attendus (Ed25519 brute)"
   local k bonne=""
   for k in "$CLE" "$CLE_SECOURS"; do
@@ -566,7 +566,7 @@ lister_unites() {   # services ianpf-* activés, sauf le banc, les tâches ponct
   # (l'assistant IA est facultatif : sa panne ne doit pas bloquer une mise à jour de sécurité ;
   #  ianpf-vpn-portail s'arrête normalement, code 0, quand le portail est désactivé dans les réglages du VPN)
 }
-# PREUVE-MAJ (passage 12, 10/12/2026) : un redémarrage DEMANDÉ (systemctl restart) remet à zéro le compteur NRestarts
+# 10/12/2026 : un redémarrage DEMANDÉ (systemctl restart) remet à zéro le compteur NRestarts
 # de chaque service (systemd ≥ 236 : seuls les redémarrages automatiques comptent ensuite ; vu au banc : ianpf-agent
 # à 0 après le retour alors qu'il avait tourné en boucle 7 fois). Le contrôle de santé qui SUIT redemarrer part donc
 # de 0 : les plantages survenus PENDANT le redémarrage (Unbound met ~24 s à démarrer, temps pendant lequel l'agent
@@ -659,14 +659,14 @@ plantages() {   # ajoute à PLANT les plantages depuis le dernier relevé
     PLANT=$((PLANT + d)); INV0[$u]=$inv; NR0[$u]=$nr
   done
 }
-# MESURES DNS (passage 12, 10/12/2026) : chaque redémarrage d'Unbound = ~25 s SANS DNS au banc (F0 : 24,6 s ;
+# MESURES DNS (10/12/2026) : chaque redémarrage d'Unbound = ~25 s SANS DNS au banc (F0 : 24,6 s ;
 # chargement de la zone des menaces) et une mise à jour ratée en coûtait DEUX (bascule + retour). Unbound n'est
 # relancé que si ce qu'il exécute change : modèle de configuration, programmes lancés à son démarrage, fichier
 # d'unité (avec ses compléments). Sinon il garde la même configuration qu'un redémarrage reproduirait à l'identique ;
 # l'interception DNS est reposée par ianpf-pare-feu (« dns-interception on » si Unbound tourne). Le contrôle de santé
 # vérifie toujours Unbound (UNITES inchangé).
 DNS_UNITE=ianpf-unbound.service
-# P17S (11/12/2026) : + découpeur de la zone des menaces (lancé par ianpf-unbound-conf au démarrage d'Unbound, P17R)
+# 11/12/2026 : + découpeur de la zone des menaces (lancé par ianpf-unbound-conf au démarrage d'Unbound)
 # et profil AppArmor d'Unbound (posé par bin/ianpf-adapter) : l'un ou l'autre changé = Unbound relancé
 DNS_FICHIERS="etc-modeles/unbound-ianpf.conf bin/ianpf-unbound-conf bin/ianpf-rpz-valider bin/ianpf-dns-interception bin/ianpf-conf.sh agent/ianpf_reseau.py bin/ianpf-rpz-decouper etc-modeles/apparmor-unbound-ianpf"
 SANS_DNS=0
@@ -678,7 +678,7 @@ dns_inchange() {   # <version en service> <version visée> <empreinte de l'unit�
   [ -n "$3" ] && [ "$(empreinte_unite_dns)" = "$3" ] || return 1
   systemctl -q is-active "$DNS_UNITE" 2>/dev/null || return 1
   for f in $DNS_FICHIERS; do
-    # P17S : fichier absent des DEUX versions = inchangé (le découpeur et le profil n'existent pas avant P17R/P17S) ;
+    # fichier absent des DEUX versions = inchangé (le découpeur et le profil n'existent pas avant le découpage de la zone) ;
     # présent d'un seul côté = changé (Unbound relancé)
     [ ! -e "$VERSIONS/$1/$f" ] && [ ! -e "$VERSIONS/$2/$f" ] && continue
     [ -f "$VERSIONS/$1/$f" ] && [ -f "$VERSIONS/$2/$f" ] && cmp -s "$VERSIONS/$1/$f" "$VERSIONS/$2/$f" || return 1
@@ -711,7 +711,7 @@ controle_unique() {   # n'affiche rien si tout va bien, sinon la raison
   local netns; netns=$(reglage NETNS)
   [ -n "$netns" ] && ns=(ip netns exec "$netns")
   "${ns[@]}" nft list table bridge ianpf >/dev/null 2>&1 || { echo "table nftables « bridge ianpf » absente"; return; }
-  # passage 8 (09/12) : jeu de la NOUVELLE version refusé par nftables -> la table de l'ANCIENNE reste en place et la
+  # 09/12/2026 : jeu de la NOUVELLE version refusé par nftables -> la table de l'ANCIENNE reste en place et la
   # présence de la table ne prouve rien ; repère écrit par ianpf-pare-feu à chaque chargement
   grep -q '"ok": false' "${IANPF_ETAT_DIR:-/var/lib/ianpf}/pare-feu-chargement.json" 2>/dev/null \
     && { echo "règles du pare-feu refusées par nftables (anciennes règles gardées)"; return; }
@@ -766,8 +766,8 @@ menage() {   # au plus 2 versions : la courante et la précédente
     b=$(basename "$d")
     [ "$d" = "${TRAV%/}/" ] && continue
     if [[ $b =~ $RE_VERSION ]]; then
-      # V-B8 : manifeste de l'adaptateur d'une version retirée du disque retiré avec elle
-      # X-B4 (vérification de 1c4adb8) : manifeste retiré AVANT le dossier de la version (une coupure entre les deux
+      # manifeste de l'adaptateur d'une version retirée du disque retiré avec elle
+      # manifeste retiré AVANT le dossier de la version (une coupure entre les deux
       # ne laisse plus un manifeste de version absente, que la cohérence défaisait à tort si elle la jugeait annulée)
       [ "$b" = "$cur" ] || [ "$b" = "$prev" ] || { rm -f -- "$ADAPTER_MANIF/$b.manifeste"; rm -rf -- "$ADAPTER_MANIF/$b.avant" "$MAJ/adapter"; rm -rf -- "${d%/}"; }
     elif [[ $b == .travail.* ]]; then
@@ -796,7 +796,7 @@ cmd_installer() {
   local cur ancienne_prec v debut
   cur=$(courante); ancienne_prec=$(etat_lire precedente)
   [ -n "$cur" ] || { echo "$LIEN ne pointe pas vers $VERSIONS/<version>" >&2; exit 4; }
-  # revue de sécurité n° 14 (16/12) : plancher calculé AVANT la première écriture de l'état et avant OP (refus() écrit
+  # 16/12/2026 : plancher calculé AVANT la première écriture de l'état et avant OP (refus() écrit
   # l'état dès que OP est posé) : etat_ecrire remplace un état illisible par un état valide, ce qui désarmait la
   # garde « état illisible et pas de seconde copie » de plancher()
   local pl; pl=$(plancher)
@@ -808,7 +808,7 @@ cmd_installer() {
   v=$(controler "$a" "$s" "$TRAV")
   etat_ecrire "op_version=$v"
   [ "$v" != "$cur" ] || refus "la version $v est déjà en place"
-  # audit interne MAJ-6 : installé seulement si la comparaison PROUVE « > » ou « = » ; tout autre résultat = refus
+  # installé seulement si la comparaison PROUVE « > » ou « = » ; tout autre résultat = refus
   if [ $ancienne = 0 ] && [ -n "$pl" ] && ! [[ $(comparer "$v" "$pl" 2>/dev/null || true) =~ ^[\>=]$ ]]; then
     refus "version $v plus ancienne que le plancher $pl (protection contre le retour à une version vulnérable ; option --autoriser-ancienne)"
   fi
@@ -822,7 +822,7 @@ cmd_installer() {
   # fenêtre de contrôle AVANT la bascule ; dpkg occupé plus de 5 min = installation refusée (à refaire plus tard)
   trap 'fenetre_fermer; rm -rf "$TRAV"' EXIT
   fenetre_ouvrir 300 || { rm -rf -- "${VERSIONS:?}/$v"; refus "paquets du système en cours de mise à jour ($FEN_RAISON) : installation reportée"; }
-  # X-B3 (vérification de 1c4adb8, 17/12) : arrêt propre (TERM, extinction) pendant le contrôle : les fichiers d'ajout
+  # 17/12/2026 : arrêt propre (TERM, extinction) pendant le contrôle : les fichiers d'ajout
   # posés par l'adaptateur de la version annulée sont DÉFAITS et ceux de la version gardée reposés (avant : ils
   # restaient jusqu'au minuteur de cohérence, qui ne les voyait pas tant que la version restait sur le disque)
   V_ANNULEE=$v
@@ -867,7 +867,7 @@ cmd_installer() {
 }
 
 cmd_retour() {
-  # audit B7 : le retour respecte le PLANCHER anti-retour comme une installation ; seul un geste explicite de
+  # le retour respecte le PLANCHER anti-retour comme une installation ; seul un geste explicite de
   # l'administrateur (interface avec code, ou clic du client pour l'assistance) passe --autoriser-ancienne
   local ancienne=0
   case "${1:-}" in --autoriser-ancienne) ancienne=1; shift;; esac
@@ -893,9 +893,9 @@ cmd_retour() {
   basculer "$prev"
   etat_ecrire "courante=$prev" "precedente=$cur" "date=$(maintenant)"
   defaire_adapter "$cur"
-  # V-B8 : adaptateur de la version retrouvée rejoué (ses propres fichiers d'ajout, identiques à ceux d'avant ; utile
+  # adaptateur de la version retrouvée rejoué (ses propres fichiers d'ajout, identiques à ceux d'avant ; utile
   # quand on revient ensuite vers une version dont le manifeste a été défait). Jamais bloquant.
-  # X-B11 (vérification de 1c4adb8) : échec = aussi un évènement important (plus seulement une ligne d'erreur)
+  # échec = aussi un évènement important (plus seulement une ligne d'erreur)
   adapter "$prev" || { echo "adaptation de la version $prev refusée (retour gardé)" >&2
                        evenement important msg.adapter_retour_echec "version=$prev"; }
   SANS_DNS=0; dns_inchange "$cur" "$prev" "$hdns" && SANS_DNS=1
@@ -913,7 +913,7 @@ cmd_retour() {
 }
 
 cmd_reprise() {
-  # audit interne RES-12 : lancé au démarrage (ianpf-maj-reprise.service). Une installation ou un retour coupé
+  # lancé au démarrage (ianpf-maj-reprise.service). Une installation ou un retour coupé
   # (coupure de courant) PENDANT son contrôle de santé est repris : contrôle refait ; s'il échoue, retour à la
   # dernière version validée, évènement critique. Rien à faire si aucune opération n'était en cours.
   exiger_root; verrou
@@ -932,12 +932,12 @@ cmd_reprise() {
     evenement critique msg.maj_sante_ko "version=$cur" "raison=$RAISON_SANTE"
     return 4
   fi
-  # revue de sécurité n° 15 (16/12) : décision selon le lien RÉEL ; avant, « op_statut=verification » suffisait pour
+  # 16/12/2026 : décision selon le lien RÉEL ; avant, « op_statut=verification » suffisait pour
   # déclarer « version validée gardée », même quand la coupure tombait entre la bascule (sync) et l'écriture de
   # « controle » : la nouvelle version tournait alors sans adaptation ni contrôle de santé
   if [ "$cur" = "$valide" ] || { [ "$st" = verification ] && [ "$cur" != "$v" ]; }; then
     # coupure AVANT la bascule (ou après un retour déjà fait) : la version validée est en service
-    # X-B3 (vérification de 1c4adb8) : une installation coupée après la pose de ses fichiers d'ajout (arrêt propre
+    # une installation coupée après la pose de ses fichiers d'ajout (arrêt propre
     # pendant le contrôle, piège déjà rejoué ou non) : ils sont défaits ici aussi, puis ceux de la version gardée
     if [[ ${v:-} =~ $RE_VERSION ]] && [ "$v" != "$valide" ] && [ "$v" != "$cur" ]; then
       defaire_adapter "$v"; adapter "$cur" || true

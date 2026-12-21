@@ -525,7 +525,7 @@ def selecteurs(reseau):
         for z in reseau.get("zones", []) if isinstance(reseau.get("zones"), list) else []:
             if not isinstance(z, dict) or not RE_ID.fullmatch(str(z.get("id", ""))):
                 continue
-            # audit filtrage M1 : en mode routeur, le trafic d'une zone ENTRE dans la box par le PONT de la zone
+            # en mode routeur, le trafic d'une zone ENTRE dans la box par le PONT de la zone
             # (br-<id>, ianpf_reseau.nom_pont), jamais par le port physique ni le VLAN qui en sont membres
             i = z.get("interface") if isinstance(z.get("interface"), str) else "br-" + z["id"]
             if RE_IFACE.fullmatch(i) and i not in wans:
@@ -539,7 +539,7 @@ RE_NOM_RESERVE = re.compile(r"(?:.*\.)?(?:test|example|invalid|localhost)\.?", r
 
 
 def _resoudre(hote, delai=5):
-    # Passage 8 (09/12/2026) : sur le banc, chaque « appliquer » de la preuve pays demandait portail.electronisafe.cloud
+    # 09/12/2026 : sur le banc, chaque « appliquer » de la preuve pays demandait portail.electronisafe.cloud
     # au VRAI DNS de l'hôte (relevé direct, NOMS-DNS-HORS-LISTE). En MODE=banc, aucun nom réel n'est jamais résolu :
     # seulement les adresses et les noms réservés (RFC 2606/6761). Le faux portail du banc est joint par ADRESSE.
     if C.lire_conf().get("MODE") == "banc":
@@ -973,6 +973,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_pays.py")
     sys.exit(main(sys.argv[1:]))

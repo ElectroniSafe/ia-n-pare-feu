@@ -1,13 +1,13 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { echo "sortie-serie.sh absent : $1 non copié" >&2; }; garder_journaux() { echo "sortie-serie.sh absent : $* non copiés" >&2; }; }   # RÈGLE BATTERIE : journaux copiés en entier avant effacement
-# IA-N Pare-feu — preuve au banc du CONTRÔLE PAR NOM de batterie.sh (09/12/2026, passage 5) : une résolution faite par un
+# IA-N Pare-feu — preuve au banc du CONTRÔLE PAR NOM de batterie.sh (09/12/2026) : une résolution faite par un
 # processus de l'unité, y compris via systemd-resolved (127.0.0.53, qui relaie ensuite DEPUIS SON PROPRE cgroup), est-elle
 # vue par le relevé ? Noms pièges (*.ianpf-piege.example), cinq chemins : glibc (getent, nsswitch « files dns »), Python
 # (getaddrinfo), dig UDP et TCP vers 127.0.0.53 (dont une requête répétée : cache), dig direct vers un résolveur public.
 # Règle de relevé IDENTIQUE à celle de batterie.sh (socket cgroupv2 … th dport 53 log group 7) ; analyse par dns_fin()
 # lue dans batterie.sh. RIEN ne sort : tout paquet de l'unité qui quitte la machine est jeté, et systemd-resolved ne peut
 # rien relayer (port 53/853 hors « lo » jeté pendant la preuve, quelques secondes) ; compteurs relevés.
-# Partie B (installation, éditeur 09/12) : comme batterie.sh pour install.sh, espace de montage privé dont
+# Partie B (installation, choix ElectroniSafe du 09/12/2026) : comme batterie.sh pour install.sh, espace de montage privé dont
 # /etc/resolv.conf pointe le faux DNS LOCAL (127.0.0.35) ; vrai suricata-update (ET Open) et noms ClamAV / listes :
 # servis par le faux DNS (son journal), absents du relevé direct, rien vers resolved ni vers Internet.
 #   sudo bash banc/preuve-dns-nom.sh <dossier>

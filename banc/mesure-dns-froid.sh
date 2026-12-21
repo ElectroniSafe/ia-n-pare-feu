@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — MESURE du DNS de la box à froid et à chaud, sur le banc isolé (MODE=banc). P8, passage 10 :
+# IA-N Pare-feu — MESURE du DNS de la box à froid et à chaud, sur le banc isolé (MODE=banc). P8, 09/12/2026 :
 # chaque démarrage d'Unbound laissait ~23 s sans DNS (chez un client : « Internet ne marche plus »).
 #   banc/mesure-dns-froid.sh [fichier-résultat]      (défaut /var/lib/ianpf/mesure-dns-froid.md)
 # Questions posées par un POSTE (rp-pc -> BOX_IP:53), noms uniques jamais demandés (aucune réponse en cache) :
@@ -12,14 +12,14 @@
 #   R0      remise du faux DNS d'origine : example.com répond de nouveau 198.51.100.80
 # QUATRE POINTS (10/12/2026) :
 #   F0L     restart -> 1re réponse d'un nom LOCAL (sain.ianpf.test) : durée du démarrage d'Unbound seul, attendue ~14 s
-#           (24,6 s au passage 12) ; F0D décomposition relevée au journal (arrêt, ianpf-unbound-conf, contrôle du
+#           (24,6 s le 10/12/2026) ; F0D décomposition relevée au journal (arrêt, ianpf-unbound-conf, contrôle du
 #           banc, chargement + ExecStartPost) ; F0M les DEUX contrôles mémorisés sont SAUTÉS (« contrôle non refait »
 #           de ianpf-unbound-conf ET du banc), sinon ÉCHEC
 #   S0L/S0D/S0M  idem, amont MUET ; S0E |S0L - F0L| <= 2000 ms (le démarrage n'attend jamais Internet), sinon ÉCHEC
 # Amont MUET : depuis le 10/12, le faux DNS reste le même (configuration d'Unbound INCHANGÉE, mémo valable) et ses
 # réponses sont jetées dans rp-net (table nftables « ianpf_mesure_muet », retirée par le piège de sortie). Avant, le
 # faux DNS était déplacé sur 198.51.100.36 : la configuration changeait, les deux contrôles étaient refaits (~20 s),
-# et S0 (72,7 s au passage 12) mêlait ce contrôle, un arrêt par la garde d'inspection (02:36:42) et l'attente de
+# et S0 (72,7 s le 10/12/2026) mêlait ce contrôle, un arrêt par la garde d'inspection (02:36:42) et l'attente de
 # l'amont.
 # Le faux DNS d'origine est TOUJOURS remis (piège de sortie), même en cas d'échec.
 # Licence : GPL-3.0-or-later
@@ -96,7 +96,7 @@ demarrage_local() {   # demarrage_local <préfixe> -> écrit <p>0L, <p>0D, <p>0M
   local p=$1 t0 e c
   e=$(date +%s); t0=$(date +%s%N); systemctl restart ianpf-unbound >/dev/null 2>&1 &
   c=$(premiere_locale "$t0"); wait
-  r "${p}0L" "Démarrage d'Unbound : restart -> 1re réponse d'un nom LOCAL" "~14 s attendus (24,6 s au passage 12)" "$c ms" \
+  r "${p}0L" "Démarrage d'Unbound : restart -> 1re réponse d'un nom LOCAL" "~14 s attendus (24,6 s le 10/12/2026)" "$c ms" \
     $([ "$c" -lt 90000 ]; echo $?)
   eval "DL_$p=$c"
   decomposer "$p" "$e"
@@ -104,7 +104,7 @@ demarrage_local() {   # demarrage_local <préfixe> -> écrit <p>0L, <p>0D, <p>0M
 serie() {   # serie <préfixe> <statuts admis (regex)>
   local p=$1 ok_st=$2 t0 c ms st
   # DNS-AMONT-MUET (10/12) : la coupure se juge sur un nom servi LOCALEMENT (sain.ianpf.test). Avec un NOM NEUF, S0
-  # (21,4 s contre 9,0 s pour F0 au passage 13 bis) ajoutait au démarrage (~9 s, S0L) l'attente de l'amont muet pour
+  # (21,4 s contre 9,0 s pour F0 le 10/12/2026) ajoutait au démarrage (~9 s, S0L) l'attente de l'amont muet pour
   # chaque nom neuf (aucune réponse en 10 s avec les anciennes options) : ce n'était pas une coupure du DNS de la box.
   # Le temps jusqu'à la 1re réponse d'un nom NEUF reste relevé, pour information (<p>0N).
   t0=$(date +%s%N); systemctl restart ianpf-unbound >/dev/null 2>&1 &

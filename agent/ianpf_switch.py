@@ -19,19 +19,19 @@
 #  - secrets SNMP jamais en ligne de commande (visibles par « ps ») : fichier snmp.conf temporaire
 #    en 600 dans /run, effacé après chaque appel ; fichiers de secrets refusés s'ils ne sont pas
 #    à root et en 600 ; jamais un secret dans un journal ni un événement (seulement adresse et motif).
-#  - audit SYS-4 : écriture SNMP en SNMPv3 authPriv SEULEMENT (authentification SHA ou SHA-2, chiffrement AES) ;
+#  - écriture SNMP en SNMPv3 authPriv SEULEMENT (authentification SHA ou SHA-2, chiffrement AES) ;
 #    v2c, authNoPriv, MD5 et DES refusés, sauf choix explicite SWITCH_SNMP_FAIBLE=oui (alors événement critique
 #    « secret lisible sur le réseau » à chaque usage) ; plus aucune communauté en clair dans ianpf.conf (fichier
 #    root 600 obligatoire) ; adresse matérielle du switch épinglée (option mac= ou première réponse) et vérifiée
 #    avant chaque envoi : un poste qui répond à la place du switch ne reçoit aucun secret.
-#  - audit SYS-5 : coupure seulement sur un port CONFIRMÉ : deux relevés espacés de la table du switch donnant le
+#  - coupure seulement sur un port CONFIRMÉ : deux relevés espacés de la table du switch donnant le
 #    même port, aucune autre place de cette adresse matérielle dans l'historique de la dernière heure (adresse qui
 #    « bouge » = usurpation possible, refus + alerte) ; jamais pour un équipement déclaré (serveurs critiques, DHCP,
 #    mail, enregistreurs, postes administrateurs, passerelle, DNS, pare-feu, serveurs de la page Postes Windows,
 #    zone « serveurs » de l'inventaire) ni sur un port où l'un d'eux est vu, ni sur un port déclaré protégé
 #    (liaisons montantes) ni sur le port du pare-feu ; « --couper-accord IP » = coupure décidée par
 #    l'administrateur pour une machine déclarée (tous les autres contrôles restent).
-#  - audit SYS-6 : un port d'accès connu qui porte soudain beaucoup d'adresses = alerte critique (contournement) ;
+#  - un port d'accès connu qui porte soudain beaucoup d'adresses = alerte critique (contournement) ;
 #    entretien (--entretien, minuterie de 5 min) : relevé de l'historique, nouvel essai de coupure d'une machine
 #    toujours isolée (attente croissante), réouverture manquée retentée ; nom du port revérifié avant réouverture.
 #
@@ -85,7 +85,7 @@ OID_IFDESCR = ".1.3.6.1.2.1.2.2.1.2"              # IF-MIB ifDescr.<ifIndex> (re
 DELAI_REQ = 2          # secondes par requête SNMP (net-snmp -t), 1 nouvel essai
 DELAI_GET = 8          # plafond d'un snmpget / snmpset
 DELAI_WALK = 30        # plafond d'un snmpwalk (table des adresses d'un gros switch)
-DELAI_TOTAL = 240      # plafond du processus entier (2 relevés espacés de 10 s depuis SYS-5)
+DELAI_TOTAL = 240      # plafond du processus entier (2 relevés espacés de 10 s)
 ESSAIS_INTROUVABLE = 3  # la machine peut ne pas avoir parlé depuis l'expiration de la table du switch
 PAUSE_INTROUVABLE = 15
 
@@ -94,9 +94,9 @@ RE_UTIL = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
 RE_NOM_PORT = re.compile(r"[^A-Za-z0-9 ._/:-]")
 AUTHS = {"MD5", "SHA", "SHA-224", "SHA-256", "SHA-384", "SHA-512"}
 PRIVS = {"DES", "AES", "AES-192", "AES-256"}
-AUTHS_FORTS = AUTHS - {"MD5"}       # audit SYS-4 : HMAC-SHA-1 reste sûr comme code d'authentification ; MD5 refusé
+AUTHS_FORTS = AUTHS - {"MD5"}       # HMAC-SHA-1 reste sûr comme code d'authentification ; MD5 refusé
 PRIVS_FORTS = PRIVS - {"DES"}
-PAUSE_CONFIRMATION = 10   # audit SYS-5 : secondes entre les deux relevés qui doivent donner le même port
+PAUSE_CONFIRMATION = 10   # secondes entre les deux relevés qui doivent donner le même port
 STABLE_S = 3600           # une adresse matérielle vue sur un autre port dans l'heure : pas de coupure (usurpation ?)
 RELEVE_S = 300            # entretien : relevé de l'historique au plus toutes les 5 min
 HISTO_MAX = 20000         # adresses gardées dans l'historique
@@ -161,7 +161,7 @@ def _fichier_sur(chemin):
     return stat.S_ISREG(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o077
 
 
-# V-M2 (vérification de 937cc39, 17/12) : dans /etc/ianpf, un secret de switch n'est lu que sous
+# 17/12/2026 : dans /etc/ianpf, un secret de switch n'est lu que sous
 # /etc/ianpf/switchs/<nom> ou /etc/ianpf/<nom>.auth|.priv|.commu (forme documentée) : jamais un autre secret du
 # pare-feu (code d'installation, identifiant d'abonnement, jeton ntfy…) envoyé comme communauté SNMP. Lu sans suivre
 # de lien. Ailleurs (choix de l'administrateur, ex. /root/…), inchangé.
@@ -170,8 +170,8 @@ RE_CHEMIN_SECRET = re.compile(r"/etc/ianpf/(?:switchs/[A-Za-z0-9._-]{1,64}|[A-Za
 
 def _secret(valeur, refus):
     if valeur.startswith("/"):
-        # W-B6 (vérification de 732d921, 17/12) : chemin NORMALISÉ avant le contrôle (« /etc//ianpf/… » ne contourne plus
-        # la forme admise) ; W-B9 : un secret rangé ailleurs sous /etc/ianpf est refusé ; l'évènement
+        # 17/12/2026 : chemin NORMALISÉ avant le contrôle (« /etc//ianpf/… » ne contourne plus
+        # la forme admise) ; un secret rangé ailleurs sous /etc/ianpf est refusé ; l'évènement
         # switch.conf_refusee (24 langues) nomme le fichier ET les deux formes admises
         if valeur != posixpath.normpath(valeur) or valeur.startswith("//") or ".." in valeur:
             refus.append(valeur)
@@ -184,7 +184,7 @@ def _secret(valeur, refus):
             return ""
         try:
             fd = os.open(valeur, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-            with C.fdopen_ordinaire(fd, "r", encoding="utf-8") as f:     # W-M2 : fstat AVANT fdopen
+            with C.fdopen_ordinaire(fd, "r", encoding="utf-8") as f:     # fstat AVANT fdopen
                 if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
                     raise OSError(22, "pas un fichier ordinaire")
                 valeur = f.read(4096).strip()
@@ -199,9 +199,9 @@ RESEAUX_SWITCH = C.RESEAUX_SWITCH   # règle commune : C.adresse_switch_permise
 
 def _adresse_ok(a):
     """Adresse d'administration d'un switch : IPv4 privée seulement (jamais de secret SNMP vers Internet)."""
-    # W-B6 (vérification de 732d921, 17/12) : LISTE FERMÉE 10/8, 172.16/12, 192.168/16 (Python dit aussi « privées »
+    # 17/12/2026 : LISTE FERMÉE 10/8, 172.16/12, 192.168/16 (Python dit aussi « privées »
     # 192.0.2/24, 198.18/15, 240/4, 0.0.0.0… qui partiraient vers la passerelle)
-    # vérification de 1c4adb8 (17/12) : règle commune C.adresse_switch_permise (RFC 1918, lien local 169.254/16,
+    # 17/12/2026 : règle commune C.adresse_switch_permise (RFC 1918, lien local 169.254/16,
     # 100.64/10 seulement s'il est déclaré réseau interne de la box)
     return C.adresse_switch_permise(a)
 
@@ -217,7 +217,7 @@ def charger_switchs(c=None):
             a, p = morceau.split(":", 1)
             proteges_conf.setdefault(a, set()).update(_ports(p))
     sws, refus = [], []
-    # 1. SWITCH_SNMP (v2c) dans ianpf.conf. audit SYS-4 : jamais la communauté elle-même (ianpf.conf est lu par des
+    # 1. SWITCH_SNMP (v2c) dans ianpf.conf. Jamais la communauté elle-même (ianpf.conf est lu par des
     # services exposés) : un fichier root 600 seulement ; et v2c seulement avec SWITCH_SNMP_FAIBLE=oui. Les refus ne
     # citent JAMAIS la valeur (ce pourrait être un secret) : l'adresse et le motif seulement.
     for n, morceau in enumerate((c.get("SWITCH_SNMP", "") or "").split(), 1):
@@ -328,7 +328,7 @@ _AUTHENTIQUES = {}   # adresse du switch -> (bool, détail) : une vérification 
 
 
 def recharger_garde_arp(motif):
-    """D-SYS-SW-3 : recharge la garde ARP des switchs (ensembles bridge ianpf switchs_ip / switchs_arp) par
+    """Recharge la garde ARP des switchs (ensembles bridge ianpf switchs_ip / switchs_arp) par
     « ianpf-pare-feu --switchs-arp ». Jamais bloquant : un échec écrit l'évènement switch.garde_arp_refus (une fois
     jusqu'au prochain succès) et dépose une demande (GARDE_DEMANDE) que le service root peut traiter. Script absent :
     rien (développement). Renvoie True si la garde est à jour."""
@@ -375,7 +375,7 @@ def empreinte_conf():
 
 
 def switch_authentique(sw):
-    """Audit SYS-4 : l'adresse d'administration du switch répond-elle avec SON adresse matérielle ? (option mac= de
+    """L'adresse d'administration du switch répond-elle avec SON adresse matérielle ? (option mac= de
     switchs.conf, sinon celle épinglée à la première réponse, gardée dans l'état). Un poste qui répond à sa place en
     ARP ne reçoit ainsi aucun secret. Adresse matérielle introuvable (switch derrière un routeur) : seule l'option mac=
     peut l'exiger ; sans elle, l'envoi est permis et rien n'est épinglé."""
@@ -512,7 +512,7 @@ def _fiches():
 
 
 def ips_protegees(c):
-    """Audit SYS-5 : adresses dont le port n'est JAMAIS coupé automatiquement : protegees() (pare-feu, passerelle,
+    """Adresses dont le port n'est JAMAIS coupé automatiquement : protegees() (pare-feu, passerelle,
     DNS, liste blanche) + protegees_ia() (serveurs critiques, DHCP, mail, enregistreurs, postes administrateurs) +
     serveurs de la page Postes Windows + fiches de la zone « serveurs » de l'inventaire."""
     out = {p for p in C.protegees() if C.ipv4(p)}
@@ -546,7 +546,7 @@ def macs_protegees(c, prot=None):
 def localiser(sw, mac, prot_macs, tables=None, histo=None):
     """Où est la machine sur ce switch ? Renvoie un dict ; « etat » :
     injoignable | absente | montant | acces_sature | protege | equipement | sans_ifindex | ok
-    tables (dict) reçoit la table lue, pour l'historique. histo : état (ports d'accès connus, audit SYS-6)."""
+    tables (dict) reçoit la table lue, pour l'historique. histo : état (ports d'accès connus)."""
     r = {"switch": sw["adresse"], "etat": "absente"}
     ok, table, err = table_adresses(sw)
     if not ok:
@@ -559,7 +559,7 @@ def localiser(sw, mac, prot_macs, tables=None, histo=None):
     sur_port = {m for m, p in table.items() if p == port}
     r.update(port=port, nb_mac=len(sur_port))
     if len(sur_port) > sw["max_mac"]:
-        # audit SYS-6 : un port d'ACCÈS connu (peu d'adresses jusqu'ici, et cette machine y était déjà) qui en porte
+        # un port d'ACCÈS connu (peu d'adresses jusqu'ici, et cette machine y était déjà) qui en porte
         # soudain beaucoup : la machine émet sans doute avec plusieurs adresses pour passer pour une liaison montante
         pn = ((histo or {}).get("ports_acces") or {}).get(f"{sw['adresse']}|{port}") or {}
         vu = ((histo or {}).get("vus") or {}).get(mac) or {}
@@ -627,7 +627,7 @@ class VerrouSwitch:
     def __enter__(self):
         os.makedirs(os.path.dirname(VERROU_SW), exist_ok=True)
         self.f = open(VERROU_SW, "a")
-        if not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # Y-M1 : attente bornée
+        if not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # attente bornée
             self.f.close()
             raise C.verrou_secondaire_tenu("switchs")
         return self
@@ -655,7 +655,7 @@ def ev(gravite, machine, cle, **p):
         print("journal impossible :", e, file=sys.stderr, flush=True)
 
 
-# ------------------------------------------------------------------ historique des emplacements (audit SYS-5 / SYS-6)
+# ------------------------------------------------------------------ historique des emplacements
 def noter_tables(e, tables, sws, t=None):
     """Met à jour l'historique : adresse matérielle -> (switch, port, depuis, vu, avant) ; ports d'accès connus."""
     t = t or time.time()
@@ -728,7 +728,7 @@ def couper(ip, accord=False):
         ev("important", ip, "switch.sans_mac", ip=ip); return 0
     prot_ips = ips_protegees(c)
     if ip in prot_ips and not accord:
-        # audit SYS-5 : un poste qui se fait passer pour un serveur ne fait jamais couper le port du serveur
+        # un poste qui se fait passer pour un serveur ne fait jamais couper le port du serveur
         ev("critique", ip, "switch.refus_serveur", ip=ip)
         return _echec(ip, "serveur")
     if not outils_presents():
@@ -791,7 +791,7 @@ def couper(ip, accord=False):
         ev("important", ip, "switch.ambigu", ip=ip, n=len(candidats)); return _echec(ip, "ambigu")
     r = candidats[0]
     sw = next(s for s in sws if s["adresse"] == r["switch"])
-    # audit SYS-5 : port CONFIRMÉ. (1) aucune autre place de l'adresse dans l'heure (historique), (2) 2e relevé
+    # port CONFIRMÉ. (1) aucune autre place de l'adresse dans l'heure (historique), (2) 2e relevé
     # identique après une pause : une adresse qui passe d'un port à l'autre (usurpation en cours) n'est jamais coupée
     ailleurs = deplacee_recemment(e, mac, sw["adresse"], r["port"])
     e = charger()
@@ -864,7 +864,7 @@ def rouvrir(ip, forcer=False):
 
 
 def _ifindex_actuel(sw, x):
-    """Audit SYS-6 : après un redémarrage, un switch peut renuméroter ses interfaces. Avant de rouvrir, le nom du
+    """Après un redémarrage, un switch peut renuméroter ses interfaces. Avant de rouvrir, le nom du
     port mémorisé est revérifié ; s'il a changé, l'interface est recherchée par son nom. (ifindex ou None, détail)"""
     ifindex, nom = x.get("ifindex"), x.get("nom") or ""
     if not nom or nom == str(x.get("port")):
@@ -884,7 +884,7 @@ def _ifindex_actuel(sw, x):
 
 def entretien(releve=True):
     """Rouvre les ports de machines qui ne sont plus isolées (libération manquée, isolement expiré).
-    Audit SYS-6 (minuterie de 5 min) : relevé de l'historique des emplacements, nouvel essai de coupure d'une machine
+    Minuterie de 5 min : relevé de l'historique des emplacements, nouvel essai de coupure d'une machine
     toujours isolée dont la coupure a échoué pour un motif passager (attente croissante, 5 min à 6 h), premier essai
     pour une machine isolée durablement dont le crochet de coupure s'est perdu."""
     code = 0
@@ -987,6 +987,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_switch.py")
     sys.exit(main(sys.argv))

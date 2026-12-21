@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-COURRIER (10/12/2026). Au passage 14 bis, preuve-courrier passait de
+# IA-N Pare-feu — essai HORS LIGNE (porte) : P14B-COURRIER (10/12/2026). Ce jour-là, preuve-courrier passait de
 # 31/0 à 24/7 : l'unité de preuve, COPIE À LA MAIN de l'unité de production, n'avait pas « SupplementaryGroups=clamav » ;
 # depuis que la socket de clamd est en 660 (groupe clamav), l'antivirus était injoignable, tout message « non_analyse »
 # (aucun défi, aucun contact en boîte de réception). D12 comptait en plus « 4 fichiers en clair » à tort (code vide).

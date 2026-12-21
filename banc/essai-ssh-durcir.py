@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE du durcissement SSH (audit interne DUR-3, 09/12/2026).
+# IA-N Pare-feu — essai HORS LIGNE du durcissement SSH (DUR-3, 09/12/2026).
 # Ne touche JAMAIS au vrai SSH : tout se passe dans un dossier temporaire, avec un faux « sshd » qui applique la
 # règle « première valeur lue gagne » de sshd_config.d et sait échouer au test (« sshd -t ») sur demande.
 #   1. modèles : root sans mot de passe, essais et délai bornés, algorithmes modernes, ni port ni adresse d'écoute ;
@@ -235,5 +235,5 @@ plus_tard("bin/ianpf-pare-feu (pont) : ensembles et règle de débit SSH",
 plus_tard("bin/ianpf-reseau (routeur) : ensembles et règle de débit SSH",
           "set ssh_debit {" in rs and "add @ssh_debit { ip saddr limit rate over" in rs and "add @ssh_debit6" in rs)
 
-print(f"\n{ok} réussi(s), {ko} échec(s), {attente} en attente d'un autre agent")
+print(f"\n{ok} réussi(s), {ko} échec(s), {attente} en attente")
 sys.exit(1 if ko else 0)

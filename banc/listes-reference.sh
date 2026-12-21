@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — BANC SEULEMENT : REMISE À ZÉRO VÉRIFIÉE des listes et des règles avant chaque batterie (LISTES,
-# passage 13, 10/12/2026). Le 10/12 à 03:36, ianpf-listes a téléchargé hors de la garde ET Open (53 737 règles, cache
+# 10/12/2026). Le 10/12 à 03:36, ianpf-listes a téléchargé hors de la garde ET Open (53 737 règles, cache
 # 78e15230…) et 127 450 domaines (HaGeZi, abuse.ch, Spamhaus). La batterie ne doit JAMAIS s'appuyer sur ces données :
 #   1. Suricata : le jeu de RÉFÉRENCE embarqué (regles/reference-et-open.rules des SOURCES, licence BSD d'ET) est posé
 #      dans /var/lib/ianpf/suricata-regles/suricata.rules, puis VÉRIFIÉ à l'octet (cmp) et compté ;
@@ -13,11 +13,11 @@
 #   P14B-ROUTEUR (10/12/2026) : c'était 203.0.113.0/24, présenté comme « pas le faux Internet du banc » ; or le banc
 #      ROUTEUR (banc-routeur.sh) a son site d'essai en 203.0.113.80 et sa sonde en 203.0.113.53 : le PC, le serveur et
 #      l'invité de rt-box étaient jetés par « ip daddr @menaces drop » AVANT l'inspection (preuve-routeur B1/B3/B4, G1,
-#      H2, I1/I2, J1 en échec au passage 14 bis ; vert au 13 bis, référence d'alors : menaces-publiques.txt VIDE).
+#      H2, I1/I2, J1 en échec le 10/12/2026 ; vert juste avant, référence d'alors : menaces-publiques.txt VIDE).
 #      La plage est désormais VÉRIFIÉE : elle ne doit toucher aucune adresse d'un banc (ADRESSES_BANC) ; une référence
 #      ancienne (autre plage) est mise de côté et régénérée ;
 #      empreintes SHA256 dans le dossier de référence ; posé puis VÉRIFIÉ par empreinte ;
-#   LISTES-RÉFÉRENCE (passage 13 bis, 10/12/2026) : la zone est aussi VALIDÉE PAR LE PRODUIT (ianpf-rpz-valider
+#   LISTES-RÉFÉRENCE (10/12/2026) : la zone est aussi VALIDÉE PAR LE PRODUIT (ianpf-rpz-valider
 #      --unbound, celui qu'utilise ianpf-unbound-conf) ; .ok n'est JAMAIS posée sans cette validation ; Unbound en
 #      service : zone prise À CHAUD par ianpf-rpz-recharger (qui ne pose .ok qu'après une réponse d'essai) ;
 #      « verifier-dns » (après l'installation) : zone chargée par Unbound (list_auth_zones), nom d'essai ET noms de
@@ -39,7 +39,7 @@ V=${LR_VAR:-/var/lib/ianpf}
 SRC=${LR_SOURCES:-$(dirname "$ICI")}
 CACHE=${LR_CACHE:-/var/lib/suricata/update/cache}
 MOTIF=${LR_INCIDENT_MOTIF:-78e15230}
-PREUVE=${LR_PREUVE:-/home/serveur-1/preuves_finales/20261210-0327/incident-telechargement/cache-suricata}
+PREUVE=${LR_PREUVE:-${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/20261210-0327/incident-telechargement/cache-suricata}
 FICHIERS="rpz-menaces.zone menaces-publiques.txt listes-maj"
 MENACES_REF=198.19.254.0/24
 # adresses que les preuves DOIVENT joindre : pont (faux Internet), routeur (site, sonde, accès wan, liaisons FAI), zones
@@ -173,11 +173,11 @@ verifier_dns() {   # après l'installation : la zone CHARGÉE par Unbound bloque
   rechaud "$b"
   return $ko
 }
-# RPZ-À-CHAUD (passage 13 bis : mesure-dns-maj-listes en code 3, Unbound redémarré, 8,8 s de coupure) : rechargement à
+# RPZ-À-CHAUD (10/12/2026 : mesure-dns-maj-listes en code 3, Unbound redémarré, 8,8 s de coupure) : rechargement à
 # chaud RÉEL par le produit (ianpf-rpz-recharger), comme une mise à jour des listes : zone en place + un nom TÉMOIN
 # résolu par le faux DNS -> même processus Unbound ET témoin bloqué ; puis retour à la zone d'avant, à chaud aussi ->
 # même processus ET de nouveau résolu. Tout échec = ECHEC (la batterie s'ARRÊTE).
-# P14-RECHARGEMENT (passage 14, 10/12/2026) : le témoin était sain.ianpf.test, qui est un local-data d'Unbound
+# P14-RECHARGEMENT (10/12/2026) : le témoin était sain.ianpf.test, qui est un local-data d'Unbound
 # (local-zone « ianpf.test. » static, etc/unbound-ianpf.conf) : Unbound répond par sa zone locale AVANT la RPZ, le nom
 # ne pouvait JAMAIS être bloqué -> rechargement réussi jugé raté (code 2, ancienne zone remise). Le témoin est
 # désormais un nom servi par l'AMONT (faux DNS : example.org -> 198.51.100.80), vérifié résolu AVANT l'ajout et

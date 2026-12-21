@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — validation STRICTE d'une zone RPZ des menaces avant qu'Unbound ne la charge (audit filtrage H3, FIL-1).
+# IA-N Pare-feu — validation STRICTE d'une zone RPZ des menaces avant qu'Unbound ne la charge.
 # Une seule ligne mal formée (« a..b.example », étiquette de 70 caractères, point initial, ligne tronquée, nom trop
 # long) empêchait Unbound de démarrer (« auth_zones could not be setup ») : DNS filtrant coupé, interception retirée,
 # panne qui s'entretient seule. Ce contrôle relit la zone ligne par ligne AVEC LES LIMITES D'UNBOUND, puis (--unbound)
@@ -12,7 +12,7 @@
 #   ianpf-rpz-valider --nettoyer <zone>   même contrôle ; acceptée avec des lignes écartées (ou des commentaires) :
 #                                         zone RÉÉCRITE propre (écrite à côté puis renommée) avant tout chargement
 #   [--origine <nom>] en tête : nom de la zone rpz: (défaut « menaces.ianpf », etc/unbound-ianpf.conf)
-# ZONE-CIBLES-RÉSEAU (décision de l'éditeur, 10/12/2026 ; passage 13 bis : un commentaire accentué faisait
+# Choix ElectroniSafe (10/12/2026 ; un commentaire accentué faisait
 # refuser TOUTE la zone, UnicodeDecodeError) :
 #   - commentaires (« ; ») ignorés QUEL QUE SOIT leur encodage ; seuls les NOMS doivent être en ASCII (punycode) ;
 #   - une ligne invalide est ÉCARTÉE et COMPTÉE (sortie d'erreur : « écartées : k sur t ») ;
@@ -22,12 +22,12 @@
 #     (mauvais format, fichier corrompu) : on garde l'ancienne zone et on alerte avec le compte.
 # Formes admises : en-tête ($TTL, SOA localhost, NS localhost), commentaires « ; », lignes vides, et
 # « [*.]nom CNAME . » avec nom = 2 à 127 étiquettes [a-z0-9-] de 1 à 63 caractères (sans tiret en tête ni en fin).
-# audit FIL-1 : la limite porte sur le nom COMPLET chargé par Unbound, « *. » + nom + « . » + origine + « . » final :
+# la limite porte sur le nom COMPLET chargé par Unbound, « *. » + nom + « . » + origine + « . » final :
 # 255 octets au format DNS, soit 254 caractères avec le point final. Avec « menaces.ianpf » : 237 caractères au plus
 # pour le nom (238 à 253 passaient l'ancien contrôle et Unbound refusait toute la zone).
 # Licence : GPL-3.0-or-later
 import os, re, subprocess, sys, tempfile
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
 del sys.path[:2]
@@ -184,7 +184,7 @@ if __name__ == "__main__":
                 sys.stdout.write(n + "\n")
         sys.exit(0)
     if len(a) == 2 and a[0] in ("--unbound", "--nettoyer"):
-        # AB-B3 (vérification de c7475cb) : ces deux modes RÉÉCRIVENT la zone (à côté, puis renommage) : root exigé
+        # ces deux modes RÉÉCRIVENT la zone (à côté, puis renommage) : root exigé
         ianpf_variables.exiger_root("ianpf-rpz-valider")
     if len(a) == 2 and a[0] == "--unbound":   # nettoyée d'abord : unbound-checkconf ne voit que des lignes valides
         sys.exit(nettoyer(a[1], origine) or essai_unbound(a[1], origine))

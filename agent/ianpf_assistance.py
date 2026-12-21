@@ -102,10 +102,10 @@ SERVICES_REDEMARRABLES = ("ianpf-pare-feu", "ianpf-agent", "ianpf-suricata", "ia
 CATALOGUE = {
     "diagnostic": {"niveau": 1, "accord": True, "params": {}},
     "autotests": {"niveau": 2, "accord": False, "params": {}},
-    # audit IA-12 : redémarrer un service CHANGE l'état (fenêtre sans IPS ou sans DNS filtrant) : en mode « chaque »,
+    # redémarrer un service CHANGE l'état (fenêtre sans IPS ou sans DNS filtrant) : en mode « chaque »,
     # le clic du client est exigé ; dans tous les modes, plafond côté pare-feu (REDEMARRAGES_*)
     "redemarrer_service": {"niveau": 2, "accord": True, "params": {"service": SERVICES_REDEMARRABLES}},
-    # « clic » : le clic du client est exigé MÊME en accord « auto » (audit B7) : revenir à une version plus ancienne ou
+    # « clic » : le clic du client est exigé MÊME en accord « auto » : revenir à une version plus ancienne ou
     # réappliquer une configuration ne se fait jamais sans un geste du client
     "retour_version": {"niveau": 2, "accord": True, "clic": True, "params": {}},
     "reappliquer_configuration": {"niveau": 2, "accord": True, "clic": True, "params": {}},
@@ -245,7 +245,7 @@ class Verrou:
             os.makedirs(DOSSIER, mode=0o750, exist_ok=True)
             try:
                 Verrou._f = open(os.path.join(DOSSIER, ".verrou"), "a")
-                if not C.flock_borne(Verrou._f, C.VERROU_SECONDAIRE_S):   # Y-M1 : attente bornée
+                if not C.flock_borne(Verrou._f, C.VERROU_SECONDAIRE_S):   # attente bornée
                     Verrou._f.close()
                     raise C.verrou_secondaire_tenu("assistance")
             except BaseException:
@@ -277,14 +277,14 @@ def systemctl(*args, delai=120):
         return False
 
 
-# PF-H2 (revue du 17/12, restauration) : « réappliquer la configuration » ne fait plus qu'OUVRIR la sauvegarde (même
+# 17/12/2026 : « réappliquer la configuration » ne fait plus qu'OUVRIR la sauvegarde (même
 # chemin que « Restaurer » : filtres, résumé) ; l'unité n'écrit ni /etc ni ailleurs que /var/lib/ianpf et le dossier
 # root de la restauration, sans privilège nouveau, mémoire bornée, secrets masqués (mêmes propriétés que l'ouverture
 # d'une restauration par la page Portail, agent/ianpf_action.py PROPRIETES_RESTAURATION_OUVRIR)
 PROPRIETES_OP = {
     "reappliquer": ("ProtectSystem=strict", "ReadWritePaths=/var/lib/ianpf", "ReadWritePaths=-/var/lib/ianpf-restauration",
                     "NoNewPrivileges=yes", "ProtectHome=yes", "PrivateTmp=yes", "MemoryMax=256M",
-                    # V-H1 / V-B5 (vérification de 937cc39, 17/12) : mêmes masques et même durée bornée que les
+                    # 17/12/2026 : mêmes masques et même durée bornée que les
                     # opérations du portail (agent/ianpf_action.py MASQUES_OPERATIONS)
                     "RuntimeMaxSec=3600",
                     "InaccessiblePaths=-/etc/ianpf/vpn -/etc/ianpf/admin.json -/etc/ianpf/secrets",
@@ -300,7 +300,7 @@ def lancer_op(*args):
     """Unité passagère root dans l'espace réseau du pare-feu (NETNS au banc)."""
     if sans_unites():
         return True
-    # W-B4 (vérification de 732d921, 17/12) : la réapplication ouvre une sauvegarde du portail : jamais pendant une
+    # 17/12/2026 : la réapplication ouvre une sauvegarde du portail : jamais pendant une
     # opération du portail (et le service d'actions compte cette unité dans portail_occupe)
     if args[0] == "reappliquer" and any(subprocess.run(["systemctl", "is-active", "--quiet", u], capture_output=True,
                                                          timeout=10).returncode == 0
@@ -508,14 +508,14 @@ def controle(objet, interdits=()):
     return pb
 
 
-# ------------------------------------------------------------------ audit IA-4 : IA du bastion = fournisseur tiers (RGPD)
+# ------------------------------------------------------------------ IA du bastion = fournisseur tiers (RGPD)
 # Fournisseur du modèle utilisé par l'agent IA de l'assistance payante (réglage ASSISTANCE_IA_FOURNISSEUR, choisi par
-# ElectroniSafe ; défaut = « mistral », Mistral AI, France, API dans l'UE : décision de l'éditeur du 09/12/2026). Affiché AVANT
+# ElectroniSafe ; défaut = « mistral », Mistral AI, France, API dans l'UE : choix ElectroniSafe (09/12/2026)). Affiché AVANT
 # l'ouverture du ticket ; le bastion ne démarre l'agent IA que si le client a dit OUI et si le fournisseur annoncé ici
 # est bien le sien (sinon : technicien humain seulement).
 FOURNISSEURS_IA = {
     "claude": {"nom": "Anthropic PBC (Claude)", "pays": "us", "hors_ue": True, "garantie": "cct"},
-    # décision de l'éditeur (09/12/2026) : Mistral AI (France, API hébergée dans l'UE) = fournisseur PAR DÉFAUT
+    # choix ElectroniSafe (09/12/2026) : Mistral AI (France, API hébergée dans l'UE) = fournisseur PAR DÉFAUT
     "mistral": {"nom": "Mistral AI", "pays": "fr", "hors_ue": False, "garantie": "", "hebergement": "ue"},
     "bastion": {"nom": "ElectroniSafe", "pays": "ue", "hors_ue": False, "garantie": ""},
 }
@@ -565,7 +565,7 @@ def _ipv6_texte(c, cle):
 
 def minimiser_texte(t, cle, noms=(), maxi=PROBLEME_MAX):
     """Texte LIBRE écrit par le client (description du problème, réponses dans la conversation) avant qu'il parte
-    vers le serveur d'assistance et, s'il l'a accepté, vers le fournisseur du modèle d'IA (audit IA-4, RGPD art. 5.1.c).
+    vers le serveur d'assistance et, s'il l'a accepté, vers le fournisseur du modèle d'IA (RGPD art. 5.1.c).
     Retirés : secrets, adresses de courriel, liens, adresses MAC ; adresses IP pseudonymisées (même clé que le
     diagnostic, gardée sur le pare-feu) ; noms de machines connus et noms de forme « machine » ; noms de domaine
     et d'hôte ; noms de personnes (civilité + nom, « Prénom NOM », deux mots capitalisés qui se suivent hors liste
@@ -743,7 +743,7 @@ def cible():
 
 
 def chemin_ac():
-    """V-M3 (vérification de 937cc39, 17/12) : autorité du serveur d'assistance SEULEMENT dans /etc/ianpf/assistance/
+    """17/12/2026 : autorité du serveur d'assistance SEULEMENT dans /etc/ianpf/assistance/
     (dossier root, jamais archivé ni restauré) : avant, tout fichier de /etc/ianpf (dont un fichier texte restaurable
     de forme PEM) pouvait devenir l'autorité. ASSISTANCE_AC est en plus gardé à la restauration (CONF_GARDEES)."""
     p = C.lire_conf().get("ASSISTANCE_AC", "") or AC_DEFAUT
@@ -858,7 +858,7 @@ def etat_interface():
             "session": {k: s.get(k) for k in ("id", "niveau", "duree", "accord", "debut", "fin", "etat", "raison", "ia", "offre",
                                               "ticket_id", "url_paiement", "prix", "prolongation", "diagnostic_joint",
                                               "modele_ia", "fournisseur_ia")},
-            "fournisseur_ia": fournisseur_ia(),   # audit IA-4 : affiché AVANT l'ouverture du ticket
+            "fournisseur_ia": fournisseur_ia(),   # affiché AVANT l'ouverture du ticket
             "conversation": lire_demandes().get("conversation", []) if s else [],
             "active": active(s), "demandes": lire_demandes().get("liste", []) if s else [],
             "journal": verifier_journal(), "envoyes": envoyes, "rapports": rapports,
@@ -991,7 +991,7 @@ def inscrire():
         if s.get("ia"):
             corps["probleme"] = s.get("probleme", "")   # déjà minimisé par ticket_creer
             corps["diagnostic_joint"] = bool(s.get("diagnostic_joint"))
-            corps["modele_ia"] = s.get("modele_ia") is True   # audit IA-4 : sans OUI explicite, aucun agent IA
+            corps["modele_ia"] = s.get("modele_ia") is True   # sans OUI explicite, aucun agent IA
             corps["fournisseur_ia"] = s.get("fournisseur_ia", "") if corps["modele_ia"] else ""
         statut, r = requete("POST", "/v1/inscription", corps, ip, s["hote"], s["port"])
         noter_envoi(f"https://{s['hote']}:{s['port']}/v1/inscription", corps, statut)
@@ -1221,7 +1221,7 @@ def message_client(texte, humain=False):
             raise Refus("inactive")
         genre = "humain" if humain else "reponse"
         ajouter_conversation("client", genre, texte or "-")
-        envoi = minimiser_texte(texte, cle_pseudo(), interdits_locaux(), TEXTE_MAX) if texte else "-"   # audit IA-4
+        envoi = minimiser_texte(texte, cle_pseudo(), interdits_locaux(), TEXTE_MAX) if texte else "-"
         d = lire_demandes()
         d.setdefault("sortants", []).append({"id": "m-" + secrets.token_hex(8), "chemin": "/v1/message",
                                              "corps": {"texte": envoi or "-", "genre": genre}})
@@ -1250,7 +1250,7 @@ def lien_paiement_ok(lien):
 def ticket_creer(texte, joindre, empreinte_vue, code="", ia=None):
     """Le client décrit son problème (et joint ou non le diagnostic qu'il a vu). Abonné : demande de paiement au
     portail ; non abonné : code à usage unique obtenu après paiement sur la page publique du portail.
-    ia (audit IA-4) : True SEULEMENT si le client a accepté, après l'avoir lu, que l'agent IA du fournisseur annoncé
+    ia : True SEULEMENT si le client a accepté, après l'avoir lu, que l'agent IA du fournisseur annoncé
     traite sa demande ; toute autre valeur (None, absent, « oui »…) = refus : technicien humain seulement.
     Le texte est MINIMISÉ ici (adresses, noms d'hôte, courriels, noms de personnes) : seule la version minimisée
     est gardée et envoyée."""
@@ -1385,7 +1385,7 @@ def suivre():
     return inscrire() if nouveau else 0
 
 
-BLOC_PROLONGATION = 15 * 60   # audit I6 : une prolongation payée ajoute UN bloc de 15 min (le PC refuse davantage)
+BLOC_PROLONGATION = 15 * 60   # une prolongation payée ajoute UN bloc de 15 min (le PC refuse davantage)
 
 
 def prolonger():
@@ -1461,7 +1461,7 @@ def executer(x, s, d=None):
             return "echec", {"raison": "banc"}
         try:
             ok = subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=ianpf-maj-operation",
-                                 # clic du client exigé avant (CATALOGUE « clic ») ; audit IA-13 : JAMAIS sous le
+                                 # clic du client exigé avant (CATALOGUE « clic ») ; JAMAIS sous le
                                  # plancher de sécurité depuis l'assistance (pas de --autoriser-ancienne) : ianpf-maj
                                  # refuse alors, le client passe par la page Mises à jour s'il le veut vraiment
                                  "--description=IA-N Pare-feu - retour (assistance)", MAJ_BIN, "retour"],
@@ -1475,7 +1475,7 @@ def executer(x, s, d=None):
 
 
 def plafond_redemarrage(d, service):
-    """Audit IA-12 : vrai si la session a déjà demandé REDEMARRAGES_SESSION redémarrages, ou ce service-là depuis
+    """Vrai si la session a déjà demandé REDEMARRAGES_SESSION redémarrages, ou ce service-là depuis
     moins de REDEMARRAGE_INTERVALLE secondes (demandes refusées par le client ou par le plafond non comptées)."""
     compte = [x for x in d.get("liste", []) if x.get("action") == "redemarrer_service"
               and x.get("statut") not in ("refusee", "refusee_client", "annulee")]
@@ -1515,7 +1515,7 @@ def traiter_demandes(liste):
             elif not params_valides(a, x["p"]):
                 x.update(statut="refusee", raison="parametre", p={})
             elif a == "redemarrer_service" and plafond_redemarrage(d, x["p"]["service"]):
-                x.update(statut="refusee", raison="plafond")   # audit IA-12
+                x.update(statut="refusee", raison="plafond")
                 evenement("important", "msg.assistance_hors_liste", action="redemarrer_service (plafond)")
             elif a != "message" and ((CATALOGUE[a]["accord"] or s.get("ia")) and s.get("accord") != "auto"
                                      or CATALOGUE[a].get("clic")):
@@ -1578,7 +1578,7 @@ def decision_client(ident, decision, origine):
 
 def reappliquer(ident):
     """Unité passagère root : OUVRE la DERNIÈRE sauvegarde portail de CE pare-feu, déchiffrée avec la clé gardée
-    localement (le portail ne peut pas la lire), par le MÊME chemin que « Restaurer » (PF-H2, revue du 17/12) :
+    localement (le portail ne peut pas la lire), par le MÊME chemin que « Restaurer » (17/12/2026) :
     anti-rejeu, archive validée en entier, ianpf.conf filtré (liste blanche, réglages propres gardés), liste positive des
     fichiers, résumé. RIEN n'est appliqué ici : l'administrateur relit le résumé dans la page Portail et applique avec
     son code (deux temps, confirmation renforcée au-delà de 30 jours, empreinte du résumé montré)."""
@@ -1713,7 +1713,7 @@ def servir_relais(chemin=RELAIS, permis=None):
         try:
             cred = c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
             pid_c, uid_c, _g = struct.unpack("3i", cred)
-            # audit M3 : uid 0 « générique » refusé s'il vient d'un service IA-N (IA, portail…) : seul le démon
+            # uid 0 « générique » refusé s'il vient d'un service IA-N (IA, portail…) : seul le démon
             # d'assistance (son utilisateur) ou un administrateur root (session, essais) peuvent parler au relais
             if uid_c not in permis or (uid_c == 0 and C.unite_appelante(pid_c)):
                 rep = {"ok": False, "erreur": "refuse"}
@@ -1895,7 +1895,7 @@ def principal(argv):
             pb = controle(open(argv[2], encoding="utf-8").read(), argv[3:])
             print(json.dumps({"problemes": pb}))
             return 0 if not pb else 1
-        # AB-B3 (vérification de c7475cb) : sous-commandes de root (le service « demon » est sans root, et
+        # sous-commandes de root (le service « demon » est sans root, et
         # verifier-journal / controler ne font que lire) : appel égaré hors root = sortie 77 AVANT toute écriture
         sys.modules["ianpf_variables"].exiger_root("ianpf_assistance.py")
         if hasattr(os, "geteuid") and os.geteuid() != 0:

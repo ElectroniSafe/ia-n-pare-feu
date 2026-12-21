@@ -1,7 +1,7 @@
 # Adresses IP — gérer les adresses depuis le pare-feu (notice et intégration)
 
-> Demande d'un client : « On ne peut pas administrer les IP depuis le pare-feu, comme sur Sophos ? »
-> Réponse : la page **Réseau › Adresses IP** de l'interface.
+Objectif : administrer les adresses IP depuis le pare-feu, comme sur Sophos. C'est le rôle de la page
+**Réseau › Adresses IP** de l'interface.
 
 **Statut : codé et essayé hors banc** (compilation, rendu des gabarits dans les deux modes, 49 vérifications unitaires locales). **Pas encore prouvé sur le banc** : `banc/preuve-adresses.sh` est prêt, mais il n'a pas encore été lancé.
 

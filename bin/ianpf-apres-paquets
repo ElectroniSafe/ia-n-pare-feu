@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — remise en ordre APRÈS CHAQUE passage de dpkg (DPkg::Post-Invoke, /etc/apt/apt.conf.d/99ianpf-apres-paquets).
-# Passage 10 (09/12/2026, 16:59) : la mise à jour automatique (unattended-upgrades) du paquet suricata du PPA a refermé
+# 09/12/2026 : la mise à jour automatique (unattended-upgrades) du paquet suricata du PPA a refermé
 # /var/lib/suricata (2770 suricata:suricata) et /etc/suricata (750) : Suricata, sous ianpf-suricata, n'a plus chargé que
 # 5 règles, sans erreur. Une mise à jour de CrowdSec peut de même relancer « cscli setup unattended » (hub, acquisitions)
 # ou remettre la configuration du videur de l'éditeur. Ici, à chaque fois, sans réseau, idempotent :
@@ -17,10 +17,10 @@
 # IANPF_APRES_JOURNAL, IANPF_AGENT, IANPF_DPKG_QUERY.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 [ "${IANPF_INSTALLATION:-0}" = 1 ] && exit 0
 B=${IANPF_BIN:-/opt/ianpf/bin}
@@ -74,7 +74,7 @@ if [ -d "$CS" ]; then
   if [ -x "$B/ianpf-crowdsec-hub" ] && ! timeout 60 "$B/ianpf-crowdsec-hub" verifier >/dev/null 2>&1; then
     timeout 120 "$B/ianpf-crowdsec-hub" nettoyer >/dev/null 2>&1; cs=1; fait="$fait hub-nettoye"
   fi
-  # MINUTERIES-BANC (10/12/2026) : le postinst de crowdsec réactive crowdsec-hubupdate.timer à chaque configuration ; au
+  # 10/12/2026 : le postinst de crowdsec réactive crowdsec-hubupdate.timer à chaque configuration ; au
   # banc (MODE=banc), il est recoupé (il tourne dans l'espace de l'hôte, hors de toute garde)
   if grep -qE '^[[:space:]]*MODE=["]?banc' "${IANPF_CONF:-/etc/ianpf/ianpf.conf}" 2>/dev/null      && [ "$($SC is-enabled crowdsec-hubupdate.timer 2>/dev/null)" = enabled ]; then
     $SC disable --now crowdsec-hubupdate.timer >/dev/null 2>&1; fait="$fait hubupdate-banc-coupe"

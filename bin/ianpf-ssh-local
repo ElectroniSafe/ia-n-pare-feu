@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — SSH de la box : poste INTERNE qui rate SSH trop souvent = port 22 seul coupé 15 min (D12-bis,
-# décision du 09/12/2026). Lancé toutes les 15 s par ianpf-ssh-local.timer (root).
+# IA-N Pare-feu — SSH de la box : poste INTERNE qui rate SSH trop souvent = port 22 seul coupé 15 min (choix
+# ElectroniSafe du 09/12/2026). Lancé toutes les 15 s par ianpf-ssh-local.timer (root).
 #
 #   ianpf-ssh-local                       un passage (voir ci-dessous)
 #   ianpf-ssh-local --ajouter <ip> [s]    pose UNE adresse dans ssh_bloque4/6 (essais, appel manuel) ; s = 1 à 900
-#   ianpf-ssh-bloquer <ip>                (contrat D13 de l'agent filtrage, rejeu R14-R16) : adresse qui rate SSH ->
+#   ianpf-ssh-bloquer <ip>                : adresse qui rate SSH ->
 #                                         administration : refusé (code 3) ; interne : ssh_bloque4/6 15 min ;
 #                                         autre : bannissement CrowdSec ENTIER (cscli decisions add, 4 h)
 #
@@ -29,7 +29,7 @@ import re
 import subprocess
 import sys
 import time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
 del sys.path[:2]
@@ -40,7 +40,7 @@ ETAT = os.environ.get("IANPF_SSH_LOCAL_ETAT", "/run/ianpf/ssh-local.json")
 LISTE_BLANCHE = os.environ.get("IANPF_SSH_LOCAL_LB", "/etc/crowdsec/parsers/s02-enrich/ianpf-admin.yaml")
 CSCLI = os.environ.get("IANPF_CSCLI", "/usr/bin/cscli")
 DUREE_MAX = 900
-# Passage 11b (10/12/2026) : pendant l'installation (CrowdSec relancé), un passage enchaînait jusqu'à 3 appels cscli de
+# 10/12/2026 : pendant l'installation (CrowdSec relancé), un passage enchaînait jusqu'à 3 appels cscli de
 # 30 s + un rechargement de CrowdSec ATTENDU (60 s) : « start operation timed out » à 90 s (TimeoutStartSec), en
 # boucle toutes les 15 s. Un passage a désormais un BUDGET total (IANPF_SSH_LOCAL_BUDGET, 60 s par défaut, < 90 s) :
 # chaque commande prend au plus le temps restant ; budget épuisé = passage arrêté proprement (code 0), le suivant
@@ -60,7 +60,7 @@ def delai(maxi):
 
 def prefixe(netns):
     """« ip netns exec <netns> » seulement si ce processus n'est pas déjà dans l'espace et qu'il le voit (même règle
-    que ianpf_commun.dans_netns ; passage 11b)."""
+    que ianpf_commun.dans_netns)."""
     if not netns:
         return []
     chemin = "/run/netns/" + netns
@@ -174,7 +174,7 @@ def bloquer(ip, s, netns):
 
 
 def cscli(*args):
-    # Passage 10 (09/12) : l'API locale de CrowdSec écoute dans l'espace réseau de la box (NETNS, banc : rp-box ;
+    # 09/12/2026 : l'API locale de CrowdSec écoute dans l'espace réseau de la box (NETNS, banc : rp-box ;
     # 127.0.0.1:8080 de CET espace). cscli lancé dans l'espace de l'hôte essuyait « connection refused » avec 4 reprises
     # (> 30 s par appel) : bannissement d'une adresse d'Internet jamais posé (rejeu R16), passage du minuteur tué à 90 s
     # une fois sur deux (TimeoutStartSec). Même espace que nft() ci-dessus. NETNS vide (production) : inchangé.
@@ -304,7 +304,7 @@ def passage():
 def main():
     a = sys.argv[1:]
     if os.path.basename(sys.argv[0]) == "ianpf-ssh-bloquer" or (a and a[0] == "--bloquer"):
-        # contrat D13 (agent filtrage) : ianpf-ssh-bloquer <ip>
+        # ianpf-ssh-bloquer <ip>
         a = a[1:] if a and a[0] == "--bloquer" else a
         if len(a) != 1:
             sys.exit("usage : ianpf-ssh-bloquer <ip>")
@@ -346,7 +346,7 @@ def main():
     if a:
         sys.exit("usage : ianpf-ssh-local [--ajouter <ip> [secondes]] | ianpf-ssh-bloquer <ip>")
     os.makedirs("/run/ianpf", exist_ok=True)
-    # verrou à côté de l'état (P31-ORPHELINS, 16/12/2026) : /run/ianpf/ssh-local.verrou en production comme avant ;
+    # verrou à côté de l'état (16/12/2026) : /run/ianpf/ssh-local.verrou en production comme avant ;
     # codé en dur, il empêchait banc/essai-ssh-local.py (jamais joué jusque-là) de passer hors box.
     with open(os.path.join(os.path.dirname(ETAT) or ".", "ssh-local.verrou"), "w") as v:
         try:
@@ -357,6 +357,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     ianpf_variables.exiger_root("ianpf-ssh-local")
     main()

@@ -37,7 +37,7 @@
 # Licence : GPL-3.0-or-later
 import base64, collections, hashlib, imaplib, ipaddress, json, os, re, secrets, select, socket, ssl, struct
 import sys, threading, time, urllib.error, urllib.parse, urllib.request
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -68,17 +68,17 @@ RE_NOM_DOSSIER = re.compile(r"[^\x00-\x1f\x7f\"\\:/.%*&']{1,60}")
 OBSERVATION_JOURS = 7
 CONSERVATION_JOURS = 30
 TAILLE_MESSAGE_MAX = 15 * 1024 * 1024
-# audit COU-7 : au plus LOT_MAX messages analysés par relève ; les suivants attendent dans une FILE gardée sur disque
+# au plus LOT_MAX messages analysés par relève ; les suivants attendent dans une FILE gardée sur disque
 # (jamais oubliés), alerte si le retard dépasse RETARD_ALERTE ; FILE_MAX borne l'état (au-delà : alerte « retard_critique »)
 LOT_MAX = 200
 RETARD_ALERTE = 1000
 FILE_MAX = 20_000
-# audit COU-1 : pannes consécutives d'une boîte au-delà desquelles l'état affiché passe en alerte (la boucle continue)
+# pannes consécutives d'une boîte au-delà desquelles l'état affiché passe en alerte (la boucle continue)
 PANNES_ALERTE = 5
-JOURNAL_MAX_OCTETS = 8 * 1024 * 1024   # audit COU-18 : journal.jsonl réécrit (dernières lignes) au-delà
+JOURNAL_MAX_OCTETS = 8 * 1024 * 1024   # journal.jsonl réécrit (dernières lignes) au-delà
 JOURNAL_LIGNES_GARDEES = 20_000
-LISTE_BLANCHE_JOURS = 395              # audit COU-23 : empreintes de liste blanche gardées 13 mois au plus
-TROP_GROS, DISPARU, INDISPONIBLE = "trop_gros", "disparu", "indisponible"   # brut non récupéré (audit COU-6)
+LISTE_BLANCHE_JOURS = 395              # empreintes de liste blanche gardées 13 mois au plus
+TROP_GROS, DISPARU, INDISPONIBLE = "trop_gros", "disparu", "indisponible"   # brut non récupéré
 SONDAGE_S = 60                      # Gmail / Graph : un tour par minute ; IMAP sans IDLE : idem
 IDLE_S = 9 * 60                     # IMAP IDLE : renouvelé toutes les 9 min (RFC 2177 : < 29 min)
 ENVOIS_MAX = 200
@@ -99,7 +99,7 @@ RSPAMD_SANS_RESEAU = {"groups_disabled": ["rbl", "surbl", "url", "dkim", "spf", 
                       # (mesuré sur le banc, essai M12) ; l'heuristique locale PHISHING reste active
                       "symbols_disabled": ["FUZZY_DENIED", "FUZZY_PROB", "FUZZY_WHITE", "FUZZY_UNKNOWN",
                                            "PHISHED_PHISHTANK", "PHISHED_OPENPHISH",
-                                           # audit COU-14 : règle de la PASSERELLE (From du domaine relayé venu
+                                           # règle de la PASSERELLE (From du domaine relayé venu
                                            # d'Internet) ; sans objet ici, et DKIM/SPF y sont coupés
                                            "IANPF_FROM_INTERNE", "IANPF_USURPATION_INTERNE"]}
 VERROU = threading.RLock()
@@ -115,7 +115,7 @@ RE_IMPRIMABLE = re.compile(r"[\x20-\x7e -￿]{1,256}")
 
 def journal(*a):
     # SORTIE JSON (10/12/2026, règle produit) : le journal ne va JAMAIS sur la sortie standard, qui ne porte que les
-    # réponses JSON (cause du défaut de la liaison VPN du passage 12) ; journald garde la sortie d'erreur de même.
+    # réponses JSON (cause d'un défaut constaté sur la liaison VPN) ; journald garde la sortie d'erreur de même.
     print(*a, file=sys.stderr, flush=True)
 
 
@@ -151,7 +151,7 @@ def lire_json(nom, defaut):
             v = json.load(f)
         return v if isinstance(v, type(defaut)) else defaut
     except PermissionError:
-        # audit I9 : un fichier illisible (propriétaire root après une restauration…) n'est plus ignoré en silence
+        # un fichier illisible (propriétaire root après une restauration…) n'est plus ignoré en silence
         if nom not in _ILLISIBLES:
             _ILLISIBLES.add(nom)
             print(f"courrier : {nom} illisible (droits) : valeurs par défaut appliquées", file=sys.stderr, flush=True)
@@ -188,7 +188,7 @@ def ajouter_ligne(nom, obj, maxi=None):
             fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
             with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(json.dumps(obj, ensure_ascii=False) + "\n")
-            # audit COU-18 : un flot de messages ne fait plus grossir le journal sans borne entre deux purges
+            # un flot de messages ne fait plus grossir le journal sans borne entre deux purges
             try:
                 if os.path.getsize(p) > JOURNAL_MAX_OCTETS:
                     garder = lire_lignes(nom, JOURNAL_LIGNES_GARDEES)
@@ -202,7 +202,7 @@ def ajouter_ligne(nom, obj, maxi=None):
 
 
 def lire_lignes(nom, n=5000):
-    """Les n dernières lignes JSON. audit COU-18 : seule la fin du fichier est lue (jamais tout le fichier en mémoire)."""
+    """Les n dernières lignes JSON. Seule la fin du fichier est lue (jamais tout le fichier en mémoire)."""
     try:
         with open(chemin(nom), "rb") as f:
             f.seek(0, os.SEEK_END)
@@ -424,7 +424,7 @@ def portee_graph(compte):
     return SCOPE_GRAPH_ENVOI if (compte.get("oauth") or {}).get("envoi") else SCOPE_GRAPH
 
 
-JETONS = {}                 # compte -> (jeton d'accès, fin) : mémoire seulement, vidé à la révocation (audit COU-23)
+JETONS = {}                 # compte -> (jeton d'accès, fin) : mémoire seulement, vidé à la révocation
 
 
 def jeton_acces(compte, cache=JETONS):
@@ -609,14 +609,14 @@ def clamav(brut):
     return lire_reponse_clamd(t)
 
 
-# audit COU-8 : signatures « heuristiques » de clamd qui veulent dire « je n'ai PAS pu tout lire » (fichier, archive ou
+# signatures « heuristiques » de clamd qui veulent dire « je n'ai PAS pu tout lire » (fichier, archive ou
 # analyse au-delà des limites : AlertExceedsMax ; archive ou document chiffré : AlertEncrypted*) -> non analysé, pas virus
 RE_CLAM_LIMITE = re.compile(r"^Heuristics\.(Limits\.Exceeded|Encrypted)", re.I)
 
 
 def lire_reponse_clamd(t):
     """Réponse INSTREAM -> {"virus", "nom", "limite"}. « stream: OK » seul est propre ; « … ERROR » (dont « INSTREAM size
-    limit exceeded ») ou toute réponse inattendue = NON analysé (avant : compté propre, audit COU-8)."""
+    limit exceeded ») ou toute réponse inattendue = NON analysé (avant : compté propre)."""
     t = str(t).strip()
     if t.endswith("FOUND"):
         nom = t.rsplit(":", 1)[-1].replace("FOUND", "").strip()[:80]
@@ -629,12 +629,12 @@ def lire_reponse_clamd(t):
 
 
 def antivirus_attendu():
-    """ClamAV est installé avec le pare-feu : s'il ne répond pas, c'est une panne, pas un choix (audit COU-12)."""
+    """ClamAV est installé avec le pare-feu : s'il ne répond pas, c'est une panne, pas un choix."""
     v = os.environ.get("IANPF_COURRIER_ANTIVIRUS", "auto")
     return v == "oui" or (v == "auto" and os.path.exists("/usr/sbin/clamd"))
 
 
-# audit COU-12 : santé de l'antivirus et de Rspamd, visible dans l'état (page Courrier) et notée au journal du service
+# santé de l'antivirus et de Rspamd, visible dans l'état (page Courrier) et notée au journal du service
 # à chaque changement (jamais une ligne par message)
 SANTE = {"antivirus": "", "rspamd": "", "depuis": {}}
 
@@ -669,7 +669,7 @@ def rspamd(brut):
         return None
 
 
-# Rspamd 3.8 (universe) ET 4.x (dépôt de l'éditeur, DUR-6) : refus du contrôleur rendus LISIBLES, sans le mot de passe.
+# Rspamd 3.8 (universe) ET 4.x (dépôt de l'éditeur) : refus du contrôleur rendus LISIBLES, sans le mot de passe.
 #   401 / 403 : mot de passe refusé. Depuis la 4.1.4, une empreinte mal formée dans worker-controller.inc refuse TOUT
 #               (à reposer par install.sh, forme contrôlée avant écriture).
 #   429       : depuis la 4.1.5, 10 échecs en 60 s par source = mise en attente ; on n'insiste pas (APPRENTISSAGE_PAUSE_S).
@@ -722,7 +722,7 @@ def contexte(compte):
         _MENACES.update(t=now, v=R.charger_domaines_menaces(LISTES_MENACES))
     rg, a = reglages(), apprentissage()
     return {"marques": _MARQUES["v"], "menaces": _MENACES["v"], "liste_blanche": set(a["liste_blanche"]),
-            # mêmes serveurs de confiance que le défi (audit H2) : ceux du compte + ceux connus pour son serveur IMAP
+            # mêmes serveurs de confiance que le défi : ceux du compte + ceux connus pour son serveur IMAP
             "sel": a["sel"], "serveurs_confiance": DEFI.confiance(compte),
             "ocr": R.ocr_tesseract if rg["ocr"] == "oui" else None,
             "seuil_arnaque": rg["seuil_arnaque"], "seuil_suspect": rg["seuil_suspect"]}
@@ -788,7 +788,7 @@ class BoiteImap:
         else:
             M = imaplib.IMAP4(i["hote"], int(i["port"]), timeout=60)
             M.starttls(ssl_context=ctx)        # jamais d'identifiants en clair
-        # audit COU-17 : un serveur hostile ne peut plus envoyer un littéral sans borne (mémoire du service épuisée,
+        # un serveur hostile ne peut plus envoyer un littéral sans borne (mémoire du service épuisée,
         # redémarrages en boucle pour toutes les boîtes) : au-delà de la taille permise, la connexion est coupée
         lire_orig = M.read
 
@@ -847,8 +847,8 @@ class BoiteImap:
 
     def nouveaux(self):
         """Générateur : (réf, brut) un message à la fois ; le curseur n'avance qu'APRÈS le traitement du message
-        (audit COU-1 : un message qui fait tomber l'analyse ne fait plus sauter le reste du lot). Recherche à partir
-        du curseur seulement (audit COU-17 : plus de « UID SEARCH ALL » à chaque relève)."""
+        (un message qui fait tomber l'analyse ne fait plus sauter le reste du lot). Recherche à partir
+        du curseur seulement (plus de « UID SEARCH ALL » à chaque relève)."""
         cur = self.compte.get("curseur", {})
         uv = self.selectionner("INBOX")
         if cur.get("uidvalidity") != uv or "dernier" not in cur:
@@ -969,7 +969,7 @@ class BoiteGmail:
 
     def connecter(self):
         if not self.compte.get("adresse_verifiee"):
-            # audit COU-23 : le compte autorisé chez Google doit être l'adresse saisie (login_hint n'est qu'une suggestion)
+            # le compte autorisé chez Google doit être l'adresse saisie (login_hint n'est qu'une suggestion)
             vue = str(self.api("GET", "/profile").get("emailAddress", "")).strip().lower()
             if vue != str(self.compte.get("adresse", "")).strip().lower():
                 maj_compte(self.compte["id"], etat="erreur:compte_different")
@@ -1001,7 +1001,7 @@ class BoiteGmail:
             maj_compte(self.compte["id"], curseur=cur); self.compte["curseur"] = cur
             yield from vider_file(self)
             return
-        # audit COU-7 : tout ce qui est listé entre dans la FILE (disque) AVANT d'avancer le curseur ; plus de 10 pages
+        # tout ce qui est listé entre dans la FILE (disque) AVANT d'avancer le curseur ; plus de 10 pages
         # d'historique : la page suivante est gardée dans le curseur (avant : historyId COURANT -> messages sautés)
         ids, page, dernier = [], cur.get("page", ""), cur["historyId"]
         for _p in range(10):
@@ -1038,7 +1038,7 @@ class BoiteGmail:
             return None
         try:
             v = self.api("GET", f"/messages/{ref['id']}?format=raw")
-        except ErreurFournisseur as e:      # audit COU-6 : trop gros / disparu / autre, distingués
+        except ErreurFournisseur as e:      # trop gros / disparu / autre, distingués
             return TROP_GROS if e.code == "trop_grand" else DISPARU if e.statut == 404 else INDISPONIBLE
         raw = v.get("raw", "")
         return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)) if raw else INDISPONIBLE
@@ -1109,7 +1109,7 @@ class BoiteGraph:
             else:
                 lien = v.get("@odata.deltaLink", lien)
                 break
-        # audit COU-7 : la file (disque) reçoit tout ce qui est listé AVANT que le lien delta soit enregistré
+        # la file (disque) reçoit tout ce qui est listé AVANT que le lien delta soit enregistré
         if not premier:
             ajouter_file(self.compte["id"], ids)
         maj_compte(self.compte["id"], curseur={"delta": lien}); self.compte["curseur"] = {"delta": lien}
@@ -1120,7 +1120,7 @@ class BoiteGraph:
             return None
         try:
             return self.api("GET", f"/messages/{ref['id']}/$value", brut=True)
-        except ErreurFournisseur as e:      # audit COU-6 : trop gros / disparu / autre, distingués
+        except ErreurFournisseur as e:      # trop gros / disparu / autre, distingués
             return TROP_GROS if e.code == "trop_grand" else DISPARU if e.statut == 404 else INDISPONIBLE
 
     def deplacer(self, ref, vers_arnaques):
@@ -1134,7 +1134,7 @@ class BoiteGraph:
 def boite(compte):
     return {"imap": BoiteImap, "gmail": BoiteGmail, "microsoft": BoiteGraph}[compte["type"]](compte)
 
-# ------------------------------------------------------------------ file des messages en retard (audit COU-7)
+# ------------------------------------------------------------------ file des messages en retard
 def _nom_file(cid):
     return "file-" + cid + ".json" if RE_COMPTE.fullmatch(cid) else "file-invalide.json"
 
@@ -1216,7 +1216,7 @@ def evenement(compte, ref, categorie, raisons, action):
 
 
 def traiter_sur(b, compte, ref, brut):
-    """audit COU-1 : TOUTE erreur pendant le traitement d'un message (en-tête mal formé, MIME pathologique…) met ce
+    """TOUTE erreur pendant le traitement d'un message (en-tête mal formé, MIME pathologique…) met ce
     message en quarantaine « illisible » (dossier des arnaques ; simple signalement en observation), écrit un
     évènement, et la surveillance passe au message suivant. Jamais d'arrêt du fil de la boîte."""
     try:
@@ -1241,7 +1241,7 @@ def traiter(b, compte, ref, brut):
     if brut == DISPARU:              # supprimé ou déplacé entre la liste et la lecture : rien à faire
         return
     if not isinstance(brut, (bytes, bytearray)):
-        # audit COU-6 : trop gros pour être récupéré (ou fournisseur en panne) = NON analysé, jamais « propre » :
+        # trop gros pour être récupéré (ou fournisseur en panne) = NON analysé, jamais « propre » :
         # signalé sur la page Courrier, évènement au journal
         raison = "non_analyse:taille" if brut in (TROP_GROS, None) else "non_analyse:recuperation"
         compter({"categorie": "non_analyse"}, "signale")
@@ -1283,7 +1283,7 @@ FILS = {}
 
 
 def boucle_compte(cid, arret):
-    """audit COU-1 : la boucle d'une boîte ne meurt JAMAIS sur une erreur. Chaque message est isolé (traiter_sur) ;
+    """La boucle d'une boîte ne meurt JAMAIS sur une erreur. Chaque message est isolé (traiter_sur) ;
     toute autre panne -> nouvel essai avec attente croissante (5 s -> 15 min) ; à partir de PANNES_ALERTE pannes de
     suite, l'état affiché passe en « alerte:… » et une ligne d'alerte est écrite au journal du service."""
     pause, pannes = 5, 0
@@ -1328,7 +1328,7 @@ def boucle_compte(cid, arret):
 
 
 def demarrer_compte(cid):
-    """Démarre le fil d'une boîte ; le RELANCE s'il s'est arrêté (audit COU-1 : avant, un fil mort restait mort)."""
+    """Démarre le fil d'une boîte ; le RELANCE s'il s'est arrêté (avant, un fil mort restait mort)."""
     with VERROU:
         f = FILS.get(cid)
         vivant = cid in ARRETS and not ARRETS[cid].is_set()
@@ -1370,7 +1370,7 @@ def notifier_systemd(message):
 
 
 def signal_de_vie(arret):
-    """audit COU-3, filet derrière le délai par message : signal de vie à systemd (WATCHDOG=1) toutes les 20 s, si
+    """Filet derrière le délai par message : signal de vie à systemd (WATCHDOG=1) toutes les 20 s, si
     l'unité le demande (WatchdogSec). Une expression régulière qui retient l'interpréteur bloque aussi ce fil : au-delà
     de WatchdogSec, systemd redémarre le service au lieu de le laisser figé."""
     while not arret.is_set():
@@ -1405,7 +1405,7 @@ def decision_utilisateur(eid, verdict, portee):
         brut = b.recuperer(e["ref"])
         if verdict == "ham":
             ref = b.deplacer(e["ref"], False) if e["action"] == "deplace" else e["ref"]
-            # audit M9 : « tout le domaine » refusé pour une messagerie grand public -> adresse seule
+            # « tout le domaine » refusé pour une messagerie grand public -> adresse seule
             if portee == "domaine" and e.get("domaine_empreinte") and not e.get("domaine_public"):
                 ajouter_liste_blanche("d:" + e["domaine_empreinte"], "domaine")
             elif e.get("expediteur_empreinte"):
@@ -1414,7 +1414,7 @@ def decision_utilisateur(eid, verdict, portee):
         else:
             ref = b.deplacer(e["ref"], True) if e["action"] != "deplace" else e["ref"]
             action = "confirme"
-        if isinstance(brut, (bytes, bytearray)) and brut:     # pas « trop_gros » / « disparu » (audit COU-6)
+        if isinstance(brut, (bytes, bytearray)) and brut:     # pas « trop_gros » / « disparu »
             appris = rspamd_apprendre(brut, verdict == "spam")
     finally:
         b.fermer()
@@ -1481,7 +1481,7 @@ def purger(jours=CONSERVATION_JOURS):
     limite = time.time() - jours * 86400
     with VERROU:
         gardees = [e for e in lire_lignes("journal.jsonl", 10 ** 7) if e.get("ts", 0) >= limite]
-        # audit interne DUR-9/DUR-14 (partie courrier) : jamais de lien suivi, même règle que ecrire_json
+        # jamais de lien suivi, même règle que ecrire_json
         fd = os.open(chemin("journal.jsonl.tmp"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in gardees)
@@ -1493,7 +1493,7 @@ def purger(jours=CONSERVATION_JOURS):
             for f in os.listdir(d):
                 if f.endswith(".json") and f[:10] < jour(limite):
                     os.remove(os.path.join(d, f))
-        # audit COU-23 : empreintes de liste blanche gardées LISTE_BLANCHE_JOURS au plus ; files des comptes retirés
+        # empreintes de liste blanche gardées LISTE_BLANCHE_JOURS au plus ; files des comptes retirés
         a = apprentissage()
         lb = {k: v for k, v in a["liste_blanche"].items()
               if not isinstance(v, dict) or v.get("t", time.time()) >= time.time() - LISTE_BLANCHE_JOURS * 86400}
@@ -1508,7 +1508,7 @@ def purger(jours=CONSERVATION_JOURS):
 
 
 def purger_compte(cid):
-    """audit COU-23 : à la révocation d'une boîte, ses lignes du journal, sa file et ses entrées « en attente »
+    """À la révocation d'une boîte, ses lignes du journal, sa file et ses entrées « en attente »
     (adresses chiffrées) sont effacées TOUT DE SUITE (avant : à la purge quotidienne suivante)."""
     with VERROU:
         gardees = [e for e in lire_lignes("journal.jsonl", 10 ** 7) if e.get("compte") != cid]
@@ -1524,7 +1524,7 @@ def purger_compte(cid):
 
 
 def tache_quotidienne(arret):
-    """audit COU-18 : la purge RGPD passe AVANT le résumé, dans son propre bloc : une erreur du résumé (envoi,
+    """La purge RGPD passe AVANT le résumé, dans son propre bloc : une erreur du résumé (envoi,
     fournisseur) ne l'empêche plus ; tout échec de purge est signalé."""
     while not arret.is_set():
         hier = jour(time.time() - 86400)
@@ -1720,7 +1720,7 @@ def executer(op, p):
                 "entrees": [dict(e, traitee=e["id"] in traitees) for e in reversed(entrees)],
                 "aujourdhui": cpt.get(jour(), {}), "resumes": [lire_json(os.path.join("resumes", f), {}) for f in reversed(resumes)],
                 "liste_blanche": len(apprentissage()["liste_blanche"]), "defi": DEFI.etat_interface(),
-                # audit COU-12 : antivirus / Rspamd injoignables = visibles (« ok », « indisponible », « absent »)
+                # antivirus / Rspamd injoignables = visibles (« ok », « indisponible », « absent »)
                 "sante": {"antivirus": SANTE.get("antivirus") or "inconnu", "rspamd": SANTE.get("rspamd") or "inconnu"}}
     if op == "envois":
         return {"envois": list(reversed(lire_lignes("envois.jsonl", ENVOIS_MAX)))}
@@ -1773,7 +1773,7 @@ def executer(op, p):
         arreter_compte(c["id"])
         r = revoquer_chez_fournisseur(c)
         supprimer_compte(c["id"])
-        JETONS.pop(c["id"], None)          # audit COU-23 : jeton d'accès oublié tout de suite
+        JETONS.pop(c["id"], None)          # jeton d'accès oublié tout de suite
         try:
             purger_compte(c["id"])
         except OSError as e:

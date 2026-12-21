@@ -16,7 +16,7 @@
 # Licence : GPL-3.0-or-later
 set -u
 AGENT=/opt/ianpf/agent/ianpf_pays.py
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+# Appel égaré hors root = sortie propre AVANT toute lecture ou écriture
 . /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
 X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
 

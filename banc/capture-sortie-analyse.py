@@ -4,7 +4,7 @@
 # Compte les paquets RÉELLEMENT sortis (en-têtes lus dans la capture, jamais un nom trouvé dans un texte) :
 #   - destination hors des réseaux locaux (lien local, multidiffusion et diffusion exclus) ;
 #   - OU requête DNS (port de destination 53 ou 853), même vers le routeur du réseau local.
-# Ne compte pas : adresses permises (liste fixe donnée par la batterie), NTP de chrony (udp 123, D-CAPTURE-NTP : compté
+# Ne compte pas : adresses permises (liste fixe donnée par la batterie), NTP de chrony (udp 123, compté
 # à part, SEULEMENT sous le verrou nft de la garde, CS_NTP_VERROU=1).
 # Capture absente, en-tête illisible ou format inconnu = « sortie=1 », code 1 (jamais « 0 » par défaut). Seul le
 # DERNIER paquet peut être tronqué (écriture en cours) : il est ignoré.
@@ -123,7 +123,7 @@ def main():
         dst, proto, port = e
         if dst in permis:
             continue
-        # D-CAPTURE-NTP (a) avec verrou : l'UDP 123 n'est exclu que si la garde de la batterie ne laisse sortir que
+        # NTP avec verrou : l'UDP 123 n'est exclu que si la garde de la batterie ne laisse sortir que
         # chrony (CS_NTP_VERROU=1, règle « meta skuid _chrony » posée et relue) ; sans verrou, c'est une sortie
         if proto == 17 and port == 123 and os.environ.get("CS_NTP_VERROU") == "1":
             ntp += 1
@@ -141,7 +141,7 @@ def main():
     if len(lignes) > 50:
         print("  … %d autre(s)" % (len(lignes) - 50))
     if ntp:
-        print("  (NTP de chrony, seul permis par le verrou de la garde, D-CAPTURE-NTP : %d paquet(s), hôte, hors produit)" % ntp)
+        print("  (NTP de chrony, seul permis par le verrou de la garde, %d paquet(s), hôte, hors produit)" % ntp)
     print("  (%d paquet(s) capturé(s) relevé(s) depuis %s)" % (vus, time.strftime("%H:%M:%S", time.localtime(depuis))))
     print("sortie=%d" % n)
     return 0 if n == 0 else 1

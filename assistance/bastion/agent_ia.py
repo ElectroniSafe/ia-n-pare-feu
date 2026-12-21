@@ -17,9 +17,9 @@
 #   - transparence (AI Act art. 50) : premier message FIXE annonçant une IA et le bouton « Parler à un humain » ;
 #   - limites TECHNIQUES par session contre les boucles (pas des plafonds de dépense) : appels au modèle
 #     (APPELS_SESSION_MAX, gardé dans la session), jetons (JETONS_MAX), tours (TOURS_MAX). Aucun plafond de dépense
-#     mensuel (décision de l'éditeur, 09/12/2026) : un COMPTEUR mensuel (appels, jetons, coût estimé) est tenu pour
+#     mensuel (choix ElectroniSafe, 09/12/2026) : un COMPTEUR mensuel (appels, jetons, coût estimé) est tenu pour
 #     l'administrateur d'ElectroniSafe (bastion.py compteur-ia, GET /admin/compteur-ia).
-# Fournisseur : Mistral AI (France, API hébergée dans l'UE) par défaut (décision de l'éditeur, 09/12/2026) ; claude reste
+# Fournisseur : Mistral AI (France, API hébergée dans l'UE) par défaut (choix ElectroniSafe, 09/12/2026) ; claude reste
 # possible (SDK officiel anthropic, hors UE) ; scripte : banc. Clé Mistral : saisie MASQUÉE (bastion.py cle-mistral),
 # CHIFFRÉE sur disque, jamais réaffichée ni journalisée (voir docs/PAS-A-PAS-MISTRAL.md).
 # Licence : GPL-3.0-or-later
@@ -120,7 +120,7 @@ class Modele:
 class ModeleClaude(Modele):
     """API Claude (SDK officiel « anthropic ») : claude-opus-5-5, réflexion adaptative, flux (streaming), outils.
     Sous-traitant HORS UE (États-Unis) : DPA d'Anthropic + clauses contractuelles types ; clé API DÉDIÉE au bastion ;
-    jamais de donnée du portail. N'est plus le fournisseur par défaut (Mistral AI, décision du 09/12/2026)."""
+    jamais de donnée du portail. N'est plus le fournisseur par défaut (Mistral AI, choix ElectroniSafe du 09/12/2026)."""
     nom = "claude"
 
     def __init__(self):

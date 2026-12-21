@@ -1,6 +1,6 @@
 #!/bin/bash
 . "$(dirname "${BASH_SOURCE[0]:-$0}")/sortie-serie.sh" 2>/dev/null || { garder() { echo "sortie-serie.sh absent : $1 non copié" >&2; }; garder_journaux() { echo "sortie-serie.sh absent : $* non copiés" >&2; }; }   # RÈGLE BATTERIE : journaux copiés en entier avant effacement
-# IA-N Pare-feu — REJEU des attaques EXACTES des constats de l'audit interne du 09/12 (domaine « filtrage » + DUR-1,
+# IA-N Pare-feu — REJEU des attaques EXACTES des constats de la revue de code du 09/12 (domaine « filtrage » + DUR-1,
 # DUR-4), banc pont « rp-* » seulement. Chaque essai rejoue l'attaque du constat et DOIT ÉCHOUER après correctif,
 # en IPv4 ET en IPv6 quand le constat s'y prête ; un témoin montre à chaque fois que le chemin légitime passe.
 #   sudo banc/preuve-rejeu-filtrage.sh [fichier-résultat]      (défaut /var/lib/ianpf/preuve-rejeu-filtrage.md)
@@ -22,14 +22,14 @@
 #   R18     RES-13 : débit DNS par adresse (ip-ratelimit d'Unbound) ; un poste normal n'est pas gêné
 #   R19-R20 versions du dégel : « suricata -T » sur la configuration régénérée ; tables crowdsec et crowdsec6 + transit
 #   R21     D15-ter : zones en ligne de Rspamd (maps, fuzzy, asn…) en NXDOMAIN pour la box seule ; dépôt rspamd.com joint
-#   R22-R23 D-VPN-1b : isolement par IPv6 seule (quarantaine6) ; VPN-13 (caméra -> port des postes filtré) ; VPN-21
+#   R22-R23 isolement par IPv6 seule (quarantaine6) ; VPN-13 (caméra -> port des postes filtré) ; VPN-21
 #   R24     SYS-1 : port 80 fermé depuis Internet hors renouvellement ACME ; ouvert par --acme on (durée limitée),
 #           depuis Internet seulement ; une adresse bannie reste refusée ; refermé par --acme off
 #   R27     DNS-IPV6-POSTES : 5 nouvelles adresses IPv6 + 1 changement de politique sous une question / 50 ms :
 #           0 sans réponse, même processus Unbound, rien recompilé, politique appliquée à la nouvelle adresse
-#   R26     D-INSTALL-3 : ianpf-listes INSTALLÉ, lancé dans un espace réseau sans interface : code 0, listes intactes
+#   R26     ianpf-listes INSTALLÉ, lancé dans un espace réseau sans interface : code 0, listes intactes
 #           à l'octet, Unbound et pare-feu non redémarrés, état « dernier_echec » par source
-#   R25     D-SYS-SW-3 : un poste qui annonce l'adresse d'un switch (ici rp-srv joue le switch) avec SA propre adresse
+#   R25     un poste qui annonce l'adresse d'un switch (ici rp-srv joue le switch) avec SA propre adresse
 #           matérielle est jeté au pont ; le voisin garde la vraie ; --switchs-arp rechargeable seul
 # Tout ce qui est posé est retiré à la fin (adresses d'essai, décisions CrowdSec, écouteurs, zone piégée, politiques
 # web, espaces jetables). Licence : GPL-3.0-or-later
@@ -50,7 +50,7 @@ r() { local v; if [ "$5" = 0 ]; then v="✅"; OK=$((OK+1)); else v="❌"; KO=$((
   echo "| $1 | $2 | $3 | $(printf '%s' "$4" | tr '|\n' '/ ' | cut -c1-240) | $v |" >> "$OUT"; echo "$v $1 $2 → $4"; }
 evts() { grep -c "\"cle\": \"$1\"" "$EVTS" 2>/dev/null; }
 alertes() { grep -c "\"signature_id\":$1," "$EVE" 2>/dev/null; }
-# passage 10 : Suricata écrit les IPv6 en forme DÉVELOPPÉE dans eve.json (« fe80:0000:0000:0000:409f:… ») : la
+# 09/12/2026 : Suricata écrit les IPv6 en forme DÉVELOPPÉE dans eve.json (« fe80:0000:0000:0000:409f:… ») : la
 # recherche de la forme courte (« fe80::409f:… ») ne trouvait jamais l'alerte IPv6 (R5 à +0 alors qu'elle était là).
 # Adresses comparées par valeur (ipaddress), en IPv4 comme en IPv6.
 alertes_de() { grep "\"signature_id\":$1," "$EVE" 2>/dev/null | python3 -I -c '
@@ -147,7 +147,7 @@ r R1 "FIL-1 : zone de 237 / 240 caractères devant unbound-checkconf réel et le
   "checkconf $c237/$c240, validateur $v237/$v240" $([ "$c237" = 0 ] && [ "$c240" != 0 ] && [ "$v237" = 0 ] && [ "$v240" = 1 ]; echo $?)
 # R2 : attaque EXACTE : une liste corrompue pose des noms de 238 et 253 caractères, Unbound redémarre (garde, nuit)
 # ZONE-CIBLES-RÉSEAU (11/12/2026) : validateur TOLÉRANT : les 4 lignes trop longues sont ÉCARTÉES et COMPTÉES, le
-# reste de la zone gardé et toujours bloquant. Prérequis : zone de RÉFÉRENCE non vide (13 bis : zone d'origine vide ->
+# reste de la zone gardé et toujours bloquant. Prérequis : zone de RÉFÉRENCE non vide (10/12/2026 : zone d'origine vide ->
 # « noms restants 0 » et NOERROR, faux échec) : au moins 400 règles (4 lignes écartées restent sous le seuil de 1 %).
 nz=$(grep -c ' CNAME \.$' "$Z"); REF=$(grep -E '^[a-z0-9][a-z0-9.-]* CNAME \.$' "$Z" | grep -v '^c2-test\.' | tail -1 | cut -d' ' -f1)
 t2=$(date +%s)
@@ -239,7 +239,7 @@ PY
   # chaque étape ; une question DNS IPv6 toutes les 50 ms pendant tout ce temps. Attendu : 0 sans réponse, même
   # processus Unbound, configuration des catégories non réécrite, filtrage de la politique sur la nouvelle adresse.
   srcq() { $1 dig -b "$2" +time=3 +tries=1 "$3" @fd99:99::1 2>/dev/null | grep -o 'status: [A-Z]*' | head -1 | cut -d' ' -f2; }
-  # P17S (11/12/2026) : au passage 17, R27 a vu « conf 1796941515 -> 1796941523 ». La recompilation venait du minuteur
+  # P17S (11/12/2026) : R27 a vu « conf 1796941515 -> 1796941523 ». La recompilation venait du minuteur
   # ianpf-categories-ipv6-1944002, armé à 23:24:48 par le démarrage d'Unbound PRÉCÉDENT (ianpf-unbound-conf pid 1944002 :
   # dns-ipv6.txt changé AVANT R27) et parti 30 s plus tard, pendant la mesure ; l'Unbound mesuré (PID 1945344) n'a
   # démarré qu'à 23:25:10. Le produit n'a rien recompilé pour R27. Désormais : attente bornée (90 s) qu'aucune
@@ -294,7 +294,7 @@ fi
 # ---------------------------------------------------------------- FIL-4 : CrowdSec sur le trafic qui traverse
 $SRV ip -6 addr add 2001:db8:66::30/64 dev eth0 nodad
 $FAI ip -6 addr add 2001:db8:66::66/64 dev fai-in nodad; $FAI ip -6 addr add 2001:db8:66::50/64 dev fai-in nodad
-# passage 10 : 198.51.100.66 est AUSSI le faux serveur de commande du banc (/etc/ianpf/menaces-locales.txt, ensemble
+# 09/12/2026 : 198.51.100.66 est AUSSI le faux serveur de commande du banc (/etc/ianpf/menaces-locales.txt, ensemble
 # « menaces ») : R9 était refusé par la règle des menaces, pas par CrowdSec, et la boucle d'attente le trouvait tout de
 # suite dans « menaces » -> « --crowdsec » partait avant que le videur crée ses ensembles cscli (journal du videur :
 # 22:50:12 « Created set … origin cscli »). Adresse bannie libre de toute autre règle (.76) ; attente des DEUX
@@ -365,10 +365,10 @@ ip -n pcs-box addr add 172.16.9.1/30 dev e-adm; ip -n pcs-box link set e-adm up
 ip -n pcs-adm addr add 172.16.9.2/30 dev eth0; ip -n pcs-adm link set eth0 up
 ip -n pcs-box addr add 192.168.1.1/24 dev br-e
 for x in net:50 pc:10 cam:20; do ip -n "pcs-${x%%:*}" addr add "192.168.1.${x#*:}/24" dev eth0; done   # « Internet » = réseau privé de la box opérateur
-printf 'PONT=br-e\nPORT_WAN=e-wan\nPORT_LAN=e-lan\nPORT_CAM=e-cam\nADMIN_DEPUIS=\nADMIN_CARTE=e-adm\n' > "$T/precoce.conf"   # revue de sécurité 5 : liste positive
-# passage 10 : socket IPv6 en IPV6_V6ONLY (comme l'écouteur de D13 plus bas). Sans lui, la 2e liaison au port 22
+printf 'PONT=br-e\nPORT_WAN=e-wan\nPORT_LAN=e-lan\nPORT_CAM=e-cam\nADMIN_DEPUIS=\nADMIN_CARTE=e-adm\n' > "$T/precoce.conf"   # revue de sécurité : liste positive
+# 09/12/2026 : socket IPv6 en IPV6_V6ONLY (comme l'écouteur de D13 plus bas). Sans lui, la 2e liaison au port 22
 # (0.0.0.0 puis ::, ou l'inverse) échoue (EADDRINUSE, net.ipv6.bindv6only=0) : si c'est l'IPv6 (fil principal),
-# l'écouteur meurt et TOUT est « refusé », témoins compris (passage 10) ; si c'est l'IPv4, l'essai passait (17:50).
+# l'écouteur meurt et TOUT est « refusé », témoins compris (09/12/2026) ; si c'est l'IPv4, l'essai passait (17:50).
 ip netns exec pcs-box python3 -I -c "
 import socket, threading
 def ecoute(f, a):
@@ -409,7 +409,7 @@ fi
 # pare-feu rechargé avec rp-pc déclaré poste d'administration (copie de la configuration ; remis par fin)
 cp /etc/ianpf/ianpf.conf "$T/conf-admin"; printf '\nPOSTES_ADMIN="10.99.0.10 fd99:99::10"\n' >> "$T/conf-admin"
 PF_RECHARGE=1; IANPF_CONF="$T/conf-admin" /opt/ianpf/bin/ianpf-pare-feu >/dev/null 2>"$T/pf-admin.err"
-# passage 10 : nft affiche un ensemble anonyme d'UN élément sans accolades (« ip saddr != 10.99.0.10 ») : la recherche
+# 09/12/2026 : nft affiche un ensemble anonyme d'UN élément sans accolades (« ip saddr != 10.99.0.10 ») : la recherche
 # de « != { 10.99.0.10 } » rendait 0 alors que la règle d'exemption était posée (SSH resté ouvert pour rp-pc)
 ex=$(nft_cs list chain inet ianpf box 2>/dev/null | grep -cE 'ssh_bloque4 ip saddr != (\{ )?10\.99\.0\.10( \}|,| )')
 $BOX python3 -I -c "
@@ -443,7 +443,7 @@ r R14 "D13 (a) ATTAQUE : poste interne rp-pc2 rate SSH (ajout : $m4/$m6) -> SSH 
   $([ "$s0" = ouvert ] && [ "$a4" = refusé ] && [ "$a6" = refusé ] && [ "$d4" = NOERROR ] && [ "$d6" = NOERROR ] && [ "$w4" = 200 ] && [ "$w6" = 200 ]; echo $?)
 # (c) poste d'administration (rp-pc, POSTES_ADMIN) : jamais bloqué. Contrôle du script (refus d'ajout) ET règle
 # d'exemption : l'adresse est forcée dans l'ensemble, le SSH doit rester ouvert
-# passage 10 : le script lit la MÊME configuration d'essai que le pare-feu rechargé (rp-pc déclaré POSTES_ADMIN) ;
+# 09/12/2026 : le script lit la MÊME configuration d'essai que le pare-feu rechargé (rp-pc déclaré POSTES_ADMIN) ;
 # sans IANPF_CONF il lisait /etc/ianpf/ianpf.conf (POSTES_ADMIN="") et bloquait le poste d'administration (« 2 »)
 if [ -x "$SSHB" ]; then IANPF_CONF="$T/conf-admin" "$SSHB" 10.99.0.10 >/dev/null 2>&1; IANPF_CONF="$T/conf-admin" "$SSHB" fd99:99::10 >/dev/null 2>&1
   refus=$(nft_cs list set inet ianpf ssh_bloque4 2>/dev/null | grep -c '10\.99\.0\.10[ ,}]'; nft_cs list set inet ianpf ssh_bloque6 2>/dev/null | grep -c 'fd99:99::10[ ,}]')
@@ -456,7 +456,7 @@ r R15 "D13 (c) : poste d'administration rp-pc (POSTES_ADMIN) qui rate SSH, forc�
 # (b) adresse de la zone Internet simulée qui rate SSH : bannie EN ENTIER (pas seulement le port 22)
 if [ -x "$SSHB" ]; then
   $NET ip addr add 198.51.100.67/24 dev net0 2>/dev/null; CS4B=198.51.100.67
-  # passage 10 : le videur relève les décisions toutes les 10 s (update_frequency) : on attend que .67 soit dans sa
+  # 09/12/2026 : le videur relève les décisions toutes les 10 s (update_frequency) : on attend que .67 soit dans sa
   # table (30 s au plus) avant de reposer le transit et de mesurer, au lieu d'un « sleep 3 » fixe
   "$SSHB" 198.51.100.67 >/dev/null 2>&1
   for _i in $(seq 1 30); do nft_cs list table ip crowdsec 2>/dev/null | grep -q '198\.51\.100\.67' && break; sleep 1; done
@@ -530,13 +530,13 @@ r R21 "D15-ter ATTAQUE : la box (Rspamd, boucle locale) joint maps / _fuzzy._tcp
   $([ "$vu" = 1 ] && [ "$tout" = 0 ] && [ "$q1" = NXDOMAIN ] && [ "$q2" = NXDOMAIN ] && [ "$q3" = NXDOMAIN ] \
     && [ -n "$q4" ] && [ "$q4" != NXDOMAIN ] && [ -n "$q5" ] && [ "$q5" != NXDOMAIN ]; echo $?)
 
-# ---------------------------------------------------------------- D-VPN-1b : quarantaine6, VPN-13, VPN-21
+# ---------------------------------------------------------------- quarantaine6, VPN-13, VPN-21
 # (l'isolement complet d'une machine à plusieurs adresses est rejoué par banc/preuve-isolement-multi-ip.sh)
 w0=$(web_ rp-pc2 "http://[$SRV6%25eth0]:8080/")
 nft_cs add element bridge ianpf quarantaine6 "{ fd99:99::11 timeout 10m }"; Q6=1
 a6=$(statut "$PC2" example.com fd99:99::1); a4=$(web_ rp-pc2 "http://10.99.0.30:8080/"); l6=$(web_ rp-pc2 "http://[$SRV6%25eth0]:8080/")
 nft_cs delete element bridge ianpf quarantaine6 "{ fd99:99::11 }"; Q6=""
-r R22 "D-VPN-1b ATTAQUE : machine isolée par son IPv6 ULA seule (quarantaine6) -> DNS de la box par ULA ; témoins : la même en IPv4, et en lien local (voisinage gardé)" \
+r R22 "ATTAQUE : machine isolée par son IPv6 ULA seule (quarantaine6) -> DNS de la box par ULA ; témoins : la même en IPv4, et en lien local (voisinage gardé)" \
   "sans réponse ; 200 ; 200 (avant : 200)" "${a6:-sans réponse} ; $a4 ; $l6 (avant : $w0)" \
   $([ -z "$a6" ] && [ "$a4" = 200 ]; echo $?)
 joint_() {   # joint_ <ns> <adresse> <port> -> ouvert / rst (la box répond : rien n'écoute) / filtré (jeté)
@@ -574,7 +574,7 @@ r R24 "SYS-1 ATTAQUE : port 80 de la box depuis Internet hors renouvellement ; p
   $([ "$h0" = filtré ] && [ "$e0" = ferme ] && [ "$o1" = 0 ] && [ "$e1" = ouvert ] && [ "$ex" -ge 1 ] && [ "$h1" != filtré ] && [ -n "$h1" ] \
     && [ "$hb" = filtré ] && [ "$o2" = 0 ] && [ "$e2" = ferme ] && [ "$h2" = filtré ] && [ -n "$hi" ] && [ "$hi" != filtré ]; echo $?)
 
-# ---------------------------------------------------------------- D-SYS-SW-3 : garde ARP des switchs
+# ---------------------------------------------------------------- garde ARP des switchs
 arp_faux() {   # arp_faux <ns> <iface> <IP usurpée> <IP visée> : 3 réponses ARP forgées avec l'adresse matérielle du poste
   ip netns exec "$1" python3 -I -c "
 import socket, sys, time
@@ -585,7 +585,7 @@ a = lambda x: socket.inet_aton(x)
 arp = bytes.fromhex('0001080006040002') + mac + a(usurpee) + b'\xff' * 6 + a(visee)
 for _ in range(3):
     s.send(b'\xff' * 6 + mac + b'\x08\x06' + arp); time.sleep(0.2)" "$2" "$3" "$4" 2>/dev/null; }
-# passage 10 : la garde est faite de DEUX règles (journal limité à 5/s qui jette, puis le reste qui jette, commentée) ;
+# 09/12/2026 : la garde est faite de DEUX règles (journal limité à 5/s qui jette, puis le reste qui jette, commentée) ;
 # 3 ARP forgés restent sous la rafale et sont jetés par la 1re : compter les deux (même motif que les autres gardes)
 cpt_sw() { nft_cs list chain bridge ianpf entree 2>/dev/null | grep 'arp saddr ip . arp saddr ether != @switchs_arp counter' | grep -o 'packets [0-9]*' | awk '{s+=$2} END{print s+0}'; }
 MSW=$($SRV cat /sys/class/net/eth0/address 2>/dev/null)
@@ -596,16 +596,16 @@ n0=$(cpt_sw); arp_faux rp-pc2 eth0 10.99.0.30 10.99.0.10; sleep 1; n1=$(cpt_sw)
 vu=$($PC ip neigh show 10.99.0.30 dev eth0 2>/dev/null | grep -o 'lladdr [0-9a-f:]*' | cut -d' ' -f2)
 p1=$($PC ping -c1 -W2 10.99.0.30 >/dev/null 2>&1 && echo joint || echo perdu)
 sj=$(/opt/ianpf/bin/ianpf-pare-feu --switchs-arp >/dev/null 2>&1; echo $?)
-r R25 "D-SYS-SW-3 ATTAQUE : rp-pc2 annonce l'adresse du « switch » 10.99.0.30 avec sa propre adresse matérielle (3 ARP forgés) -> compteur de la garde ; adresse vue par rp-pc ; « switch » joint ; --switchs-arp seul" \
+r R25 "ATTAQUE : rp-pc2 annonce l'adresse du « switch » 10.99.0.30 avec sa propre adresse matérielle (3 ARP forgés) -> compteur de la garde ; adresse vue par rp-pc ; « switch » joint ; --switchs-arp seul" \
   "+3 ; $MSW ; joint ; 0 ou 3" "+$(( ${n1:-0} - ${n0:-0} )) ; ${vu:-aucune} ; $p1 ; $sj" \
   $([ $(( ${n1:-0} - ${n0:-0} )) -ge 3 ] && [ "$vu" = "$MSW" ] && [ "$p1" = joint ] && { [ "$sj" = 0 ] || [ "$sj" = 3 ]; }; echo $?)
-# ISOLEMENT (passage 12, 10/12/2026) : rp-pc2 et rp-pc3 partagent le commutateur rp-sw1 ; ces 3 ARP forgés passent de
+# ISOLEMENT (10/12/2026) : rp-pc2 et rp-pc3 partagent le commutateur rp-sw1 ; ces 3 ARP forgés passent de
 # l'un à l'autre SANS traverser la box (aucun pont ne voit le trafic interne d'un commutateur) et empoisonnent l'entrée
 # 10.99.0.30 de rp-pc3 (MAC de rp-pc2) : preuve-isolement-multi-ip n°1 à « 001 » 40 min plus tard. L'attaque est finie :
 # l'entrée empoisonnée est retirée sur tous les postes du banc (rien d'autre ne change).
 for ns in rp-pc rp-pc2 rp-pc3; do ip -n $ns neigh flush to 10.99.0.30 2>/dev/null; done
 
-# ---------------------------------------------------------------- D-INSTALL-3 : listes sans réseau
+# ---------------------------------------------------------------- listes sans réseau
 VL=/var/lib/ianpf; ETATS=$VL/signatures-etat.json
 empreintes() { sha256sum $VL/rpz-menaces.zone $VL/menaces-publiques.txt $VL/menaces-feodo.txt $VL/doh-ip-publiques.txt 2>/dev/null | cut -c1-16 | tr '\n' ' '; }
 demarre() { systemctl show -p ActiveEnterTimestampMonotonic --value "$1" 2>/dev/null; }
@@ -623,7 +623,7 @@ except (OSError, ValueError):
 print(sum(1 for s in ("listes_domaines", "listes_feodo", "listes_drop") if (e.get(s) or {}).get("dernier_echec") and e[s]["dernier_echec"] >= sys.argv[2]))
 PY
 )
-r R26 "D-INSTALL-3 : ianpf-listes installé, réseau ABSENT (espace sans interface) -> code ; listes à l'octet ; Unbound / pare-feu redémarrés ? ; sources notées en échec (domaines, Feodo, DROP)" \
+r R26 "ianpf-listes installé, réseau ABSENT (espace sans interface) -> code ; listes à l'octet ; Unbound / pare-feu redémarrés ? ; sources notées en échec (domaines, Feodo, DROP)" \
   "0 ; identiques ; non / non ; 3" "$lrc ; $([ "$e0" = "$e1" ] && echo identiques || echo CHANGÉES) ; $([ "$u0" = "$u1" ] && echo non || echo OUI) / $([ "$f0" = "$f1" ] && echo non || echo OUI) ; ${ne:-?}" \
   $([ "$lrc" = 0 ] && [ "$e0" = "$e1" ] && [ "$u0" = "$u1" ] && [ "$f0" = "$f1" ] && [ "${ne:-0}" -ge 3 ]; echo $?)
 

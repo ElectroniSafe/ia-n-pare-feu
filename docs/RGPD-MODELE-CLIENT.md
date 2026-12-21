@@ -81,10 +81,10 @@ En-tête commun à toutes les fiches :
 | Décision automatisée | Limitée à des mesures **techniques temporaires sur des machines** (isolement 2 h au plus sans confirmation humaine, blocage 1 h), réversibles ; intervention humaine garantie (confirmer, annuler, suspendre). Elle ne vise pas une personne ; elle n'est pas utilisée pour évaluer ni sanctionner quiconque `[à confirmer par vous]` |
 | Destinataires | Administrateurs ; fournisseur d'IA : `[aucun — IA locale]` ou `[nom, pays, contrat, garanties de transfert]` |
 | Durée | Journal des décisions : 30 jours (2 000 lignes au plus) ; 20 derniers résumés envoyés à l'IA |
-| Minimisation (mise à jour 09/12/2026, audit IA-9/IA-11) | Toute adresse IPv6 est pseudonymisée (y compris l'adresse globale d'un poste) ; pseudonymes **renouvelés chaque jour** (le fournisseur ne peut pas suivre une machine d'un jour à l'autre) ; journal de transparence lisible par root seul (affiché par l'interface) et alimenté aussi par le serveur MCP ; service payant : 30 appels par jour au plus par défaut (`IA_BUDGET_JOUR`) |
-| Règles proposées par l'IA (audit IA-1/IA-2) | Liste blanche stricte de mots-clés, règle reconstruite ; niveau imposé « information » (priorité 4) : une règle d'IA ne fait **jamais** bannir d'adresse par CrowdSec |
+| Minimisation (mise à jour 09/12/2026) | Toute adresse IPv6 est pseudonymisée (y compris l'adresse globale d'un poste) ; pseudonymes **renouvelés chaque jour** (le fournisseur ne peut pas suivre une machine d'un jour à l'autre) ; journal de transparence lisible par root seul (affiché par l'interface) et alimenté aussi par le serveur MCP ; service payant : 30 appels par jour au plus par défaut (`IA_BUDGET_JOUR`) |
+| Règles proposées par l'IA | Liste blanche stricte de mots-clés, règle reconstruite ; niveau imposé « information » (priorité 4) : une règle d'IA ne fait **jamais** bannir d'adresse par CrowdSec |
 
-### 2.2 bis Assistance payante avec agent IA d'ElectroniSafe (si vous l'utilisez) — ajout du 09/12/2026 (audit IA-4)
+### 2.2 bis Assistance payante avec agent IA d'ElectroniSafe (si vous l'utilisez) — ajout du 09/12/2026
 
 | Rubrique | Contenu |
 |---|---|
@@ -131,7 +131,7 @@ En-tête commun à toutes les fiches :
 | Listes anti-spam de tiers (option) | Case **non cochée par défaut**, code exigé (écran Courrier). Envoyé, par tiers : Spamhaus et SpamEatingMonkey : adresse du serveur d'envoi et domaines tirés du contenu ; SURBL et URIBL : domaines tirés du contenu ; DNSWL.org : adresse du serveur d'envoi et domaine qui signe (DKIM) ; Mailspike, Virusfree.cz, blocklist.de : adresse du serveur d'envoi. Requêtes DNS passées par le DNS du pare-feu : les listes voient l'adresse publique du pare-feu, jamais celle d'un poste |
 | Avertissement Spamhaus | Spamhaus refuse les requêtes passées par des résolveurs publics et exige une clé (DQS) pour un usage commercial |
 | Désinscription | Décocher la case (action `courrier_tiers non`) : plus aucune requête vers ces listes |
-| Destinataires et pays (option cochée) | Spamhaus (Andorre / Royaume-Uni), SURBL et URIBL (États-Unis), d'après la demande D-RSPAMD-TIERS-RGPD ; SpamEatingMonkey, DNSWL.org, Mailspike, Virusfree.cz, blocklist.de : pays `[à vérifier]`. Certains sont **hors UE** : transfert à évaluer par l'administrateur avant de cocher |
+| Destinataires et pays (option cochée) | Spamhaus (Andorre / Royaume-Uni), SURBL et URIBL (États-Unis) ; SpamEatingMonkey, DNSWL.org, Mailspike, Virusfree.cz, blocklist.de : pays `[à vérifier]`. Certains sont **hors UE** : transfert à évaluer par l'administrateur avant de cocher |
 | Durée | **Aucune conservation côté IA-N** (réponse utilisée pour le score du message, rien n'est gardé) ; chez chaque tiers : `[à vérifier]` dans sa politique |
 | Nature des destinataires | Les listes de réputation DNS sont des **destinataires de données techniques** (adresse du serveur d'envoi, domaines), à inscrire au registre si la case est cochée |
 | Journal Rspamd | Niveau `warning` par défaut : aucune ligne par message. Si un administrateur repasse en `info` pour un diagnostic, Rspamd écrit **une ligne par message** (expéditeur, Message-ID, domaines destinataires), gardée 4 jours (rotation) : le noter au registre pendant cette période |

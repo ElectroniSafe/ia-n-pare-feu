@@ -3,7 +3,7 @@
 **Statut : prototype. Règles, service et pages essayés en local (66 essais sur 66) ; PAS encore prouvé sur le banc.**
 Ce qui reste à prouver est listé au § 10.
 
-Ce lot **ne modifie aucun fichier existant**. Il ajoute :
+Ce module ajoute (sans modifier de fichier existant) :
 
 | Fichier | Rôle |
 |---|---|
@@ -347,7 +347,7 @@ Le **SPF** reste **simulé** : il n'y a pas de session SMTP.
 - **Actions sensibles** (code à 6 chiffres) : ajouter une boîte, finir une autorisation Gmail, réglages.
   - **Retirer l'accès** se fait **sans** code : retirer un accès ne doit jamais être difficile.
 
-## 8. Lignes à ajouter (fichiers existants non modifiés par ce lot)
+## 8. Lignes à ajouter (fichiers existants non modifiés par ce module)
 
 ### 8.1 `install.sh`
 
@@ -578,7 +578,7 @@ Les pages ont aussi été servies par `outils/apercu-interface.py`.
 
 **Statut (07/12/2026, soir) : essayé en local sur un faux serveur IMAP et un faux serveur SMTP en TLS (L1-L51) ; PAS encore prouvé sur le banc (D1-D12 écrits dans `banc/preuve-courrier.sh`).**
 
-Demande de l'éditeur : un système « type MailInBlack », mais **sans toucher aux DNS ni aux MX**. Tout passe par la boîte déjà reliée.
+Objectif : un système « type MailInBlack », mais **sans toucher aux DNS ni aux MX**. Tout passe par la boîte déjà reliée.
 
 ### 11.1 Principe
 

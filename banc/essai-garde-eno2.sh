@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (P16S-ENO2, 10/12/2026) : rien vers le faux Internet du banc ne sort par eno2.
-# Passage 16 sexies : 3 ICMP « host unreachable » émis par le NOYAU de l'hôte (192.168.2.233 -> 10.71.1.10 et
+# 10/12/2026 : 3 ICMP « host unreachable » émis par le NOYAU de l'hôte (192.168.2.233 -> 10.71.1.10 et
 # 192.0.2.2) sont sortis par eno2 au démontage du banc routeur ; la garde (table inet batterie_garde) ne les voyait pas.
 # Reproduction dans un espace réseau JETABLE (unshare -n) : fausse « eno2 » (dummy, route par défaut), paquet du banc
 # (10.71.1.10 -> 203.0.113.80) reçu par l'hôte, réponse ICMP générée par le noyau de cet espace.
@@ -9,7 +9,7 @@
 #   3. témoin : sans garde ni route, l'ICMP sort bien par eno2 (sinon l'essai ne prouverait rien)
 #   bash banc/essai-garde-eno2.sh [batterie.sh]     (root ou unshare -rn ; aucun réseau réel, rien de persistant)
 # Code 0 = tout passe ; 77 = espace réseau impossible (essai NON joué). Échoue sur batterie.sh d'avant P16S.
-# P17S (11/12/2026) : + liste PERMISE sur eno2 (passage 17 : ping de l'hôte vers 192.168.5.2 sorti pendant
+# P17S (11/12/2026) : + liste PERMISE sur eno2 (11/12/2026 : ping de l'hôte vers 192.168.5.2 sorti pendant
 # essai-elevation). eno2 devient une paire veth vers un « bureau » jetable (espace enfant) : ping de l'hôte vers
 # 192.168.5.2 (témoin : sort ; garde : jeté, compté), produit mac_de (aucun ping depuis l'hôte si l'espace de la box
 # est réglé mais absent), réponses SSH permises, autre port jeté, NTP de chrony seul, transit jeté, dépôts le temps
@@ -39,7 +39,7 @@ for f in all/rp_filter default/rp_filter ves-h/rp_filter; do echo 0 > "/proc/sys
 echo 1 > /proc/sys/net/ipv4/conf/ves-h/forwarding 2>/dev/null
 echo 0 > /proc/sys/net/ipv4/icmp_ratelimit 2>/dev/null
 # 203.0.113.0/24 « injoignable » pour l'hôte : sa pile répond ICMP host unreachable à la source (10.71.1.10),
-# qu'il ne sait joindre que par la route par défaut -> eno2 (même chemin qu'au passage 16 sexies)
+# qu'il ne sait joindre que par la route par défaut -> eno2 (même chemin que le 10/12/2026)
 ip route add unreachable 203.0.113.0/24
 MAC_H=$(ip -o link show ves-h | grep -o 'link/ether [0-9a-f:]*' | awk '{print $2}')
 envoyer() {   # un SYN 10.71.1.10 -> 203.0.113.80 posé sur ves-b, reçu par ves-h
@@ -74,7 +74,7 @@ declare -F garde_charger >/dev/null || { echo "ECHEC garde_charger introuvable d
 
 # 3. témoin d'abord : sans garde ni route, la réponse du noyau sort par eno2
 t0=$(tx); envoyer; t1=$(tx)
-v "témoin : sans garde, l'ICMP du noyau vers 10.71.1.10 SORT par eno2 (reproduction du passage 16 sexies)" \
+v "témoin : sans garde, l'ICMP du noyau vers 10.71.1.10 SORT par eno2 (reproduction du 10/12/2026)" \
   $([ $((t1 - t0)) -ge 1 ]; echo $?) "eno2 : $((t1 - t0)) paquet(s)"
 
 # 1. garde de la batterie
@@ -113,7 +113,7 @@ grep -q 'routes_banc poser' "$B" && awk '/^    preuve-routeur\)/,/;;/' "$B" | gr
 v "câblage : routes posées et retirées autour du banc routeur (preuve-routeur)" $?
 
 # ---------------------------------------------------------------- P17S-ENO2 (11/12/2026) : liste PERMISE sur eno2
-# Passage 17 : 3 ping de l'HÔTE (192.168.2.233 -> 192.168.5.2, id 627-629) sortis par eno2 pendant essai-elevation
+# 11/12/2026 : 3 ping de l'HÔTE (192.168.2.233 -> 192.168.5.2, id 627-629) sortis par eno2 pendant essai-elevation
 # (192.168.5.2 n'est pas dans le faux Internet : la garde P16S ne le couvrait pas). Ici, eno2 devient une paire veth
 # dont l'autre bout est un « bureau » JETABLE (espace enfant de CET espace : 192.168.2.254 passerelle, 192.168.2.50 PC,
 # 192.168.5.2 sur une interface factice) : un paquet qui sort par eno2 y arrive vraiment, sinon il est jeté.
@@ -141,7 +141,7 @@ except OSError: pass' "$1" "$2" </dev/null >/dev/null 2>&1 & EC=$!; sleep 0.3; }
       python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ianpf_commun as C; C.mac_de("192.168.5.2")' "$R/agent" >/dev/null 2>&1
   }
   # P1. témoin : sans garde, le ping de l'hôte vers 192.168.5.2 SORT par eno2 (le bureau répond)
-  png; v "P17S témoin : sans garde, ping de l'hôte vers 192.168.5.2 sort par eno2 et le bureau répond (passage 17)" $?
+  png; v "P17S témoin : sans garde, ping de l'hôte vers 192.168.5.2 sort par eno2 et le bureau répond (11/12/2026)" $?
   echos() { B_ awk '/^Icmp:/ {n++} /^Icmp:/ && n == 2 {print $10}' /proc/net/snmp; }   # InEchos du « bureau »
   # P3. PRODUIT (avant la garde : on compte les échos REÇUS par le bureau) : mac_de ne sonde jamais depuis l'hôte quand
   #     l'espace de la box est réglé mais injoignable ; sans NETNS (production, box = hôte) il sonde comme avant

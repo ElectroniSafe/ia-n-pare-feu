@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (porte) : zone des menaces TOLÉRANTE (ZONE-CIBLES-RÉSEAU, décision de la session
-# principale du 10/12/2026 ; passage 13 bis : un commentaire accentué faisait refuser TOUTE la zone).
+# principale du 10/12/2026 ; le même jour, un commentaire accentué faisait refuser TOUTE la zone).
 #   Z1  commentaire UTF-8 (et Latin-1) : zone acceptée, réécrite sans commentaire, tout en ASCII
 #   Z2  5 noms invalides sur 10 000 : acceptée, 5 écartés ET comptés, zone propre
 #   Z3  plus que le seuil (1 %) : refusée par ianpf-rpz-recharger, zone en service GARDÉE, alerte avec le compte

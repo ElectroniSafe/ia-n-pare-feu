@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — preuve SUR UNE BOX (audit interne ROO-2 / ROO-3 / IA-3) : chaque service confiné, pris tel qu'il
+# IA-N Pare-feu — preuve SUR UNE BOX : chaque service confiné, pris tel qu'il
 # tourne (son espace de montage, son espace réseau, son compte, ses capacités, sans nouveaux privilèges), ne doit
 # PLUS pouvoir parler à systemd. L'essai ÉCHOUE si un appel D-Bus à org.freedesktop.systemd1 réussit, si
 # « systemd-run » réussit, ou, pour ianpf-ia, si /etc/ianpf est écrivable. Aucun effet : l'appel D-Bus est une

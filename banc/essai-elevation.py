@@ -24,7 +24,7 @@ for _k, _v in (("IANPF_IA_LOCALE_ETAT", "ia-locale-etat.json"), ("IANPF_IA_LOCAL
     os.environ[_k] = os.path.join(TMP, _v)
 for _v in ("ia-locale-var", "ia-locale-opt"):   # posés vides par install.sh (l'action « installer » les exige)
     os.makedirs(os.path.join(TMP, _v), exist_ok=True)
-# Passage 10 (10/12/2026) : 2 échecs au banc seulement, « PermissionError » (essai lancé sous serveur-1) :
+# 10/12/2026 : 2 échecs au banc seulement, « PermissionError » (essai lancé sous serveur-1) :
 #  - ia_decision accepter lisait les VRAIES propositions /var/lib/ianpf/ia (2770, compte ianpf-ia) : dossier de l'IA
 #    dans le dossier temporaire, comme tous les autres chemins de l'essai ;
 #  - M3 : le compte ianpf-ia EXISTE au banc (pas sur un poste de développement) -> servir_effets_ia faisait un chown
@@ -170,7 +170,7 @@ SENSIBLES = [
     ("sauvegardes mdp", "sauvegardes", {"op": "mdp", "mdp": "un-mot-de-passe-long"}),
     ("liberer", "liberer", {"ip_cible": "192.168.1.50"}),
     ("debannir (09/12/2026 : lever un bannissement = code)", "debannir", {"ip_cible": "198.51.100.9"}),
-    ("debannir_annuler_exception (D-DEBANNIR-2 = code)", "debannir_annuler_exception", {"ip_cible": "198.51.100.9"}),
+    ("debannir_annuler_exception (code)", "debannir_annuler_exception", {"ip_cible": "198.51.100.9"}),
     ("objets", "objets", {"mac": "02:00:00:00:00:01", "oui": True}),
     ("assistance autoriser", "assistance", {"op": "autoriser", "niveau": 2, "duree": 3600, "accord": "chaque", "empreinte": "0" * 64}),
     ("assistance accorder", "assistance", {"op": "accorder", "id": "d-aaaaaaaaaaaaaaaa"}),
@@ -263,7 +263,7 @@ def essai_service():
     e1 = A.empreinte_session({"session": S1})
     for nom, action, p in SENSIBLES:
         f = A.CODE_FRAIS.get(action, False)
-        if f is not False and (f is None or f(p)):   # audit interne IA-5/IA-15 : action à code FRAIS (code redemandé)
+        if f is not False and (f is None or f(p)):   # action à code FRAIS (code redemandé)
             A.FRAIS[e1] = [time.monotonic(), False]
         r = K.appeler(action, {**p, "session": S1})
         verifier(f"avec élévation, accepté : {nom}", r.get("ok") is True, r)
@@ -296,7 +296,7 @@ def essai_service():
     verifier("code de l'élévation refusé ensuite à la connexion (sans dire que le mot de passe est juste)",
              rc.get("valide") is False and rc.get("pas") is None and "ok_mdp" not in rc)
     ea = json.load(open(A.AUTH_ETAT))
-    verifier("AUT-2 : ce 2e facteur faux (mot de passe juste) compte dans le plafond de CONNEXION, séparé de l'élévation",
+    verifier("ce 2e facteur faux (mot de passe juste) compte dans le plafond de CONNEXION, séparé de l'élévation",
              len(ea.get("cnx2", [])) == 1 and len(ea.get("second", [])) == 0)
     os.remove(A.AUTH_ETAT)   # repart de zéro pour l'essai suivant (5 codes faux à l'élévation)
 
@@ -330,12 +330,12 @@ def essai_service():
     # + « autodefense » (docs/IA-AUTONOME.md) ; + « assistance » (docs/ASSISTANCE.md)
     # + « ia_locale » (IA locale en un clic) et « ia_tester » (essai d'une clé de service en ligne) : 49 actions + « elever » = 50
     # + « etat_reinitialiser » (audit résilience, demande D8 : sortie de l'état illisible, code exigé) = 51
-    # + « switch_couper_accord » et « ntfy_jeton » (D-SYS-SW-2, D-SYS-3) + « switchs » (D-SYS-SW-5) : code exigé = 54
-    # + « crowdsec_capi » (D-CAPI-1, code exigé sauf lecture) = 55
-    # + « courrier_tiers » (D-RSPAMD-SURBL, listes de tiers de Rspamd, code exigé sauf lecture) = 56
-    # + « stats_anonymes » (D-STATS-1, compteurs anonymes volontaires, code exigé sauf lecture) = 57
+    # + « switch_couper_accord » et « ntfy_jeton » + « switchs » : code exigé = 54
+    # + « crowdsec_capi » (code exigé sauf lecture) = 55
+    # + « courrier_tiers » (listes de tiers de Rspamd, code exigé sauf lecture) = 56
+    # + « stats_anonymes » (compteurs anonymes volontaires, code exigé sauf lecture) = 57
     # + « debannir » (09/12, lever un bannissement partout, code exigé) + « bannissements » (lecture) = 59
-    # + « debannir_annuler_exception » (D-DEBANNIR-2, code exigé) = 60
+    # + « debannir_annuler_exception » (code exigé) = 60
     # + « antivirus_maj » (P14B-FRESHCLAM option a, 10/12 : couper/activer les mises à jour ClamAV, code exigé sauf lecture)
     # + « inspection_strict » (GEL-SURICATA, 10/12 : inspection stricte, code exigé sauf lecture) = 62
     # Rôle prévu de ces deux actions : l'ADMINISTRATEUR (interface, session élevée) ; lecture « etat » libre, tout
@@ -369,7 +369,7 @@ def essai_service():
              and all(n in A.ACTIONS for n in ("adresses", "postes", "qos", "reseau", "regles", "web", "systeme", "systeme_lire",
                                                "pays", "courrier", "vpn_etat", "vpn_journal", "vpn_utilisateur", "vpn_groupe",
                                                "vpn_objet", "vpn_appareil", "vpn_reglages", "vpn_site", "vpn_ipsec", "vpn_appliquer")))
-    # D-RSPAMD-SURBL : activer / couper les listes de tiers du courrier exige le code ; la lecture (etat) non
+    # activer / couper les listes de tiers du courrier exige le code ; la lecture (etat) non
     for ch in ("oui", "non"):
         verifier(f"sans élévation, refusé : courrier_tiers {ch}",
                  K.appeler("courrier_tiers", {"choix": ch, "session": S2}).get("erreur") == "elevation_requise")
@@ -465,7 +465,7 @@ def essai_verrou_root(K):
     A.ecrire_json_root(A.ADMIN, {**json.load(open(A.ADMIN)), "dernier_pas": -1})
     attendre_debut_de_pas()
     r = K.appeler("connexion", {"utilisateur": "admin", "mdp": MDP, "code": totp(pas()), "ip": "192.168.5.2"}, delai=60)
-    verifier("AUT-1 : pendant le dernier recours, l'adresse de secours (connexion réussie récente) se connecte",
+    verifier("pendant le dernier recours, l'adresse de secours (connexion réussie récente) se connecte",
              r.get("valide") is True, r)
     os.remove(A.AUTH_ETAT)
     # 2e facteur : mot de passe juste, code faux -> plafond PARTAGÉ avec l'élévation
@@ -477,7 +477,7 @@ def essai_verrou_root(K):
     for i, x in enumerate(faux):
         K.appeler("connexion", {"utilisateur": "admin", "mdp": MDP, "code": x, "ip": f"192.168.6.{i + 1}"}, delai=60)
     r = K.appeler("elever", {"session": secrets.token_urlsafe(32), "code": totp(p1), "ip": "192.168.6.9"})
-    verifier(f"AUT-2 : {A.AUTH_SECOND} 2es facteurs faux à la CONNEXION -> l'élévation des sessions ouvertes n'est PAS bloquée",
+    verifier(f"{A.AUTH_SECOND} 2es facteurs faux à la CONNEXION -> l'élévation des sessions ouvertes n'est PAS bloquée",
              r.get("erreur") != "elevation_bloquee", r)
     A.ecrire_json_root(A.ADMIN, {**json.load(open(A.ADMIN)), "dernier_pas": -1})
     attendre_debut_de_pas()
@@ -485,7 +485,7 @@ def essai_verrou_root(K):
     r = K.appeler("connexion", {"utilisateur": "admin", "mdp": MDP, "code": totp(p1), "ip": "192.168.6.10"}, delai=60)
     verifier("H1 : ... connexion d'un poste inconnu bloquée, même avec le bon code", r.get("valide") is False and r.get("bloque_min", 0) >= 14, r)
     r = K.appeler("connexion", {"utilisateur": "admin", "mdp": MDP, "code": totp(p1), "ip": "192.168.5.2"}, delai=60)
-    verifier("AUT-1/2 : ... mais l'adresse de secours se connecte", r.get("valide") is True, r)
+    verifier("... mais l'adresse de secours se connecte", r.get("valide") is True, r)
     os.remove(A.AUTH_ETAT)
     # code de mise en service : verifier_code ET mise_en_service comptent dans le même plafond root
     admin = A.ADMIN
@@ -498,14 +498,14 @@ def essai_verrou_root(K):
                                       "pas": pas(), "ip": "192.168.7.99"})
     verifier("mise_en_service avec un code faux : refusée ET comptée (plus d'oracle sans limite)", r.get("erreur") == "code")
     r = K.appeler("verifier_code", {"code": "ABCDEFGHJKLM", "ip": "192.168.7.99"})
-    verifier(f"AUT-3 : {A.AUTH_INSTALL_PAR_IP} codes faux depuis UNE adresse -> cette adresse bloquée (bon code refusé) + journal",
+    verifier(f"{A.AUTH_INSTALL_PAR_IP} codes faux depuis UNE adresse -> cette adresse bloquée (bon code refusé) + journal",
              r.get("valide") is False and r.get("bloque_min", 0) >= 14
              and any(e["cle"] == "msg.verrou_installation" for e in evenements()), r)
     for i in range(6):   # d'autres adresses envoient des codes faux : aucun blocage global (ralentissement seul)
         K.appeler("verifier_code", {"code": "ZZZZZZZZZZZZ", "ip": f"192.168.8.{i + 1}"})
     t0 = time.monotonic()
     r = K.appeler("verifier_code", {"code": "ABCDEFGHJKLM", "ip": "192.168.7.100"})
-    verifier("AUT-3 : le bon code reste accepté depuis une autre adresse (ralenti, jamais bloqué globalement)",
+    verifier("le bon code reste accepté depuis une autre adresse (ralenti, jamais bloqué globalement)",
              r.get("valide") is True and time.monotonic() - t0 < 5, r)
     A.ADMIN = admin
     os.remove(A.CODE_INSTALL)
@@ -517,7 +517,7 @@ def essai_appelants_et_effets_ia():
     (liste fermée, auteur toujours IA, texte de notification nettoyé)."""
     _u, _cg = C.unite_appelante, A.cgroup_appelant
     A.UIDS.add(0)   # comme en service : root fait partie des appelants connus ; c'est son cgroup qui décide
-    try:   # audit interne ROO-2 : liste POSITIVE (session d'administration) au lieu de « tout sauf ianpf-* »
+    try:   # liste POSITIVE (session d'administration) au lieu de « tout sauf ianpf-* »
         A.cgroup_appelant = lambda pid: "/system.slice/ianpf-portail.service"
         verifier("M2 : appelant root dans ianpf-portail.service -> refusé", A.appelant_refuse(0, 1234) == "ianpf-portail.service")
         A.cgroup_appelant = lambda pid: "/system.slice/run-u77.service"
@@ -531,7 +531,7 @@ def essai_appelants_et_effets_ia():
     tem = []
     _iso, _ban, _dom, _prev = C.isoler, C.bannir, C.bloquer_domaine, C.prevenir
     _actif = C.autodefense_active
-    C.autodefense_active = lambda: True   # audit interne IA-7 : root n'agit pour « ia-auto » que si l'autodéfense est active
+    C.autodefense_active = lambda: True   # root n'agit pour « ia-auto » que si l'autodéfense est active
     C.isoler = lambda ip, cle, t, auteur="", force="", **k: tem.append(("isoler", ip, auteur, force)) or True
     C.bannir = lambda ip, cle, auteur="", duree=0, **k: tem.append(("bannir", ip, auteur, duree)) or True
     C.bloquer_domaine = lambda nom, cle, auteur="", duree=0, **k: tem.append(("domaine", nom, auteur)) or True
@@ -545,7 +545,7 @@ def essai_appelants_et_effets_ia():
         except Exception as e:   # un plantage du serveur est un ÉCHEC nommé, pas un FileNotFoundError plus loin
             erreur_serveur.append(repr(e))
     threading.Thread(target=serveur, daemon=True).start()
-    # Passage 8 (09/12) : « FileNotFoundError … effets.sock » sur un banc chargé (5 s ne suffisaient pas) : attente
+    # 09/12 : « FileNotFoundError … effets.sock » sur un banc chargé (5 s ne suffisaient pas) : attente
     # BORNÉE (60 s) que la socket existe ET accepte une connexion. Ce qui est vérifié ensuite ne change pas ; une
     # socket jamais prête est un ÉCHEC explicite (jamais un essai sauté ni réussi).
     prete, fin_attente = False, time.time() + 60
@@ -643,7 +643,7 @@ def essai_interface():
     U.ADMIN = A.ADMIN
     try:
         from fastapi.testclient import TestClient
-    except (ImportError, RuntimeError):   # passage 30 : httpx absent (starlette lève RuntimeError) (serveur de construction) -> client ASGI direct, même usage
+    except (ImportError, RuntimeError):   # 16/12/2026 : httpx absent (starlette lève RuntimeError) (serveur de construction) -> client ASGI direct, même usage
         sys.path.insert(0, os.path.join(RACINE, "banc"))
         from client_asgi import ClientASGI as TestClient
     cl = TestClient(U.app, base_url="https://testserver", follow_redirects=False)
@@ -725,7 +725,7 @@ def essai_interface():
     verifier("page de confirmation : champ code, rejoue vers /reglages", 'name="code_elevation"' in hc
              and 'action="/reglages"' in hc and 'name="reprise" value="1"' in hc)
     r = cl.post("/reglages", data={"csrf": "faux", "reprise": "1", "code_elevation": totp(p0 + 1)})
-    verifier("rejeu avec jeton anti-CSRF faux : refusé, sans effet, code non consommé, demande GARDÉE (revue de sécurité 8)",
+    verifier("rejeu avec jeton anti-CSRF faux : refusé, sans effet, code non consommé, demande GARDÉE (revue de sécurité)",
              conf().get("ISOLEMENT_AUTO") == "oui" and json.load(open(A.ADMIN))["dernier_pas"] == p0
              and "attente" in U.SESSIONS[cl.cookies.get("ianpf_s")])
     r = cl.post("/reglages", data={"csrf": t, "isolement": "non", "zones": "oui", "stats": "oui", "courriel": "", "complet": "1"})
@@ -739,24 +739,24 @@ def essai_interface():
     r = cl.post("/reglages", data={"csrf": t, "reprise": "1", "code_elevation": totp(p0 + 1)})
     verifier("bon code : la demande est rejouée et appliquée", r.headers.get("location") == "/reglages?ok=1"
              and conf().get("ISOLEMENT_AUTO") == "non")
-    # revue de sécurité n° 8 : 2e clic sur « Valider » (demande déjà consommée), session élevée : AUCUN effet (avant : zones
+    # revue de sécurité : 2e clic sur « Valider » (demande déjà consommée), session élevée : AUCUN effet (avant : zones
     # strictes et courriel d'alerte coupés par le formulaire vide rendu avec le seul jeton)
     avant = (conf().get("ZONES_STRICTES"), conf().get("ALERTE_COURRIEL", ""), conf().get("ISOLEMENT_AUTO"))
     r = cl.post("/reglages", data={"csrf": t, "reprise": "1", "code_elevation": totp(p0 + 1)})
-    verifier("revue de sécurité 8 : double clic sur Valider (élévation active) : rien ne change",
+    verifier("revue de sécurité : double clic sur Valider (élévation active) : rien ne change",
              (conf().get("ZONES_STRICTES"), conf().get("ALERTE_COURRIEL", ""), conf().get("ISOLEMENT_AUTO")) == avant
              and avant[0] == "oui", f"{avant} -> {r.headers.get('location')}")
     s_ = U.SESSIONS[cl.cookies.get("ianpf_s")]
     s_["attente"] = {"chemin": "/reglages", "t": time.time() - 400, "erreur": "", "f": {"isolement": "oui", "zones": "non",
                                                                                          "courriel": ""}, "l": {}}
     r = cl.post("/reglages", data={"csrf": t, "reprise": "1", "code_elevation": totp(p0 + 1)})
-    verifier("revue de sécurité 8 : demande périmée (plus de 5 min) : refusée, rien ne change",
+    verifier("revue de sécurité : demande périmée (plus de 5 min) : refusée, rien ne change",
              (conf().get("ZONES_STRICTES"), conf().get("ALERTE_COURRIEL", ""), conf().get("ISOLEMENT_AUTO")) == avant)
     r = cl.post("/reglages", data={"csrf": t})
-    verifier("revue de sécurité 8 : formulaire tronqué (jeton seul) : refusé, rien ne change",
+    verifier("revue de sécurité : formulaire tronqué (jeton seul) : refusé, rien ne change",
              (conf().get("ZONES_STRICTES"), conf().get("ALERTE_COURRIEL", ""), conf().get("ISOLEMENT_AUTO")) == avant)
     t2 = csrf(cl.get("/transparence").text)
-    # D-STATS-2 : opt-in ; l'état vient de « stats_anonymes etat » (« oui » seulement si choisi ET daté) : cocher la case
+    # opt-in ; l'état vient de « stats_anonymes etat » (« oui » seulement si choisi ET daté) : cocher la case
     r = cl.post("/transparence/stats", data={"csrf": t2, "stats": "oui"})
     verifier("pendant 10 min : autre action sensible sans redemander le code",
              r.headers.get("location") == "/transparence" and conf().get("STATS_ANONYMES") == "oui"
@@ -776,7 +776,7 @@ def essai_interface():
     verifier("B3 : segment « .. » toujours refusé", 'name="code_elevation"' not in cl.get("/confirmer").text)
     s_.pop("attente", None)
     cl.post("/deconnexion")
-    verifier("revue de sécurité 29 : déconnexion SANS jeton anti-CSRF : refusée, session et élévation gardées",
+    verifier("revue de sécurité : déconnexion SANS jeton anti-CSRF : refusée, session et élévation gardées",
              cl.cookies.get("ianpf_s") in U.SESSIONS and len(A.ELEVATIONS) == 1)
     cl.post("/deconnexion", data={"csrf": t2})
     verifier("déconnexion : élévation fermée côté root", len(A.ELEVATIONS) == 0)

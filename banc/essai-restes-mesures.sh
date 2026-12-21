@@ -1,8 +1,8 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (porte) : banc/restes-mesures.sh et son appel par banc/batterie.sh (P14B-PREUVES,
-# passage 14 bis, 10/12/2026 : surcharge /run de mesure-debit restée après une reprise de batterie -> Suricata sur
+# 10/12/2026 : surcharge /run de mesure-debit restée après une reprise de batterie -> Suricata sur
 # 2 files sur 24, trafic des autres files NON inspecté, preuves F1-F3 et G1 en échec).
-#   M1  2 files lues sur 24 (cas du passage 14 bis) -> « verifier » en échec, avec le compte
+#   M1  2 files lues sur 24 (cas du 10/12/2026) -> « verifier » en échec, avec le compte
 #   M2  24/24 et aucun reste -> « verifier » réussit ; files HORS de la plage non comptées
 #   M3  « retirer » : les 3 restes connus retirés, AllowedCPUs remis à vide (Suricata et system.slice), systemd
 #       rechargé, Suricata relancé (il tournait) ; une autre surcharge du même dossier est laissée telle quelle
@@ -88,7 +88,7 @@ t0=$(date +%s); s=$($E RM_RUN="$R" RM_NFQ="$T/nfq" bash "$RM" assurer 2>&1); rc=
 [ "$rc" = 1 ] && grep -q "ÉCHEC : inspection toujours incomplète" <<<"$s" && [ "$dt" -le 20 ]
 v "M5 assurer : toujours 2/24 -> échec borné (${dt}s)" $?
 
-# M8 (P15-RESTES, cas exact du passage 15) : drop-ins d'annulation VIDES présents, 24/24 -> réussite immédiate,
+# M8 (P15-RESTES, cas exact du 10/12/2026) : drop-ins d'annulation VIDES présents, 24/24 -> réussite immédiate,
 # rien retiré, aucune relance de Suricata ni set-property
 R=$T/r8; mkdir -p "$R/system.control/ianpf-suricata.service.d" "$R/system.control/system.slice.d"; : > "$T/log"; nfq "$T/nfq" 24 24
 printf '# created via "systemctl set-property"\n[Service]\nAllowedCPUs=\nAllowedCPUs=\n' > "$R/system.control/ianpf-suricata.service.d/50-AllowedCPUs.conf"

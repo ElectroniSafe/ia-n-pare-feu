@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Essai hors ligne de bin/ianpf-videur-conf (passage 6, 09/12/2026 : videur 0.0.38 refusé, « [51:16] mapping value is
+# Essai hors ligne de bin/ianpf-videur-conf (09/12/2026 : videur 0.0.38 refusé, « [51:16] mapping value is
 # not allowed in this context », clé collée à « listen_port: 60601 » par un « printf >> » sur un fichier sans saut de
-# ligne final). Cas : fichier 0.0.38 de l'éditeur (clé au milieu, pas de saut final), fichier collé du passage 6
+# ligne final). Cas : fichier 0.0.38 de l'éditeur (clé au milieu, pas de saut final), fichier collé du 09/12/2026
 # (réparation), ancien fichier gardé (confold), idempotence, refus de « -t » (fichier d'avant remis). Si python3-yaml
 # est là : chaque résultat relu en yaml ; si crowdsec-firewall-bouncer est là (banc, box) : « -t » réel sur chaque cas.
 #   python3 banc/essai-videur-conf.py     -> code 0 si tout passe
@@ -103,7 +103,7 @@ def lire(t):
 
 
 for nom, src in (("fichier 0.0.38 de l'éditeur (sans saut final)", EDITEUR_0038), ("ancien fichier gardé (confold)", ANCIEN),
-                 ("fichier collé du passage 6 (réparation)", COLLE)):
+                 ("fichier collé du 09/12/2026 (réparation)", COLLE)):
     rc, t, err = lancer(src, "--sans-test")
     v(f"{nom} : code 0", rc == 0, err)
     v(f"{nom} : aucune clé collée à une autre ligne", all(not (l.strip() != "supported_decisions_types:" and "supported_decisions_types" in l)
@@ -125,7 +125,7 @@ for nom, src in (("fichier 0.0.38 de l'éditeur (sans saut final)", EDITEUR_0038
         v(f"{nom} : « crowdsec-firewall-bouncer -t » réel accepte (root, espace de l'hôte : contexte du produit)", rc3 == 0, err3)
 if VIDEUR and os.geteuid() != 0:
     # VIDEUR -t (10/12) : « -t » ouvre netlink et exige root ; le produit l'appelle en root (install.sh étape 6,
-    # ianpf-apres-paquets via dpkg). Lancé sans droits (passages 8 et 10 : sudo -u serveur-1), il échouait TOUJOURS
+    # ianpf-apres-paquets via dpkg). Lancé sans droits (09/12/2026 : sudo -u serveur-1), il échouait TOUJOURS
     # (« netlink receive: operation not permitted ») : 3 faux refus. Jamais sauté en silence : l'essai le dit.
     v("« -t » réel : essai lancé dans le contexte du produit (root)", False, "lancé sans droits : relancer en root")
 if VIDEUR:
@@ -133,7 +133,7 @@ if VIDEUR:
     with open(f, "w", encoding="utf-8") as h:
         h.write(COLLE)
     r = subprocess.run([VIDEUR, "-c", f, "-t"], capture_output=True, text=True, timeout=60)
-    v("contre-épreuve : le videur réel refuse le fichier collé du passage 6 (l'essai l'aurait vu)", r.returncode != 0, r.stderr)
+    v("contre-épreuve : le videur réel refuse le fichier collé du 09/12/2026 (l'essai l'aurait vu)", r.returncode != 0, r.stderr)
 else:
     print("(-t réel sauté : crowdsec-firewall-bouncer absent ; joué au banc par la batterie)")
 # refus de « -t » : fichier d'avant remis à l'identique
@@ -199,7 +199,7 @@ with open(os.path.join(RACINE, "install.sh"), encoding="utf-8") as h:
     inst = h.read()
 v("install.sh : aucun ajout « >> » au fichier du videur", ">> /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml" not in inst)
 v("install.sh : configuration posée par ianpf-videur-conf", "/opt/ianpf/bin/ianpf-videur-conf /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml" in inst)
-# passage 7 : le bloc FIL-4 écrasait « ianpf.conf », l'unité qui place le videur dans l'espace réseau de la box
+# 09/12/2026 : le bloc FIL-4 écrasait « ianpf.conf », l'unité qui place le videur dans l'espace réseau de la box
 import re as _re
 ecr = [l for l in inst.splitlines() if _re.search(r">\s*\S*crowdsec-firewall-bouncer\.service\.d/ianpf\.conf\b", l)]
 v("install.sh : « crowdsec-firewall-bouncer.service.d/ianpf.conf » jamais écrit à part (seulement par la boucle d'espace réseau)",

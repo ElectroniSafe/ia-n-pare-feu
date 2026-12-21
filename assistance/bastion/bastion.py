@@ -231,7 +231,7 @@ class Bastion:
         self.bruit = {}
         self.sans_integrite = False     # ESSAIS (banc, phase 1) seulement : constat d'intégrité noté, non appliqué
         self.agent_fabrique = None      # agent_ia.demarrer (serveur --modele) ; None = pas d'agent IA
-        self.agent_fournisseur = ""     # « claude », « mistral »… : doit être celui annoncé au client (audit IA-4)
+        self.agent_fournisseur = ""     # « claude », « mistral »… : doit être celui annoncé au client
         self.agents = {}
 
     def maintenant(self):
@@ -285,7 +285,7 @@ class Bastion:
         probleme = corps.get("probleme", "")
         if not isinstance(probleme, str) or len(probleme) > 4000:
             raise Erreur(400, "format")
-        # audit IA-4 (RGPD) : l'agent IA ne traite le dossier QUE si le client a dit OUI (modele_ia is True) au
+        # RGPD : l'agent IA ne traite le dossier QUE si le client a dit OUI (modele_ia is True) au
         # fournisseur qui lui a été annoncé, et si c'est bien celui de ce bastion. Sinon : technicien humain seulement.
         fournisseur = corps.get("fournisseur_ia", "")
         if not isinstance(fournisseur, str) or len(fournisseur) > 20:

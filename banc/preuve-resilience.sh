@@ -240,7 +240,7 @@ faux_demarrer
 printf '%s' '{"options":{"maj_auto":false,"sauvegarde":true,"alertes":true}}' > "$D/mode.json"
 m=$(printf '%s\n%s\n' "$LICENCE" "$URL" | box relier 2>&1); c=$?
 r R1 "Liaison au faux portail (alertes + sauvegarde activées)" "relié" "rc=$c $(printf '%s' "$m" | grep -v '^CODE=' | head -1)" $c
-# Audit SYS-11 : une option du portail n'agit que si l'administrateur l'a ACCEPTÉE sur la box. Passage 10 : R2 à
+# Audit SYS-11 : une option du portail n'agit que si l'administrateur l'a ACCEPTÉE sur la box. Le 09/12/2026 : R2 à
 # « alertes reçues=0 » car l'essai ne l'acceptait jamais (preuve-portail P6a prouve le refus sans accord). Accord donné
 # par le MÊME code que le bouton de l'interface, AVANT les alertes en attente ; R2 garde la même attente (1 à 20).
 acc=$(python3 -I - <<PY 2>&1 | tail -1
@@ -291,7 +291,7 @@ faux_arreter
 [ -f /var/lib/ianpf/stats/stats.json ] && cp -p /var/lib/ianpf/stats/stats.json "$T/stats.json.av" || touch "$T/stats.absent"
 [ -f /var/lib/ianpf/stats/stats-envoyes.jsonl ] && cp -p /var/lib/ianpf/stats/stats-envoyes.jsonl "$T/stats-envoyes.av"
 grep -v '^STATS_\(URL\|ANONYMES\|CHOIX\)=' /etc/ianpf/ianpf.conf > "$T/stats.conf"
-# D-STATS-1 : l'accord de l'administrateur est daté (STATS_CHOIX), sinon rien ne part (seule la mise en place change)
+# l'accord de l'administrateur est daté (STATS_CHOIX), sinon rien ne part (seule la mise en place change)
 printf 'STATS_ANONYMES=oui\nSTATS_CHOIX=2026-12-09T00:00:00\nSTATS_URL=http://127.0.0.1:8092/api/ianpf/stats/v1\n' >> "$T/stats.conf"
 stats_essai() {   # <mode> <id> <libellé> <attendu> <max s> <essais attendus>
   rm -f /var/lib/ianpf/stats/stats.json
@@ -331,16 +331,16 @@ openssl x509 -req -in "$T/m/srv.csr" -CA "$T/m/ca/ca.pem" -CAkey "$T/m/ca/ca.key
 openssl genpkey -algorithm ED25519 -out "$T/m/a.pem" 2>/dev/null; openssl pkey -in "$T/m/a.pem" -pubout -out "$T/m/a.pub"
 openssl genpkey -algorithm ED25519 -out "$T/m/b.pem" 2>/dev/null
 mkdir -p "$T/src"
-cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$SRC"/etc "$SRC"/outils "$SRC"/docs "$SRC"/postes "$SRC"/assistance "$T/src"/   # 18/12 : + assistance/ (exigée par la porte) ; passage 30 : agent Windows lu par les contrôles (revue de sécurité 2, 27)
-cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$T/src"/; echo "$VM" > "$T/src/VERSION"   # passage 30 : README lu par essai-arbre-signe (revue de sécurité 1)
+cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$SRC"/etc "$SRC"/outils "$SRC"/docs "$SRC"/postes "$SRC"/assistance "$T/src"/   # 18/12 : + assistance/ (exigée par la porte) ; 16/12/2026 : agent Windows lu par les contrôles (revue de sécurité)
+cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$T/src"/; echo "$VM" > "$T/src/VERSION"   # 16/12/2026 : README lu par essai-arbre-signe (revue de sécurité)
 find "$T/src" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
 find "$T/src" -name '*.bak_*' -delete 2>/dev/null
 find "$T/src" -type f \( -name '*.sh' -o -path '*/bin/*' \) -exec sed -i 's/\r$//' {} +
-# Passage 12 M1 (10/12/2026) : refus de la porte illisible après la série ($T effacé, 3 dernières lignes seulement).
+# M1 (10/12/2026) : refus de la porte illisible après la série ($T effacé, 3 dernières lignes seulement).
 # Journal COMPLET (construction + sortie de chaque contrôle) toujours copié dans le dossier de la série ; en cas
 # d'échec, l'arbre de construction y est gardé aussi, avec l'étape en échec et son code (rien n'est effacé).
 M1_DOSSIER=$(dirname "$OUT")/m1-construction; mkdir -p "$M1_DOSSIER"
-# P15B-SORTIE (10/12/2026) : au passage 15 bis, cette porte (essais du produit lancés en root sur l'HÔTE) a fait
+# P15B-SORTIE (10/12/2026) : cette porte (essais du produit lancés en root sur l'HÔTE) a fait
 # résoudre 21 noms réels, dont le portail, par le résolveur de l'hôte. La porte n'a besoin d'AUCUN réseau : elle
 # tourne dans un espace réseau VIDE (boucle locale seule) ; aucun nom réel ne peut y être résolu, rien ne peut sortir.
 # p32n1 (batterie du 17/12) : sur la box INSTALLÉE, la porte voyait la vraie box (écritures du produit en marche, ex.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — preuve au banc de D-INSTALL-3 (09/12/2026) : ET Open (suricata-update) et ClamAV (freshclam) SANS
+# IA-N Pare-feu — preuve au banc des signatures hors ligne (09/12/2026) : ET Open (suricata-update) et ClamAV (freshclam) SANS
 # réseau, sur la box installée, avec les vrais outils. Attendu : code 0, règles et bases présentes gardées à l'octet,
 # évènement « listes non à jour depuis <dernier succès> » au journal, Suricata et clamd toujours actifs.
 # Sans réseau = espace de noms réseau VIDE (unshare -n) : rien ne peut sortir, la garde de la batterie ne voit rien.
@@ -12,7 +12,7 @@ set -u
 OUT=${1:-/var/lib/ianpf/preuve-signatures.md}
 SIG=/opt/ianpf/bin/ianpf-signatures
 EVTS=/var/lib/ianpf/evenements.jsonl
-REGLES=/var/lib/ianpf/suricata-regles/suricata.rules   # passage 10 : dossier des règles à nous (ianpf-suricata-conf)
+REGLES=/var/lib/ianpf/suricata-regles/suricata.rules   # 09/12/2026 : dossier des règles à nous (ianpf-suricata-conf)
 OK=0; KO=0
 echo "| # | Essai | Attendu | Obtenu | Verdict |" > "$OUT"
 echo "|---|---|---|---|---|" >> "$OUT"
@@ -36,7 +36,7 @@ unshare -n env IANPF_SIGNATURES_DELAI=120 "$SIG" clamav >/dev/null 2>&1; rc=$?
 r S2 "ClamAV sans réseau (vrai freshclam ou contrôle d'âge)" "code 0, bases gardées" "code $rc, bases $([ "$(empreinte /var/lib/clamav)" = "$h_c" ] && echo identiques || echo MODIFIÉES)" \
   $([ $rc = 0 ] && [ "$(empreinte /var/lib/clamav)" = "$h_c" ]; echo $?)
 n1=$(nb_evs)
-# passage 10 : « \" » dans une expression de f-string = SyntaxError (Python 3.12 à 3.14), masquée par 2>/dev/null :
+# 09/12/2026 : « \" » dans une expression de f-string = SyntaxError (Python 3.12 à 3.14), masquée par 2>/dev/null :
 # la liste sortait toujours vide (« 2 nouveau(x) : ») alors que les évènements étaient au journal
 dern=$(grep '"msg.listes_non_a_jour"' "$EVTS" 2>/dev/null | tail -2 | python3 -c 'import json,sys
 print(" ; ".join("%s depuis %s" % (e["params"].get("source"), e["params"].get("depuis")) for e in map(json.loads, sys.stdin)))' 2>/dev/null)

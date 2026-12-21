@@ -1,8 +1,8 @@
 #!/bin/bash
 # IA-N Pare-feu — adaptation du système après la bascule vers une version (lancé par ianpf-maj, root, 180 s au plus).
-# P17S (11/12/2026) : depuis P17R, Unbound lit la zone des menaces en 16 PARTS (/var/lib/ianpf/rpz-menaces-NN.zone,
+# 11/12/2026 : depuis le découpage en 16 parts, Unbound lit la zone des menaces en 16 PARTS (/var/lib/ianpf/rpz-menaces-NN.zone,
 # faites par bin/ianpf-rpz-decouper au démarrage d'Unbound). Le profil AppArmor d'Unbound n'était écrit QUE par
-# install.sh : une box mise à jour par ianpf-maj depuis une version d'avant P17R gardait l'ancien profil, Unbound ne
+# install.sh : une box mise à jour par ianpf-maj depuis une version d'avant le découpage en 16 parts gardait l'ancien profil, Unbound ne
 # pouvait pas lire les parts (refus AppArmor) et le DNS filtrant tombait -> retour automatique, mise à jour impossible.
 # Ici (idempotent, rien d'autre) :
 #   1. profil local d'Unbound = etc-modeles/apparmor-unbound-ianpf de CETTE version (même fichier qu'install.sh),
@@ -12,7 +12,7 @@
 #      cle-licences-editeur.pem) -> /etc/ianpf/cle-licences-editeur.pem, root 644, réécrite seulement si elle diffère.
 #      Une version qui ne la livre pas ne retire JAMAIS celle déjà posée (la vérification par signature ne recule pas).
 #   4. dossier de la sauvegarde ouverte du portail (/var/lib/ianpf-restauration, root 0700), s'il manque ;
-#   5. PF-M4 (revue du 17/12, restauration) : ce qu'install.sh pose pour la restauration et que ianpf-maj ne réécrivait
+#   5. 17/12/2026 : ce qu'install.sh pose pour la restauration et que ianpf-maj ne réécrivait
 #      pas (unités et tmpfiles.d) : fichiers d'ajout systemd (service du portail : dossier de la restauration masqué,
 #      état des autres composants en lecture seule ; service d'actions : dossier en écriture ; smbd durci) et règle
 #      tmpfiles.d, réécrits seulement s'ils diffèrent, puis daemon-reload et try-restart des services concernés.
@@ -22,11 +22,11 @@
 set -u
 V=${1:-?}
 R=$(cd "$(dirname "$0")/.." && pwd)
-# Y-B5 (vérification de 30a9359) : dans une unité du produit, toute variable IANPF_* d'essai est retirée (préfixe)
+# dans une unité du produit, toute variable IANPF_* d'essai est retirée (préfixe)
 [ -f "$R/bin/ianpf-conf.sh" ] && . "$R/bin/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
-# X-B7 (vérification de 1c4adb8, 17/12) : les variables de remplacement du BANC (dossiers systemd, tmpfiles.d,
+# 17/12/2026 : les variables de remplacement du BANC (dossiers systemd, tmpfiles.d,
 # manifestes, version en service, profils…) ne valent PAS sur une box en production : root avec un ianpf.conf root
 # hors MODE=banc = REFUS (jamais d'écriture ailleurs que prévu, jamais d'écriture au vrai chemin en croyant écrire dans
 # un dossier d'essai). Machine sans /etc/ianpf/ianpf.conf (porte de construction, essais) : variables prises.
@@ -38,7 +38,7 @@ if [ "$(id -u 2>/dev/null)" = 0 ] && [ -f /etc/ianpf/ianpf.conf ] && [ "$(stat -
 fi
 SD=${IANPF_SYSTEMD_DIR:-/etc/systemd/system}
 TMPF=${IANPF_TMPFILES_DIR:-/etc/tmpfiles.d}
-# V-B8 (vérification de 937cc39, 17/12) : MANIFESTE des fichiers d'ajout systemd et tmpfiles.d posés par CETTE
+# 17/12/2026 : MANIFESTE des fichiers d'ajout systemd et tmpfiles.d posés par CETTE
 # version (IANPF-ADAPTER-DEFAIRE : marqueur lu par ianpf-maj). Au retour arrière, « ianpf-adapter defaire <version
 # annulée> » remet l'état d'avant.
 # Défaut A (essai Linux root sur d19afa6, 17/12) : un fichier de l'ADMINISTRATEUR nommé ianpf-*.conf (ex.
@@ -47,23 +47,23 @@ TMPF=${IANPF_TMPFILES_DIR:-/etc/tmpfiles.d}
 #   - le manifeste note, APRÈS la pose, l'EMPREINTE SHA-256 du contenu posé (« pose <sha> <avant> <chemin> ») ;
 #     défaire ne retire/remet un fichier QUE si son contenu actuel a exactement cette empreinte (fichier ordinaire,
 #     pas un lien) : un fichier modifié depuis par l'administrateur est GARDÉ tel quel.
-# W-B3 (vérification de 732d921) : manifestes dans /var/lib/ianpf-adapter (root 0700), HORS de /var/lib/ianpf (les
+# manifestes dans /var/lib/ianpf-adapter (root 0700), HORS de /var/lib/ianpf (les
 # services root confinés y avaient l'écriture : ianpf-agent, ReadWritePaths=/var/lib/ianpf) ; dossier, manifeste et
 # copies vérifiés (pas un lien, root, 0700, fichier ordinaire à un seul nom) avant toute lecture.
-# W-B2 : un retour automatique mené par un ANCIEN ianpf-maj (sans « defaire ») laissait les fichiers de la version
+# un retour automatique mené par un ANCIEN ianpf-maj (sans « defaire ») laissait les fichiers de la version
 # annulée. L'adaptateur se copie dans ce dossier et pose ianpf-adapter-coherence.timer (démarrage + toutes les 15 min) :
 # « ianpf-adapter coherence » défait le manifeste de toute version absente de /opt/ianpf-versions et plus récente que
 # la version en service (= installation annulée) ; le manifeste d'une version plus ancienne retirée du disque est
 # seulement oublié (ses fichiers servent la version en service).
-# IANPF-ADAPTER-COHERENCE-V2 (vérification de 1c4adb8, 17/12) : marqueur lu par l'unité de cohérence, qui préfère
+# IANPF-ADAPTER-COHERENCE-V2 (17/12/2026) : marqueur lu par l'unité de cohérence, qui préfère
 # l'adaptateur de la version en service quand il le porte (la copie du dossier des manifestes ne sert que de repli).
 MANIF_DIR=${IANPF_ADAPTER_MANIFESTES:-/var/lib/ianpf-adapter}
 LIEN_V=${IANPF_MAJ_LIEN:-/opt/ianpf}
 VERSIONS_V=${IANPF_MAJ_VERSIONS:-/opt/ianpf-versions}
-# X-B6 (vérification de 1c4adb8) : verrou dans le dossier des manifestes, que le service du portail ne voit plus
+# verrou dans le dossier des manifestes, que le service du portail ne voit plus
 # (InaccessiblePaths=-/var/lib/ianpf-adapter, posé par install.sh et ci-dessous). Pas sous /run : un chemin de /run
 # créé APRÈS le démarrage du service n'est pas masqué par « InaccessiblePaths=- » (absent au démarrage = ignoré),
-# alors que ce dossier existe dès la première pose. X-B3 : état et verrou de ianpf-maj
+# alors que ce dossier existe dès la première pose. État et verrou de ianpf-maj
 VERROU_AD=${IANPF_ADAPTER_VERROU:-$MANIF_DIR/.verrou}
 MAJ_ETAT=${IANPF_MAJ_ETAT:-/var/lib/ianpf/maj/etat.json}
 MAJ_VERROU=${IANPF_MAJ_VERROU:-/run/ianpf-maj.lock}
@@ -75,14 +75,14 @@ ianpf-switch-garde.service.d/ianpf-rafale.conf ianpf-switch-garde.path.d/ianpf-r
 ianpf-maj-auto.service.d/ianpf-rafale.conf ianpf-maj-auto.path.d/ianpf-rafale.conf ianpf-ecran.service.d/ianpf-rafale.conf
 ianpf-stats.service.d/ianpf-stats-dossier.conf ianpf-verif-droits.service ianpf-verif-droits.timer"
 LIEN_TIMER_REL=timers.target.wants/ianpf-adapter-coherence.timer
-LIEN_DROITS_REL=timers.target.wants/ianpf-verif-droits.timer   # AC-M1 (vérification de a68fa54)
+LIEN_DROITS_REL=timers.target.wants/ianpf-verif-droits.timer
 SOUS_ROOT=non; [ "$(id -u 2>/dev/null)" = 0 ] && SOUS_ROOT=oui
 chemin_gere() {   # <chemin> : vrai seulement pour un fichier de la LISTE FERMÉE posée par ianpf-adapter
   local p=$1 x
   [ "$p" = "$TMPF/ianpf-restauration.conf" ] && return 0
-  [ "$p" = "$TMPF/ianpf-verrous.conf" ] && return 0      # Z-B3 (vérification de c287570) : verrous (Y-M1)
+  [ "$p" = "$TMPF/ianpf-verrous.conf" ] && return 0      # verrous
   for x in $FICHIERS_POSES; do [ "$p" = "$SD/$x" ] && return 0; done
-  x=${p#"$SD"/}                                          # Z-B3 : <unité ianpf-*.service>.d/ianpf-verrous.conf
+  x=${p#"$SD"/}                                          # <unité ianpf-*.service>.d/ianpf-verrous.conf
   [ "$x" != "$p" ] && [[ $x =~ ^ianpf-[A-Za-z0-9@_.-]+\.service\.d/ianpf-verrous\.conf$ ]] && return 0
   return 1
 }
@@ -91,7 +91,7 @@ dossier_gere() {   # <dossier> : dossiers que l'adaptateur peut créer (retirés
   [ "$p" = "$TMPF" ] || [ "$p" = "$SD/timers.target.wants" ] && return 0
   for x in $FICHIERS_POSES; do [[ $x == */* ]] && [ "$p" = "$SD/${x%%/*}" ] && return 0; done
   x=${p#"$SD"/}
-  [ "$x" != "$p" ] && [[ $x =~ ^ianpf-[A-Za-z0-9@_.-]+\.service\.d$ ]] && return 0   # Z-B3
+  [ "$x" != "$p" ] && [[ $x =~ ^ianpf-[A-Za-z0-9@_.-]+\.service\.d$ ]] && return 0
   return 1
 }
 empreinte() { sha256sum < "$1" 2>/dev/null | cut -c1-64; }   # par l'entrée : jamais de « \ » ajouté au nom
@@ -100,17 +100,17 @@ ordinaire() {   # <fichier> : fichier ordinaire, pas un lien, un seul nom (et à
   [ "$(stat -c %h -- "$1" 2>/dev/null || echo 1)" = 1 ] || return 1
   [ $SOUS_ROOT = non ] || [ "$(stat -c %u -- "$1" 2>/dev/null)" = 0 ]
 }
-manif_sur() {   # dossier des manifestes : pas un lien, dossier, root et 0700 sous root (W-B3)
+manif_sur() {   # dossier des manifestes : pas un lien, dossier, root et 0700 sous root
   [ -d "$MANIF_DIR" ] && [ ! -L "$MANIF_DIR" ] || return 1
   [ $SOUS_ROOT = non ] || { [ "$(stat -c %u -- "$MANIF_DIR")" = 0 ] && [ "$(stat -c %a -- "$MANIF_DIR")" = 700 ]; }
 }
 verrouiller() {   # un seul « defaire » / « coherence » / pose à la fois (ianpf-maj et le minuteur)
   command -v flock >/dev/null 2>&1 || return 0
-  # X-B5 (vérification de 1c4adb8) : « exec 9>>… 2>/dev/null » envoyait TOUTE la sortie d'erreur du script dans
+  # « exec 9>>… 2>/dev/null » envoyait TOUTE la sortie d'erreur du script dans
   # /dev/null ; la redirection ne vaut plus que pour l'ouverture du verrou
   { exec 9>>"$VERROU_AD"; } 2>/dev/null && flock -w 60 9 2>/dev/null || true
 }
-# X-B4 (vérification de 1c4adb8) : MÊME classement des versions qu'ianpf-maj (cle_version : 1.2.3-rc1 < 1.2.3),
+# MÊME classement des versions qu'ianpf-maj (cle_version : 1.2.3-rc1 < 1.2.3),
 # jamais « sort -V » (qui met 0.4.1-rc1 APRÈS 0.4.1) ; 0 si $1 est strictement plus récente que $2
 version_apres() {
   python3 -I -c '
@@ -136,13 +136,13 @@ sys.path.insert(0, sys.argv[1])
 import ianpf_commun as C
 C.evenement(sys.argv[2], "systeme", "box", sys.argv[3], auteur="box",
             **dict(a.split("=", 1) for a in sys.argv[4:] if "=" in a))' "$ag" "$@" >/dev/null 2>&1 \
-    || echo "ianpf-adapter : évènement non écrit au journal : $1 $2 ${*:3}" >&2   # Y-B6 : jamais perdu en silence
+    || echo "ianpf-adapter : évènement non écrit au journal : $1 $2 ${*:3}" >&2   # jamais perdu en silence
   return 0
 }
 DEFAITS=""        # X-B2 : unités dont un fichier d'ajout a été retiré ou remis (relancées par la cohérence)
 TIMER_RETIRE=non
-DROITS_TOUCHE=non   # AD-B3 (vérification de 5f42abc) : minuteur des droits défait (arrêté s'il n'est plus sur le disque)
-EMPREINTES_ACTIVES=""   # X-B4 : empreintes posées par la version EN SERVICE (jamais défaites)
+DROITS_TOUCHE=non   # minuteur des droits défait (arrêté s'il n'est plus sur le disque)
+EMPREINTES_ACTIVES=""   # empreintes posées par la version EN SERVICE (jamais défaites)
 empreintes_actives() {
   local a L
   a=$(readlink -- "$LIEN_V" 2>/dev/null); a=$(basename "${a%/}")
@@ -161,7 +161,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
       dossier)
         dossier_gere "$p" && [ -d "$p" ] && [ ! -L "$p" ] && rmdir -- "$p" 2>/dev/null ;;
       renomme)
-        # AC-B2 (vérification de a68fa54) : fichier des statistiques DÉPLACÉ à la mise à jour : remis à son ancien nom
+        # fichier des statistiques DÉPLACÉ à la mise à jour : remis à son ancien nom
         # (la version d'avant le retrouve) ; couples de la liste fermée seulement, jamais par-dessus un fichier
         local vl=${IANPF_VARLIB:-/var/lib/ianpf}
         case "$h $p" in
@@ -180,7 +180,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
           [ -e "$p" ] || [ -L "$p" ] && echo "ianpf-adapter defaire : modifié depuis la pose, gardé ($p)" >&2
           continue
         fi
-        # X-B4 : contenu posé AUSSI par la version en service = le sien : jamais retiré ni remplacé
+        # contenu posé AUSSI par la version en service = le sien : jamais retiré ni remplacé
         if [ -n "$EMPREINTES_ACTIVES" ] && grep -qxF "$h" <<<"$EMPREINTES_ACTIVES"; then
           echo "ianpf-adapter defaire : contenu de la version en service, gardé ($p)" >&2
           continue
@@ -194,7 +194,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
           echo "ianpf-adapter defaire : copie d'avant absente, gardé ($p)" >&2
           continue
         fi
-        # X-B2 : unité dont le fichier d'ajout a changé (relancée) ; minuteur de cohérence retiré (arrêté)
+        # unité dont le fichier d'ajout a changé (relancée) ; minuteur de cohérence retiré (arrêté)
         case "$p" in
           "$SD"/*.d/*) u=${p#"$SD"/}; DEFAITS="$DEFAITS ${u%%.d/*}" ;;
           "$SD/ianpf-adapter-coherence.timer") TIMER_RETIRE=oui ;;
@@ -203,7 +203,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
     esac
   done < <(tac -- "$L" 2>/dev/null || cat -- "$L")
   if [ $ko_d = 0 ]; then rm -f -- "$L"; rm -rf -- "$A"
-  else   # X-B11 (vérification de 1c4adb8) : un refus de « défaire » laisse une trace dans le journal des évènements
+  else   # un refus de « défaire » laisse une trace dans le journal des évènements
     evenement_box important msg.adapter_defaire_echec "version=$W"
   fi
   return $ko_d
@@ -218,14 +218,14 @@ if [ "$V" = defaire ] || [ "$V" = coherence ]; then
     empreintes_actives "$W"
     defaire_version "$W" || ko_d=1
   else
-    # X-B3 : jamais pendant une opération de ianpf-maj (installation, retour, reprise : leur verrou est tenu)
+    # jamais pendant une opération de ianpf-maj (installation, retour, reprise : leur verrou est tenu)
     if command -v flock >/dev/null 2>&1 && [ -e "$MAJ_VERROU" ]; then
       { exec 8<"$MAJ_VERROU"; } 2>/dev/null && { flock -n 8 2>/dev/null || exit 0; }
     fi
     act=$(readlink -- "$LIEN_V" 2>/dev/null); act=$(basename "${act%/}")
     [ -L "$LIEN_V" ] && [[ $act =~ $RE_V ]] && [ "$LIEN_V" -ef "$VERSIONS_V/$act" ] || exit 0   # version en service
     empreintes_actives
-    # X-B3 : version PRÉCÉDENTE notée par ianpf-maj (état lisible seulement ; illisible = versions du disque gardées)
+    # version PRÉCÉDENTE notée par ianpf-maj (état lisible seulement ; illisible = versions du disque gardées)
     prec=$(python3 -I -c 'import json, sys
 try:
     e = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -237,7 +237,7 @@ except (OSError, ValueError):
       W=$(basename "$L" .manifeste)
       [[ $W =~ $RE_V ]] && [ "$W" != "$act" ] || continue
       if [ -e "$VERSIONS_V/$W" ]; then
-        # X-B3 : version encore sur le disque sans être ni la courante ni la précédente = installation interrompue
+        # version encore sur le disque sans être ni la courante ni la précédente = installation interrompue
         # (piège d'arrêt propre, extinction) ou annulée : ses fichiers d'ajout sont défaits
         [ "$prec" != "?" ] && [ "$W" != "$prec" ] || continue
         echo "ianpf-adapter coherence : version $W ni en service ni précédente (en service : $act) : fichiers d'ajout défaits" >&2
@@ -252,17 +252,17 @@ except (OSError, ValueError):
   fi
   if [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] && command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload >/dev/null 2>&1 || true
-    # AD-B3 (vérification de 5f42abc) : minuteur des droits retiré du disque = ARRÊTÉ aussi (dans les deux modes)
+    # minuteur des droits retiré du disque = ARRÊTÉ aussi (dans les deux modes)
     if [ $DROITS_TOUCHE = oui ] && [ ! -e "$SD/ianpf-verif-droits.timer" ]; then
       systemctl stop --no-block ianpf-verif-droits.timer >/dev/null 2>&1
       systemctl reset-failed ianpf-verif-droits.timer ianpf-verif-droits.service >/dev/null 2>&1 || true
     fi
     if [ "$V" = coherence ]; then
-      # X-B2 (vérification de 1c4adb8) : les services dont un fichier d'ajout a été défait sont relancés (sinon ils
+      # les services dont un fichier d'ajout a été défait sont relancés (sinon ils
       # gardaient le bac à sable de la version annulée jusqu'à leur prochain redémarrage) ; minuteur retiré = arrêté
       [ -n "$DEFAITS" ] && systemctl try-restart --no-block $(printf '%s\n' $DEFAITS | sort -u) >/dev/null 2>&1
       [ $TIMER_RETIRE = oui ] && systemctl stop --no-block ianpf-adapter-coherence.timer >/dev/null 2>&1
-      # X-B7 : le minuteur ne sert qu'au premier saut (retour mené par un ianpf-maj sans « defaire ») ; la version en
+      # le minuteur ne sert qu'au premier saut (retour mené par un ianpf-maj sans « defaire ») ; la version en
       # service sait défaire elle-même : il est désactivé (reposé par l'adaptateur d'une prochaine installation)
       if grep -q 'defaire_adapter' "$LIEN_V/bin/ianpf-maj" 2>/dev/null; then
         systemctl disable --now ianpf-adapter-coherence.timer >/dev/null 2>&1 || true
@@ -310,7 +310,7 @@ if [ -f "$CLE_LIC" ] && [ ! -L "$CLE_LIC" ]; then
   cmp -s "$CLE_LIC" "$CLE_LIC_DEST" || ko "clé des licences différente de celle de la version après écriture"
 fi
 
-# 4. N4 (vérification du 17/12) : dossier root 0700 de la sauvegarde ouverte (hors de portée du service du portail),
+# 4. 17/12/2026 : dossier root 0700 de la sauvegarde ouverte (hors de portée du service du portail),
 #    posé aussi par install.sh ; une box mise à jour par ianpf-maj l'obtient ici (sans effet s'il existe ; jamais bloquant)
 D_REST=${IANPF_RESTAURATION_DOSSIER:-/var/lib/ianpf-restauration}
 if [ ! -d "$D_REST" ] && [ ! -L "$D_REST" ]; then
@@ -318,12 +318,12 @@ if [ ! -d "$D_REST" ] && [ ! -L "$D_REST" ]; then
   else install -d -m 700 "$D_REST" 2>/dev/null || true; fi
 fi
 
-# 5. PF-M4 : fichiers d'ajout systemd et tmpfiles.d (jamais bloquant ; un lien à la place d'un fichier est refusé)
+# 5. fichiers d'ajout systemd et tmpfiles.d (jamais bloquant ; un lien à la place d'un fichier est refusé)
 change=non
 changes=""      # V-B8 : unités dont le fichier d'ajout a CHANGÉ (seules relancées)
-echecs=""       # V-B8 : fichiers non posés (journal des évènements + interface ; jamais bloquant)
+echecs=""       # fichiers non posés (journal des évènements + interface ; jamais bloquant)
 MANIF_OK=non
-manif_preparer() {   # dossier des manifestes root 0700 (W-B3), créé au besoin ; MANIF_OK=oui si utilisable
+manif_preparer() {   # dossier des manifestes root 0700, créé au besoin ; MANIF_OK=oui si utilisable
   [[ $V =~ $RE_V ]] || return 0
   if [ ! -e "$MANIF_DIR" ] && [ ! -L "$MANIF_DIR" ]; then
     mkdir -p "$(dirname "$MANIF_DIR")" 2>/dev/null; mkdir -- "$MANIF_DIR" 2>/dev/null
@@ -337,8 +337,8 @@ manif_preparer() {   # dossier des manifestes root 0700 (W-B3), créé au besoin
   MANIF_OK=oui
 }
 AV=-
-noter() {   # <fichier> : état d'AVANT (copie) gardé pour le manifeste, une fois par fichier et par version (V-B8)
-  # X-B11 (vérification de 1c4adb8, 17/12) : code 1 si le fichier existe et que sa copie d'avant n'a PAS pu être
+noter() {   # <fichier> : état d'AVANT (copie) gardé pour le manifeste, une fois par fichier et par version
+  # 17/12/2026 : code 1 si le fichier existe et que sa copie d'avant n'a PAS pu être
   # gardée : poser() ne l'écrase pas (avant : AV=- noté, et « defaire » SUPPRIMAIT ensuite le fichier d'origine)
   local f=$1 n L="$MANIF_DIR/$V.manifeste"
   AV=-
@@ -359,7 +359,7 @@ noter() {   # <fichier> : état d'AVANT (copie) gardé pour le manifeste, une fo
   return 0
 }
 inscrire() {   # <fichier> <contenu préparé> : empreinte du contenu notée au manifeste AVANT la pose finale
-  # X-B11 (vérification de 1c4adb8) : notée AVANT le renommage final (une coupure entre les deux ne laisse plus un
+  # notée AVANT le renommage final (une coupure entre les deux ne laisse plus un
   # fichier posé sans trace) ; code 1 si le manifeste n'a pas pu être écrit : le fichier n'est alors pas posé
   local f=$1 src=$2 h L="$MANIF_DIR/$V.manifeste"
   [ $MANIF_OK = oui ] && chemin_gere "$f" || return 0
@@ -395,27 +395,27 @@ poser() {   # <fichier> <contenu> [unité] : écrit seulement s'il diffère, jam
 }
 manif_preparer
 VARLIB=${IANPF_VARLIB:-/var/lib/ianpf}
-# W-B8 (vérification de 732d921, 17/12) : dossier du service du portail (root 0700) posé AVANT le fichier d'ajout qui le
+# 17/12/2026 : dossier du service du portail (root 0700) posé AVANT le fichier d'ajout qui le
 # met en écriture (« ReadWritePaths= » sans « - » : dossier absent = service qui ne démarre plus)
 if [ ! -d "$VARLIB/portail" ] && [ ! -L "$VARLIB/portail" ]; then
   if [ $SOUS_ROOT = oui ]; then install -d -m 700 -o root -g root "$VARLIB/portail" 2>/dev/null || true
   else install -d -m 700 "$VARLIB/portail" 2>/dev/null || true; fi
 fi
-# AA-B4 (vérifications de 9646e3b et c7475cb, 17/12) : dossier des statistiques (root 0700) posé AVANT le fichier
-# d'ajout qui y réduit l'écriture de ianpf-stats ; anciens fichiers déplacés (AC-B2 : « defaire » les remet à leur
+# (vérifications de 9646e3b et c7475cb, 17/12) : dossier des statistiques (root 0700) posé AVANT le fichier
+# d'ajout qui y réduit l'écriture de ianpf-stats ; anciens fichiers déplacés (« defaire » les remet à leur
 # ancien nom et retire le fichier d'ajout, l'unité reprend l'ancien droit)
 if [ ! -d "$VARLIB/stats" ] && [ ! -L "$VARLIB/stats" ]; then
   if [ $SOUS_ROOT = oui ]; then install -d -m 700 -o root -g root "$VARLIB/stats" 2>/dev/null || true
   else install -d -m 700 "$VARLIB/stats" 2>/dev/null || true; fi
 fi
-# AC-B2 (vérification de a68fa54) : fichiers DÉPLACÉS (renommage) ; chaque déplacement est noté au manifeste
+# fichiers DÉPLACÉS (renommage) ; chaque déplacement est noté au manifeste
 # (« renomme ») : un retour arrière les remet à leur ancien nom
-# AD-B1 (vérification de 5f42abc, RGPD) : statistiques NON acceptées (pas de marque stats-oui : arrêt d'avant cette
+# RGPD : statistiques NON acceptées (pas de marque stats-oui : arrêt d'avant cette
 # version, ou arrêt forcé par l'installation) : identifiant et journal EFFACÉS (anciens et nouveaux noms), jamais migrés
-# AD-B8 : chaque déplacement est noté dès qu'il est fait, même si la migration échoue ensuite
+# chaque déplacement est noté dès qu'il est fait, même si la migration échoue ensuite
 if [ $SOUS_ROOT = oui ] && [ -z "${IANPF_VARLIB:-}" ] && [ -f "$R/agent/ianpf_stats.py" ]; then
-  # AE-B1 (vérification de a1168d0) : décidé sur l'ACCORD, comme install.sh (« oui » ET choix daté dans ianpf.conf) ET
-  # la marque : l'un ou l'autre manque = effacé. AE-B3 : service arrêté avant ; effacement réel = évènement « info »
+  # décidé sur l'ACCORD, comme install.sh (« oui » ET choix daté dans ianpf.conf) ET
+  # la marque : l'un ou l'autre manque = effacé. Service arrêté avant ; effacement réel = évènement « info »
   if [ ! -f "$VARLIB/stats-oui" ] || ! grep -Eq '^STATS_ANONYMES="?oui' /etc/ianpf/ianpf.conf 2>/dev/null \
      || ! grep -Eq '^STATS_CHOIX="?[0-9]{4}-' /etc/ianpf/ianpf.conf 2>/dev/null; then
     [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] && command -v systemctl >/dev/null 2>&1 && systemctl stop ianpf-stats.service >/dev/null 2>&1
@@ -442,13 +442,13 @@ if [ -d "$VARLIB/stats" ] && [ ! -L "$VARLIB/stats" ]; then
 ReadWritePaths=
 ReadWritePaths=/var/lib/ianpf/stats"
 fi
-# AB-B2 / AC-M1 (vérifications de c7475cb et a68fa54) : contrôle quotidien des droits (unité + minuteur), mêmes
+# (vérifications de c7475cb et a68fa54) : contrôle quotidien des droits (unité + minuteur), mêmes
 # fichiers qu'install.sh ; le minuteur est activé (lien noté au manifeste, défait au retour arrière) plus bas
 for x in service timer; do
   [ -f "$R/etc-modeles/ianpf-verif-droits.$x" ] && [ ! -L "$R/etc-modeles/ianpf-verif-droits.$x" ] \
     && poser "$SD/ianpf-verif-droits.$x" "$(cat "$R/etc-modeles/ianpf-verif-droits.$x")"
 done
-# V-M1 (vérification de 937cc39, 17/12) : LISTE D'AUTORISATION, comme install.sh. Les listes de l'unité sont d'abord
+# 17/12/2026 : LISTE D'AUTORISATION, comme install.sh. Les listes de l'unité sont d'abord
 # REMISES À ZÉRO (« ReadWritePaths= » vide) : l'ancien « ReadWritePaths=/var/lib/ianpf » d'une unité installée par une
 # version précédente ne s'additionne plus ; tout /var/lib/ianpf en lecture seule, sauf portail/.
 poser "$SD/ianpf-portail.service.d/ianpf-restauration.conf" "# posé par ianpf-adapter (PF-M4 / PF-M8 / V-M1, revue du 17/12)
@@ -465,7 +465,7 @@ poser "$SD/ianpf-action.service.d/ianpf-restauration.conf" "# posé par ianpf-ad
 [Service]
 ReadWritePaths=-$D_REST
 LimitNOFILE=4096" ianpf-action.service
-# W-M2 (vérification de 732d921, 17/12) : descripteurs de l'agent bornés haut (filet contre une fuite), comme install.sh
+# 17/12/2026 : descripteurs de l'agent bornés haut (filet contre une fuite), comme install.sh
 poser "$SD/ianpf-agent.service.d/ianpf-descripteurs.conf" "# posé par ianpf-adapter (W-M2, vérification du 17/12)
 [Service]
 LimitNOFILE=4096" ianpf-agent.service
@@ -507,11 +507,11 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=-/srv/ianpf-sauvegardes -/var/lib/ianpf/smb-sauvegardes -/run/ianpf-smb-sauvegardes
 ReadWritePaths=-/var/log/ianpf -/var/log/samba -/var/lib/samba -/var/cache/samba -/run/samba" ianpf-sauvegardes-smb.service
-# filet du nettoyage QUOTIDIEN de systemd-tmpfiles (PF-B8) : même règle qu'install.sh
+# filet du nettoyage QUOTIDIEN de systemd-tmpfiles : même règle qu'install.sh
 poser "$TMPF/ianpf-restauration.conf" "d $D_REST 0700 root root 1h
 x $D_REST/derniere-restauree.json
 x $D_REST/avant-restauration.tar.gz"
-# W-B2 (vérification de 732d921, 17/12) : cohérence après un retour mené par un ANCIEN ianpf-maj (sans « defaire ») :
+# 17/12/2026 : cohérence après un retour mené par un ANCIEN ianpf-maj (sans « defaire ») :
 # copie de cet adaptateur dans le dossier root des manifestes + minuteur (démarrage, puis toutes les 15 min)
 if [ $MANIF_OK = oui ]; then
   if ! cmp -s "$0" "$MANIF_DIR/ianpf-adapter"; then
@@ -520,7 +520,7 @@ if [ $MANIF_OK = oui ]; then
       && mv -f -- "$MANIF_DIR/ianpf-adapter.ianpf-tmp" "$MANIF_DIR/ianpf-adapter" || echecs="$echecs ianpf-adapter(copie)"
   fi
   # /etc/systemd/system/ianpf-adapter-coherence.service (et .timer) : espace réseau du serveur, aucun réseau utile
-  # X-B7 (vérification de 1c4adb8, 17/12) : l'adaptateur de la version EN SERVICE est préféré quand il porte le
+  # 17/12/2026 : l'adaptateur de la version EN SERVICE est préféré quand il porte le
   # marqueur de cohérence v2 (correctifs pris sans attendre une copie), la copie root 0700 sert de repli ; l'unité
   # est CONFINÉE (système en lecture seule sauf ce qu'elle défait, sans réseau, sans /home)
   poser "$SD/ianpf-adapter-coherence.service" "# posé par ianpf-adapter (W-B2 / X-B7, vérification du 17/12)
@@ -536,7 +536,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=$SD -$TMPF -$MANIF_DIR
 ReadWritePaths=-/var/lib/ianpf/evenements.jsonl -/var/lib/ianpf/.verrou
-# Y-M1 : verrou de ianpf-maj OUVERT ici (« flock -n », la cohérence saute son tour pendant une opération)
+# verrou de ianpf-maj OUVERT ici (« flock -n », la cohérence saute son tour pendant une opération)
 ReadWritePaths=-/run/ianpf-maj.lock
 ProtectHome=yes
 PrivateTmp=yes
@@ -560,7 +560,7 @@ WantedBy=timers.target"
       echo "lien $SD/ianpf-adapter-coherence.timer - $lt" >> "$MANIF_DIR/$V.manifeste"; change=oui
     else rm -f -- "$lt" 2>/dev/null; fi      # pas de vrai lien ici (essais hors Linux) : rien de posé
   fi
-  # AC-M1 : minuteur du contrôle quotidien des droits activé (même règle que le minuteur de cohérence)
+  # minuteur du contrôle quotidien des droits activé (même règle que le minuteur de cohérence)
   lt="$SD/$LIEN_DROITS_REL"
   if [ -f "$SD/ianpf-verif-droits.timer" ] && [ ! -e "$lt" ] && [ ! -L "$lt" ] && [ ! -L "$SD/timers.target.wants" ]; then
     [ -d "$SD/timers.target.wants" ] || { mkdir -p "$SD/timers.target.wants" 2>/dev/null && echo "dossier - - $SD/timers.target.wants" >> "$MANIF_DIR/$V.manifeste"; }
@@ -570,15 +570,15 @@ WantedBy=timers.target"
   fi
   chmod 600 "$MANIF_DIR/$V.manifeste" 2>/dev/null
 fi
-# AD-B3 : minuteur des droits posé mais NON activé (manifeste inutilisable, lien impossible) : dit, jamais muet
+# minuteur des droits posé mais NON activé (manifeste inutilisable, lien impossible) : dit, jamais muet
 [ -f "$SD/ianpf-verif-droits.timer" ] && [ ! -L "$SD/$LIEN_DROITS_REL" ] && echecs="$echecs ianpf-verif-droits.timer(non activé)"
-# Y-M1 (vérification de 30a9359, 17/12/2026) : box MISE À JOUR (install.sh non rejoué) : chaque unité confinée reçoit
+# 17/12/2026 : box MISE À JOUR (install.sh non rejoué) : chaque unité confinée reçoit
 # un fichier d'ajout ianpf-verrous.conf qui lui masque les verrous de la box qu'elle ne peut pas écrire (calculé sur
 # l'unité et ses compléments par bin/ianpf-masquer-verrous ; règle et liste : agent/ianpf_verrous.py). Verrous créés
 # avant (masque ignoré sur un chemin absent) : /var/lib maintenant, /run par tmpfiles.d à chaque démarrage.
 if [ -f "$R/bin/ianpf-masquer-verrous" ]; then
   poser "$TMPF/ianpf-verrous.conf" "$(python3 -I "$R/bin/ianpf-masquer-verrous" --tmpfiles 2>/dev/null)"
-  # Z-B3 (vérification de c287570) : jamais de création sur la vraie machine quand les dossiers sont détournés (essai)
+  # jamais de création sur la vraie machine quand les dossiers sont détournés (essai)
   [ $SOUS_ROOT = oui ] && [ -z "${IANPF_SYSTEMD_DIR:-}${IANPF_TMPFILES_DIR:-}${IANPF_ADAPTER_MANIFESTES:-}" ] \
     && { python3 -I "$R/bin/ianpf-masquer-verrous" --creer >/dev/null 2>&1
          systemd-tmpfiles --create "$TMPF/ianpf-verrous.conf" >/dev/null 2>&1; } || true
@@ -592,22 +592,22 @@ if [ -f "$R/bin/ianpf-masquer-verrous" ]; then
 $l" "$n"
     elif [ -f "$SD/$n.d/ianpf-verrous.conf" ] && [ ! -L "$SD/$n.d/ianpf-verrous.conf" ] \
          && [ "$(head -n 1 -- "$SD/$n.d/ianpf-verrous.conf")" = "# posé par ianpf-adapter (Y-M1, vérification de 30a9359)" ]; then
-      # Z-B3 : plus rien à masquer (unité devenue capable d'écrire ses verrous) : notre ancien fichier retiré
+      # plus rien à masquer (unité devenue capable d'écrire ses verrous) : notre ancien fichier retiré
       rm -f -- "$SD/$n.d/ianpf-verrous.conf" && { change=oui; changes="$changes $n"; }
     fi
   done
 fi
-# V-H1 : ancien journal des envois (hors du dossier du service, suivi des liens) : jamais relu, retiré (rm ne suit pas
+# ancien journal des envois (hors du dossier du service, suivi des liens) : jamais relu, retiré (rm ne suit pas
 # de lien) ; le journal est désormais /var/lib/ianpf/portail/envoyes.jsonl
 rm -f "$VARLIB/portail-envoyes.jsonl" "$VARLIB/portail-envoyes.jsonl.tmp" 2>/dev/null || true
 if [ "$change" = oui ] && [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] && command -v systemctl >/dev/null 2>&1; then
   systemctl daemon-reload >/dev/null 2>&1 || true
-  # V-B8 : SEULES les unités dont le fichier d'ajout a changé sont relancées (avant : les trois à la première pose,
+  # SEULES les unités dont le fichier d'ajout a changé sont relancées (avant : les trois à la première pose,
   # sauvegarde SMB en cours coupée et élévations perdues même quand seul le portail changeait)
   [ -n "$changes" ] && systemctl try-restart --no-block $changes >/dev/null 2>&1 || true
   [ $MANIF_OK = oui ] && systemctl start --no-block ianpf-adapter-coherence.timer >/dev/null 2>&1 || true
 fi
-# AD-B3 (vérification de 5f42abc) : minuteur des droits activé mais pas en marche (démarrage d'avant en échec) :
+# minuteur des droits activé mais pas en marche (démarrage d'avant en échec) :
 # démarré à CHAQUE passage, plus seulement à la création du lien ; un échec est dit
 if [ -L "$SD/$LIEN_DROITS_REL" ] && [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] && command -v systemctl >/dev/null 2>&1 \
    && ! systemctl is-active -q ianpf-verif-droits.timer 2>/dev/null; then
@@ -615,7 +615,7 @@ if [ -L "$SD/$LIEN_DROITS_REL" ] && [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] &
   systemctl start --no-block ianpf-verif-droits.timer >/dev/null 2>&1 || echecs="$echecs ianpf-verif-droits.timer(démarrage)"
 fi
 [ -n "${IANPF_ADAPTER_CHANGES:-}" ] && echo "$changes" > "$IANPF_ADAPTER_CHANGES"
-# V-B8 : un échec de pose n'est plus muet : ligne IMPORTANTE au journal des évènements (vue dans l'interface)
+# un échec de pose n'est plus muet : ligne IMPORTANTE au journal des évènements (vue dans l'interface)
 if [ -n "$echecs" ]; then
   echo "ianpf-adapter $V : non posé(s) :$echecs" >&2
   IANPF_ADAPTER_ECHECS="$echecs" python3 -I -c '

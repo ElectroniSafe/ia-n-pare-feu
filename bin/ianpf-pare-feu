@@ -52,25 +52,25 @@
 # Banc d'essai : IANPF_CONF, IANPF_RESEAU, IANPF_ETAT_DIR, IANPF_LOG_PREFIXE, IANPF_UNITE_DNS.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CONF_FICHIER=${IANPF_CONF:-/etc/ianpf/ianpf.conf}
-# P26-PORTS (13/12) : AUCUN nom de carte codé en dur. Avant chaque chargement (démarrage, mise à jour, réinstallation,
+# 13/12/2026 : AUCUN nom de carte codé en dur. Avant chaque chargement (démarrage, mise à jour, réinstallation,
 # relance), les ports configurés (PORT_WAN/LAN/CAM/SRV) sont vérifiés : carte renommée ou remplacée = port re-détecté
 # (même adresse matérielle, sinon première carte physique libre), ianpf.conf et le pont corrigés, alerte claire.
 # Port Internet ou PC introuvable = alerte et la suite échoue fermée (le jeu précoce reste en place).
 # Production seulement (au banc les ports sont virtuels) ; jamais à blanc ni pour la seule garde ARP des switchs.
 if [ -z "${IANPF_PF_SEC:-}" ] && [ "${1:-}" != --switchs-arp ] && [ -z "${IANPF_CONF:-}" ] \
    && grep -Eq '^MODE="?production"?[[:space:]]*(#.*)?$' "$CONF_FICHIER" 2>/dev/null && [ -x /opt/ianpf/bin/ianpf-ports ]; then
-  # PF-M5 (revue du 17/12, restauration) : guillemets facultatifs (ianpf.conf restauré ou écrit par l'interface : MODE="production")
+  # 17/12/2026 : guillemets facultatifs (ianpf.conf restauré ou écrit par l'interface : MODE="production")
   /opt/ianpf/bin/ianpf-ports verifier --reparer >/dev/null 2>&1 || true
 fi
 . /opt/ianpf/bin/ianpf-conf.sh; ianpf_charger_conf "$CONF_FICHIER"
 X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
-# VÉRIFICATION À BLANC (essai banc/essai-pare-feu-nft.sh et outils/construire-version.sh, passage 8 du 09/12) :
+# VÉRIFICATION À BLANC (essai banc/essai-pare-feu-nft.sh et outils/construire-version.sh, 09/12/2026) :
 # IANPF_PF_SEC=<fichier> -> tout ce qui serait chargé (règles, suppressions, menaces, ports VPN, garde ARP des switchs,
 # résolveurs DoH) est ÉCRIT dans ce fichier au lieu d'être chargé, puis le script s'arrête AVANT toute remise d'état,
 # tout redémarrage et toute alerte. Le fichier est ensuite passé à « nft -c -f ». Rien n'est chargé dans nftables.
@@ -80,14 +80,14 @@ nft_f() {   # nft_f <fichier|-> : charge, ou (vérification à blanc) ajoute au 
   if [ -n "$SEC" ]; then cat -- "${1:--}" >> "$SEC" && echo >> "$SEC"; else X nft -f "${1:--}"; fi
 }
 
-# audit FIL-4 : les décisions de CrowdSec (liste communautaire, bannissements sur alerte Suricata) ne filtraient que la
+# les décisions de CrowdSec (liste communautaire, bannissements sur alerte Suricata) ne filtraient que la
 # box elle-même (le videur n'accroche que « input »). Une chaîne « forward » est ajoutée DANS chaque table du videur
 # (ip crowdsec*, ip6 crowdsec*) : elle lit ses propres ensembles (un ensemble ne se lit pas depuis une autre table),
 # en source ET en destination, à la priorité -2 (avant « ct state established » de inet ianpf filtre, priorité 0).
 # Le crochet forward des familles ip/ip6 voit le trafic ROUTÉ (mode routeur, redirections de port) et le trafic PONTÉ
 # (br_netfilter, bridge-nf-call-ip(6)tables = 1, gardé par H2). Le videur recrée sa table à chaque redémarrage :
 # « ianpf-pare-feu --crowdsec » repose ces chaînes seules (appelé à chaque chargement et après le videur).
-# CROWDSEC-PROTÉGÉ (10/12/2026) : POINT D'APPLICATION. Une décision déjà en base (liste communautaire, « cscli decisions
+# 10/12/2026 : POINT D'APPLICATION. Une décision déjà en base (liste communautaire, « cscli decisions
 # add -B », liste blanche pas encore posée) ne doit JAMAIS jeter la passerelle, le DNS amont, le portail, une mise à
 # jour ni le réseau de la box. Dans chaque table du videur : ensemble « ianpf_proteges » (ensemble protégé de
 # agent/ianpf_listes_protegees.py, la MÊME source que les listes de menaces), règle de tête « saddr @ianpf_proteges
@@ -143,7 +143,7 @@ if [ "${1:-}" = --crowdsec ]; then
   crowdsec_transit; exit $?
 fi
 
-# audit VPN-21 (D-VPN-1b) : ports d'entrée du VPN ouverts SELON la configuration du VPN (vpn.json, root 0600), dans la
+# ports d'entrée du VPN ouverts SELON la configuration du VPN (vpn.json, root 0600), dans la
 # chaîne box_vpn_ports (appelée par la chaîne box, pont et routeur) : WireGuard des accès seulement s'il existe au moins
 # un appareil actif ; 51821-51839 seulement pour les sites ACTIFS (leur port à chacun) ; IKE/ESP seulement si IPsec est
 # activé, et seulement depuis les adresses fixes des pairs actifs (un pair à adresse non fixe garde l'ouverture à tous,
@@ -209,7 +209,7 @@ PY
   printf '%s\n' "$R" | nft_f - || return 1
   return $rc
 }
-# audit SYS-4 / D-SYS-SW-3 : garde ARP des switchs administrés (coupure de port). Couples « adresse IPv4 . adresse
+# garde ARP des switchs administrés (coupure de port). Couples « adresse IPv4 . adresse
 # matérielle » lus dans switchs.conf (1re colonne + option mac=) et SWITCH_SNMP (adresses), adresse matérielle sinon
 # épinglée par ianpf_switch (macs_switch de switch-ports.json). Une réponse ARP qui annonce l'adresse d'un switch
 # avec une AUTRE adresse matérielle est jetée et journalisée (niveau 2, pont et routeur). Switch sans adresse
@@ -248,10 +248,10 @@ try:
     etat = json.load(open(sys.argv[2], encoding="utf-8")) if os.path.exists(sys.argv[2]) else {}
     epingles = etat.get("macs_switch") if isinstance(etat, dict) else {}
 except (OSError, ValueError) as e:
-    # revue de sécurité n° 22 (16/12) : état des switchs illisible = code 3 (alerte) ; avant : épinglages oubliés en silence
+    # 16/12/2026 : état des switchs illisible = code 3 (alerte) ; avant : épinglages oubliés en silence
     print(f"switch-ports.json illisible ({e})", file=sys.stderr); rc = 3; epingles = {}
 if rc:
-    sys.exit(rc)   # revue de sécurité n° 22 : source illisible = RIEN appliqué (ensembles gardés tels quels, jamais vidés)
+    sys.exit(rc)   # source illisible = RIEN appliqué (ensembles gardés tels quels, jamais vidés)
 for a, m in (epingles if isinstance(epingles, dict) else {}).items():
     a, m = v4(str(a)), str(m).lower()
     if a in macs and not macs[a] and RE_MAC.match(m):
@@ -268,13 +268,13 @@ sys.exit(rc)
 PY
 )
   local rc=$?
-  # revue de sécurité n° 22 : échec de lecture (code ≠ 0, ou rien produit) = ensembles laissés tels quels, code d'erreur
+  # échec de lecture (code ≠ 0, ou rien produit) = ensembles laissés tels quels, code d'erreur
   # (l'appelant alerte) ; avant, ils étaient vidés : usurpation ARP de l'adresse d'un switch de nouveau possible
   [ "$rc" = 0 ] && [ -n "$R" ] || return $(( rc ? rc : 1 ))
   printf '%s\n' "$R" | nft_f - || return 1
   return 0
 }
-# audit SYS-1 : ouverture du port 80 depuis Internet pour un renouvellement ACME HTTP-01 (contrat D-SYS-1).
+# ouverture du port 80 depuis Internet pour un renouvellement ACME HTTP-01.
 #   ianpf-pare-feu --acme on [minutes]   ouvre (ou prolonge) pour 1 à 30 min (défaut 10) ; le noyau referme seul
 #   ianpf-pare-feu --acme off            referme tout de suite (absent : rien à faire, code 0)
 #   ianpf-pare-feu --acme etat           affiche « ouvert » ou « ferme » (code 0), « absent » (code 1) sans pare-feu
@@ -314,7 +314,7 @@ alerter() {   # journal de la box + courriel/ntfy ; ne fait jamais échouer le s
   shift 2
   for kv in "$@"; do params+=("IANPF_P_${kv%%=*}=${kv#*=}"); done
   echo "ALERTE : $texte" >&2
-  # audit résilience RES-8 (D9) : une même alerte (clé, ou texte pour « - ») part au plus UNE fois par heure vers le
+  # une même alerte (clé, ou texte pour « - ») part au plus UNE fois par heure vers le
   # journal de la box, syslog, le courriel et ntfy (un pare-feu en échec relancé toutes les 5 s ne noie plus l'admin).
   # Repères en mémoire vive (/run) : remis à zéro au redémarrage, aucune donnée personnelle (empreinte de la clé).
   local rep_al="${IANPF_ALERTES_DIR:-/run/ianpf-pare-feu}" emp f
@@ -355,7 +355,7 @@ if [ "$MODE_RESEAU" = pont ]; then
 for v in PONT PORT_WAN PORT_LAN BOX_IP BOX_RESEAU PASSERELLE; do
   [ -n "${!v:-}" ] || { alerter msg.pf_reglage_manquant "Pare-feu NON chargé : réglage $v manquant dans $CONF_FICHIER" reglage="$v" fichier="$CONF_FICHIER"; exit 1; }
 done
-# audit filtrage H2 : en mode pont, le trafic PONTÉ ne passe par les tables inet (zones, menaces, bannis, pays, règles,
+# en mode pont, le trafic PONTÉ ne passe par les tables inet (zones, menaces, bannis, pays, règles,
 # Suricata) que si br_netfilter est chargé et bridge-nf-call-ip(6)tables = 1. Un essai du mode routeur (qui les met à
 # 0) puis un retour au pont les laissait à 0 : tout le filtrage de niveau 3 contourné, sans alerte. Posés à CHAQUE
 # chargement, relus ; la garde (ianpf-inspection-garde) les revérifie chaque minute.
@@ -364,11 +364,11 @@ X sysctl -qw net.bridge.bridge-nf-call-iptables=1 net.bridge.bridge-nf-call-ip6t
 if [ "$(X cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null)" != 1 ] \
    || [ "$(X cat /proc/sys/net/bridge/bridge-nf-call-ip6tables 2>/dev/null)" != 1 ]; then
   alerter msg.pf_pont_non_filtre "Filtrage du pont INACTIF (br_netfilter absent ou bridge-nf-call à 0) : zones, menaces et inspection ne s'appliquent pas au trafic ponté. Pare-feu gardé FERMÉ."
-  # revue de sécurité n° 3 (16/12) : arrêt FERMÉ (comme l'état illisible) : le jeu fermé du démarrage (table bridge, qui
+  # 16/12/2026 : arrêt FERMÉ (comme l'état illisible) : le jeu fermé du démarrage (table bridge, qui
   # filtre au niveau 2 même sans br_netfilter) n'est PAS retiré en fin de script ; systemd relance (on-failure)
   PONT_KO=1
 fi
-# P17R (preuve-pays P3b, passages 1150 et 1707) : après 300 s de silence (vieillissement par défaut du pont), le pont
+# Preuve-pays P3b : après 300 s de silence (vieillissement par défaut du pont), le pont
 # oublie le port d'une machine ; le paquet suivant vers elle est INONDÉ sur tous les ports en copies (skb_clone) qui
 # partagent une connexion suivie NON confirmée. La file de l'inspection (queue -> Suricata) JETTE ces copies (noyau
 # >= 6.11, « nf_queue: drop packets with cloned unconfirmed conntracks ») ; seule la copie du dernier port de la liste
@@ -377,13 +377,13 @@ fi
 # voisin). Le pont garde désormais ses adresses 24 h ; la table est bornée (PONT_ADRESSES_MAX) contre une inondation
 # d'adresses matérielles forgées. Posé à CHAQUE chargement, remis par la garde (ianpf-inspection-garde).
 PONT_VIEILLISSEMENT=86400; PONT_ADRESSES_MAX=8192
-# P29-DEMARRAGE : pont pas encore créé (démarrage : le pare-feu passe avant le réseau) = pas d'alerte ; netplan pose
+# pont pas encore créé (démarrage : le pare-feu passe avant le réseau) = pas d'alerte ; netplan pose
 # le même vieillissement à la création (ianpf-activer-pont), la garde le vérifie ensuite.
 X ip link show dev "$PONT" >/dev/null 2>&1 && X ip link set dev "$PONT" type bridge ageing_time $((PONT_VIEILLISSEMENT * 100)) 2>/dev/null   || ! X ip link show dev "$PONT" >/dev/null 2>&1 || alerter - "Pont $PONT : vieillissement des adresses non réglé (première connexion vers une machine silencieuse perdue)."
 X ip link set dev "$PONT" type bridge fdb_max_learned "$PONT_ADRESSES_MAX" 2>/dev/null || true   # noyau >= 6.7
 fi
 PORT_CAM=${PORT_CAM:-}; PORT_SRV=${PORT_SRV:-}
-MAIL=non   # audit interne DUR-2 (D13) : port 25 ouvert seulement si la passerelle est COMPLÈTE (oui + domaine + serveur)
+MAIL=non   # port 25 ouvert seulement si la passerelle est COMPLÈTE (oui + domaine + serveur)
 [ "${MAIL_PASSERELLE:-non}" = oui ] && [ -n "${DOMAINE_MAIL:-}" ] && [ -n "${SERVEUR_MAIL:-}" ] && MAIL=oui
 
 # réglage hors liste de ianpf-conf.sh : chaque élément doit correspondre au motif, sinon il est ignoré
@@ -491,7 +491,7 @@ print(", ".join(str(a) if a == b else f"{a}-{b}" for a, b in m), end="")' $out)
 ENR=$(fusion_ip ENREGISTREURS "${ENREGISTREURS:-}")
 SVP=$(fusion_ip SERVEURS_VERS_PC "${SERVEURS_VERS_PC:-}")
 PSRV=$(ports_serveurs "${PORTS_SERVEURS:-}")
-# audit résilience RES-10 (D9) : calcul en échec (python absent…) = liste PAR DÉFAUT écrite en clair, jamais « tous »
+# calcul en échec (python absent…) = liste PAR DÉFAUT écrite en clair, jamais « tous »
 # (un repli silencieux ouvrait tous les ports des serveurs aux PC) ; l'administrateur est prévenu
 PORTS_SERVEURS_SECOURS="53, 67, 80, 88, 123, 135, 137-139, 389, 443, 445, 464, 515, 631, 636, 1433-1434, 3050, 3268-3269, 3306, 3389, 5432, 8080, 8443, 9100, 9389, 25, 110, 143, 465, 587, 993, 995, 49152-65535"
 if [ -z "$PSRV" ]; then
@@ -526,8 +526,8 @@ done
 ADM_NETS=$(fusion_ip ADMIN_DEPUIS "$ADM_NETS")
 # rien de valable : jamais « tout ouvert » ni « personne » -> défaut (zone des PC)
 [ ${#ADM_MARQUES[@]} -gt 0 ] || [ -n "$ADM_NETS" ] || ADM_MARQUES=(0x20)
-# D13 (décision 09/12) : un poste interne qui rate SSH perd SEULEMENT le port 22 de la box pendant 15 min (ensembles
-# ssh_bloque4 / ssh_bloque6, remplis par le script appelé par CrowdSec, D12-bis), jamais le DNS ni le web. JAMAIS pour
+# (décision 09/12) : un poste interne qui rate SSH perd SEULEMENT le port 22 de la box pendant 15 min (ensembles
+# ssh_bloque4 / ssh_bloque6, remplis par le script appelé par CrowdSec), jamais le DNS ni le web. JAMAIS pour
 # les postes d'administration : POSTES_ADMIN (IPv4 et IPv6) et réseaux écrits dans ADMIN_DEPUIS (règle d'exemption
 # AVANT le blocage, en plus du contrôle du script d'ajout). Une ZONE entière (« pc »…) n'est pas une exemption : sinon
 # aucun poste ne serait jamais bloqué.
@@ -548,7 +548,7 @@ f = lambda l: ", ".join(str(n.network_address) if n.prefixlen == n.max_prefixlen
 print(f(v4) + "|" + f(v6))
 PY
 ) || true
-# P29-SESSION (15/12) : sessions SSH déjà ouvertes AVANT ce chargement (box neuve : aucun suivi de connexion avant le
+# 15/12/2026 : sessions SSH déjà ouvertes AVANT ce chargement (box neuve : aucun suivi de connexion avant le
 # premier pare-feu ; le noyau reprend alors la session en cours comme « nouvelle » et le refus la coupait : administrateur
 # d'une box à 2 cartes, arrivé par la carte Internet, coupé à l'installation ou à la mise en pont). Seules ces adresses,
 # seulement le port 22, seulement des segments SANS SYN (jamais une nouvelle connexion) : la session continue, rien d'autre.
@@ -556,15 +556,15 @@ SSH_AVANT4=$(ss -Htn state established '( sport = :22 )' 2>/dev/null | awk '{pri
   | sed -n -e 's/^\[::ffff:\([0-9.]*\)\]:[0-9]*$/\1/p' -e 's/^\([0-9][0-9.]*\):[0-9]*$/\1/p' | sort -u | head -64 | paste -sd, - | sed 's/,/, /g')
 RE_AVANT='^[0-9., ]*$'; [[ $SSH_AVANT4 =~ $RE_AVANT ]] || SSH_AVANT4=""
 regles_ssh_box() {   # UNE seule logique SSH de la box (pont et routeur : même texte), AVANT les règles d'administration
-  # 1. débit (DUR-3, D13) : nouvelles connexions SSH par adresse, rafale de 10 puis 6/min, IPv4 et IPv6 ; sessions
+  # 1. débit : nouvelles connexions SSH par adresse, rafale de 10 puis 6/min, IPv4 et IPv6 ; sessions
   #    ouvertes jamais touchées (la chaîne a déjà accepté « established,related ») ;
   # 2. blocage SSH seul des postes internes qui ratent SSH (ssh_bloque4/6), sauf postes d'administration ;
-  # 3. puis l'accès lui-même (RES-7, DUR-4) : zones / réseaux de ADMIN_DEPUIS, interfaces internes seulement (le
+  # 3. puis l'accès lui-même : zones / réseaux de ADMIN_DEPUIS, interfaces internes seulement (le
   #    port Internet est fermé plus haut ; caméras, objets, invités refusés après).
   echo "    tcp dport 22 ct state new meta nfproto ipv4 add @ssh_debit { ip saddr limit rate over 6/minute burst 10 packets } counter drop comment \"SSH : nouvelles connexions bornées par adresse (DUR-3)\""
   echo "    tcp dport 22 ct state new meta nfproto ipv6 add @ssh_debit6 { ip6 saddr limit rate over 6/minute burst 10 packets } counter drop comment \"SSH : nouvelles connexions bornées par adresse IPv6 (DUR-3)\""
   # Exemptions calculées À PART : dans « ${V:+… { … } …} » la 1re accolade fermante termine l'expansion (bash), ce
-  # qui donnait « @ssh_bloque4  }counter » et nftables refusait TOUT le jeu de règles (passage 8, 09/12).
+  # qui donnait « @ssh_bloque4  }counter » et nftables refusait TOUT le jeu de règles (09/12/2026).
   local ex4="" ex6=""
   [ -n "${SSH_EXEMPTS4:-}" ] && ex4="ip saddr != { $SSH_EXEMPTS4 } "
   [ -n "${SSH_EXEMPTS6:-}" ] && ex6="ip6 saddr != { $SSH_EXEMPTS6 } "
@@ -575,12 +575,12 @@ regles_ssh_box() {   # UNE seule logique SSH de la box (pont et routeur : même 
 regles_admin_box() {   # règles « administration » de la chaîne box (mode pont)
   local m
   regles_ssh_box
-  # P29-ADMIN-SSH (15/12) : carte d'administration HORS pont (ex. eno2 : SSH de secours, réseau du bureau ; P26-ADMIN la
+  # 15/12/2026 : carte d'administration HORS pont (ex. eno2 : SSH de secours, réseau du bureau ; P26-ADMIN la
   # garde exprès hors du pont). Même règle que le pare-feu de démarrage (ianpf-pare-feu-precoce, « interface
   # d'administration hors zones ») : avant, le pare-feu complet la fermait et la mise en pont coupait l'administration
   # (vu en vrai le 15/12 sur le serveur-1 : SSH et interface fermés). Repère 0x0 = paquet entré par une carte hors
   # pont ; jamais le pont, le port Internet, un tunnel ni une liaison PPP ; adresses privées seulement.
-  # revue de sécurité n° 5 (15/12) : LISTE POSITIVE. Seule la carte notée ADMIN_CARTE (installation, mise en pont) est
+  # 15/12/2026 : LISTE POSITIVE. Seule la carte notée ADMIN_CARTE (installation, mise en pont) est
   # ouverte ; avant, « toute carte hors pont » l'était aussi : docker0, virbr0, partage USB d'un téléphone, VLAN…
   # Jamais une carte du pont, le port Internet ni le pont lui-même. Vide = aucune exception hors pont.
   local ac=${ADMIN_CARTE:-}
@@ -600,7 +600,7 @@ regles_admin_box() {   # règles « administration » de la chaîne box (mode po
 }
 
 regles_zones() {   # zones strictes (chaîne inet filtre, APRÈS « ct state established,related accept »)
-  # audit FIL-6 : les règles visent tout ce qui n'est pas « established / related » (avant : « new » seul ; un paquet
+  # les règles visent tout ce qui n'est pas « established / related » (avant : « new » seul ; un paquet
   # classé « invalid », segment TCP hors session par exemple, suivait la politique « accept » et ne dépendait plus que
   # de Suricata)
   cat <<Z
@@ -622,7 +622,7 @@ Z
     echo "    meta nfproto ipv4 meta mark { 0x32, 0x34, 0x35 } counter limit rate 5/second log prefix \"ianpf-zone \" group 46 drop"
     echo "    meta nfproto ipv4 meta mark { 0x32, 0x34, 0x35 } counter drop comment \"caméra -> hors enregistreurs\""
   fi
-  # audit filtrage H1 : en IPv6, LIEN LOCAL (fe80::/10) et multidiffusion COMPRIS, une caméra ne parle à aucune autre
+  # en IPv6, LIEN LOCAL (fe80::/10) et multidiffusion COMPRIS, une caméra ne parle à aucune autre
   # zone : seulement la découverte des voisins et MLD (ICMPv6), et la demande DHCPv6 (servie par la box opérateur ;
   # les faux serveurs DHCPv6 sont jetés à l'entrée du pont). Tout le reste (TCP, UDP, mDNS…) : refusé.
   cat <<Z
@@ -631,7 +631,7 @@ Z
     meta nfproto ipv6 meta mark { 0x31, 0x32, 0x34, 0x35 } counter limit rate 5/second log prefix "ianpf-zone " group 46 drop
     meta nfproto ipv6 meta mark { 0x31, 0x32, 0x34, 0x35 } counter drop comment "caméra IPv6 (lien local compris) -> autre zone"
     # depuis Internet, seule la box opérateur ouvre des connexions vers les caméras (IPv4) ;
-    # en IPv6 (lien local COMPRIS, audit filtrage H1) : seulement la découverte des voisins, les annonces du routeur
+    # en IPv6 (lien local COMPRIS) : seulement la découverte des voisins, les annonces du routeur
     # (les fausses sont jetées à l'entrée), MLD et les réponses DHCPv6 ; aucune autre connexion nouvelle
     meta nfproto ipv4 meta mark 0x13 ip saddr != $PASSERELLE counter drop
     meta nfproto ipv6 meta mark 0x13 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept
@@ -640,7 +640,7 @@ Z
 Z
   [ -n "$PORT_SRV" ] || return 0
   if [ "$PSRV" != tous ]; then cat <<Z
-    # PC (et « autre port », audit VPN-19 : jamais moins restreint que les PC) -> serveurs : seulement les ports
+    # PC (et « autre port » : jamais moins restreint que les PC) -> serveurs : seulement les ports
     # utiles (PORTS_SERVEURS) ; ping permis ; TCP refusé
     # aussitôt (remise à zéro : aucune attente côté poste) ; multidiffusion et diffusion générale permises
     meta mark { 0x24, 0x54 } ct state != { established, related } tcp dport != { $PSRV } counter limit rate 5/second log prefix "ianpf-zone " group 46 reject with tcp reset
@@ -650,14 +650,14 @@ Z
     meta mark { 0x24, 0x54 } ct state != { established, related } meta l4proto != { tcp, udp, icmp, ipv6-icmp, igmp } counter drop
 Z
   fi
-  # serveurs -> PC (et -> « autre port », audit VPN-19) : aucune connexion NOUVELLE (les réponses passent par
+  # serveurs -> PC (et -> « autre port ») : aucune connexion NOUVELLE (les réponses passent par
   # « established » plus haut) ;
   # exceptions : SERVEURS_VERS_PC (IPv4), ping, réponses UDP aux diffusions (DNS, DHCP, heure, NetBIOS, SSDP, mDNS, LLMNR)
   local sel
   for sel in "meta nfproto ipv4${SVP:+ ip saddr != { $SVP \}}" "meta nfproto ipv6"; do
     echo "    meta mark { 0x42, 0x45 } ct state != { established, related } $sel meta l4proto tcp counter limit rate 5/second log prefix \"ianpf-zone \" group 46 drop"
     echo "    meta mark { 0x42, 0x45 } ct state != { established, related } $sel meta l4proto tcp counter drop comment \"serveur -> PC : connexion nouvelle\""
-    # audit FIL-7 : l'exception par port SOURCE (choisi librement par le serveur) ouvrait TOUS les ports UDP des PC.
+    # l'exception par port SOURCE (choisi librement par le serveur) ouvrait TOUS les ports UDP des PC.
     # 53 et 123 retirés (les vraies réponses DNS et heure passent par « established ») ; 67 seulement vers 68 (DHCP),
     # 137/138 seulement vers le même port (NetBIOS) ; 1900, 5353, 5355 vers le même port ou un port éphémère (>= 32768 :
     # réponses unicast aux recherches SSDP, mDNS, LLMNR envoyées en multidiffusion), jamais vers un service du PC.
@@ -712,7 +712,7 @@ fi
 # 0x0fff0000/0x10000000/0x20000000/0x40000000 = VPN) ; même valeur que nfq.bypass-mark (ianpf-suricata-conf)
 FILES=$(/opt/ianpf/bin/ianpf-suricata-files --plage 2>/dev/null); [[ $FILES =~ ^0(-[0-9]{1,2})?$ ]] || FILES=0
 NB_FILES=$(( ${FILES#*-} + 1 )); CT_CONTOURNE=0x00008000
-# GEL-SURICATA (10/12/2026) : « bypass » par défaut (Suricata absent = trafic non inspecté, mais Internet continue) ;
+# 10/12/2026 : « bypass » par défaut (Suricata absent = trafic non inspecté, mais Internet continue) ;
 # option « inspection stricte » (/etc/ianpf/inspection-strict = oui, bin/ianpf-inspection-strict) : sans « bypass »,
 # Suricata absent = trafic inspecté COUPÉ (choix de l'administrateur, averti dans l'interface)
 BYPASS=" bypass"; [ "$(head -c 8 /etc/ianpf/inspection-strict 2>/dev/null | tr -cd a-z)" = oui ] && BYPASS=""
@@ -752,7 +752,7 @@ add chain inet ianpf regles_admin
 # point d'accroche du VPN : contenu FIXE (fermé par défaut), vidé et rempli ici à chaque chargement
 add chain inet ianpf vpn_acces
 flush chain inet ianpf vpn_acces
-# ports du VPN (VPN-21) : chaîne remplie juste après par vpn_ports (et par « ianpf-pare-feu --vpn-ports »)
+# ports du VPN : chaîne remplie juste après par vpn_ports (et par « ianpf-pare-feu --vpn-ports »)
 add chain inet ianpf box_vpn_ports
 flush chain inet ianpf filtre
 flush chain inet ianpf inspection
@@ -766,11 +766,11 @@ table bridge ianpf {
   set quarantaine_mac  { type ether_addr; flags timeout; }
   # couple « adresse matérielle . adresse IP » d'une machine isolée : seul ARP permis
   set quarantaine_lien { type ether_addr . ipv4_addr; flags timeout; }
-  # D-VPN-1b (audit VPN-1) : machine isolée par IPv6 seule, et port isolé (un seul appareil derrière ; posés par
+  # machine isolée par IPv6 seule, et port isolé (un seul appareil derrière ; posés par
   # ianpf_commun, agent résilience) : coupée sur TOUTES ses adresses et sur son port
   set quarantaine6     { type ipv6_addr; flags timeout; }
   set quarantaine_port { type ifname; flags timeout; }
-  # D-SYS-SW-3 : adresses des switchs administrés et leur adresse matérielle (rempli par switchs_arp)
+  # adresses des switchs administrés et leur adresse matérielle (rempli par switchs_arp)
   set switchs_ip  { type ipv4_addr; }
   set switchs_arp { type ipv4_addr . ether_addr; }
   # apprentissage « IP du réseau local <-> adresse matérielle + port » (ports internes seulement)
@@ -778,7 +778,7 @@ table bridge ianpf {
   set src_lien { type ipv4_addr . ether_addr . ifname; size 8192; flags dynamic,timeout; timeout 10m; }
   # zone « objets » : objets connectés privés d'Internet (posés par l'inventaire)
   set objets { type ether_addr; }
-  # P25 (revue R3 T2) : couples (adresse matérielle de l'expéditeur, elle-même) vus dans une NS/NA : sert à refuser une NS/NA
+  # couples (adresse matérielle de l'expéditeur, elle-même) vus dans une NS/NA : sert à refuser une NS/NA
   # qui annonce l'adresse matérielle d'une AUTRE machine (la box rattacherait l'IPv6 à la victime, isolée à sa place)
   set nd_ok { typeof @ll,48,48 . @th,208,48; size 8192; flags dynamic,timeout; timeout 1h; }
 
@@ -841,7 +841,7 @@ $( if [ -n "$DHCP_OK" ]; then
     iifname != "$PORT_WAN" meta l4proto udp th sport 547 counter drop comment "faux serveur DHCPv6"
     iifname != "$PORT_WAN" meta l4proto ipv6-icmp icmpv6 type { nd-router-advert, nd-redirect } counter limit rate 5/second log prefix "ianpf-l2 " group 46 drop
     iifname != "$PORT_WAN" meta l4proto ipv6-icmp icmpv6 type { nd-router-advert, nd-redirect } counter drop comment "faux routeur IPv6"
-    # P25 (revue R3 T2) : anti-usurpation IPv6 de niveau 2. Une NS/NA d'un port interne doit annoncer SA propre adresse
+    # anti-usurpation IPv6 de niveau 2. Une NS/NA d'un port interne doit annoncer SA propre adresse
     # matérielle (option 1 ou 2, seule option) ; sinon un poste ferait rattacher une IPv6 à une autre machine (indices,
     # isolement de la victime). Adresse source :: (DAD) non visée. Essai : banc/preuve-filtrage.sh F3f.
     iifname != "$PORT_WAN" icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } ip6 saddr != :: add @nd_ok { @ll,48,48 . @ll,48,48 }
@@ -852,7 +852,7 @@ $( if [ -n "$DHCP_OK" ]; then
     iifname != "$PORT_WAN" arp saddr ip { $PASSERELLE, $BOX_IP } counter limit rate 5/second log prefix "ianpf-l2 " group 46 drop
     iifname != "$PORT_WAN" arp saddr ip { $PASSERELLE, $BOX_IP } counter drop comment "usurpation ARP de la passerelle ou de la box"
     arp saddr ip $BOX_IP counter drop
-    # D-SYS-SW-3 : un poste qui annonce l'adresse d'un switch avec une autre adresse matérielle (tous les ports)
+    # un poste qui annonce l'adresse d'un switch avec une autre adresse matérielle (tous les ports)
     arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter limit rate 5/second log prefix "ianpf-l2 " group 46 drop
     arp saddr ip @switchs_ip arp saddr ip . arp saddr ether != @switchs_arp counter drop comment "usurpation ARP d'un switch"
 
@@ -878,7 +878,7 @@ $( if [ -n "$DHCP_OK" ]; then
     type filter hook forward priority -200; policy accept;
     ip daddr @quarantaine counter drop
     ether daddr @quarantaine_mac ether type != arp counter drop
-    # D-VPN-1b : vers une machine isolée par IPv6 seule ou derrière un port isolé, rien d'autre que le voisinage / ARP
+    # vers une machine isolée par IPv6 seule ou derrière un port isolé, rien d'autre que le voisinage / ARP
     ip6 daddr @quarantaine6 ip6 saddr != fe80::/10 counter drop
     oifname @quarantaine_port oifname != "$PORT_WAN" ether type != arp meta l4proto != ipv6-icmp counter drop
     # demande DHCP d'une machine isolée : pour la box seule (diffusion jamais relayée vers les autres ports)
@@ -911,19 +911,19 @@ table inet ianpf {
   set doh6 { type ipv6_addr; flags interval; auto-merge; }
   # débit des battements des postes Windows : nouvelles connexions par adresse
   set postes_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 1m; }
-  # audit résilience (D9) : bannissements IPv6 (ianpf_commun.bannir), en entrée et en transit
+  # bannissements IPv6 (ianpf_commun.bannir), en entrée et en transit
   set bannis6  { type ipv6_addr; flags timeout; }
-  # audit interne DUR-3 (D13) : nouvelles connexions SSH vers la box, par adresse source (essais en rafale)
+  # nouvelles connexions SSH vers la box, par adresse source (essais en rafale)
   set ssh_debit { type ipv4_addr; size 4096; flags dynamic,timeout; timeout 2m; }
   set ssh_debit6 { type ipv6_addr; size 4096; flags dynamic,timeout; timeout 2m; }
-  # D13 : postes internes qui ratent SSH : port 22 de la box seul, 15 min (rempli par le script de CrowdSec, D12-bis)
+  # postes internes qui ratent SSH : port 22 de la box seul, 15 min (rempli par le script de CrowdSec)
   set ssh_bloque4 { type ipv4_addr; size 4096; flags timeout; timeout 15m; }
   set ssh_bloque6 { type ipv6_addr; size 4096; flags timeout; timeout 15m; }
-  # audit résilience RES-13 (D9) : nouvelles connexions TRAVERSANTES par source interne (un poste infecté ne sature
+  # nouvelles connexions TRAVERSANTES par source interne (un poste infecté ne sature
   # plus la table de connexions du site) : 300/s en rafale de 3000, au-delà les nouvelles sont refusées
   set conn_debit4 { type ipv4_addr; size 65535; flags dynamic,timeout; timeout 1m; }
   set conn_debit6 { type ipv6_addr; size 65535; flags dynamic,timeout; timeout 1m; }
-  # audit SYS-1 : port 80 ouvert depuis Internet SEULEMENT pendant un renouvellement ACME HTTP-01, par un élément à
+  # port 80 ouvert depuis Internet SEULEMENT pendant un renouvellement ACME HTTP-01, par un élément à
   # durée limitée (« ianpf-pare-feu --acme on|off ») : le noyau le retire seul, même si certbot est tué
   set acme_ouvert { type inet_service; flags timeout; }
 
@@ -954,7 +954,7 @@ $( if [ "$DOH_IP" != non ]; then cat <<H
     # jamais le trafic de la box elle-même ni ce qu'elle route, repère 0). TCP : remise à zéro
     # immédiate, le navigateur retombe aussitôt sur le DNS de la box. Le port 53 n'est pas visé
     # (déjà redirigé vers la box par ianpf-dns-interception).
-    # audit filtrage M7 : TOUS les ports (DNS en clair sur 5353, 5300…, comme DoH 443 et DoT 853) ; le port 53 est
+    # TOUS les ports (DNS en clair sur 5353, 5300…, comme DoH 443 et DoT 853) ; le port 53 est
     # de toute façon redirigé vers la box avant d'arriver ici
     meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto tcp counter reject with tcp reset comment "résolveur public par adresse IP"
     meta mark & 0xf0 != 0x10 meta mark & 0xf0 != 0x0 ip daddr @doh4 meta l4proto udp counter drop comment "résolveur public par adresse IP (UDP, QUIC)"
@@ -966,15 +966,15 @@ $( if [ "$DOH_IP" != non ]; then cat <<H
 H
 fi )
     ct state established,related accept
-    # audit résilience RES-13 (D9) : débit de nouvelles connexions par source INTERNE (repère 0x20 à 0x50)
+    # débit de nouvelles connexions par source INTERNE (repère 0x20 à 0x50)
     meta mark & 0xf0 >= 0x20 ct state new meta nfproto ipv4 add @conn_debit4 { ip saddr limit rate over 300/second burst 3000 packets } counter drop comment "connexions nouvelles par poste : plafond (RES-13)"
     meta mark & 0xf0 >= 0x20 ct state new meta nfproto ipv6 add @conn_debit6 { ip6 saddr limit rate over 300/second burst 3000 packets } counter drop comment "connexions nouvelles par poste IPv6 : plafond (RES-13)"
     # zone « objets » : aucune connexion NOUVELLE vers les PC (les PC et les serveurs peuvent le joindre)
     meta mark & 0x100 == 0x100 ct state != { established, related } counter drop comment "objet : aucune connexion nouvelle (ni PC, ni caméras, ni serveurs, ni routage)"
     # DNS chiffré (DoT) depuis l'intérieur : il contournerait le filtrage DNS
     meta mark & 0xf0 != 0x10 meta l4proto { tcp, udp } th dport 853 counter drop
-    # DNS multidiffusion (5353) et LLMNR (5355) : propres au lien local, JAMAIS vers Internet (audit filtrage M7 :
-    # « dig -p 5353 @résolveur » contournait le DNS filtrant)
+    # DNS multidiffusion (5353) et LLMNR (5355) : propres au lien local, JAMAIS vers Internet
+    # (« dig -p 5353 @résolveur » contournait le DNS filtrant)
     meta mark & 0x0f == 0x1 meta l4proto { tcp, udp } th dport { 5353, 5355 } counter drop comment "DNS hors port 53 vers Internet"
 $( if [ "$MAIL" = oui ]; then cat <<M
     # passerelle mail : le courrier entrant passe obligatoirement par la box
@@ -994,7 +994,7 @@ fi )
     iifname "wg-s-*" jump vpn_acces
     oifname "wg-s-*" jump vpn_acces
     oifname "xfrm-ianpf" jump vpn_acces
-    # P25 (revue R3 T4) : en IPv6 les adresses du réseau local sont publiques ; derrière une box opérateur dont le
+    # en IPv6 les adresses du réseau local sont publiques ; derrière une box opérateur dont le
     # pare-feu IPv6 est ouvert, Internet pouvait ouvrir une connexion vers les PC, les serveurs et l'autre port (seules
     # les caméras étaient fermées). Fermé par défaut, comme pour les caméras : découverte des voisins, annonces du
     # routeur (les fausses sont jetées à l'entrée du pont), MLD, réponses DHCPv6 et messages d'erreur ICMPv6 seulement.
@@ -1016,7 +1016,7 @@ $( if [ "${ZONES_STRICTES:-oui}" = oui ]; then regles_zones; fi )
   chain inspection {
     type filter hook forward priority 10; policy accept;
     # le flux vidéo caméras <-> ENREGISTREURS déclarés n'est pas inspecté (économie processeur) ; tout autre trafic
-    # des caméras (vers un PC, un serveur, Internet, en IPv4 comme en IPv6) passe par Suricata (audit filtrage M4, H1)
+    # des caméras (vers un PC, un serveur, Internet, en IPv4 comme en IPv6) passe par Suricata
 $( if [ -n "$ENR" ]; then
      echo "    meta mark & 0xf0 == 0x30 ip daddr { $ENR } counter accept comment \"caméra -> enregistreur (non inspecté)\""
      echo "    meta mark & 0x0f == 0x3 ip saddr { $ENR } counter accept comment \"enregistreur -> caméra (non inspecté)\""
@@ -1073,9 +1073,9 @@ $( [ -n "$RV_GARDE" ] && echo "    ip saddr $RV_GARDE counter drop comment \"adr
     ip6 saddr @menaces6 drop
     ip saddr @bannis drop
     ip6 saddr @bannis6 drop
-    # VPN-21 : ports du VPN selon sa configuration (WireGuard si un appareil, sites actifs, IKE/ESP depuis les pairs)
+    # ports du VPN selon sa configuration (WireGuard si un appareil, sites actifs, IKE/ESP depuis les pairs)
     jump box_vpn_ports
-    # SYS-1 : renouvellement ACME HTTP-01 (port 80 vers la box), depuis le port Internet seulement, APRÈS menaces,
+    # renouvellement ACME HTTP-01 (port 80 vers la box), depuis le port Internet seulement, APRÈS menaces,
     # bannis, quarantaines (plus haut ; CrowdSec : sa propre chaîne d'entrée, avant celle-ci) ; fermé hors renouvellement
     meta mark & 0xf0 == 0x10 tcp dport @acme_ouvert counter accept comment "ACME HTTP-01 (ianpf-pare-feu --acme on, durée limitée)"
 $( if [ "$MAIL" = oui ] || [ "${MODE:-}" = banc ]; then echo '    tcp dport 25 accept comment "passerelle mail"'; fi )
@@ -1086,7 +1086,7 @@ $( if [ "$MAIL" = oui ] || [ "${MODE:-}" = banc ]; then echo '    tcp dport 25 a
     tcp dport 80 accept comment "page de blocage du filtrage web (intérieur seulement)"
 $(regles_admin_box)
     tcp dport $POSTES_PORT ct state new add @postes_debit { ip saddr limit rate over 60/minute burst 30 packets } counter drop comment "postes Windows : débit borné"
-    # VPN-13 : battements et portail VPN seulement depuis les zones PC et serveurs (VPN : décidé plus haut) ;
+    # battements et portail VPN seulement depuis les zones PC et serveurs (VPN : décidé plus haut) ;
     # jamais caméras, objets, autre port
     meta mark & 0xf0 { 0x20, 0x40 } tcp dport $POSTES_PORT accept comment "battements des postes Windows (zones PC et serveurs)"
     meta mark & 0xf0 { 0x20, 0x40 } tcp dport $PORTAIL_VPN accept comment "portail VPN des utilisateurs (zones PC et serveurs)"
@@ -1099,7 +1099,7 @@ EOF
 fi
 
 # transaction unique : en cas d'échec, les règles précédentes restent en place telles quelles
-# Passage 8 (09/12) : jeu refusé = règles de la version PRÉCÉDENTE gardées (bon repli), JAMAIS en silence. Repère lu par
+# 09/12/2026 : jeu refusé = règles de la version PRÉCÉDENTE gardées (bon repli), JAMAIS en silence. Repère lu par
 # la garde (ianpf_resilience.controle_regles -> alerte critique horaire, journal, courriel, portail) et par l'interface
 # (bandeau rouge « Protection en panne ») : pare-feu-chargement.json, 0644, sans donnée personnelle (ni règle ni adresse).
 chargement() {   # chargement ok|refuse
@@ -1120,10 +1120,10 @@ fi
 chargement ok
 # mode routeur : chaînes d'anciennes paires de la matrice (vidées ci-dessus, plus référencées) supprimées
 [ -s "$SUPPR" ] && { nft_f "$SUPPR" 2>/dev/null || true; }
-# VPN-21 : ports du VPN selon sa configuration (pont et routeur : même chaîne box_vpn_ports)
+# ports du VPN selon sa configuration (pont et routeur : même chaîne box_vpn_ports)
 vpn_ports 2>"$ERR" || alerter - "Ports du VPN : $(tr '
 ' ' ' < "$ERR" | cut -c1-200)"
-# D-SYS-SW-3 : garde ARP des switchs (pont et routeur : même ensemble dans la table bridge ianpf)
+# garde ARP des switchs (pont et routeur : même ensemble dans la table bridge ianpf)
 switchs_arp 2>"$ERR" || alerter - "Garde ARP des switchs : $(tr '
 ' ' ' < "$ERR" | cut -c1-200)"
 # mode routeur : ports 80 / POSTES_PORT / portail VPN / sites / IPsec, quarantaine (8444, DHCP), DoH du VPN : produits
@@ -1146,7 +1146,7 @@ fi
 
 # listes de menaces (locale + publiques) : validées une par une, préfixes trop larges refusés. Transaction séparée
 # et NON bloquante : un échec garde la liste précédente.
-# LISTES-PROTÉGÉES (10/12/2026) : toute entrée qui CHEVAUCHE le réseau local, invités, VLAN, VPN, sites, la box, sa
+# 10/12/2026 : toute entrée qui CHEVAUCHE le réseau local, invités, VLAN, VPN, sites, la box, sa
 # passerelle, son accès Internet (IPv4/IPv6), les DNS amont, le portail, les mises à jour, ou une plage privée ou
 # réservée est ÉCARTÉE ENTIÈRE (jamais découpée), comptée dans /var/lib/ianpf/listes-ecartees.json et signalée
 # au-delà du seuil (agent/ianpf_listes_protegees.py). Ensemble protégé recalculé à chaque chargement.
@@ -1218,7 +1218,7 @@ if [ -n "${IANPF_ETAT_DIR:-}" ] && [ "$IANPF_ETAT_DIR" != /var/lib/ianpf ]; then
 else
   REAPP=(env IANPF_REAPPLIQUER=1 python3 /opt/ianpf/agent/ianpf_commun.py)
 fi
-# audit FIL-8 : 3 essais (verrou de l'état pris par l'agent, écriture en cours) avant de déclarer l'échec
+# 3 essais (verrou de l'état pris par l'agent, écriture en cours) avant de déclarer l'échec
 REAPP_OK=0; REAPP_CODE=0; FERME=0; [ "${PONT_KO:-0}" = 1 ] && FERME=1
 for _i in 1 2 3; do
   "${REAPP[@]}" >/dev/null 2>"$ERR"; REAPP_CODE=$?
@@ -1227,9 +1227,9 @@ for _i in 1 2 3; do
   sleep 2
 done
 if [ "$REAPP_CODE" = 3 ]; then
-  # audit résilience (D9) : état ILLISIBLE (code 3 de ianpf_commun) = isolements et bannissements NON remis : arrêt
+  # état ILLISIBLE (code 3 de ianpf_commun) = isolements et bannissements NON remis : arrêt
   # FERMÉ. Le jeu fermé du démarrage est gardé (reposé s'il n'est plus là : rechargement en cours de marche) ; seul le
-  # SSH d'administration passe (DUR-4) jusqu'à « Réinitialiser l'état » ; puis ce script se relance et le retire.
+  # SSH d'administration passe jusqu'à « Réinitialiser l'état » ; puis ce script se relance et le retire.
   FERME=1
   [ -n "${NETNS:-}" ] && export IANPF_NETNS_ESSAI="$NETNS"
   X nft list table inet ianpf_precoce >/dev/null 2>&1 || "${IANPF_PRECOCE_BIN:-/opt/ianpf/bin/ianpf-pare-feu-precoce}" >/dev/null 2>&1 \
@@ -1237,7 +1237,7 @@ if [ "$REAPP_CODE" = 3 ]; then
   alerter msg.pf_isolements_non_remis "État de la box illisible : isolements non remis, pare-feu gardé FERMÉ (SSH d'administration seulement)." \
     detail="état illisible : pare-feu gardé fermé"
 elif [ "$REAPP_OK" = 0 ]; then
-  # revue de sécurité n° 4 (16/12) : TOUT échec de la remise (pas seulement l'état illisible) = arrêt FERMÉ ; avant, le jeu
+  # 16/12/2026 : TOUT échec de la remise (pas seulement l'état illisible) = arrêt FERMÉ ; avant, le jeu
   # fermé était retiré et une machine isolée retrouvait le réseau. systemd relance (on-failure, 5 s) : un échec
   # passager se répare seul, un échec durable garde la box fermée (SSH d'administration seulement) avec l'alerte.
   FERME=1
@@ -1272,9 +1272,9 @@ done
 if [ -s /etc/ianpf/pays.json ] && [ -x /opt/ianpf/bin/ianpf-pays ] && X nft list table inet ianpf_pays >/dev/null 2>&1; then
   /opt/ianpf/bin/ianpf-pays verifier >/dev/null 2>&1 || alerter - "Blocage par pays chargé mais inopérant (repères du pont absents)."
 fi
-# audit FIL-4 : décisions CrowdSec appliquées aussi au trafic qui TRAVERSE la box (pont et routeur, IPv4 et IPv6)
+# décisions CrowdSec appliquées aussi au trafic qui TRAVERSE la box (pont et routeur, IPv4 et IPv6)
 crowdsec_transit 2>"$ERR" || alerter - "Décisions CrowdSec non appliquées au trafic traversant (seule la box est protégée) : $(tr '\n' ' ' < "$ERR" | cut -c1-150)"
-# audit filtrage M3 : le jeu minimal fermé du démarrage (ianpf-pare-feu-precoce) n'est retiré qu'ICI, une fois les
+# le jeu minimal fermé du démarrage (ianpf-pare-feu-precoce) n'est retiré qu'ICI, une fois les
 # règles complètes chargées et les isolements remis (un chargement en échec sort plus haut : le jeu fermé reste)
 if [ "$FERME" = 1 ]; then
   # rechargement en cours de marche : le jeu fermé n'est plus là, il est reposé (filtrage du pont inactif compris)

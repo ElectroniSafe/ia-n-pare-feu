@@ -89,7 +89,7 @@ verifier("décisions visant l'administration supprimées (ssh-local et ban)",
 lb = open(env["IANPF_SSH_LOCAL_LB"]).read() if os.path.exists(env["IANPF_SSH_LOCAL_LB"]) else ""
 verifier("liste blanche CrowdSec de l'administration écrite (adresses + réseau, pas la zone « pc »)",
          '"192.168.1.10/32"' in lb and '"10.20.0.0/24"' in lb and '"fd00::10/128"' in lb and "pc" not in lb.split("cidr:")[1], lb)
-verifier("CrowdSec rechargé car la liste blanche a changé, mis en file sans l'attendre (--no-block, passage 11b)",
+verifier("CrowdSec rechargé car la liste blanche a changé, mis en file sans l'attendre (--no-block, 10/12/2026)",
          "systemctl --no-block try-reload-or-restart crowdsec" in j, j)
 etat = json.load(open(env["IANPF_SSH_LOCAL_ETAT"]))
 verifier("état : décisions bloquées notées (évènement une seule fois)", set(etat) == {"11", "12"}, etat)
@@ -117,7 +117,7 @@ with open(conf, "w") as f:
 p, j = lancer()
 verifier("zone d'administration vide : liste blanche retirée", not os.path.exists(env["IANPF_SSH_LOCAL_LB"]), j)
 
-# passage 11b (10/12/2026) : CrowdSec lent (relancé par l'installation) -> le passage durait plus de 90 s
+# 10/12/2026 : CrowdSec lent (relancé par l'installation) -> le passage durait plus de 90 s
 # (TimeoutStartSec) et était tué en boucle. Budget de 6 s ici : le passage finit proprement bien avant, et ne retire
 # jamais un blocage sans le reposer.
 with open(conf, "w") as f:

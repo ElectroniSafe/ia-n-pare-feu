@@ -1,6 +1,6 @@
 # QoS — priorité de bande passante (anti-engorgement CAKE + priorités)
 
-*Document de travail interne, 7 décembre 2026. Rien n'est publié. Brique « QoS » de la priorité n° 1 de [PARITE-SOPHOS.md](PARITE-SOPHOS.md) (§ 4).*
+*Rédigé le 7 décembre 2026. Brique « QoS » de la priorité n° 1 de [PARITE-SOPHOS.md](PARITE-SOPHOS.md) (§ 4).*
 
 ## 1. Ce que ça fait
 
@@ -126,7 +126,7 @@ Bouton « Mesurer maintenant » → unité passagère `ianpf-qos-mesure` (system
 | Q15 / Q16 | mesure intégrée ; débit si iperf3 présent | résultat écrit ; débit montant ≤ 9,5 Mbit/s |
 | Q17 / Q18 | désactivation pendant un ping continu | ≤ 1 perdu ; plus de CAKE, clsact, ifb ni table ; Internet joignable |
 
-Seuils choisis pour un lien de 10 ms : ils laissent une marge large à CAKE (cible 5 ms par classe) tout en restant très loin des ~480 ms de l'engorgement. **État : non exécutée** (pas d'accès au banc dans cette session). Vérifié ici : `bash -n`, `py_compile`, génération du jeu de règles nft et des commandes tc à partir de la configuration d'essai (relues), rendu de la page `/qos` dans les 24 langues avec l'aperçu local.
+Seuils choisis pour un lien de 10 ms : ils laissent une marge large à CAKE (cible 5 ms par classe) tout en restant très loin des ~480 ms de l'engorgement. **État : non exécutée sur le banc (à faire).** Vérifié ici : `bash -n`, `py_compile`, génération du jeu de règles nft et des commandes tc à partir de la configuration d'essai (relues), rendu de la page `/qos` dans les 24 langues avec l'aperçu local.
 
 ## 7. RGPD et matériel
 
@@ -237,4 +237,4 @@ Après toute écriture réussie de `reseau.json` (ports WAN, zones, passage pont
 - **VPN** : un tunnel qui traverse le pare-feu est **une** connexion (une classe pour tout ce qu'il transporte).
 - **Mode pont** : les zones reposent sur les marques posées par `bin/ianpf-pare-feu` (bits 0-7). Si ce script change ces marques, la priorité par zone du mode pont doit suivre (voir `topologie()` dans `agent/ianpf_qos.py`).
 - **Processeur** : non mesuré sur la plus petite machine cible (§ 7).
-- **Preuve** : écrite, **non exécutée** sur le banc dans cette session.
+- **Preuve** : écrite, **non exécutée** sur le banc (à faire).

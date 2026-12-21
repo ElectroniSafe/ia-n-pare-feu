@@ -89,7 +89,7 @@ Mesuré le 8 décembre 2026 (`perf`, `/proc/net/netfilter/nfnetlink_queue`, fils
    le pont, mais 97 % des paquets ne sont PAS inspectés** (4,2 millions de paquets visés par la file, 104 000 lus
    par Suricata). La conclusion de la mesure précédente (« le débit mesuré est bien du débit inspecté ») ne valait
    que pour quelques connexions ; elle était fausse dès que la file débordait. Résultats bruts :
-   `~/preuves_finales/debit-mesure/avant2-resultat.txt`.
+   `${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/debit-mesure/avant2-resultat.txt`.
 
 **Ce qui a changé** (code : `bin/ianpf-suricata-files`, `bin/ianpf-suricata-conf`, `bin/ianpf-pare-feu`,
 `bin/ianpf-reseau`, unité `ianpf-suricata` et `ianpf-inspection-garde` dans `install.sh`) :
@@ -110,7 +110,7 @@ au-delà de 3 minutes (preuve G2 de `banc/preuve-contournement.sh`).
 
 ### 4.2 Débit inspecté en entier, par nombre de cœurs (mesuré)
 
-**Méthode** (`banc/mesure-debit.sh`, résultats bruts `~/preuves_finales/debit-mesure/debit.txt`) : 3 PC du banc
+**Méthode** (`banc/mesure-debit.sh`, résultats bruts `${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/debit-mesure/debit.txt`) : 3 PC du banc
 (`rp-pc`, `rp-pc2`, `rp-pc3`) vers 24 adresses « Internet » ajoutées temporairement à `rp-net` = **72 couples
 d'adresses**, une connexion par couple, 20 s par essai ; **délestages TSO/GSO coupés** sur les générateurs (trames
 ≤ 1 500 octets, comme sur un vrai câble) ; Suricata cantonné à N cœurs logiques pairs (nœud NUMA 0 ; jusqu'à 6 :
@@ -226,7 +226,7 @@ chaînes de priorité **plus basse** que l'inspection) :
 | Protection | Où | Effet sur un flux déjà contourné | Preuve |
 |---|---|---|---|
 | Réputation (ensemble `menaces`, listes de menaces) et bannis de l'agent | `inet ianpf filtre`, priorité 0, **avant** `ct state established accept` | coupé dès que l'adresse entre dans la liste | M1 (flux HTTPS contourné coupé en moins de 1,5 s), M2 |
-| Bannis CrowdSec | box elle-même : table du videur (`ip crowdsec` / `ip6 crowdsec6`, crochet input) ; trafic qui traverse : chaîne `ianpf_transit` (crochet forward, priorité −2, source ET destination) posée dans ces tables par `ianpf-pare-feu --crowdsec` après chaque démarrage du videur, reposée par la garde si elle manque | coupé dès que l'adresse entre dans la liste | à prouver au banc (audit interne FIL-4) |
+| Bannis CrowdSec | box elle-même : table du videur (`ip crowdsec` / `ip6 crowdsec6`, crochet input) ; trafic qui traverse : chaîne `ianpf_transit` (crochet forward, priorité −2, source ET destination) posée dans ces tables par `ianpf-pare-feu --crowdsec` après chaque démarrage du videur, reposée par la garde si elle manque | coupé dès que l'adresse entre dans la liste | à prouver au banc |
 | Quarantaines (machines isolées), garde-routage, zones, VPN fermé par défaut | `bridge ianpf entree/sortie` (−300/−200), `inet ianpf filtre` (0), `ianpf_vpn_acces` (−5) | inchangé | preuves.sh, preuve-vpn |
 | Blocage par pays | table `inet ianpf_pays` (prerouting / forward, avant l'inspection) | les **nouvelles** connexions vers ou depuis un pays bloqué sont refusées, contournement ou non (règle « nouvelles connexions », comme avant) | P1, P2 |
 | DNS filtrant (RPZ, catégories, interception, DoH/DoT par adresse) | Unbound + `inet ianpf filtre` | inchangé : un domaine bloqué ne se résout pas, un contournement n'y change rien | N1 |
@@ -318,6 +318,6 @@ sudo LOURD=oui banc/mesure-materiel.sh /var/lib/ianpf/mesure-materiel   # mémoi
 ```
 
 Tous remettent tout en état à la fin (cœurs, Suricata, règle nft, adresses temporaires, délestages, pays,
-menaces). Résultats bruts du 08/12/2026 : `~/preuves_finales/debit-mesure/` sur le serveur du banc (débit,
+menaces). Résultats bruts du 08/12/2026 : `${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/debit-mesure/` sur le serveur du banc (débit,
 ancienne configuration, comparaison des longueurs de file). L'ancien essai `banc/mesure-multifile.sh` (« 4 files »
 avec `fanout`, un seul couple d'adresses) est gardé pour mémoire : il ne mesure pas une situation réaliste (§ 4.1).

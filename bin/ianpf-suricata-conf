@@ -4,19 +4,19 @@
 # (RGPD, minimisation) : alertes, blocages et opérations sur les partages (SMB).
 # Pas de journal des requêtes DNS, des sites web visités ni des flux.
 # HOME_NET = BOX_RESEAU (mode pont, comme avant) + réseau de chaque zone du MODE ROUTEUR
-# (/etc/ianpf/reseau.json) + RESEAUX_INTERNES + IPv6 du réseau local (audit FIL-2 : fe80::/10, fc00::/7, préfixes
+# (/etc/ianpf/reseau.json) + RESEAUX_INTERNES + IPv6 du réseau local (fe80::/10, fc00::/7, préfixes
 # de dns-ipv6.txt et RESEAUX_INTERNES6). Appelé à l'installation et à chaque démarrage de ianpf-suricata
 # (ExecStartPre) : ianpf-reseau redémarre Suricata après tout changement de zones.
 # Débit (08/12/2026, docs/MATERIEL.md § 4) : mode « workers » (un fil par file NFQUEUE), fail-open ACTIF par défaut
 # (GEL-SURICATA 10/12/2026 ; coupé en inspection stricte),
 # contournement des seuls flux TLS/SSH chiffrés après la poignée de main (CONTOURNEMENT=non pour le couper),
-# file courte (max-pending-packets 256), plafonds mémoire proportionnels à la RAM (ianpf_resilience, D7).
+# file courte (max-pending-packets 256), plafonds mémoire proportionnels à la RAM (ianpf_resilience).
 # Licence : GPL-3.0-or-later
 import ipaddress, os, sys, yaml
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agent"), "/opt/ianpf/agent"]
 import ianpf_variables  # noqa: E402,F401
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 ianpf_variables.exiger_root("ianpf-suricata-conf")
 del sys.path[:2]
 
@@ -69,7 +69,7 @@ DNS_IPV6 = os.environ.get("IANPF_DNS_IPV6", "/var/lib/ianpf/dns-ipv6.txt")
 
 
 def reseaux6():
-    """audit FIL-2 : l'IPv6 du réseau local dans HOME_NET (avant : IPv4 seul -> aucune règle $HOME_NET/$EXTERNAL_NET ne
+    """L'IPv6 du réseau local dans HOME_NET (avant : IPv4 seul -> aucune règle $HOME_NET/$EXTERNAL_NET ne
     pouvait correspondre à un flux IPv6 : inspection aveugle en IPv6). Lien local fe80::/10 (toujours), adresses
     uniques locales fc00::/7 (jamais routées sur Internet), préfixes du réseau local servis par le DNS de la box
     (dns-ipv6.txt : relevés sur le pont + RESEAUX_INTERNES6, écrit par ianpf-unbound-conf, qui régénère cette
@@ -115,7 +115,7 @@ for sortie in c.get("outputs", []):
 # rechargement à chaud (USR2 : règles de la nuit, règle validée par l'IA) relit la configuration, pas la ligne de
 # commande. Constaté le 08/12 : rechargé avec les seules règles ET Open (« 1 rule files processed »), les règles
 # maison (rançon, balayage) et celles de l'IA disparaissaient jusqu'au redémarrage suivant.
-# Passage 10 (09/12/2026) : le paquet suricata du PPA de l'OISF (1:8.0.8-0ubuntu3) crée son compte « suricata » et
+# 09/12/2026 : le paquet suricata du PPA de l'OISF (1:8.0.8-0ubuntu3) crée son compte « suricata » et
 # referme /var/lib/suricata (2770 suricata:suricata) et /etc/suricata (750) : Suricata, qui tourne sous ianpf-suricata,
 # n'y lisait plus ses règles ET (« No rule files match the pattern », 5 règles maison seulement) ni ses fichiers de
 # classification, SANS ERREUR. Les règles vivent désormais dans un dossier À NOUS (root:ianpf-suricata 750, fichiers
@@ -137,7 +137,7 @@ c["runmode"] = "workers"
 # 2 cœurs saturés : latence ajoutée 376 -> 119 ms, débit inchangé à ±10 % (bruit de mesure). Moins d'attente = TCP
 # ralentit plus tôt quand l'inspection sature, au lieu de remplir une longue file (« bufferbloat »).
 c["max-pending-packets"] = 256
-# GEL-SURICATA (10/12/2026, décision de l'éditeur) : par défaut, file pleine (Suricata saturé ou FIGÉ avec
+# Choix ElectroniSafe (10/12/2026) : par défaut, file pleine (Suricata saturé ou FIGÉ avec
 # ses lecteurs) = le paquet PASSE sans inspection (« fail-open: yes ») : Internet n'est jamais coupé par une panne de
 # l'inspection ; la garde (agent/ianpf_inspection_gel.py) le voit à la file pleine et alerte. Option « inspection
 # stricte » (/etc/ianpf/inspection-strict = oui) : « fail-open: no », le paquet attend ou est JETÉ (compté par le
@@ -162,7 +162,7 @@ for p in ("tls", "ssh"):
         # le défaut « track-only » ne fait plus que suivre la session) ; « track-only » si CONTOURNEMENT=non
         proto[p]["encryption-handling"] = "bypass" if contourner else "track-only"
 
-# Mémoire (audit résilience M5 / RES-13, demande D7) : plafonds flux / réassemblage proportionnels à la RAM, profondeur
+# Mémoire : plafonds flux / réassemblage proportionnels à la RAM, profondeur
 # de réassemblage, comportement FERMÉ au plafond, compteurs « stats » dans stats.json : tout est posé par
 # ianpf_resilience.appliquer_limites_suricata (APRÈS la boucle des sorties ci-dessus, sinon stats.json serait réécrit).
 try:

@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE (root, espaces de montage et réseau privés, rien ne sort) : ianpf_commun.dans_netns.
-# Passage 10 (09/12) : ianpf-inventaire, déjà dans l'espace de la box (NetworkNamespacePath=), lançait quand même
+# 09/12 : ianpf-inventaire, déjà dans l'espace de la box (NetworkNamespacePath=), lançait quand même
 # « ip netns exec rp-box … » ; sous SystemCallFilter=@system-service (pas de @mount) cela échouait : ports du pont
 # inconnus, ensemble « objets » vu absent, aucun nouvel appareil inventorié (preuve-inventaire I5-I22).
 #   1. hors de l'espace : la commande est enveloppée par « ip netns exec <NETNS> »

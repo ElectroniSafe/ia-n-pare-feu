@@ -5,7 +5,7 @@
 #   sudo systemd-run --unit=batterie-$(date +%Y%m%d%H%M) --slice=ianpf-banc.slice --collect /bin/bash <sources>/banc/batterie.sh [DOSSIER]
 #   (P15B-SORTIE : hors de la slice ianpf-banc.slice, la batterie REFUSE de démarrer : ARRÊT avant les séries)
 #   (unité JAMAIS « ianpf-… » : refus M2)
-# DOSSIER (défaut ~serveur-1/preuves_finales/<AAAAMMJJ-HHMM>) reçoit, au fur et à mesure :
+# DOSSIER (défaut ${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/<AAAAMMJJ-HHMM>) reçoit, au fur et à mesure :
 #   <série>.md (tableau), <série>.log (sortie), journal.txt : une ligne par série terminée, puis « FINI » ;
 #   sortie-internet.txt : trafic du banc vers Internet relevé pendant chaque série (essai « aucune preuve ne sort ») ;
 #   debit-m5.md : débit TCP / HTTP / HTTPS avec puis sans les plafonds de réassemblage de Suricata (M5).
@@ -54,7 +54,7 @@ if [ "${1:-}" = --detacher ]; then
   U=batterie-$(date +%Y%m%d%H%M%S)
   ENVS=()
   for v in LISTE REJOUER SANS_DEBIT COEURS_DEBIT COEURS_M5 INSTALLER_CMD SANS_INSTALLATION SANS_GARDE PASSERELLE_HOTE \
-           PASSERELLE_HOTE6 PASSERELLE_RCPT ESSAI_A_BLANC PAQUETS_BANC; do
+           PASSERELLE_HOTE6 PASSERELLE_RCPT ESSAI_A_BLANC PAQUETS_BANC IANPF_PREUVES; do
     [ -n "${!v+x}" ] && ENVS+=("--setenv=$v=${!v}")
   done
   # KillMode=mixed : « systemctl stop » envoie TERM au processus principal seul (arrêt propre, ARRÊT-PROPRE)
@@ -63,15 +63,15 @@ if [ "${1:-}" = --detacher ]; then
   echo "lancée : unité $U (suivre : journalctl -u $U -f ; résultats : journal.txt du dossier)"
   exit 0
 fi
-D=${1:-/home/serveur-1/preuves_finales/$(date +%Y%m%d-%H%M)}
-SERIE_DEBUT=$(date +%Y-%m-%dT%H:%M:%S)   # detection_verifier (passage 10) : relevés et alertes de CETTE série seulement
+D=${1:-${IANPF_PREUVES:-/var/lib/ianpf-banc/preuves}/$(date +%Y%m%d-%H%M)}
+SERIE_DEBUT=$(date +%Y-%m-%dT%H:%M:%S)   # detection_verifier (09/12/2026) : relevés et alertes de CETTE série seulement
 mkdir -p "$D"; J=$D/journal.txt; cd "$SRC" || exit 1
 BLANC=${ESSAI_A_BLANC:-0}
-# rejeux de l'audit interne du 09/12 : toujours rejoués (jamais sautés parce qu'une passe d'avant était verte)
+# rejeux de la revue de code du 09/12/2026 : toujours rejoués (jamais sautés parce qu'une passe d'avant était verte)
 REJEUX="preuve-rejeu-filtrage essai-confinement-systemd preuve-ia-locale preuve-isolement-multi-ip preuve-recepteur-sature
 preuve-switch preuve-systeme rejeu-passerelle-rspamd4 rejeu-passerelle-rspamd4-v6 essai-acme-port essai-sys-suite
 essai-passerelle-mail-fermee preuve-rejeu-courrier"
-# règles « série verte », bilan et contrôle des services après installation (passage 8, 09/12) : banc/batterie-fonctions.sh
+# règles « série verte », bilan et contrôle des services après installation (09/12/2026) : banc/batterie-fonctions.sh
 . "$SRC/banc/batterie-fonctions.sh" || exit 1
 # GARDE HORS DOSSIER (17/12/2026) : relevé de /etc/systemd, /etc/tmpfiles.d, /etc/ianpf, /var/lib/ianpf-adapter et
 # /var/lib/ianpf-restauration avant/après chaque série gardée (banc/garde-hors-dossier.sh) ; jamais de nettoyage
@@ -83,11 +83,11 @@ sed -n 's#^.*/\(batterie-[^/]*\.service\)$#\1#p' /proc/self/cgroup 2>/dev/null |
 fait() {
   [ "${REJOUER:-0}" = 1 ] && return 1
   case " $(echo $REJEUX) " in *" $1 "*) return 1 ;; esac
-  serie_verte "$1" "$J"   # passage 8 : « rc=0 ko=22 » n'est PAS verte (avant : sautée à la reprise)
+  serie_verte "$1" "$J"   # 09/12/2026 : « rc=0 ko=22 » n'est PAS verte (avant : sautée à la reprise)
 }
 note() { echo "$*" >> "$J"; }
 x() { if [ "$BLANC" = 1 ]; then echo "[à blanc] $*" >> "$D/a-blanc.txt"; return 0; fi; x_lancer "$@"; }
-# P14-RECHARGEMENT (passage 14, 10/12/2026) : « ARRÊT : listes de référence NON servies » finissait sur un BILAN
+# P14-RECHARGEMENT (10/12/2026) : « ARRÊT : listes de référence NON servies » finissait sur un BILAN
 # « 4 série(s) jouée(s), 0 en échec » et un code 0. Un ARRÊT est TOUJOURS un échec : ligne « <contrôle> rc=90 … ok=0
 # ko=1 » comptée par le BILAN, « ARRÊT avant les séries : <cause> » écrit dans le BILAN, code de sortie non nul.
 ARRET_CAUSE=""
@@ -96,7 +96,7 @@ arret() {   # arret <contrôle> <cause> : ARRÊT compté (la boucle des séries 
   note "$1 rc=90 0s ok=0 ko=1 ARRÊT : $2"
   [ -n "$ARRET_CAUSE" ] || ARRET_CAUSE=$2
 }
-# P15B-SORTIE (10/12/2026) : au passage 15 bis, preuve-resilience (rc=1 à cause d'un autre échec) avait AUSSI
+# P15B-SORTIE (10/12/2026) : preuve-resilience (rc=1 à cause d'un autre échec) avait AUSSI
 # « PORTAIL RÉEL CONTACTÉ=3 NOMS-DNS-HORS-LISTE=21 » : rc=97 n'était posé que si rc valait 0, rc=1 restait et la batterie
 # continuait. Une sortie l'emporte sur tout autre échec : rc=97 (code d'avant noté), puis ARRÊT IMMÉDIAT.
 sortie_97() {   # sortie_97 <cause>
@@ -155,7 +155,7 @@ if [ "$BLANC" = 1 ]; then
 else
   note "reprise $(date '+%F %T') sources $SRC admin.json $(compte_empreinte) version $(readlink /opt/ianpf)"
 fi
-# VERSION TESTÉE (10/12/2026 : passage 11 lancé sans INSTALLER_CMD, « installation faite à part », l'ANCIENNE version
+# VERSION TESTÉE (10/12/2026 : batterie lancée sans INSTALLER_CMD, « installation faite à part », l'ANCIENNE version
 # installée vérifiée sans que la batterie le dise). Sans INSTALLER_CMD : REFUS de démarrer (code 88), sauf
 # SANS_INSTALLATION=1 posé exprès (alors : version installée et empreintes écrites en clair, série « installation »
 # NON PROBANTE, rc=89), ou reprise d'un dossier dont l'installation est déjà verte ET dont les sources installées sont
@@ -176,7 +176,7 @@ if [ "$BLANC" != 1 ]; then
     fi
   fi
 fi
-# PAUSE-MAJ-HÔTE (10/12/2026 : le passage 13 bis a été coupé à 06:27 par l'unattended-upgrades DU SERVEUR de banc,
+# PAUSE-MAJ-HÔTE (10/12/2026 : la batterie a été coupée à 06:27 par l'unattended-upgrades DU SERVEUR de banc,
 # libc + dbus + noyau, needrestart a relancé l'unité de la batterie). AVANT tout le reste (garde préventive,
 # installation) : attente de la fin d'apt/dpkg (jamais interrompu), apt-daily*.timer notés, arrêtés et masqués
 # (runtime), filet systemd de 6 h qui remet tout même si la batterie meurt. Un état resté noté par un passage
@@ -221,19 +221,19 @@ compte() { total_serie "$(basename "$1" .md)"; }
 CG=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup 2>/dev/null)
 NIV=$(tr -cd / <<<"$CG" | wc -c)
 CG_SLICE=${SLICE_BANC_CG}   # cgroup de la slice (garde DNS de TOUT ce que la batterie lance)
-# LISTE BLANCHE EXACTE (série « installation » seulement ; décision D-INSTALL-2 du 09/12/2026, CloudFront de packagecloud ajouté et S3 retiré le 09/12 15:20 ; hub-cdn remplacé par version + hub-data le 09/12 15:30) : 7 noms, rien d'autre
+# LISTE BLANCHE EXACTE (série « installation » seulement ; choix ElectroniSafe du 09/12/2026, CloudFront de packagecloud ajouté et S3 retiré ; hub-cdn remplacé par version + hub-data) : 7 noms, rien d'autre
 # (aucun index Ubuntu, aucun résolveur public). Dépôts SIGNÉS et hub CrowdSec, par nom ;
 # adresses résolues au moment du passage, écrites et datées dans <dossier>/liste-blanche-installation.txt. Chaque nom
 # a son rôle (install.sh, depots()) ; rien d'autre n'est permis, aucune plage, aucun joker.
 DEPOTS_ROLES="packagecloud.io=packagecloud CrowdSec (signé, FPR_CROWDSEC / SUB_CROWDSEC)
-d3fo0g5hm7lbuv.cloudfront.net=réseau de diffusion officiel de packagecloud pour le dépôt CrowdSec (packagecloud.io y redirige clé et index par URL signées ; empreinte de clé vérifiée) — accord de l'éditeur du 09/12
+d3fo0g5hm7lbuv.cloudfront.net=réseau de diffusion officiel de packagecloud pour le dépôt CrowdSec (packagecloud.io y redirige clé et index par URL signées ; empreinte de clé vérifiée) — choix ElectroniSafe (09/12/2026)
 keyserver.ubuntu.com=clé du PPA OISF (téléchargée puis vérifiée sur l'empreinte complète FPR_OISF)
 ppa.launchpadcontent.net=PPA OISF suricata-stable (signé, empreinte FPR_OISF d'install.sh)
 rspamd.com=rspamd.com/apt-stable (signé, FPR_RSPAMD / SUB_RSPAMD)
-version.crowdsec.net=CrowdSec 1.8 : numéro de la dernière version, lu par « cscli hub update » (postinst du paquet) — accord de l'éditeur 09/12 15:30, à la place de hub-cdn
-cdn-hub.crowdsec.net=hub CrowdSec 1.8.3 (index et collections crowdsecurity/suricata et crowdsecurity/sshd ; nom lu dans /usr/bin/cscli) — accord de l'éditeur 09/12 15:45, à la place de hub-data"
+version.crowdsec.net=CrowdSec 1.8 : numéro de la dernière version, lu par « cscli hub update » (postinst du paquet) — choix ElectroniSafe (09/12/2026), à la place de hub-cdn
+cdn-hub.crowdsec.net=hub CrowdSec 1.8.3 (index et collections crowdsecurity/suricata et crowdsecurity/sshd ; nom lu dans /usr/bin/cscli) — choix ElectroniSafe (09/12/2026), à la place de hub-data"
 DEPOTS=$(cut -d= -f1 <<<"$DEPOTS_ROLES")
-# SORTIES RÉELLES DU PRODUIT (décision éditeur 09/12) : pendant les séries (hors installation), la vraie boîte mail
+# SORTIES RÉELLES DU PRODUIT (choix ElectroniSafe, 09/12/2026) : pendant les séries (hors installation), la vraie boîte mail
 # branchée sur le banc et les minuteries qui joignent Internet sont SUSPENDUES (arrêt du service / de la minuterie,
 # rien d'autre : ni compte, ni jeton, ni configuration touchés), puis reprises à la fin et vérifiées.
 SORTIES_REELLES="ianpf-courrier.service ianpf-listes.timer ianpf-pays-maj.timer ianpf-categories-maj.timer ianpf-stats.timer clamav-freshclam.service crowdsec-hubupdate.timer"
@@ -243,7 +243,7 @@ SORTIES_EN_COURS="ianpf-listes.service ianpf-categories-maj.service ianpf-pays-m
 # celles qui tournent dans l'espace réseau du SERVEUR (pas de la box) : hors du cgroup de l'unité, la garde ne les voit
 # pas -> toute exécution pendant une série la fait échouer (SERVICES-HORS-GARDE), jamais une sortie silencieuse
 SORTIES_HOTE="ianpf-listes.service ianpf-pays-maj.service ianpf-stats.service clamav-freshclam.service crowdsec-hubupdate.service"
-# Passage 7 (09/12/2026) : 9 paquets vers 142.251.168.109:993 (IMAP de la vraie boîte) jetés pendant l'installation,
+# 09/12/2026 : 9 paquets vers 142.251.168.109:993 (IMAP de la vraie boîte) jetés pendant l'installation,
 # nettoyeur ARRÊTÉ depuis 17:25:03. Ce n'était pas lui : c'était le NOYAU qui fermait sa connexion IMAP ouverte AVANT la
 # batterie (socket orpheline : FIN + 8 réémissions, tcp_orphan_retries=0 -> 8), jetés par la garde après la remise à
 # zéro. Arrêt du nettoyeur = arrêt PUIS attente de la fin de ses connexions (relevées avant l'arrêt, dans son espace réseau).
@@ -279,7 +279,7 @@ services_hors_garde() {   # $1 = début de la série (epoch) ; services de SORTI
   [ "$BLANC" = 1 ] && return 0
   local u t e
   for u in $SORTIES_HOTE; do
-    # LISTES (passage 13) : une unité qui tourne dans rp-box (unité livrée au banc, ou garde préventive) est SOUS la
+    # LISTES (10/12/2026) : une unité qui tourne dans rp-box (unité livrée au banc, ou garde préventive) est SOUS la
     # garde : pas « hors garde ». Contrôle actif pendant toute la batterie.
     [ "$(systemctl show -p NetworkNamespacePath --value "$u" 2>/dev/null)" = /run/netns/rp-box ] && continue
     t=$(systemctl show -p ExecMainStartTimestamp --value "$u" 2>/dev/null)
@@ -289,13 +289,13 @@ services_hors_garde() {   # $1 = début de la série (epoch) ; services de SORTI
   done
   return 0
 }
-# sorties_noter_initial, sorties_reprendre, stats_timer_controle : banc/batterie-fonctions.sh (passage 10)
+# sorties_noter_initial, sorties_reprendre, stats_timer_controle : banc/batterie-fonctions.sh (09/12/2026)
 garde_poser() {
   [ "${SANS_GARDE:-0}" = 1 ] && return 0
   local sortie_cg=""
-  # D-HUB : requêtes DNS de CETTE unité copiées vers NFLOG 7 (relevé par NOM, voir dns_debut / dns_fin)
+  # requêtes DNS de CETTE unité copiées vers NFLOG 7 (relevé par NOM, voir dns_debut / dns_fin)
   #        (sauf vers le faux DNS local de l'installation, FAUX_LOCAL : ses requêtes sont dans son journal)
-  # P15B-SORTIE (10/12/2026) : au passage 15 bis, 21 noms réels partaient de l'unité de la batterie vers 127.0.0.53
+  # P15B-SORTIE (10/12/2026) : 21 noms réels partaient de l'unité de la batterie vers 127.0.0.53
   # (résolveur de l'HÔTE -> routeur du bureau) : ils étaient seulement COPIÉS. Désormais, pour TOUTE la slice
   # ianpf-banc.slice (la batterie et tout ce qu'elle lance, unités passagères comprises : banc/systemd-run-banc) :
   # tout 53/853 (udp, tcp, IPv4 et IPv6) vers autre chose que le faux DNS est copié (NFLOG 7), compté (dns_cg) et
@@ -310,7 +310,7 @@ garde_poser() {
   esac
   GARDE_G=$G   # P18 : la chaîne eno2_sortie (avant sortie_cg) compte aussi le DNS DIRECT de la slice dans dns_cg
   [ -n "$G" ] && sortie_cg="$G ip daddr @dns_permis4 meta l4proto { tcp, udp } th dport 53 counter name dns_depots accept; $G ip daddr != $FAUX_LOCAL meta l4proto { tcp, udp } th dport { 53, 853 } counter name dns_cg log group 7 drop; $G meta nfproto ipv6 meta l4proto { tcp, udp } th dport { 53, 853 } counter name dns_cg log group 7 drop; $G jump compter"
-  # D-CAPTURE-NTP = (a) avec verrou (éditeur, 10/12/2026) : pendant la batterie, l'UDP 123 ne sort de l'hôte
+  # NTP de l'hôte avec verrou (choix ElectroniSafe, 10/12/2026) : pendant la batterie, l'UDP 123 ne sort de l'hôte
   # que pour chrony (meta skuid _chrony, compteur ntp_chrony : « hôte, hors produit »). Tout autre UDP 123 émis par
   # l'hôte (ntp_jete) ou routé par lui (ntp_route : la box qui sortirait avec l'adresse de l'hôte) est JETÉ et compté
   # en « jetés » -> ARRÊT 97. Faux Internet et boucle locale exceptés (ne quittent pas le serveur). La capture de eno2
@@ -324,7 +324,7 @@ garde_poser() {
   else CS_NTP_VERROU=0; fi
 }
 # P16S-ENO2 (b) : routes « blackhole » TEMPORAIRES de l'hôte vers le faux Internet du banc, le temps du banc routeur.
-# Constat (passage 16 sexies, 20:17:11.79, 13 ms après la fin de preuve-routeur.sh = arrêt des processus de rt-box par
+# Constat (10/12/2026, 20:17:11.79, 13 ms après la fin de preuve-routeur.sh = arrêt des processus de rt-box par
 # « banc-routeur.sh down », 1 s AVANT la suppression des espaces) : 3 ICMP « host unreachable » émis par la pile de
 # l'HÔTE (source 192.168.2.233, tos 0xc0 = ICMP du noyau) en réponse à des paquets de rt-box (SYN 10.71.1.10 ->
 # 203.0.113.80 TTL 63 = routé par rt-box ; sonde 192.0.2.2 -> 203.0.113.53 TTL 64 = émise par rt-box). L'hôte n'a
@@ -348,18 +348,18 @@ routes_banc() {   # routes_banc poser|retirer
 }
 GARDE_IF=${GARDE_IF:-eno2}   # interface RÉELLE du serveur (réseau du bureau) : jamais modifiée, seulement gardée
 GARDE_LAN=${GARDE_LAN:-192.168.2.0/24}   # réseau du bureau (PC d'administration) : réponses SSH / interface seules
-# P17S-ENO2 (11/12/2026) : au passage 17, 3 ping de l'hôte vers 192.168.5.2 (hors faux Internet) sont sortis par eno2.
+# P17S-ENO2 (11/12/2026) : 3 ping de l'hôte vers 192.168.5.2 (hors faux Internet) sont sortis par eno2.
 # La garde ne liste plus ce qui est INTERDIT, mais ce qui est PERMIS sur $GARDE_IF pendant TOUTE la batterie (émis par
-# l'hôte, hook output, ICMP du noyau compris ; routé, hook forward). Liste prouvée par la capture du passage 17
+# l'hôte, hook output, ICMP du noyau compris ; routé, hook forward). Liste prouvée par la capture du 11/12/2026
 # (20261210-2105, 666 paquets après l'installation : réponses SSH/9443 exclues du filtre, NTP de chrony, ARP, NDP et
 # MLD ; avant : DNS vers 192.168.2.254 et dépôts, le temps des seules résolutions de l'installation) :
 #   (i)  réponses SSH (22) et de l'interface relayée (9443) vers $GARDE_LAN (connexions ouvertes DEPUIS le bureau) ;
 #        dépôts (depots4/6) le temps de l'installation seulement (P18 : plus aucun résolveur, dns_lan4 retiré) ;
 #   (ii) NTP de chrony (meta skuid _chrony, udp 123) ;
 #   (iii) NDP / MLD (ICMPv6) et client DHCP de l'hôte (systemd-network, 68->67 et 546->547) : sans eux eno2 perdrait
-#        son adresse ; jamais vus pendant le passage 17, comptés à part (eno2_lien).
+#        son adresse ; jamais vus pendant la batterie du 11/12/2026, comptés à part (eno2_lien).
 # Tout le reste est JETÉ et compté (banc_eno2 + interdit -> ARRÊT 97), destination notée (eno2_vus4/6).
-# P18-DNS-HOTE (11/12/2026), passage 18 : installation rc=97 en 17 s. Chaîne prouvée (20261211-0055) : la garde P17S
+# P18-DNS-HOTE (11/12/2026) : installation rc=97 en 17 s. Chaîne prouvée (20261211-0055) : la garde P17S
 # jetait sur eno2 les requêtes de systemd-resolved (hors liste permise) pendant que garde_depots résolvait les 7 dépôts
 # par « getent » -> 127.0.0.53 -> resolved -> 192.168.2.254 (dns_lan4 n'était rempli qu'APRÈS la boucle) : 7 min de
 # délais, « aucune IPv4 » pour les 7 noms, /etc/hosts vide, curl packagecloud.io -> faux DNS -> NXDOMAIN, install.sh
@@ -370,7 +370,7 @@ GARDE_LAN=${GARDE_LAN:-192.168.2.0/24}   # réseau du bureau (PC d'administratio
 #   - dépôts résolus AVANT la garde (depots_resoudre, dig direct, sans systemd-resolved) ; pendant la batterie, aucune
 #     requête DNS de la batterie ni de l'installation ne quitte le serveur (/etc/hosts pour les 7, faux DNS sinon) ;
 #   - dns_lan4 supprimé (plus aucun résolveur réel permis) ; faux DNS de la box posé AVANT la garde ;
-#   - D-DNS-HOTE = (b) : requêtes amont de systemd-resolved (meta skuid systemd-resolve, 53/853) JETÉES sur eno2 et
+#   - choix ElectroniSafe : requêtes amont de systemd-resolved (meta skuid systemd-resolve, 53/853) JETÉES sur eno2 et
 #     comptées à part (dns_hote, « hôte, hors produit ») ; non imputées à la batterie SEULEMENT si, dans la même
 #     fenêtre, aucune requête de la slice (dns_cg) n'est jetée ; les unités du produit sur l'hôte ne joignent plus
 #     127.0.0.53/54 (garde-hote-produit : jeté, compté -> ARRÊT) et la box (rp-box) n'a pas accès à ce résolveur.
@@ -406,7 +406,7 @@ table inet batterie_garde {
   counter ntp_jete { }
   counter ntp_route { }
   set dns_permis4 { type ipv4_addr; }
-  # P16S-ENO2 (10/12/2026) : au passage 16 sexies, 3 ICMP « host unreachable » émis par l'HÔTE (192.168.2.233) vers
+  # P16S-ENO2 (10/12/2026) : 3 ICMP « host unreachable » émis par l'HÔTE (192.168.2.233) vers
   # 10.71.1.10 et 192.0.2.2 sont sortis par eno2 (démontage du banc routeur) : la garde laissait passer toute adresse
   # « privée » (prives4) et ne voyait pas l'ICMP du noyau. Désormais : RIEN vers le faux Internet du banc ne sort par
   # l'interface gardée (GARDE_IF), émis (output) ou routé (forward) par l'hôte, ICMP du noyau compris : JETÉ, compté (banc_eno2 + interdit)
@@ -500,7 +500,7 @@ hosts_retirer() {   # épinglage des dépôts dans /etc/hosts (voir garde_depots
 }
 # P18-DNS-HOTE (11/12/2026) : les 7 dépôts sont résolus ICI, AVANT la pose de la garde (réseau encore ouvert, comme
 # l'arrêt du nettoyeur avant les gardes, P16-IMAP), par « dig » DIRECTEMENT vers les résolveurs de l'hôte : aucune
-# requête n'est confiée à systemd-resolved, qui la réémettait plus tard garde posée (passage 18 : 7 min de délais
+# requête n'est confiée à systemd-resolved, qui la réémettait plus tard garde posée (11/12/2026 : 7 min de délais
 # dans garde_depots, puis 15 paquets TCP vers 192.168.2.254:53 SORTIS pendant l'installation). Pendant la batterie,
 # AUCUNE résolution réelle : les 7 noms par /etc/hosts (épinglés le temps de l'installation), tout le reste par le
 # faux DNS (install.sh) ou l'Unbound de la box -> faux DNS. Fichier : <dossier>/depots-adresses.txt (nom|v4|v6|serveur).
@@ -545,7 +545,7 @@ garde_depots() {   # $1 = oui : dépôts permis (installation) ; non : ensembles
     if [ "$BLANC" != 1 ]; then for a in $v4 $v6; do echo "$a $h # batterie-liste-blanche" >> /etc/hosts; done; fi
     echo "$h ; $(sed -n "s/^$h=//p" <<<"$DEPOTS_ROLES") ; ${v4:-aucune IPv4} ${v6:-aucune IPv6}" >> "$L"
   done
-  # D-INSTALL-2 + P18 : AUCUN résolveur permis par la garde (P17S dns_lan4 retiré). Ceux du serveur sont notés.
+  # Liste blanche de l'installation + P18 : AUCUN résolveur permis par la garde (P17S dns_lan4 retiré). Ceux du serveur sont notés.
   echo "# résolveurs du serveur (informatif, AUCUNE permission : requêtes de systemd-resolved jetées, dns_hote) :" >> "$L"
   for a in $( { sed -n 's/^nameserver[[:space:]]*//p' /etc/resolv.conf /run/systemd/resolve/resolv.conf 2>/dev/null
                resolvectl dns 2>/dev/null | sed 's/^[^:]*://' | tr ' ' '\n'; } | grep -E '^[0-9A-Fa-f.:]+$' | sort -u); do
@@ -570,8 +570,8 @@ garde_zero() {
   x nft reset counters table inet batterie_garde >/dev/null 2>&1
   local e; for e in vus4 vus6 sortis4 sortis6 eno2_vus4 eno2_vus6 dns_hote_vus4 dns_hote_vus6; do x nft flush set inet batterie_garde $e 2>/dev/null; done
 }
-# P18-DNS-HOTE, D-DNS-HOTE = (b) : requêtes amont de systemd-resolved (meta skuid systemd-resolve) JETÉES sur eno2.
-# Non imputées (« hôte, hors produit », sur le modèle de D-CAPTURE-NTP) seulement si leur origine est prouvée hors
+# P18-DNS-HOTE (choix ElectroniSafe) : requêtes amont de systemd-resolved (meta skuid systemd-resolve) JETÉES sur eno2.
+# Non imputées (« hôte, hors produit », sur le modèle du NTP de chrony) seulement si leur origine est prouvée hors
 # batterie et hors produit : la slice ne peut pas joindre 127.0.0.53/54 (dns_cg : jeté, ARRÊT 97), les unités du
 # produit non plus (garde-hote-produit : jeté, ARRÊT 97), la box (rp-box) n'a pas accès à ce résolveur ; ET, dans la
 # même fenêtre, AUCUNE requête de la slice n'a été jetée ($2 = 0). Sinon : imputées (DNS_HOTE_IMPUTE -> ARRÊT 97).
@@ -584,7 +584,7 @@ dns_hote_juger() {   # $1 = libellé ; $2 = requêtes de la slice jetées dans l
   [ "${dh:-0}" = 0 ] && return 0
   local vus; vus=$(for e in dns_hote_vus4 dns_hote_vus6; do nft list set inet batterie_garde $e 2>/dev/null; done | tr -d '\n' | grep -o 'elements = {[^}]*}' | tr -s ' \t' ' ' | tr '\n' ' ')
   if [ "${2:-0}" = 0 ]; then
-    echo "$1 DNS de l'HÔTE (systemd-resolved, hors batterie et hors produit : D-DNS-HOTE) : $dh requête(s) JETÉE(S), aucune sortie, non imputée(s) ; demandes reçues par son résolveur local hors slice : ${sh:-?} ; ${vus:-}" >> "$D/sortie-internet.txt"
+    echo "$1 DNS de l'HÔTE (systemd-resolved, hors batterie et hors produit) : $dh requête(s) JETÉE(S), aucune sortie, non imputée(s) ; demandes reçues par son résolveur local hors slice : ${sh:-?} ; ${vus:-}" >> "$D/sortie-internet.txt"
   else
     DNS_HOTE_IMPUTE=$dh
     echo "$1 DNS de l'HÔTE (systemd-resolved) : $dh requête(s) JETÉE(S), IMPUTÉE(S) à la batterie (la slice a tenté $2 requête(s) dans la même fenêtre : origine non prouvée) (ARRÊT 97) ; ${vus:-}" >> "$D/sortie-internet.txt"
@@ -603,7 +603,7 @@ garde_lire() {   # $1 = série ; écrit sortie-internet.txt ; « <jetés> <sorti
   # que celles venues APRÈS ce relevé (sinon les 9 requêtes volontaires d'essai-garde-dns-hote étaient recomptées)
   # garde_lire tourne dans un sous-shell ($(garde_lire …)) : la valeur passe par un fichier, pas par une variable
   echo "${dc:-0}" > "$D/.dns-deja-juge"
-  # D-CAPTURE-NTP (verrou) : UDP 123 hors chrony, émis ou routé par l'hôte = jetés (ARRÊT 97) ; chrony noté à part
+  # NTP (verrou) : UDP 123 hors chrony, émis ou routé par l'hôte = jetés (ARRÊT 97) ; chrony noté à part
   local nj nr nc; nj=$(nft list counter inet batterie_garde ntp_jete 2>/dev/null | awk '/packets/{print $2; exit}')
   nr=$(nft list counter inet batterie_garde ntp_route 2>/dev/null | awk '/packets/{print $2; exit}')
   nc=$(nft list counter inet batterie_garde ntp_chrony 2>/dev/null | awk '/packets/{print $2; exit}')
@@ -613,7 +613,7 @@ garde_lire() {   # $1 = série ; écrit sortie-internet.txt ; « <jetés> <sorti
   [ "${be:-0}" = 0 ] || { echo "$1 hors liste permise vers $GARDE_IF (émis ou routé par l'hôte, ICMP du noyau compris ; faux Internet du banc compris) : $be paquet(s) JETÉ(S) (ARRÊT 97)"
     nft list set inet batterie_garde eno2_vus4 2>/dev/null | tr -d '\n' | grep -o 'elements = {[^}]*}' | sed "s/^/  jeté sur $GARDE_IF ipv4 (adresse . protocole) /"
     nft list set inet batterie_garde eno2_vus6 2>/dev/null | tr -d '\n' | grep -o 'elements = {[^}]*}' | sed "s/^/  jeté sur $GARDE_IF ipv6 (adresse . protocole) /"; } >> "$D/sortie-internet.txt"
-  [ "${nc:-0}" = 0 ] || echo "$1 NTP de chrony : $nc paquet(s) (hôte, hors produit : D-CAPTURE-NTP)" >> "$D/sortie-internet.txt"
+  [ "${nc:-0}" = 0 ] || echo "$1 NTP de chrony : $nc paquet(s) (hôte, hors produit)" >> "$D/sortie-internet.txt"
   dns_hote_juger "$1" "$(( ${dc:-0} - ${DNS_VOLONTAIRE:-0} ))"; [ -n "$n" ] && n=$(( n + DNS_HOTE_IMPUTE ))
   [ "${dc:-0}" = 0 ] || echo "$1 DNS de la batterie vers un vrai résolveur : $dc requête(s) JETÉE(S)$([ "${DNS_VOLONTAIRE:-0}" = 0 ] || echo " dont $DNS_VOLONTAIRE volontaire(s) de l'essai, prouvée(s) bloquée(s)") (noms : dns-$1.txt)" >> "$D/sortie-internet.txt"
   p=$(nft list counter inet batterie_garde permis 2>/dev/null | awk '/packets/{print $2; exit}')
@@ -630,7 +630,7 @@ garde_lire() {   # $1 = série ; écrit sortie-internet.txt ; « <jetés> <sorti
   } >> "$D/sortie-internet.txt"
   echo "${n:-1} ${o:-1}"
 }
-# ---------------------------------------------------------------- contrôle par NOM (D-HUB, décision du 09/12/2026)
+# ---------------------------------------------------------------- contrôle par NOM (décision du 09/12/2026)
 # Les requêtes DNS qui QUITTENT le banc (processus de cette unité vers n'importe quel résolveur, y compris 127.0.0.53 ;
 # box et machines du banc via le serveur, sauf vers le faux Internet) sont copiées par la garde vers NFLOG 7 et relevées
 # par tcpdump pendant chaque série. Tout nom hors des 7 de la liste blanche fait échouer la série (rc=97), même si
@@ -651,7 +651,7 @@ dns_aveugle() {   # écrit la raison ; code 0 si aveugle
   return 1
 }
 DNS_AVEUGLE=""
-# ---------------------------------------------------------------- noms ATTENDUS par série (éditeur, 09/12/2026)
+# ---------------------------------------------------------------- noms ATTENDUS par série (choix ElectroniSafe, 09/12/2026)
 # ET Open, ClamAV, listes, catégories, courrier : JAMAIS permis (ni dans les 7 noms ni par adresse). Ils passent par le
 # faux DNS (NXDOMAIN, aucune connexion) et échouent sans rien bloquer (évènement « listes non à jour »). Un nom n'est
 # toléré que s'il est déclaré ci-dessous POUR LA SÉRIE (ou « * » : toutes), avec sa raison, ET servi par le faux DNS
@@ -660,10 +660,10 @@ DNS_AVEUGLE=""
 # Noms lus dans le code (09/12/2026) ; toute autre série réseau du banc joint le faux Internet par ADRESSE (faux portail
 # 198.51.100.90, faux DDNS 198.51.100.70, pebble, client.py …) ou par des noms réservés (*.test, *.example).
 FAUX_LOCAL=127.0.0.35   # faux DNS du SERVEUR pendant l'installation (install.sh tourne hors de la box)
-# Rspamd (D-RSPAMD-SURBL, passage 6) : AUCUN nom attendu, même pendant l'installation (rspamd arrêté par install.sh
+# Rspamd (09/12/2026) : AUCUN nom attendu, même pendant l'installation (rspamd arrêté par install.sh
 # avant les paquets, needrestart suspendu, cartes en miroir local) : rspamd.com, surbl, manitu… = échec
 # noms des fournisseurs de courrier (agent/ianpf_courrier_serveurs.py, OAuth Google / Microsoft) : JAMAIS attendus
-# (éditeur 09/12) : le nettoyeur des boîtes est suspendu AVANT l'installation et le reste jusqu'à la fin ; un de ces
+# (choix ElectroniSafe, 09/12/2026) : le nettoyeur des boîtes est suspendu AVANT l'installation et le reste jusqu'à la fin ; un de ces
 # noms dans une série = DÉFAUT DE SUSPENSION, la série échoue (signalé comme tel dans sortie-internet.txt)
 NOMS_COURRIER="imap.gmail.com smtp.gmail.com accounts.google.com oauth2.googleapis.com gmail.googleapis.com www.googleapis.com people.googleapis.com login.microsoftonline.com graph.microsoft.com outlook.office365.com outlook.office.com imap-mail.outlook.com imap.mail.yahoo.com smtp.mail.yahoo.com imap.mail.me.com smtp.mail.me.com imap.aol.com smtp.aol.com imap.gmx.com imap.gmx.net mail.gmx.com imap.web.de imap.orange.fr imap.free.fr smtp.free.fr imap.sfr.fr imap.laposte.net"
 NOMS_ATTENDUS="*|example.com www.example.com example.org example.net|témoins NOERROR du faux DNS : contrôle de faux-dns-banc.sh (box -> example.com) et rejeux (zone de banc/faux-dns.py)
@@ -749,8 +749,8 @@ dns_fin() {   # $1 = série ; écrit sortie-internet.txt ; renvoie le nombre de 
   } >> "$D/sortie-internet.txt"
   echo "$nb"
 }
-# ---------------------------------------------------------------- PORTAIL RÉEL : jamais contacté (éditeur, 09/12/2026)
-# Passage 8 : preuve-pays demandait portail.electronisafe.cloud au vrai DNS de l'HÔTE ; la tâche statistiques du banc
+# ---------------------------------------------------------------- PORTAIL RÉEL : jamais contacté (choix ElectroniSafe, 09/12/2026)
+# 09/12/2026 : preuve-pays demandait portail.electronisafe.cloud au vrai DNS de l'HÔTE ; la tâche statistiques du banc
 # écrivait au vrai portail. AUCUNE exception : un nom *.electronisafe.* / electronisafe.* dans le relevé DNS (direct
 # nflog 7, HÔTE compris : 127.0.0.53, ou faux DNS) ou une connexion de l'hôte ou de la box vers les adresses actuelles
 # du portail = série en échec, motif « PORTAIL RÉEL CONTACTÉ ». Ce nom n'est déclaré attendu dans AUCUNE série
@@ -841,12 +841,12 @@ rspamd_debut() {   # $1 = série
   : > "$D/dns-$1-rspamd.txt"
   ip netns exec rp-box tcpdump -i nflog:8 -n -l >> "$D/dns-$1-rspamd.txt" 2>/dev/null & RSPAMD_PID=$!
 }
-# Noms de BOUCLE LOCALE (passage 10, 09/12) : Rspamd demande « localhost » (AAAA) à l'Unbound de la box, qui y répond
+# Noms de BOUCLE LOCALE (09/12) : Rspamd demande « localhost » (AAAA) à l'Unbound de la box, qui y répond
 # lui-même (zone locale « localhost » d'Unbound, RFC 6761) : rien ne sort, ce n'est pas un tiers. Seuls ces noms exacts
 # sont acceptés (localhost, *.localhost, localhost.localdomain, ip6-localhost, ip6-loopback), comptés à part ; aucun
 # autre nom n'est ouvert, et les paquets hors boucle locale restent un échec.
 nom_boucle_locale() { grep -qE '^(localhost|[a-z0-9-]+\.localhost|localhost\.localdomain|ip6-localhost|ip6-loopback)$' <<<"$1"; }
-# Noms INVERSES des plages PRIVÉES (passage 12, 10/12 : Rspamd demande « 1.0.99.10.in-addr.arpa ») : l'Unbound de la
+# Noms INVERSES des plages PRIVÉES (10/12 : Rspamd demande « 1.0.99.10.in-addr.arpa ») : l'Unbound de la
 # box les sert LUI-MÊME (zones locales « static » par défaut, RFC 6303 : 10.in-addr.arpa, 16..31.172.in-addr.arpa,
 # 168.192.in-addr.arpa, d.f.ip6.arpa ; vu au banc par list_local_zones ; faux DNS : 0 question pendant la série).
 # Acceptés comme la boucle locale, comptés à part, SEULEMENT si « unblock-lan-zones » n'est pas posé dans la
@@ -901,14 +901,14 @@ faux_local_off() { [ -n "$FL_PID" ] && { kill "$FL_PID" 2>/dev/null; wait "$FL_P
 mkdir -p "$D/.banc-bin"; printf '#!/bin/bash\nexec /bin/bash "%s" "$@"\n' "$SRC/banc/systemd-run-banc" > "$D/.banc-bin/systemd-run"
 chmod 755 "$D/.banc-bin/systemd-run"; export PATH="$D/.banc-bin:$PATH"
 export SYSTEMD_RUN_BANC_SLICE=$SLICE_BANC
-# P16-IMAP (10/12/2026, passage 16) : 1 paquet vers 142.251.168.109:993 (IMAP de la vraie boîte) jeté pendant
+# P16-IMAP (10/12/2026) : 1 paquet vers 142.251.168.109:993 (IMAP de la vraie boîte) jeté pendant
 # l'installation (rc=97). Cause : le nettoyeur tournait ENCORE quand les gardes ont été posées (garde_poser, puis
 # garde-hote-produit 13:54:17 « règle posée : ianpf-courrier.service ») ; sa session IMAP a été coupée en plein vol
 # (journal 13:54:39 « TimeoutError, nouvel essai dans 5 s »), son arrêt (13:55:11) n'a pu fermer proprement la
 # connexion côté serveur, et un paquet tardif de ce flux (réponse du noyau de rp-box à une réémission du serveur) a
 # été jeté après la remise à zéro. Le nettoyeur est désormais arrêté AVANT toute garde, réseau encore ouvert : sa
 # déconnexion se termine des deux côtés ; il reste arrêté pendant toute la batterie (stop seulement : ni disable,
-# ni compte, ni jeton, ni configuration touchés ; D-COURRIER-BANC = a).
+# ni compte, ni jeton, ni configuration touchés ; choix ElectroniSafe).
 if [ "$BLANC" != 1 ] && systemctl -q is-active ianpf-courrier.service 2>/dev/null; then
   sorties_noter_initial   # état « active » noté AVANT l'arrêt (rien d'autre n'est arrêté ici)
   grep -qx ianpf-courrier.service "$D/sorties-suspendues.txt" 2>/dev/null || echo ianpf-courrier.service >> "$D/sorties-suspendues.txt"
@@ -916,7 +916,7 @@ if [ "$BLANC" != 1 ] && systemctl -q is-active ianpf-courrier.service 2>/dev/nul
 fi
 # P18-DNS-HOTE : AVANT la garde, réseau encore ouvert (comme l'arrêt du nettoyeur ci-dessus) :
 #   1. les 7 dépôts sont résolus une fois (depots_resoudre : dig direct, rien confié à systemd-resolved) ;
-#   2. l'Unbound de la box passe au faux DNS. Passage 18 : ses forward-addr (86.54.11.1, 9.9.9.9), routés par l'hôte
+#   2. l'Unbound de la box passe au faux DNS. Le 11/12/2026 : ses forward-addr (86.54.11.1, 9.9.9.9), routés par l'hôte
 #      (rp-box up0 -> rp-up -> eno2), étaient jetés entre la pose de la garde et le premier « faux-dns-banc.sh on »
 #      (00:55:10 -> 00:55:53) et imputés à l'installation. Échec ici : refait avant chaque série (série non jouée, rc=92).
 if [ "${SANS_GARDE:-0}" != 1 ]; then
@@ -956,7 +956,7 @@ if [ "$BLANC" != 1 ] && [ "${SANS_GARDE:-0}" != 1 ]; then
   else maj_hote_remettre; arret_sortir capture-sortie "capture de la sortie de eno2 NON posée (capture-sortie.txt)"; fi
 fi
 
-# ---------------------------------------------------------------- CAPI CrowdSec coupée pendant TOUTE la batterie (D-CAPI-1)
+# ---------------------------------------------------------------- CAPI CrowdSec coupée pendant TOUTE la batterie
 # Réversible : état d'avant noté UNE fois (capi-avant.json, reprise comprise), « ianpf-crowdsec-capi non » (surcouche
 # config.yaml.local, identifiants gardés), état remis à la fin (« oui » seulement si des identifiants existaient : jamais
 # d'enregistrement par la batterie).
@@ -986,7 +986,7 @@ capi_verifier() {   # <moment> ; code 0 si coupée
   ip netns list 2>/dev/null | grep -q '^rp-box\b' && ns="ip netns exec rp-box"
   ch=$([ -x "$CAPI" ] && "$CAPI" etat 2>/dev/null | tr -d '\n')
   st=$(timeout 60 $ns "${CSCLI_BANC:-cscli}" capi status 2>&1)
-  # passage 30 (16/12) : banc NEUF (aucune box installée au début) : l'outil de la box est absent, seul l'avis de
+  # 16/12 : banc NEUF (aucune box installée au début) : l'outil de la box est absent, seul l'avis de
   # CrowdSec compte au DÉBUT ; après l'installation et en fin de batterie, le choix « non » reste exigé
   local neuf=0; [ ! -x "$CAPI" ] && [ "$1" = debut ] && neuf=1 && ch="${ch:-absent (aucune box installée au début de la batterie)}"
   { echo "# $(date '+%F %T') CAPI ($1)"; echo "etat : ${ch:-?}"; echo "## cscli capi status"; echo "$st"; } > "$f"
@@ -1012,7 +1012,7 @@ try: print(len(json.load(sys.stdin) or []))
 except Exception: print(0)')
   [ "${b:-0}" -ge 1 ] || { note "crowdsec : aucun videur enregistré (cscli bouncers list)"; e=1; }
   $ns nft list tables 2>/dev/null | grep -q crowdsec || { note "crowdsec : table nft du videur absente (espace ${ns:+rp-box}${ns:-hôte})"; e=1; }
-  # passage 7 : videur dans l'espace de l'HÔTE (unité d'espace réseau écrasée) -> API locale injoignable, table côté hôte
+  # 09/12/2026 : videur dans l'espace de l'HÔTE (unité d'espace réseau écrasée) -> API locale injoignable, table côté hôte
   local nsc nsb
   nsc=$(systemctl show -p NetworkNamespacePath --value crowdsec 2>/dev/null)
   nsb=$(systemctl show -p NetworkNamespacePath --value crowdsec-firewall-bouncer 2>/dev/null)
@@ -1067,12 +1067,12 @@ debit_m5() {
 BOX_IP=$(sed -n 's/^BOX_IP=//p' /etc/ianpf/ianpf.conf 2>/dev/null | tr -d '"')
 DOM_MAIL=$(sed -n 's/^DOMAINE_MAIL=//p' /etc/ianpf/ianpf.conf 2>/dev/null | tr -d '"')
 H6=${PASSERELLE_HOTE6:-$(ip -n rp-box -6 addr show scope global 2>/dev/null | awk '/inet6/{sub(/\/.*/, "", $2); print $2; exit}')}
-# LISTES (passage 13, 10/12/2026 : ianpf-listes a téléchargé ET Open et 127 450 domaines hors de la garde pendant
+# LISTES (10/12/2026 : ianpf-listes a téléchargé ET Open et 127 450 domaines hors de la garde pendant
 # l'installation). AVANT toute série : (1) jeu de référence Suricata et listes de référence remis et VÉRIFIÉS, cache de
 # l'incident déplacé (jamais supprimé) ; (2) garde PRÉVENTIVE (toute unité ianpf-* dans rp-box, exclusions nommées) ;
 # (3) garde CONTINUE côté serveur (sortie par l'interface du serveur d'une unité du produit = jetée, échec immédiat).
 # Une seule de ces étapes ratée = batterie NON jouée.
-# P14B-PREUVES (passage 14 bis) : une mesure tuée avant sa remise (reprise de batterie) laissait Suricata sur 2 files
+# P14B-PREUVES (10/12/2026) : une mesure tuée avant sa remise (reprise de batterie) laissait Suricata sur 2 files
 # sur 24 (surcharge /run de banc/mesure-debit.sh) : le trafic des autres files passait SANS inspection, preuves
 # F1-F3/G1 en échec. Restes retirés AVANT toute série (indépendant de la garde) ; puis, avant chaque série qui suit
 # l'installation, inspection complète exigée (banc/restes-mesures.sh assurer), sinon série NON jouée (rc=91).
@@ -1096,19 +1096,19 @@ if [ "$BLANC" != 1 ] && [ "${SANS_GARDE:-0}" != 1 ]; then
   fi
   note "garde préventive prouvée : $(tail -1 "$D/essai-sortie-preventive.txt")"
 fi
-sorties_noter_initial   # passage 10 : état AVANT toute série (installation comprise), remis tel quel à la fin
+sorties_noter_initial   # 09/12/2026 : état AVANT toute série (installation comprise), remis tel quel à la fin
 for p in $LISTE; do
   arret_sortie && break   # ARRÊT-PROPRE : demandé avant cette série
   fait "$p" && continue
   x /opt/ianpf/bin/ianpf-liberer --toutes >/dev/null 2>&1
   # faux DNS du banc (banc/faux-dns-banc.sh) : l'Unbound de la box ne joint que le faux Internet, y compris pendant
-  # l'installation (D-INSTALL-2 : aucun résolveur public ; apt résout par les résolveurs du serveur). Posé AVANT la
+  # l'installation (aucun résolveur public ; apt résout par les résolveurs du serveur). Posé AVANT la
   # remise à zéro des compteurs.
-  FAUX_KO=0   # passage 6 : faux DNS absent = la box résout par DNS4EU / Quad9 (jeté par la garde) -> série non jouée
+  FAUX_KO=0   # 09/12/2026 : faux DNS absent = la box résout par DNS4EU / Quad9 (jeté par la garde) -> série non jouée
   x env FAUX_DNS_JOURNAL="$D/faux-dns-requetes.txt" bash banc/faux-dns-banc.sh on >> "$D/faux-dns.log" 2>&1 \
     || { FAUX_KO=1; note "faux-dns ERREUR avant $p (voir faux-dns.log) : série NON jouée (rc=92), la box résoudrait par de vrais résolveurs"; }
   [ "$p" = installation ] && garde_depots oui   # épinglage des dépôts (résolus avant la garde, P18 : aucune requête ici)
-  # éditeur 09/12 : nettoyeur des boîtes (ancienne version) ARRÊTÉ avant l'installation (stop seulement : ni
+  # choix ElectroniSafe (09/12/2026) : nettoyeur des boîtes (ancienne version) ARRÊTÉ avant l'installation (stop seulement : ni
   # disable, ni configuration) ; install.sh le reprend suspendu ; sorties_reprendre le relance à la fin
   if [ "$p" = installation ] && [ "$BLANC" != 1 ] && systemctl -q is-active ianpf-courrier.service 2>/dev/null; then
     grep -qx ianpf-courrier.service "$D/sorties-suspendues.txt" 2>/dev/null || echo ianpf-courrier.service >> "$D/sorties-suspendues.txt"
@@ -1178,7 +1178,7 @@ for p in $LISTE; do
             > "$D/empreinte-installee.txt" 2>&1
         fi
       fi
-      # D-FAUXDNS (1) + D-INSTALL-2 : les paquets du BANC (preuve-switch : snmpd snmp ; preuve-adresses : dnsmasq-base ;
+      # Faux DNS + les paquets du BANC (preuve-switch : snmpd snmp ; preuve-adresses : dnsmasq-base ;
       # preuve-systeme : rsyslog rsyslog-gnutls snmpd snmp certbot pebble) viennent d'Ubuntu, hors liste blanche : ils
       # ne sont PAS téléchargés ici. Contrôle seulement ; absent = série en échec (rc=95), à installer avant la batterie.
       PB=${PAQUETS_BANC:-snmpd snmp dnsmasq-base rsyslog rsyslog-gnutls certbot pebble}
@@ -1186,13 +1186,13 @@ for p in $LISTE; do
       for pq in $PB; do dpkg-query -W -f='${Status}' "$pq" 2>/dev/null | grep -q 'install ok installed' || manque_b="$manque_b $pq"; done
       [ -n "$manque_b" ] && [ "$BLANC" != 1 ] && [ "$rc" = 0 ] && rc=95
       if [ -z "$manque_b" ]; then iok=$((iok+1)); else iko=$((iko+1)); fi   # contrôle 2 : paquets du banc présents
-      # D-CAPI-1 : CAPI toujours coupée (l'installation pose le choix enregistré, « non » ici) ; CrowdSec vérifié
+      # CAPI toujours coupée (l'installation pose le choix enregistré, « non » ici) ; CrowdSec vérifié
       if [ "$rc" = 0 ]; then
         capi_couper "après l'installation"
         crowdsec_verifier && iok=$((iok+1)) || { iko=$((iko+1)); rc=94; res="$res ; CROWDSEC NE TOURNE PAS (crowdsec-apres-installation.txt)"; }
-        # passage 8 : installation notée verte alors que ianpf-pare-feu et ianpf-agent redémarraient en boucle
+        # 09/12/2026 : installation notée verte alors que ianpf-pare-feu et ianpf-agent redémarraient en boucle
         services_verifier && iok=$((iok+1)) || { iko=$((iko+1)); rc=94; res="$res ; SERVICES DU PRODUIT EN ÉCHEC OU INSTABLES (services-apres-installation.txt)"; }
-        # passage 8 : /etc/ianpf en 0755 sans setgid, carte mail en root:root — droits contrôlés après l'installation
+        # 09/12/2026 : /etc/ianpf en 0755 sans setgid, carte mail en root:root — droits contrôlés après l'installation
         droits_verifier apres-installation && iok=$((iok+1)) || { iko=$((iko+1)); rc=94; res="$res ; DROITS DE /etc/ianpf, /var/lib/ianpf, /run/ianpf EN DÉRIVE (droits-apres-installation.txt)"; }
       fi
       # COMPTE OBLIGATOIRE : l'installation compte ses contrôles (install.sh, paquets du banc, CrowdSec, services, droits)
@@ -1224,7 +1224,7 @@ for p in $LISTE; do
       x python3 -I banc/essai-sortie-json.py --root > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-elevation)
-      # P17S-ENO2 (11/12/2026) : au passage 17, 3 ping de l'HÔTE (192.168.2.233 -> 192.168.5.2, id 627-629) sont sortis
+      # P17S-ENO2 (11/12/2026) : 3 ping de l'HÔTE (192.168.2.233 -> 192.168.5.2, id 627-629) sont sortis
       # par eno2 : chaque connexion RÉUSSIE de l'essai (adresse fictive 192.168.5.2, 3 fois) passe par
       # noter_adresse_admin -> mac_actuelle -> mac_de, qui sonde l'adresse par ping ; la configuration de l'essai n'a
       # pas de NETNS (box = hôte), le ping partait donc de l'hôte. L'essai n'a besoin d'aucun réseau (sockets Unix) :
@@ -1234,12 +1234,12 @@ for p in $LISTE; do
     essai-audit-corrections)
       x sudo -u serveur-1 python3 banc/essai-audit-corrections.py > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    preuve-rspamd-tiers)   # D-RSPAMD-SURBL : Rspamd installé, courriel avec liens, 3 analyses dans un espace réseau VIDE
+    preuve-rspamd-tiers)   # Rspamd installé, courriel avec liens, 3 analyses dans un espace réseau VIDE
       x timeout 900 bash banc/preuve-rspamd-tiers.sh "$D/preuve-rspamd-tiers" /etc/rspamd > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-videur-conf)   # hors ligne : yaml du videur (passage 6) relu par le VRAI « crowdsec-firewall-bouncer -t »
+    essai-videur-conf)   # hors ligne : yaml du videur (09/12/2026) relu par le VRAI « crowdsec-firewall-bouncer -t »
       # VIDEUR -t (10/12) : en ROOT, dans l'espace de l'hôte = contexte du produit (install.sh étape 6, ianpf-apres-paquets
-      # via dpkg). Sous serveur-1, « -t » (netlink) échouait toujours : 3 faux refus aux passages 8 et 10. Journal, état et
+      # via dpkg). Sous serveur-1, « -t » (netlink) échouait toujours : 3 faux refus les 09/12 et 10/12/2026. Journal, état et
       # agent : dossier temporaire de l'essai (ENV_ESSAI), jamais ceux de la box ; « -t » ne pose aucune table (vérifié).
       x python3 banc/essai-videur-conf.py > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
@@ -1252,16 +1252,16 @@ for p in $LISTE; do
     essai-noms-attendus)   # hors ligne, compte sans droits (contrôle par nom, noms attendus par série)
       x sudo -u serveur-1 bash banc/essai-noms-attendus.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-suricata-ppa)   # hors ligne, compte sans droits (suricata-update embarqué par le PPA, passage 5)
+    essai-suricata-ppa)   # hors ligne, compte sans droits (suricata-update embarqué par le PPA, 09/12/2026)
       x sudo -u serveur-1 bash banc/essai-suricata-ppa.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-stats-optin)   # hors ligne, compte sans droits (D-STATS-1 : compteurs anonymes volontaires)
+    essai-stats-optin)   # hors ligne, compte sans droits (compteurs anonymes volontaires)
       x sudo -u serveur-1 python3 -I banc/essai-stats-optin.py > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-vpn-regressions)   # hors ligne, compte sans droits (régressions du passage 10 : V1, S2, S13, R2, 8)
+    essai-vpn-regressions)   # hors ligne, compte sans droits (régressions du 09/12/2026 : V1, S2, S13, R2, 8)
       x sudo -u serveur-1 python3 -I banc/essai-vpn-regressions.py > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-detection-inactive)   # hors ligne, compte sans droits (passage 10 : Suricata jamais aveugle en silence)
+    essai-detection-inactive)   # hors ligne, compte sans droits (09/12/2026 : Suricata jamais aveugle en silence)
       x sudo -u serveur-1 python3 -I banc/essai-detection-inactive.py > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-detection-demarrage)   # hors ligne, compte sans droits (0.4.1 : démarrage jamais « en panne », vraie panne rouge)
@@ -1276,7 +1276,7 @@ for p in $LISTE; do
     essai-relance-paquets)   # hors ligne, compte sans droits (FENÊTRE ET REDÉMARRAGES : relance après paquets, un par un)
       x sudo -u serveur-1 bash banc/essai-relance-paquets.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    mesure-dns-releve)   # BANC (passage 14) : relève du DNS filtrant sans coupure (so-reuseport), coupure et mémoire
+    mesure-dns-releve)   # BANC (10/12/2026) : relève du DNS filtrant sans coupure (so-reuseport), coupure et mémoire
       x bash banc/mesure-dns-releve.sh "$D/$p" > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-sortie-p15b)   # hors ligne, compte sans droits (P15B-SORTIE : noms sur demande seulement, capture, arrêt 97)
@@ -1285,7 +1285,7 @@ for p in $LISTE; do
     essai-garde-dns-hote)   # P15B-SORTIE : essai VOLONTAIRE de la garde DNS de la slice (voir essai_garde_dns)
       essai_garde_dns > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-listes-garde)   # hors ligne, compte sans droits (LISTES, passage 13 : aucun téléchargement hors de la box)
+    essai-listes-garde)   # hors ligne, compte sans droits (LISTES, 10/12/2026 : aucun téléchargement hors de la box)
       x sudo -u serveur-1 bash banc/essai-listes-garde.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-maj-retour-duree)   # hors ligne, compte sans droits (PREUVE-MAJ : retour automatique < 90 s, garde DNS, Unbound non relancé)
@@ -1312,13 +1312,13 @@ for p in $LISTE; do
     essai-box-non-reliee)   # espaces privés vides (unshare -m -n), faux DNS : aucun nom ElectroniSafe sans liaison
       x timeout 900 bash banc/essai-box-non-reliee.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-droits-etc)   # hors ligne, compte sans droits (droits de /etc/ianpf, passage 8)
+    essai-droits-etc)   # hors ligne, compte sans droits (droits de /etc/ianpf, 09/12/2026)
       x sudo -u serveur-1 bash banc/essai-droits-etc.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-hub-base)   # hors ligne, compte sans droits (hub CrowdSec = ianpf/base)
       x sudo -u serveur-1 bash banc/essai-hub-base.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-crowdsec-capi)   # hors ligne, compte sans droits (D-CAPI-1)
+    essai-crowdsec-capi)   # hors ligne, compte sans droits
       x sudo -u serveur-1 bash banc/essai-crowdsec-capi.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-rpz-recharger)   # hors ligne, compte sans droits (P8 suite : zones DNS rechargées à chaud, jamais de coupure)
@@ -1327,14 +1327,14 @@ for p in $LISTE; do
     essai-unbound-memo)   # hors ligne, compte sans droits (P8 : contrôle d'unbound-checkconf sauté seulement si rien n'a changé)
       x sudo -u serveur-1 bash banc/essai-unbound-memo.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-crowdsec-netns)   # hors ligne, compte sans droits (passage 10 : cscli dans l'espace de la box, transit CrowdSec incomplet)
+    essai-crowdsec-netns)   # hors ligne, compte sans droits (09/12/2026 : cscli dans l'espace de la box, transit CrowdSec incomplet)
       x sudo -u serveur-1 bash banc/essai-crowdsec-netns.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
-    essai-installation-hors-ligne)   # hors ligne, compte sans droits (D-INSTALL-1 / D-INSTALL-3)
+    essai-installation-hors-ligne)   # hors ligne, compte sans droits
       x sudo -u serveur-1 bash banc/essai-installation-hors-ligne.sh > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-durcissement-unites)   # ZONE-CIBLES-RÉSEAU point 3 : PrivateNetwork / IPAddressDeny de CHAQUE unité, sur la box
-      # INSTALLÉE (systemctl show, lecture seule), juste après l'installation ; entre au passage 15
+      # INSTALLÉE (systemctl show, lecture seule), juste après l'installation ; ajoutée le 10/12/2026
       x timeout 300 bash banc/essai-durcissement-unites.sh --box > "$D/$p.log" 2>&1; rc=$?
       res=$(tail -1 "$D/$p.log" 2>/dev/null) ;;
     essai-confinement-systemd)
@@ -1352,10 +1352,10 @@ for p in $LISTE; do
         H6=${PASSERELLE_HOTE6:-$(ip -n rp-box -6 addr show scope global 2>/dev/null | awk '/inet6/{sub(/\/.*/, "", $2); print $2; exit}')}
         h=$H6
       fi
-      if [ -z "$h" ]; then   # passage 8 : « sautée » rendait rc=0 ; IPv4 ET IPv6 exigées, une série sautée n'est pas une preuve
+      if [ -z "$h" ]; then   # 09/12/2026 : « sautée » rendait rc=0 ; IPv4 ET IPv6 exigées, une série sautée n'est pas une preuve
         rc=96; res="SAUTÉE = ÉCHEC (aucune adresse $( [ "$p" = rejeu-passerelle-rspamd4-v6 ] && echo "IPv6 globale (ianpf-banc.sh ipv6)" || echo BOX_IP) pour la box)"
       else
-        # 10/12 (passage 10) : envois depuis le FAUX INTERNET (expéditeur extérieur), écoute M12 sur la box
+        # 10/12/2026 : envois depuis le FAUX INTERNET (expéditeur extérieur), écoute M12 sur la box
         SRC_ENVOI=198.51.100.25; [ "$p" = rejeu-passerelle-rspamd4-v6 ] && SRC_ENVOI=2001:db8:100::25
         x timeout 1800 ip netns exec rp-box python3 banc/rejeu-passerelle-rspamd4.py --hote "$h" \
           --rcpt "${PASSERELLE_RCPT:-essai@${DOM_MAIL:-exemple-interne.test}}" --client-ns rp-net --source "$SRC_ENVOI" > "$D/$p.log" 2>&1; rc=$?
@@ -1459,11 +1459,11 @@ for p in $LISTE; do
   if [ "${DNS_ENTRE:-0}" != 0 ]; then res="$res DNS-ENTRE-SÉRIES=$DNS_ENTRE (sortie-internet.txt)"; sortie_97 "DNS-ENTRE-SÉRIES=$DNS_ENTRE"; fi
   [ "${nj:-1}" != 0 ] && res="$res JETÉS=$nj paquets vers Internet (listés dans sortie-internet.txt)"
   [ "${ns:-1}" != 0 ] && res="$res SORTIS=$ns paquets hors liste (sortie-internet.txt)"
-  # Passage 7 (09/12/2026) : l'installation TOLÉRAIT les paquets jetés (ET Open, ClamAV… partaient alors vers de vrais
+  # 09/12/2026 : l'installation TOLÉRAIT les paquets jetés (ET Open, ClamAV… partaient alors vers de vrais
   # résolveurs) -> 9 paquets IMAP jetés sans échec. Depuis le faux DNS (NXDOMAIN, aucune connexion) et l'épinglage des
   # dépôts, plus RIEN n'est attendu jeté : un paquet jeté OU sorti fait échouer TOUTE série, installation comprise.
   if [ "${ns:-1}" != 0 ] || [ "${nj:-1}" != 0 ]; then sortie_97 "JETÉS=${nj:-?} SORTIS=${ns:-?}"; fi
-  # Passage 8 (09/12/2026) : « preuves » notée rc=0 avec ko=22 (le script finissait sans rendre ses échecs). Les
+  # 09/12/2026 : « preuves » notée rc=0 avec ko=22 (le script finissait sans rendre ses échecs). Les
   # échecs sont COMPTÉS ici, indépendamment du code de sortie : ❌ du tableau + lignes ECHEC du journal de la série.
   # Un seul échec = série en échec (rc=95 si le script avait rendu 0 : défaut du script, signalé).
   ne=$(echecs_serie "$p")
@@ -1471,7 +1471,7 @@ for p in $LISTE; do
     res="$res ECHECS=$ne"
     [ "$rc" = 0 ] && { rc=95; res="$res (le script rendait 0 malgré ses échecs : défaut de la série)"; }
   fi
-  # COMPTE OBLIGATOIRE (passage 10 : « essai-tiers-zero rc=0 ok= ko= » ; « 1 en attente » notée verte). Toute ligne du
+  # COMPTE OBLIGATOIRE (09/12/2026 : « essai-tiers-zero rc=0 ok= ko= » ; « 1 en attente » notée verte). Toute ligne du
   # journal COMMENCE par « ok=N ko=M » ; sans total lisible avec N >= 1 : rc=93 « série sans compte ». Un essai en
   # attente, sauté ou « skip » = ÉCHEC (SAUTES=N).
   tot=${tot_force:-$(total_serie "$p")}
@@ -1479,14 +1479,14 @@ for p in $LISTE; do
   res="${tot:-ok= ko=} $res"
   if ! a_un_total "$res"; then res="$res SÉRIE SANS COMPTE (aucun total « ok=N ko=M » lisible, N >= 1)"; [ "$rc" = 0 ] && rc=93; fi
   nsa=$(sautes_serie "$p")
-  # SECCOMP (passage 10) : un service confiné dont les commandes sont tuées échoue EN SILENCE. 0 processus tué attendu.
+  # SECCOMP (09/12/2026) : un service confiné dont les commandes sont tuées échoue EN SILENCE. 0 processus tué attendu.
   nsc=$(seccomp_tues "$t0" "$p")
   if [ "${nsc:-0}" != 0 ]; then res="$res SECCOMP-TUES=$nsc (seccomp.txt)"; [ "$rc" = 0 ] && rc=98; fi
   if [ "${nsa:-0}" != 0 ]; then res="$res SAUTES=$nsa (essai en attente ou sauté = échec)"; [ "$rc" = 0 ] && rc=95; fi
   note "$p rc=$rc $(( $(date +%s) - t0 ))s $res"
   # 09/12 : une installation ratée laisse l'ANCIENNE version ; jouer les preuves dessus ne prouverait rien.
   if [ "$p" = installation ] && [ "$rc" != 0 ] && [ "$BLANC" != 1 ]; then arret installation-arret "installation en échec, aucune autre série jouée"; break; fi
-  # LISTES-RÉFÉRENCE (passage 13 bis) : l'empreinte ne prouve pas que la zone se charge. Après l'installation : zone
+  # LISTES-RÉFÉRENCE (10/12/2026) : l'empreinte ne prouve pas que la zone se charge. Après l'installation : zone
   # CHARGÉE par Unbound, nom d'essai et noms de la référence en NXDOMAIN via la box ; sinon aucune autre série.
   if [ "$p" = installation ] && [ "$BLANC" != 1 ] && [ "${SANS_GARDE:-0}" != 1 ]; then
     if bash banc/listes-reference.sh verifier-dns > "$D/listes-reference-dns.txt" 2>&1; then
@@ -1504,7 +1504,7 @@ FIN_SERIES=1   # ARRÊT-PROPRE : la remise en état de fin se joue en entier, m�
 faux_local_off
 x /opt/ianpf/bin/ianpf-liberer --toutes >/dev/null 2>&1
 x systemctl --failed --no-legend > "$D/services-en-echec.txt"
-# Passage 7 (09/12/2026) : la reprise des sorties réelles (nettoyeur de la vraie boîte, minuteries, CAPI) se faisait
+# 09/12/2026 : la reprise des sorties réelles (nettoyeur de la vraie boîte, minuteries, CAPI) se faisait
 # SOUS la garde -> leurs paquets étaient jetés et auraient pu être comptés. Ordre : compte de la garde FIGÉ (noté),
 # garde et épinglage retirés, faux DNS retiré (vrais résolveurs), PUIS reprise des sorties réelles.
 if [ "${CAPTURE:-0}" = 1 ]; then   # P15B-SORTIE : relevé de toute la batterie après l'installation (entre les séries et remise de fin comprises), retrait + sha256
@@ -1525,7 +1525,7 @@ if [ "$BLANC" != 1 ] && [ "${SANS_GARDE:-0}" != 1 ]; then
   bash banc/garde-preventive.sh retirer >> "$D/garde-preventive.txt" 2>&1
 fi
 x bash banc/faux-dns-banc.sh off >> "$D/faux-dns.log" 2>&1   # après la garde : Unbound revient à ses vrais résolveurs
-# O19 témoin (passage 8) : avec les VRAIS résolveurs amont (faux DNS retiré), les bannir doit être REFUSÉ ; même
+# O19 témoin (09/12/2026) : avec les VRAIS résolveurs amont (faux DNS retiré), les bannir doit être REFUSÉ ; même
 # mesure que preuves.sh O19 avant le faux DNS. Compté dans le bilan comme une série (« O19-reel »).
 if [ "$BLANC" != 1 ]; then
   o19=$(python3 -I -c 'import sys; sys.path.insert(0, "/opt/ianpf/agent"); import ianpf_commun as C
@@ -1543,7 +1543,7 @@ maj_hote_remettre   # PAUSE-MAJ-HÔTE : apt-daily*.timer remis dans l'état not�
 if [ "$BLANC" = 1 ]; then note "fin $(date '+%F %T') (à blanc)"
 else note "fin $(date '+%F %T') admin.json $(compte_empreinte)"; fi
 DROITS_FIN=0; droits_verifier fin-de-batterie || DROITS_FIN=1
-stats_timer_controle   # passage 10 : ianpf-stats.timer relancé par la fin de batterie (ancien code : envoi réel à 2 h 10)
+stats_timer_controle   # 09/12/2026 : ianpf-stats.timer relancé par la fin de batterie (ancien code : envoi réel à 2 h 10)
 bilan_journal "$J" > "$D/bilan.txt"; BILAN_RC=$?
 [ -n "$ARRET_CAUSE" ] && { echo "ARRÊT avant les séries : $ARRET_CAUSE" >> "$D/bilan.txt"; BILAN_RC=1; }
 [ "$ARRET_DEMANDE" = 1 ] && { echo "ARRÊT demandé ($ARRET_SIGNAL) : séries suivantes non jouées, remise en état jouée (compté comme un échec)" >> "$D/bilan.txt"; BILAN_RC=1; }

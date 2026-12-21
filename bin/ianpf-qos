@@ -13,7 +13,7 @@
 set -u
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
 [ "$(id -u)" = 0 ] || { echo "ianpf-qos : root requis" >&2; exit 1; }
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+# Appel égaré hors root = sortie propre AVANT toute lecture ou écriture
 . /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
 AGENT=/opt/ianpf/agent/ianpf_qos.py
 op=${1:-}

@@ -1,6 +1,6 @@
 # IA-N Pare-feu — fonctions de la batterie (banc/batterie.sh) qui décident si une série est VERTE.
 # Sourcé par banc/batterie.sh ; essayé hors ligne par banc/essai-batterie-codes.sh.
-# Passage 8 (09/12/2026) : la série « preuves » a été notée rc=0 avec 22 essais en échec, et l'installation notée
+# 09/12/2026 : la série « preuves » a été notée rc=0 avec 22 essais en échec, et l'installation notée
 # verte alors que ianpf-pare-feu et ianpf-agent redémarraient en boucle. Règles d'ici :
 #   1. une série est en échec dès qu'UN essai échoue, quel que soit le code de sortie de son script ;
 #   2. le bilan final compte les ÉCHECS (pas les codes) et la batterie finit en erreur s'il y en a ;
@@ -9,11 +9,11 @@
 # Variables attendues : D (dossier des résultats), J (journal), BLANC, SORTIES_EN_COURS ; fonction note.
 # Licence : GPL-3.0-or-later
 
-# RÈGLE BATTERIE (10/12/2026, obligatoire dès le passage 13) : chaque série écrit sa sortie COMPLÈTE, stdout ET stderr,
+# RÈGLE BATTERIE (obligatoire depuis le 10/12/2026) : chaque série écrit sa sortie COMPLÈTE, stdout ET stderr,
 # dans $D/<série>/sortie.log, y compris celle des essais et sous-programmes qu'elle appelle (les preuves y copient les
 # journaux de leurs dossiers temporaires par banc/sortie-serie.sh). Jamais tronquée : au-delà de 64 Mio elle est
 # compressée (sortie.log.gz), entière. Une série sans sortie (absente ou vide) est un ÉCHEC (rc=86), même si rc=0.
-# Cause : passage 12, preuve-rejeu-courrier « 147 réussis, 17 échoués » sans une ligne d'échec dans le dossier (M1 idem).
+# Cause : 10/12/2026, preuve-rejeu-courrier « 147 réussis, 17 échoués » sans une ligne d'échec dans le dossier (M1 idem).
 SORTIE_SERIE_MAX=${SORTIE_SERIE_MAX:-67108864}
 sortie_serie_debut() {   # sortie_serie_debut <série> : pose $D/<série>/sortie.log vide et l'exporte (IANPF_SORTIE_SERIE)
   SORTIE_SERIE="$D/$1/sortie.log"
@@ -41,7 +41,7 @@ echecs_serie() {
   echo $(( ${a:-0} + ${b:-0} ))
 }
 
-# COMPTE OBLIGATOIRE (passage 10, 09/12/2026 : « essai-tiers-zero rc=0 ok= ko= » notée verte ; compte() ne lisait
+# COMPTE OBLIGATOIRE (09/12/2026 : « essai-tiers-zero rc=0 ok= ko= » notée verte ; compte() ne lisait
 # que les ✅ d'un .md, l'essai écrit « 21 OK, 0 échec(s) » dans son journal). Total d'une série, toujours « ok=N ko=M » :
 #   1. ✅ / ❌ de son tableau (.md) s'il en a ;
 #   2. sinon la DERNIÈRE ligne de total de son journal (.log), formats acceptés : « ok=N ko=M », « N OK, M échec(s) »,
@@ -67,7 +67,7 @@ a_un_total() {   # a_un_total <ligne>
   grep -qE '(^| )ok=[1-9][0-9]*( |$)|(^| )[1-9][0-9]* OK, [0-9]+ (échec|ECHEC)' <<<"$1"
 }
 
-# essais EN ATTENTE ou SAUTÉS d'une série (passage 10 : « 49 réussi(s), 0 échec(s), 1 en attente » notée verte).
+# essais EN ATTENTE ou SAUTÉS d'une série (09/12/2026 : « 49 réussi(s), 0 échec(s), 1 en attente » notée verte).
 # Règle : en attente / sauté / skip = ÉCHEC. Lignes de RÉSULTAT (✅ ❌ OK ECHEC, lignes de tableau) exclues : un essai
 # peut parler d'un courriel « en attente » sans être en attente lui-même.
 sautes_serie() {   # sautes_serie <série>
@@ -78,7 +78,7 @@ sautes_serie() {   # sautes_serie <série>
   echo $(( ${a:-0} + ${b:-0} ))
 }
 
-# SECCOMP (passage 10, 09/12/2026 : 2 092 « ip » tués par seccomp de 17:03 à 23:24, type=1326 sig=31 syscall=165
+# SECCOMP (09/12/2026 : 2 092 « ip » tués par seccomp de 17:03 à 23:24, type=1326 sig=31 syscall=165
 # « mount » ; ianpf-inventaire, déjà dans rp-box, passait par « ip netns exec » sous SystemCallFilter=@system-service :
 # chaque tour de 60 s perdait ses 5 commandes ip/bridge/nft EN SILENCE). Nombre de processus tués par seccomp depuis
 # <epoch> (journal du noyau et d'audit) ; les lignes vont dans seccomp.txt. 0 attendu pour CHAQUE série.
@@ -92,7 +92,7 @@ seccomp_tues() {   # seccomp_tues <epoch de début> <série>
   echo "$n"
 }
 
-# SORTIES RÉELLES (passage 10, 10/12/2026) : la fin de batterie relançait TOUT ce qu'elle avait vu actif à une
+# SORTIES RÉELLES (10/12/2026) : la fin de batterie relançait TOUT ce qu'elle avait vu actif à une
 # suspension, y compris ce qu'install.sh venait de démarrer (ianpf-stats.timer : ancien code, envoi vers le VRAI portail
 # à 2 h 10). Règle : l'état de chaque unité (actif, activé au démarrage) est noté UNE fois, AVANT la première série, et
 # remis EXACTEMENT à la fin : rien n'est démarré qui ne tournait pas avant. Variables : SORTIES_REELLES, D, BLANC ; note.
@@ -144,7 +144,7 @@ sorties_reprendre() {
 # ianpf-courrier N'EST PLUS repris non plus : relu le 10/12, il tourne dans l'espace de la box (rp-box), mais rp-box a
 # une route par défaut vers l'hôte (up0 -> 172.31.255.1 : vrai Internet hors batterie) et le banc a une boîte RÉELLE
 # reliée (analyses du 09/12 et du 10/12 au journal du nettoyeur) : il joint un vrai fournisseur de courrier. Il reste
-# arrêté (pas désactivé) ; COURRIER_REPRENDRE_BANC=1 le reprend (décision de l'éditeur seulement).
+# arrêté (pas désactivé) ; COURRIER_REPRENDRE_BANC=1 le reprend (sur choix d'ElectroniSafe seulement).
 # ianpf-regles.timer (IPAddressDeny=any, sans réseau) est aussi arrêté au banc (demande du 10/12 : aucune minuterie
 # produit active après une batterie) ; hors liste : ianpf-inspection-*.timer, ianpf-*-garde.timer (locaux).
 TELECHARGE_BANC=${TELECHARGE_BANC:-"ianpf-listes.timer ianpf-listes.service ianpf-categories-maj.timer ianpf-categories-maj.service ianpf-pays-maj.timer ianpf-pays-maj.service ianpf-signatures.timer ianpf-signatures.service ianpf-stats.timer ianpf-stats.service ianpf-regles.timer clamav-freshclam.service crowdsec-hubupdate.timer crowdsec-hubupdate.service"}
@@ -206,7 +206,7 @@ serie_verte() {   # serie_verte <série> <journal>
 
 # bilan tiré du JOURNAL (reprises comprises) : une série compte une fois (sa dernière ligne) ; en échec si rc != 0, si
 # des échecs y sont comptés (ko=N, ECHECS=N, « N OK, M échec(s) »), si des essais sont en attente ou sautés (SAUTES=N,
-# « N en attente ») OU si la ligne n'a AUCUN total lisible (COMPTE OBLIGATOIRE, passage 10 : « ok= ko= » notée verte).
+# « N en attente ») OU si la ligne n'a AUCUN total lisible (COMPTE OBLIGATOIRE, 09/12/2026 : « ok= ko= » notée verte).
 # Écrit une ligne ; code 0 = tout vert.
 bilan_journal() {   # bilan_journal <journal>
   awk '
@@ -253,7 +253,7 @@ services_verifier() {
           | awk '{print $1}' | grep -vE '^ianpf-banc|@' | sort -u)
   for u in $liste; do
     grep -qx "$u" "$D/sorties-suspendues.txt" 2>/dev/null && continue
-    # P16 bis (10/12/2026) : D-COURRIER-BANC = (a) : au banc, le nettoyeur reste ARRÊTÉ hors batterie (activé, jamais
+    # P16 bis (10/12/2026, choix ElectroniSafe) : au banc, le nettoyeur reste ARRÊTÉ hors batterie (activé, jamais
     # démarré par install.sh --banc). Déjà arrêté au début de la batterie, il n'est pas noté dans sorties-suspendues.txt :
     # inactif voulu, pas un service instable (sauf COURRIER_REPRENDRE_BANC=1, où il doit tourner)
     [ "$u" = ianpf-courrier.service ] && [ "${COURRIER_REPRENDRE_BANC:-0}" != 1 ] \
@@ -272,7 +272,7 @@ services_verifier() {
     if [ "$(systemctl show -p ConditionResult --value "$u" 2>/dev/null)" = no ] && [ "$st" = inactive ]        && [ "${n1:-0}" = "${n0:-0}" ]; then
       echo "OK    $u (facultatif, inactif par choix : condition non remplie)" >> "$f"; continue
     fi
-    # passage 11 (10/12/2026) : ianpf-ia « inactive/dead, 0 redémarrage » compté en échec : arrêté PROPREMENT
+    # 10/12/2026 : ianpf-ia « inactive/dead, 0 redémarrage » compté en échec : arrêté PROPREMENT
     # (Result=success, SIGTERM d'un arrêt voulu) quand l'IA a été retirée (ia.json absent). Facultatif arrêté par choix
     # SEULEMENT si : inactif (pas failed), Result=success, aucun redémarrage, ET sa condition de configuration n'est
     # plus remplie aujourd'hui. Un plantage (Result≠success, failed, redémarrages) reste un ÉCHEC.
@@ -293,7 +293,7 @@ services_verifier() {
   return "$e"
 }
 
-# Droits attendus sur /etc/ianpf (passage 8 : /etc/ianpf en 0755 sans setgid, mail-domaine-interne.map en
+# Droits attendus sur /etc/ianpf (09/12/2026 : /etc/ianpf en 0755 sans setgid, mail-domaine-interne.map en
 # root:root). Après l'installation ET en fin de batterie : toute dérive fait échouer. $1 = étiquette du fichier.
 droits_verifier() {
   [ "${BLANC:-0}" = 1 ] && return 0
@@ -304,7 +304,7 @@ droits_verifier() {
   return 1
 }
 
-# Passage 10 (09/12/2026) : Suricata a tourné toute une série avec 5 règles (ET illisibles) SANS QU'AUCUNE erreur ne
+# 09/12/2026 : Suricata a tourné toute une série avec 5 règles (ET illisibles) SANS QU'AUCUNE erreur ne
 # le dise. L'absence d'erreur ne suffit plus : detection_verifier <début AAAA-MM-JJTHH:MM:SS> exige, sur la série,
 #   - règles chargées > 100 (dernier relevé de stats.json : la base ET ou de référence, pas seulement les 5 règles
 #     maison) ET la règle maison 9900030 livrée (règles en échec au dernier chargement : notées, l'alerte réelle tranche),
@@ -358,7 +358,7 @@ for nom in rotations("/var/log/ianpf/suricata/eve.json"):
             m = re.search(r'"timestamp":"([^"]{19})', l)
             if m and m.group(1) >= debut:
                 alertes += 1
-ok = (regles or 0) > 100 and maison and paquets > 0 and alertes >= 1   # > 100 : la BASE (ET ou référence) est chargée, pas seulement les 5 règles maison (passage 10)
+ok = (regles or 0) > 100 and maison and paquets > 0 and alertes >= 1   # > 100 : la BASE (ET ou référence) est chargée, pas seulement les 5 règles maison (09/12/2026)
 print(f"règles chargées (dernier relevé) : {regles} ; 9900030 dans ianpf.rules : {'oui' if maison else 'NON'} ; "
       f"dernier chargement : {echecs} règle(s) en échec ; paquets vus pendant la série : {paquets} ; "
       f"alertes 9900030 réelles : {alertes} -> {'DÉTECTION ACTIVE' if ok else 'DÉTECTION INACTIVE OU NON PROUVÉE'}")
@@ -366,7 +366,7 @@ sys.exit(0 if ok else 1)
 PY
 }
 
-# Empreinte du compte de l'éditeur (décision 09/12 20:55) : seulement ce qui fait le compte — identifiant, mot de passe,
+# Empreinte du compte de l'éditeur (choix ElectroniSafe, 09/12/2026) : seulement ce qui fait le compte — identifiant, mot de passe,
 # 2FA, rôle, date de création —, jamais « dernier_pas » (dernier code TOTP accepté) ni tout champ d'heure de connexion :
 # chaque connexion de l'éditeur le change, ce n'est pas une alerte. Lecture seule, jamais d'écriture.
 compte_empreinte() {

@@ -5,23 +5,23 @@
 #   - Spamhaus DROP (réseaux criminels détournés) — usage libre, non revente
 #   - HaGeZi Threat Intelligence Feeds (domaines malveillants) — GPL-3.0
 # Si un téléchargement échoue, la liste précédente est gardée.
-# D-INSTALL-3 (09/12/2026) : sans réseau ou source injoignable, le script n'échoue JAMAIS (code 0) ; les listes en
+# 09/12/2026 : sans réseau ou source injoignable, le script n'échoue JAMAIS (code 0) ; les listes en
 # place restent à l'octet près ; rien n'est redémarré si rien n'a changé (Unbound et pare-feu intacts) ; évènement
 # « msg.listes_non_a_jour » (source, depuis = dernier succès, motif) ; dates par source dans signatures-etat.json
 # (même fichier et même forme que bin/ianpf-signatures : {"<source>": {"dernier_succes", "dernier_echec"}}).
 # Sources : listes_domaines (HaGeZi), listes_feodo, listes_drop (Spamhaus), listes_doh (seulement si DOH_IP_BLOQUE=etendu).
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 D=${IANPF_LISTES_DIR:-/var/lib/ianpf}
 ETAT=${IANPF_SIGNATURES_ETAT:-/var/lib/ianpf/signatures-etat.json}
 BIN=${IANPF_BIN:-/opt/ianpf/bin}
 AGENT=${IANPF_AGENT_DIR:-/opt/ianpf/agent}
-# chemins d'essai : hors root, ou root au banc seulement (même règle que ianpf-signatures / ianpf-maj, MAJ-9)
+# chemins d'essai : hors root, ou root au banc seulement (même règle que ianpf-signatures / ianpf-maj)
 if [ "$(id -u)" = 0 ] && ! grep -qE '^[[:space:]]*MODE=["]?banc' /etc/ianpf/ianpf.conf 2>/dev/null; then
   D=/var/lib/ianpf; ETAT=/var/lib/ianpf/signatures-etat.json; BIN=/opt/ianpf/bin; AGENT=/opt/ianpf/agent
 fi
@@ -72,7 +72,7 @@ poser() {   # poser <source> <destination> : installée seulement si différente
 }
 CHANGE_IP=0; CHANGE_FEODO=0
 
-# LISTES-PROTÉGÉES (10/12/2026) : adresses du portail et des serveurs de mise à jour, gardées pour que jamais une liste
+# 10/12/2026 : adresses du portail et des serveurs de mise à jour, gardées pour que jamais une liste
 # d'adresses ne les bloque (agent/ianpf_listes_protegees.py ; pas de résolution au banc : faux DNS)
 IANPF_AGENT_DIR=$AGENT python3 -I -B "$AGENT"/ianpf_listes_protegees.py actualiser-noms >/dev/null 2>&1 || true
 # LISTES-PROTÉGÉES : les noms de la zone RPZ qui PORTENT une adresse (192.168.1.1, déclencheur « …rpz-ip ») et
@@ -99,10 +99,10 @@ if [ -s "$T/domaines" ]; then
   # domaines qu'une liste empoisonnée ne doit jamais pouvoir couper
   # + éditeurs des logiciels de prise en main à distance (exigence client : jamais coupés par une liste publique ;
   #   mêmes domaines que OUTILS dans agent/ianpf_postes.py, cf. docs/AGENT-POSTES.md § 7)
-  # audit filtrage M8 : + sources des listes, des règles et des mises à jour de la box, portail, heure, DNS amont
+  # + sources des listes, des règles et des mises à jour de la box, portail, heure, DNS amont
   PROTEGES='(^|\.)(githubusercontent\.com|jsdelivr\.net|codeberg\.org|abuse\.ch|spamhaus\.org|crowdsec\.net|clamav\.net|letsencrypt\.org|db-ip\.com|ut-capitole\.fr|emergingthreats\.net|openinfosecfoundation\.org|electronisafe\.fr|electronisafe\.cloud|ntp\.org|quad9\.net|dns4eu\.eu|canonical\.com|launchpad\.net|microsoft\.com|windows\.com|windowsupdate\.com|office\.com|office365\.com|live\.com|google\.com|gstatic\.com|googleapis\.com|apple\.com|icloud\.com|ubuntu\.com|debian\.org|cloudflare\.com|akamai\.net|amazonaws\.com|free\.fr|freebox\.fr|orange\.fr|sfr\.fr|bouyguestelecom\.fr|gouv\.fr|github\.com|ollama\.ai|ollama\.com|teamviewer\.com|anydesk\.com|rustdesk\.com|splashtop\.com|screenconnect\.com|connectwise\.com|logmein\.com|logme\.in|remotedesktop\.google\.com|ninjarmm\.com|ninjaone\.com|centrastage\.net|datto\.com|kaseya\.com|kaseya\.net|atera\.com|n-able\.com|systemmonitor\.eu\.com|manageengine\.com|realvnc\.com|supremocontrol\.com|nanosystems\.it|dwservice\.net)$'
-  # audit filtrage H3 / FIL-1 : chaque nom validé STRICTEMENT (étiquettes 1-63, nom complet dans la zone <= 255 octets,
-  # soit 237 caractères au plus, pas d'étiquette vide) ; audit M8 :
+  # chaque nom validé STRICTEMENT (étiquettes 1-63, nom complet dans la zone <= 255 octets,
+  # soit 237 caractères au plus, pas d'étiquette vide) ;
   # jamais un suffixe public ni un hébergement partagé ENTIER (co.uk, github.io… : seulement un nom précis en dessous)
   "$BIN"/ianpf-rpz-valider --filtrer < "$T/domaines" | grep -Ev "$PROTEGES" | IANPF_AGENT_DIR=$AGENT python3 -I -c '
 import os, sys
@@ -119,18 +119,18 @@ for l in sys.stdin:
   # une variation brutale (liste vidée ou gonflée) est suspecte : on garde l'ancienne liste
   if [ "$ancien" -gt 1000 ] && { [ "$n" -lt $((ancien / 2)) ] || [ "$n" -gt $((ancien * 2)) ]; }; then
     echo "Liste de domaines suspecte ($n contre $ancien) : ancienne liste conservée." >&2
-  # audit FIL-1 : la zone candidate est contrôlée ligne par ligne AVEC LES LIMITES D'UNBOUND (nom complet <= 255
+  # la zone candidate est contrôlée ligne par ligne AVEC LES LIMITES D'UNBOUND (nom complet <= 255
   # octets) PUIS chargée à l'essai par unbound-checkconf (configuration minimale, dossier temporaire) AVANT d'être posée
   elif ! "$BIN"/ianpf-rpz-valider --unbound "$T/rpz" >/dev/null; then
     echo "Zone des menaces refusée par la validation : ancienne liste conservée." >&2; RPZ_REFUSEE=1
   else
     # dernière zone valide gardée (.ok) : seulement une zone RÉELLEMENT chargée par Unbound (service actif) ; la
-    # nouvelle ne devient .ok qu'après un redémarrage réussi ET une réponse d'essai (plus bas). Audit FIL-1 : .ok
+    # nouvelle ne devient .ok qu'après un redémarrage réussi ET une réponse d'essai (plus bas). .ok
     # n'est plus jamais écrite au démarrage d'Unbound (ianpf-unbound-conf), où une zone piégée l'écrasait.
     systemctl -q is-active ianpf-unbound && [ -s $D/rpz-menaces.zone ] \
       && "$BIN"/ianpf-rpz-valider $D/rpz-menaces.zone >/dev/null 2>&1 \
       && { cmp -s $D/rpz-menaces.zone $D/rpz-menaces.zone.ok 2>/dev/null || { install -m 644 $D/rpz-menaces.zone $D/rpz-menaces.zone.ok.tmp && mv -f $D/rpz-menaces.zone.ok.tmp $D/rpz-menaces.zone.ok; }; }
-    # P8 suite (10/12/2026) : la zone n'est plus posée ici puis Unbound redémarré (~20 s sans DNS) : candidate gardée,
+    # 10/12/2026 : la zone n'est plus posée ici puis Unbound redémarré (~20 s sans DNS) : candidate gardée,
     # posée et rechargée À CHAUD plus bas par ianpf-rpz-recharger (ancienne zone remise si elle ne se charge pas)
     # LISTES-MÉMOIRE : candidate écrite à côté puis renommée (jamais à moitié écrite)
     install -m 644 "$T/rpz" $D/rpz-menaces.zone.candidate.tmp && mv -f $D/rpz-menaces.zone.candidate.tmp $D/rpz-menaces.zone.candidate
@@ -222,14 +222,14 @@ echo "Listes à jour : $n domaines, $(wc -l < $D/menaces-publiques.txt 2>/dev/nu
 [ "$n" -gt 0 ] && date -Is > $D/listes-maj.tmp && mv -f $D/listes-maj.tmp $D/listes-maj   # date posée seulement si la liste de domaines a été lue
 rm -rf "$T"
 
-# recharger sans couper : DNS puis pare-feu, SEULEMENT ce qui a changé (D-INSTALL-3 : hors ligne, rien n'est touché)
+# recharger sans couper : DNS puis pare-feu, SEULEMENT ce qui a changé (hors ligne, rien n'est touché)
 if [ "${RPZ_NOUVELLE:-0}" != 1 ] && [ "$CHANGE_IP" = 0 ] && [ "$CHANGE_FEODO" = 0 ] && [ "${RPZ_REFUSEE:-0}" != 1 ]; then
   echo "Aucune liste changée : DNS et pare-feu non rechargés."
   exit 0
 fi
 [ -r "$BIN/ianpf-conf.sh" ] && . "$BIN/ianpf-conf.sh" && ianpf_charger_conf
 X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
-# P8 suite : zone des menaces rechargée À CHAUD dans l'Unbound en service (auth_zone_reload) : ni redémarrage, ni
+# zone des menaces rechargée À CHAUD dans l'Unbound en service (auth_zone_reload) : ni redémarrage, ni
 # coupure du DNS. Preuve d'effet : NXDOMAIN au nom d'essai de la zone. Échec : ancienne zone remise à chaud + évènement
 # « important » (code 2) ; seulement si l'ancienne ne se recharge pas non plus : redémarrage + alerte critique (code 3).
 # Unbound arrêté : zone posée, lue au prochain démarrage (et revalidée par ianpf-unbound-conf).

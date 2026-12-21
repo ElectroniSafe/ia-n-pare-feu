@@ -182,7 +182,7 @@ install -m 644 $B/courrier-essais/marques-banc.json $MARQ_LOCAL
 install -d -m 755 /run/ianpf-courrier-listes
 # P14B-COURRIER (10/12/2026) : l'unité de preuve était une COPIE À LA MAIN de l'unité de production, restée en retard :
 # sans « SupplementaryGroups=clamav », elle ne pouvait pas joindre clamd depuis que sa socket est en 660 (groupe clamav,
-# COU-11) ; au passage 14 bis, « antivirus -> indisponible », tout message « non_analyse » : ni défi (D1, D3, D8-D10),
+# COU-11) ; le 10/12/2026, « antivirus -> indisponible », tout message « non_analyse » : ni défi (D1, D3, D8-D10),
 # ni contact en boîte de réception (D5). Elle est maintenant DÉRIVÉE de l'unité installée (même durcissement par
 # construction) ; seuls changent : nom, dossiers d'état et d'exécution, environnement de la preuve, pas de [Install].
 # Contrôle hors ligne : banc/essai-preuve-courrier-unite.sh.
@@ -391,8 +391,8 @@ r D10 "Plafond par heure (2) respecté" "$att_ nouveau(x) défi(s)" "$nouv" $([ 
 cd2=$($BOX nft list counter inet ianpf_preuve_courrier courrier_dehors | grep -o 'packets [0-9]*' | cut -d' ' -f2)
 r D11 "Mode défi : aucune sortie du service hors du banc (IMAP + SMTP de test seulement)" "0" "$cd2" $([ "$cd2" = 0 ]; echo $?)
 # D12 : rien en clair sur le disque (listes en empreintes, adresses en attente chiffrées, code en empreinte)
-# P14B-COURRIER : avec un code VIDE (aucun défi parti), « …|rafale-essai| » trouvait TOUS les fichiers (« 4 » du passage
-# 14 bis, sans aucune donnée en clair). Tous les fichiers du service sont lus ; un code absent est un échec à part.
+# P14B-COURRIER : avec un code VIDE (aucun défi parti), « …|rafale-essai| » trouvait TOUS les fichiers (« 4 » le
+# 10/12/2026, sans aucune donnée en clair). Tous les fichiers du service sont lus ; un code absent est un échec à part.
 motif='jean\.inconnu|expediteur-essai|contact-essai|banque-essai|rafale-essai'
 [ -n "$CODE" ] && motif="$motif|$CODE"
 fu=$(grep -rlE "$motif" "$ETAT" 2>/dev/null | wc -l)

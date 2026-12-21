@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE : une panne de la protection n'est JAMAIS silencieuse (passage 8, 09/12/2026 :
+# IA-N Pare-feu — essai HORS LIGNE : une panne de la protection n'est JAMAIS silencieuse (09/12/2026 :
 # ianpf-pare-feu refusé par nftables et ianpf-agent en boucle, plus de 300 redémarrages, sans rien de visible).
 #   python3 banc/essai-alerte-panne.py      (Linux / WSL / Windows ; aucun réseau : systemctl, courriel, ntfy et
 #                                            portail simulés ; tout vit dans un dossier temporaire)
@@ -11,7 +11,7 @@
 #   3. interface : pp.regles_refusees / pp.services affichés, couleur globale ROUGE (si l'interface s'importe ici,
 #      sinon contrôle du code) ;
 #   4. bin/ianpf-pare-feu écrit le repère « refusé » AVANT l'alerte et « ok » après un chargement réussi ;
-#   5. textes français présents (les 23 autres langues : demande D-PAGES-PANNE à l'agent des pages).
+#   5. textes français présents (les 23 autres langues dans ui/langues).
 # Code de sortie 0 = tout passe.
 # Licence : GPL-3.0-or-later
 import json, os, re, shutil, sys, tempfile
@@ -84,7 +84,7 @@ s = FauxSystemctl()
 etat = {}
 ENVOIS.clear()
 verifier("services stables : « ok »", R.controle_services(etat, t, systemctl=s) == "ok")
-for i in range(1, 4):                       # ianpf-pare-feu : 3 redémarrages en 3 minutes (passage 8 : 300)
+for i in range(1, 4):                       # ianpf-pare-feu : 3 redémarrages en 3 minutes (09/12/2026 : 300)
     s.n["ianpf-pare-feu.service"] = i
     s.etats["ianpf-pare-feu.service"] = "activating"
     res = R.controle_services(etat, t + 60 * i, systemctl=s)

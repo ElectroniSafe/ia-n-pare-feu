@@ -85,7 +85,7 @@ PY
 analyse() { scenario "$@"; python3 -B "$IA" --une-analyse 2>/dev/null | tail -1; }
 # Les clics de la page passent par le compte de l'INTERFACE (ianpf-ui), seul appelant non-root admis par
 # action.sock. Lancé en root depuis une unité systemd (la batterie tourne dans batterie-*.service), l'appel serait
-# refusé AVANT tout contrôle de code (« refuse », audit interne ROO-2/ROO-3) : l'essai ne mesurerait plus le code.
+# refusé AVANT tout contrôle de code (« refuse », ROO-2/ROO-3) : l'essai ne mesurerait plus le code.
 py_ui() { ( cd / && setpriv --reuid=ianpf-ui --regid=ianpf-ui --init-groups python3 -B - "$@" <<<"import sys; sys.path.insert(0, '/opt/ianpf/ui')
 $(cat)" ); }
 client() { py_ui "$1" "$2" <<'PY'
@@ -118,7 +118,7 @@ empreinte_code() { find /opt/ianpf/agent /opt/ianpf/bin /opt/ianpf/ui -type f ! 
 cp -a $ETC/ianpf.conf "$TMPD/ianpf.conf"
 [ -e $ETC/ia.json ] && cp -a $ETC/ia.json "$TMPD/ia.json"
 [ -d $AD ] && cp -a $AD "$TMPD/autodefense"
-# fichiers de l'IA : là où le produit les écrit (dossier du compte ianpf-ia, audit interne IA-3), lus dans le code
+# fichiers de l'IA : là où le produit les écrit (dossier du compte ianpf-ia), lus dans le code
 PROPS=$(py <<'PY'
 import ianpf_ia as I
 print(I.PROPS)
@@ -207,7 +207,7 @@ T1=$(date +%s)
 r AU3 "Rançongiciel réel simulé depuis rp-pc, l'IA décide SEULE (service ianpf-ia)" "PC isolé par l'IA (ia-auto)" \
   "isolé : $i, en $((T1 - T0)) s" $([ "${i%% *}" = ia-auto ]; echo $?)
 r AU4 "Isolement décidé par l'IA" "toujours temporaire : 120 min" "$i" $([ "$i" = "ia-auto 120 min" ]; echo $?)
-# P14B-IA (10/12) : AU5 était passé « ok » au 14 bis sur une décision d'une preuve PRÉCÉDENTE (AU3 en échec) : seules
+# P14B-IA (10/12) : AU5 était passé « ok » sur une décision d'une preuve PRÉCÉDENTE (AU3 en échec) : seules
 # les entrées écrites depuis le début de CET essai (T0) comptent ; aucune -> « aucune décision depuis le début ».
 j=$(py "$JA" "$T0" <<'PY'
 import json
@@ -255,7 +255,7 @@ r AU8 "Après ces tentatives : pare-feu, ports" "pare-feu actif, aucune écoute 
 T9=$(date +%s)
 for k in 1 2 3; do $PC3 dig +short +time=2 "x.c2-test.banc-ianpf.example" @$GW >/dev/null 2>&1; done; sleep 2
 # IA-13BIS : AU9 (pseudonyme du poste admin) et AU13 dépendent de CE signalement du DNS filtrant (msg.dns_bloque sur
-# c2-test, poste admin). Zone des menaces vide (passage 13 bis) : aucun signalement, la dernière source « dns » était
+# c2-test, poste admin). Zone des menaces vide (10/12/2026) : aucun signalement, la dernière source « dns » était
 # une autre machine (10.99.0.20), que l'IA a isolée. Le prérequis est désormais affiché dans AU9 et AU13.
 SIG=$(evts msg.dns_bloque $T9)
 T=$(date +%s)
@@ -336,7 +336,7 @@ import ianpf_commun as C
 with C.Verrou():
     e = C.charger_etat(); e["bans_ia"] = []; C.sauver_etat(e)
 PY
-# Passage 10 (10/12/2026) : AU13 ne regardait que la zone locale, sans savoir QUI l'avait posée (un blocage laissé par
+# 10/12/2026 : AU13 ne regardait que la zone locale, sans savoir QUI l'avait posée (un blocage laissé par
 # une autre preuve l'aurait fait passer sans l'IA). Il exige maintenant un domaine bloqué AU NOM de l'IA. Témoin
 # obligatoire AU13t : même signalement, IA SILENCIEUSE -> la même vérification doit échouer.
 au13() { local z d; z=$(unbound-control -c $ETC/unbound.conf list_local_zones 2>/dev/null | grep -c 'banc-ianpf.example')
@@ -348,7 +348,7 @@ analyse domaine > /dev/null
 v=$(au13); c=$?
 r AU13 "IA : bloquer le domaine de commande signalé (banc-ianpf.example)" "bloqué 1 h dans le DNS filtrant, au nom de l'IA" "$v" $c
 
-# --- AU19 IA-CIBLE (passage 13 bis : 10.99.0.20 isolée sur un signalement DNS vieux de 55 min, sans rapport) :
+# --- AU19 IA-CIBLE (10/12/2026 : 10.99.0.20 isolée sur un signalement DNS vieux de 55 min, sans rapport) :
 # l'action cite l'événement qui la justifie, le serveur le vérifie ; sans signalement récent pour CETTE machine,
 # refus motivé. Indépendant de la zone des menaces : le seul signalement présent est posé ici, daté de 20 min.
 remise

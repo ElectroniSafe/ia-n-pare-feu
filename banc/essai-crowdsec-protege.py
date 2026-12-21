@@ -162,7 +162,7 @@ v("K9 chaque décision écartée journalisée UNE fois (3 évènements) ; rejou�
   len(evc) == 3 and len(evc2) == 3 and "9.9.9.9" not in json.load(open(NF))["crowdsec"]["crowdsec-blacklists-CAPI"],
   (len(evc), len(evc2), ev[-1:] if ev else None))
 # P21 : une NOUVELLE décision contre la même adresse, plus d'une heure après (déjà dans l'historique de
-# listes-ecartees.json), est journalisée de nouveau (passage 21 : P5 sans évènement). « 2 h plus tard » : l'état des
+# listes-ecartees.json), est journalisée de nouveau (11/12/2026 : P5 sans évènement). « 2 h plus tard » : l'état des
 # adresses vues est vieilli ; un passage sans écart le purge (fichier supprimé : rien n'est gardé au-delà d'une heure)
 VU = J("crowdsec-ecartees-vues.json")
 try:

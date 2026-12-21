@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — vérification STATIQUE des codes de retour des scripts du banc (passage 8, 09/12/2026).
+# IA-N Pare-feu — vérification STATIQUE des codes de retour des scripts du banc (09/12/2026).
 #   python3 banc/verif-codes-retour.py [racine]       code 0 = aucun défaut
 # Deux défauts cherchés :
 #   1. « $? lu trop tard » : dans une même commande, un argument « $(…) » est évalué AVANT un « $? » nu placé après

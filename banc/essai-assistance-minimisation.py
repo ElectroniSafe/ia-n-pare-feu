@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai LOCAL de l'audit IA-4 (assistance payante, IA du bastion = fournisseur tiers ; RGPD).
+# IA-N Pare-feu — essai LOCAL de assistance payante, IA du bastion = fournisseur tiers ; RGPD.
 # Sans root ni réseau : dossier temporaire, portail et serveur d'assistance remplacés par des témoins.
 #   1. minimiser_texte : aucune adresse IP (IPv4, IPv6 privée ou globale), aucun nom d'hôte ou de machine, aucune
 #      adresse de courriel, aucun nom de personne, aucun lien, aucun secret ne reste EN CLAIR ; le sens technique reste.
@@ -118,7 +118,7 @@ AS.effacer(AS.SESSION)
 s = AS.action_interface({"op": "ticket", "texte": TEXTE, "joindre": False, "empreinte": "", "code": ""}) and AS.lire_json(AS.SESSION, {})
 verifier("action_interface sans champ ia : refus par défaut", s.get("modele_ia") is False, s)
 
-# fournisseur affiché : défaut = Mistral AI (décision de l'éditeur, 09/12/2026 : France, API hébergée dans l'UE)
+# fournisseur affiché : défaut = Mistral AI (choix ElectroniSafe, 09/12/2026 : France, API hébergée dans l'UE)
 f = AS.fournisseur_ia()
 verifier("fournisseur par défaut : Mistral AI, France, UE, aucun transfert hors UE", f["cle"] == "mistral" and f["pays"] == "fr"
          and f["hors_ue"] is False and f["garantie"] == "" and f["nom"] == "Mistral AI", f)
@@ -156,7 +156,7 @@ verifier("bastion : consentement exigé (is True) et fournisseur identique au si
 verifier("bastion : agent IA démarré seulement avec le consentement", 'if ia and s["modele_ia"] and self.agent_fabrique:' in b)
 ast.parse(b)
 
-# ------------------------------------------------------------------ 5. constats bas de l'assistance (IA-12, IA-13, IA-16)
+# ------------------------------------------------------------------ 5. constats bas de l'assistance
 appels = []
 AS.systemctl = lambda *a, **k: appels.append(a) or True
 AS._commande = lambda cmd, delai=20: (0, "active")
@@ -182,17 +182,17 @@ def statut(i):
 
 session_niveau2("chaque")
 AS.traiter_demandes([demande(1)])
-verifier("IA-12 mode « chaque » : redémarrage d'un service ATTEND le clic", statut(1) == "attente_accord" and not appels, statut(1))
+verifier("mode « chaque » : redémarrage d'un service ATTEND le clic", statut(1) == "attente_accord" and not appels, statut(1))
 session_niveau2("auto")
 AS.traiter_demandes([demande(2)])
 AS.traiter_demandes([demande(3)])
-verifier("IA-12 mode « auto » : 1er redémarrage fait, le 2e du même service sous 10 min refusé",
+verifier("mode « auto » : 1er redémarrage fait, le 2e du même service sous 10 min refusé",
          statut(2) == "fait" and statut(3) == "refusee" and len(appels) == 1, (statut(2), statut(3), appels))
 for i, svc in enumerate(AS.SERVICES_REDEMARRABLES[:12], start=10):
     AS.traiter_demandes([demande(i, svc)])
 faits = [x for x in AS.lire_demandes()["liste"] if x.get("statut") == "fait"]
-verifier(f"IA-12 au plus {AS.REDEMARRAGES_SESSION} redémarrages par session", len(faits) == AS.REDEMARRAGES_SESSION, len(faits))
-verifier("IA-13 retour de version depuis l'assistance : jamais --autoriser-ancienne",
+verifier(f"au plus {AS.REDEMARRAGES_SESSION} redémarrages par session", len(faits) == AS.REDEMARRAGES_SESSION, len(faits))
+verifier("retour de version depuis l'assistance : jamais --autoriser-ancienne",
          '"--autoriser-ancienne"' not in src.split("def executer", 1)[1].split("\ndef ", 1)[0])
 
 sys.path.insert(0, os.path.join(RACINE, "assistance", "paiement"))
@@ -206,11 +206,11 @@ try:
     une = [sp.traiter("POST", "/assistance/payer", b"", {}, origine="198.51.100.7")[0] for _ in range(5)]
     reseau = [sp.traiter("POST", "/assistance/payer", b"", {}, origine=f"198.51.100.{20 + i}")[0] for i in range(10)]
     autre = sp.traiter("POST", "/assistance/payer", b"", {}, origine="203.0.113.9")[0]
-    verifier("IA-16 une adresse : 3 tickets publics par 10 min, puis 429", une == [303, 303, 303, 429, 429], une)
-    verifier("IA-16 un même /24 : 10 au plus (3 déjà pris), puis 429", reseau.count(303) == 7 and reseau[-1] == 429, reseau)
-    verifier("IA-16 un vrai client d'un autre réseau paie toujours", autre == 303, autre)
+    verifier("une adresse : 3 tickets publics par 10 min, puis 429", une == [303, 303, 303, 429, 429], une)
+    verifier("un même /24 : 10 au plus (3 déjà pris), puis 429", reseau.count(303) == 7 and reseau[-1] == 429, reseau)
+    verifier("un vrai client d'un autre réseau paie toujours", autre == 303, autre)
 except ImportError as e:
-    print("(essai IA-16 sauté : module absent :", e, ")")
+    print("(essai sauté : module absent :", e, ")")
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\nBilan : {OK[0]} réussis, {OK[1]} échoués.")

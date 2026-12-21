@@ -21,10 +21,10 @@
 # plus jamais vers les autres services.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 ETC=${IANPF_ETC:-/etc/ianpf}
 POSTES_JSON=${IANPF_POSTES_JSON:-/var/lib/ianpf/postes/postes.json}
@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -z "$ADR" ]; then
-  # PF-M5 (revue du 17/12, restauration) : guillemet facultatif (BOX_IP="192.0.2.1", forme écrite par l'interface et la restauration)
+  # 17/12/2026 : guillemet facultatif (BOX_IP="192.0.2.1", forme écrite par l'interface et la restauration)
   ADR=$(sed -n 's/^[[:space:]]*BOX_IP="\{0,1\}\([0-9.]*\).*/\1/p' "$ETC/ianpf.conf" 2>/dev/null | tail -1)
 fi
 [[ ${ADR:-} =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || ADR=127.0.0.1

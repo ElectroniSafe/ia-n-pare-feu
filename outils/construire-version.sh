@@ -68,7 +68,7 @@ else
   echo "AVERTISSEMENT : clé publique des licences absente : vérification par signature inactive" >&2
 fi
 
-# --- CONTRÔLES AVANT TOUT PAQUET (passage 8 du 09/12/2026 : une version dont nftables refusait TOUT le jeu de règles et
+# --- CONTRÔLES AVANT TOUT PAQUET (09/12/2026 : une version dont nftables refusait TOUT le jeu de règles et
 #     dont l'agent mourait au démarrage avait été construite et installée). Un contrôle raté = AUCUN paquet produit.
 #     1. bash -n sur tous les scripts bash ; 2. compilation (sans .pyc) de tous les .py ; 3. codes de retour des
 #     scripts du banc (banc/verif-codes-retour.py) ; 4. démarrage à blanc de l'agent (banc/essai-agent-demarrage.py) ;
@@ -76,7 +76,7 @@ fi
 #     root ; noyau sans famille bridge, ex. WSL -> IANPF_NFT_C_SSH, voir l'en-tête de l'essai).
 #     Seule exception : version VOLONTAIREMENT cassée des preuves du banc (banc/preuve-maj.sh, P8 / P10e) :
 #     IANPF_CONSTRUIRE_CASSEE=1 avec --cle-essai sur le banc (MODE=banc), annoncé sur la sortie d'erreur.
-# Passage 12 M1 (10/12/2026) : « bash -n » recevait des chemins RELATIFS à $RACINE mais tournait dans le dossier
+# 10/12/2026 : « bash -n » recevait des chemins RELATIFS à $RACINE mais tournait dans le dossier
 # COURANT : construction lancée d'ailleurs (preuve-resilience M1 : cd ailleurs que les sources) = 76 « bash -n » en
 # échec, version refusée. Chemins absolus désormais. Refus : la dernière ligne nomme la PREMIÈRE étape en échec et son
 # code ; IANPF_CONSTRUCTION_JOURNAL=<fichier> garde la sortie COMPLÈTE de tous les contrôles.
@@ -87,8 +87,8 @@ controles_avant_paquet() {
   sortie=$(mktemp)
   GARDE_HD_JOURNAL=$(mktemp)   # garde hors dossier : un refus par ligne (essai, chemin)
   GARDE_HD_SORTIE=$sortie      # porte du 17/12 : « Broken pipe » dans la sortie d'un essai = échec, essai nommé
-  # Y-B8 (vérification de 30a9359) : clé d'affichage des empreintes PAR PASSAGE (deux essais du passage se comparent ;
-  # jamais écrite) ; Y-B10 : essais notés pour UN passage de fin SIGPIPE ignoré (comme sous systemd)
+  # clé d'affichage des empreintes PAR PASSAGE (deux essais du passage se comparent ;
+  # jamais écrite) ; essais notés pour UN passage de fin SIGPIPE ignoré (comme sous systemd)
   GARDE_HD_CLE=$(od -An -N32 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n'); export GARDE_HD_CLE
   GARDE_HD_REJEU=$(mktemp)
   while IFS= read -r -d '' f; do
@@ -99,7 +99,7 @@ controles_avant_paquet() {
   done < <(cd "$RACINE" && find bin agent ui banc outils install.sh -type f ! -path '*/__pycache__/*' ! -name '*.py' \
              ! -name '*.json' ! -name '*.html' ! -name '*.css' ! -name '*.js' ! -name '*.md' ! -name '*.txt' -print0 2>/dev/null)
   echo "contrôle 1/5 : bash -n sur $n script(s)" >&2
-  # P29-EXEC (15/12/2026) : la commande du README est « sudo ./install.sh --production » ; dans le dépôt, install.sh et
+  # 15/12/2026 : la commande du README est « sudo ./install.sh --production » ; dans le dépôt, install.sh et
   # les scripts étaient en 100644 -> « Permission denied » chez TOUT client (trouvé par le vrai chemin client, clone
   # signé). Tout fichier qui commence par « #! » (hors copies) doit être exécutable dans l'arbre livré.
   nx=0
@@ -146,11 +146,11 @@ for k in ko:
 sys.exit(1 if ko else 0)
 PY
   ( cd "$RACINE" && garde_hd verif-codes-retour "$PY" banc/verif-codes-retour.py "$RACINE" ) >>"$sortie" 2>&1 || { rc=$?; echo "  codes de retour du banc en échec" >&2; err=1; etape_ko "codes de retour du banc en échec" $rc; }
-  # passage 30 : contrôles qui EXIGENT root (unshare, espaces réseau, sonde hidepid) ; hors root, comme ceux du
+  # contrôles qui EXIGENT root (unshare, espaces réseau, sonde hidepid) ; hors root, comme ceux du
 # contrôle 4, ils ne sont sautés QUE pour une archive d'essai (--cle-essai), annoncés en clair ; une version
 # livrable se construit en root, où ils sont joués (sinon refus au contrôle 4).
 ROOT_OK=0; [ "$(id -u)" = 0 ] && command -v unshare >/dev/null && ROOT_OK=1; NON_JOUES_ROOT=""
-# P31-ORPHELINS : essais d'interface qui refusent root (outils/apercu-interface.py) ; en root, joués par le compte 65534
+# essais d'interface qui refusent root (outils/apercu-interface.py) ; en root, joués par le compte 65534
 # sur une copie lisible et jetable de l'arbre (le dossier de la porte peut être illisible pour lui).
 essai_sans_droits() {
   if [ "$(id -u)" != 0 ]; then ( cd "$RACINE" && "$@" ); return; fi
@@ -162,7 +162,7 @@ essai_sans_droits() {
 echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   ( cd "$RACINE" && garde_hd essai-agent-demarrage "$PY" banc/essai-agent-demarrage.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  démarrage à blanc de l'agent en échec" >&2; err=1; etape_ko "démarrage à blanc de l'agent en échec" $rc; }
   ( cd "$RACINE" && garde_hd essai-alerte-panne "$PY" banc/essai-alerte-panne.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  alertes de panne (règles refusées, services en boucle) en échec" >&2; err=1; etape_ko "alertes de panne (règles refusées, services en boucle) en échec" $rc; }
-  # P31-TEXTES (16/12) : traductions (JSON valide, mêmes clés et mêmes {variables} que fr, vue de l'interface et agent
+  # 16/12/2026 : traductions (JSON valide, mêmes clés et mêmes {variables} que fr, vue de l'interface et agent
   # Windows), expression retirée « PC pare-feu » et ses équivalents dans les 24 langues, ni secret ni lien de paiement
   ( cd "$RACINE" && garde_hd essai-textes-traductions "$PY" -I banc/essai-textes-traductions.py "$RACINE" ) >>"$sortie" 2>&1 || { rc=$?; echo "  textes et traductions en échec (clés, {variables}, « PC pare-feu », secrets)" >&2; err=1; etape_ko "textes et traductions en échec (clés, {variables}, « PC pare-feu », secrets)" $rc; }
   ( cd "$RACINE" && garde_hd essai-portail-ferme "$PY" banc/essai-portail-ferme.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  banc : vrai portail joint ou demandé au DNS" >&2; err=1; etape_ko "banc : vrai portail joint ou demandé au DNS" $rc; }
@@ -173,7 +173,7 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   ( cd "$RACINE" && garde_hd essai-tiers-zero bash banc/essai-tiers-zero.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  tiers zéro : appel à un tiers non choisi par le client" >&2; err=1; etape_ko "tiers zéro : appel à un tiers non choisi par le client" $rc; }
   ( cd "$RACINE" && garde_hd essai-rspamd-sans-tiers "$PY" banc/essai-rspamd-sans-tiers.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  Rspamd : service en ligne ou carte distante actif" >&2; err=1; etape_ko "Rspamd : service en ligne ou carte distante actif" $rc; }
   ( cd "$RACINE" && garde_hd essai-stats-optin "$PY" banc/essai-stats-optin.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  compteurs anonymes : envoi sans choix de l'administrateur" >&2; err=1; etape_ko "compteurs anonymes : envoi sans choix de l'administrateur" $rc; }
-  ( cd "$RACINE" && garde_hd essai-vpn-regressions "$PY" banc/essai-vpn-regressions.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  régressions du passage 10 (groupes VPN, site à site, isolement lent, preuves) revenues" >&2; err=1; etape_ko "régressions du passage 10 (groupes VPN, site à site, isolement lent, preuves) revenues" $rc; }
+  ( cd "$RACINE" && garde_hd essai-vpn-regressions "$PY" banc/essai-vpn-regressions.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  régressions VPN (groupes VPN, site à site, isolement lent, preuves) revenues" >&2; err=1; etape_ko "régressions VPN (groupes VPN, site à site, isolement lent, preuves) revenues" $rc; }
   ( cd "$RACINE" && garde_hd essai-detection-inactive "$PY" banc/essai-detection-inactive.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  détection d'intrusion : jeu de référence, dossier des règles ou alerte « inactive » manquants" >&2; err=1; etape_ko "détection d'intrusion : jeu de référence, dossier des règles ou alerte « inactive » manquants" $rc; }
   ( cd "$RACINE" && garde_hd essai-detection-demarrage "$PY" banc/essai-detection-demarrage.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  détection d'intrusion : « en panne » affiché pendant un démarrage normal, ou vraie panne masquée" >&2; err=1; etape_ko "détection d'intrusion : démarrage affiché en panne, ou vraie panne masquée" $rc; }
   ( cd "$RACINE" && garde_hd essai-debannir "$PY" banc/essai-debannir.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  débannir : l'adresse resterait dans un ensemble du videur, ou levée non journalisée" >&2; err=1; etape_ko "débannir : l'adresse resterait dans un ensemble du videur, ou levée non journalisée" $rc; }
@@ -183,10 +183,10 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   ( cd "$RACINE" && garde_hd essai-indices-distincts "$PY" -I banc/essai-indices-distincts.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  une même mesure (rafale de SYN et ses RST, notes de rançon) compte pour deux indices faibles : une page web isolerait un poste (P25, R3 T1)" >&2; err=1; etape_ko "une mesure = un indice faible (P25 T1)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-restauration-masques "$PY" -I banc/essai-restauration-masques.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  la restauration effacerait courrier/, acme/, snmp/ ou systeme.json, que la sauvegarde ne voit pas (P25, R2 #2)" >&2; err=1; etape_ko "restauration : fichiers masqués préservés (P25 R2 #2)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-portail-revue-171226 "$PY" -I banc/essai-portail-revue-171226.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  connecteur portail : liaison sans installation, restauration sans confirmation ni filtre, fichiers de confiance repris, erreur réseau en boucle ou code de récupération effacé en douce (revue du 17/12)" >&2; err=1; etape_ko "connecteur portail : correctifs de la revue du 17/12 (essai-portail-revue-171226)" "$rc"; }
-  # revue « restauration » du 17/12 (failles-parefeu-restauration.md : PF-H1 à PF-H3, PF-M1 à PF-M8, PF-B1 à PF-B8)
+  # restauration (17/12/2026)
   ( cd "$RACINE" && garde_hd essai-restauration-171226 "$PY" -I banc/essai-restauration-171226.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  restauration : fichier non validé repris, assistance sans filtre, lien suivi par une unité root, demande lisible par le service du portail, repli ancien, application d'autre chose que le résumé montré ou régression après mise à jour / restauration (revue restauration du 17/12)" >&2; err=1; etape_ko "restauration : correctifs de la revue du 17/12 (essai-restauration-171226)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-restauration-suite-171226 "$PY" -I banc/essai-restauration-suite-171226.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  restauration (suite) : demande d'abonnement lisible par le service du portail, unités de l'abonnement non durcies, unité du portail mixte (box et sans réseau) ou fichier restauré avec des droits autres que ceux de l'installation" >&2; err=1; etape_ko "restauration (suite) : abonnement, unité mixte, droits des fichiers nouveaux (essai-restauration-suite-171226)" "$rc"; }
-  # vérification indépendante de 937cc39 (verification-937cc39.md : V-H1, V-M1 à V-M3, V-B1 à V-B9)
+  # vérification indépendante (17/12/2026)
   ( cd "$RACINE" && garde_hd essai-adapter-retour "$PY" -I banc/essai-adapter-retour.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  retour arrière de version : fichiers d'ajout systemd ou tmpfiles.d de la version annulée laissés en place, fichier de l'administrateur retiré, manifeste à portée des services, retour par un ancien ianpf-maj non rattrapé (V-B8, A, W-B2, W-B3, W-B8)" >&2; err=1; etape_ko "retour arrière : fichiers d'ajout de la version annulée défaits (essai-adapter-retour)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-verification-937cc39 "$PY" -I banc/essai-verification-937cc39.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  vérification de 937cc39 : lien suivi par root (verrou, journal des envois), service du portail inscriptible hors de son dossier, switchs.conf ou réglages de sécurité repris de l'archive, règles Suricata aveugles, sauvegarde trop large, repli sans référence, verrou sans fin, état non contrôlé ou adaptateur muet" >&2; err=1; etape_ko "vérification de 937cc39 (essai-verification-937cc39)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-verification-732d921 "$PY" -I banc/essai-verification-732d921.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  vérification de 732d921 : restauration d'un switch à secrets impossible, import des évènements du portail qui lève ou fuit, réglages de sécurité ou règles hors plage repris de l'archive, opérations du portail lancées hors verrou, abonnement trop large" >&2; err=1; etape_ko "vérification de 732d921 (essai-verification-732d921)" "$rc"; }
@@ -205,19 +205,19 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   if [ "$ROOT_OK" = 1 ]; then ( cd "$RACINE" && garde_hd essai-pont-retour bash banc/essai-pont-retour.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  activation du pont : « netplan try » ou retour arrière non armé avant le changement (P29-PONT)" >&2; err=1; etape_ko "activation du pont : retour arrière (P29-PONT)" $rc; }; else NON_JOUES_ROOT="$NON_JOUES_ROOT essai-pont-retour"; fi
   if [ "$ROOT_OK" = 1 ]; then ( cd "$RACINE" && garde_hd essai-cartes-clients-netns bash banc/essai-cartes-clients-netns.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  cartes des clients (2 à 11 ports, eth*/eno*/enp*s*/ens*, numérotation à 0 ou 1) : choix, refus ou pare-feu en défaut (essai-cartes-clients-netns)" >&2; err=1; etape_ko "cartes des clients (essai-cartes-clients-netns)" "$rc"; }; else NON_JOUES_ROOT="$NON_JOUES_ROOT essai-cartes-clients-netns"; fi
   if [ "$ROOT_OK" = 1 ]; then ( cd "$RACINE" && garde_hd essai-dns-local bash banc/essai-dns-local.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  DNS local d'Ubuntu : écouteur de resolved non coupé ou non remis (Unbound ne démarrerait pas) (essai-dns-local)" >&2; err=1; etape_ko "DNS local d'Ubuntu (essai-dns-local)" "$rc"; }; else NON_JOUES_ROOT="$NON_JOUES_ROOT essai-dns-local"; fi
-  ( cd "$RACINE" && garde_hd essai-ui-reprise python3 -I banc/essai-ui-reprise.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  interface : reprise après code sans jeton, double clic ou formulaire tronqué qui coupe l'isolement, déconnexion sans jeton (revue de sécurité 8, 29 ; 77 = sauté = échec)" >&2; err=1; etape_ko "reprise et déconnexion de l'interface (essai-ui-reprise)" "$rc"; }
-  # passage 30 : volet INTERFACE d'essai-elevation (vrai FastAPI, vrai service d'actions, codes TOTP) ; jamais lancé
+  ( cd "$RACINE" && garde_hd essai-ui-reprise python3 -I banc/essai-ui-reprise.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  interface : reprise après code sans jeton, double clic ou formulaire tronqué qui coupe l'isolement, déconnexion sans jeton (77 = sauté = échec)" >&2; err=1; etape_ko "reprise et déconnexion de l'interface (essai-ui-reprise)" "$rc"; }
+  # volet INTERFACE d'essai-elevation (vrai FastAPI, vrai service d'actions, codes TOTP) ; jamais lancé
   # jusqu'ici, il aurait vu /reglages refuser tout enregistrement sans courriel d'alerte (trouvé en vrai navigateur)
   ( cd "$RACINE" && garde_hd essai-elevation python3 -I banc/essai-elevation.py interface ) >>"$sortie" 2>&1 || { rc=$?; echo "  interface : code d'élévation, reprise après code ou réglages de /reglages refusés à tort (essai-elevation interface)" >&2; err=1; etape_ko "élévation par code dans l'interface (essai-elevation interface)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-interfaces python3 -I banc/essai-interfaces.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  page Interfaces et ports : essai, confirmation, retour ou code d'élévation en défaut (essai-interfaces, jamais lancé avant le passage 30)" >&2; err=1; etape_ko "page Interfaces et ports (essai-interfaces)" "$rc"; }
-  if [ "$ROOT_OK" = 1 ]; then ( cd "$RACINE" && garde_hd essai-arbre-signe bash banc/essai-arbre-signe.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  installation : étiquette signée par une autre clé que celle de l'éditeur acceptée, ou configuration .git du dépôt exécutée (revue de sécurité 1)" >&2; err=1; etape_ko "signataire de l'étiquette (essai-arbre-signe)" "$rc"; }; else NON_JOUES_ROOT="$NON_JOUES_ROOT essai-arbre-signe"; fi
-  ( cd "$RACINE" && garde_hd essai-mode-install bash banc/essai-mode-install.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  installation : une machine en banc peut être réinstallée en production (ou l'inverse) sans refus (revue de sécurité 16)" >&2; err=1; etape_ko "mode d'installation figé (essai-mode-install)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-routeur-netplan python3 -I banc/essai-routeur-netplan.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  mode routeur : carte d'administration perdue, ou configuration réseau d'origine écrasée ou supprimée (revue de sécurité 11)" >&2; err=1; etape_ko "configuration réseau gardée en mode routeur (essai-routeur-netplan)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-agent-windows-integrite python3 -I banc/essai-agent-windows-integrite.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  agent Windows : programme non authentifié exécuté en administrateur, ou SHA-256 affiché par la box faux (revue de sécurité 2)" >&2; err=1; etape_ko "intégrité de l'agent Windows (essai-agent-windows-integrite)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-maj-revue bash banc/essai-maj-revue.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  mises à jour : ordre de clé rejoué qui révoque la clé active, reprise qui laisse une version sans contrôle, ou plancher désarmé (revue de sécurité 14, 15, 20)" >&2; err=1; etape_ko "mises à jour (essai-maj-revue)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-arp-switchs bash banc/essai-arp-switchs.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  garde ARP des switchs vidée en silence sur fichier illisible (revue de sécurité 22)" >&2; err=1; etape_ko "garde ARP des switchs (essai-arp-switchs)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-revue-bas bash banc/essai-revue-bas.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  alerte Suricata fausse en mode strict, pont réglable ignoré à la désinstallation, ou secret exposé à l'installation (revue de sécurité 24, 25, 26)" >&2; err=1; etape_ko "constats bas de la revue de sécurité (essai-revue-bas)" "$rc"; }
-  ( cd "$RACINE" && garde_hd essai-action-concurrence "$PY" -B banc/essai-action-concurrence.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  deux opérations root simultanées se remplacent leur plan réseau ou leur archive à installer (revue de sécurité 21)" >&2; err=1; etape_ko "concurrence des opérations root (essai-action-concurrence)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-interfaces python3 -I banc/essai-interfaces.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  page Interfaces et ports : essai, confirmation, retour ou code d'élévation en défaut (essai-interfaces)" >&2; err=1; etape_ko "page Interfaces et ports (essai-interfaces)" "$rc"; }
+  if [ "$ROOT_OK" = 1 ]; then ( cd "$RACINE" && garde_hd essai-arbre-signe bash banc/essai-arbre-signe.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  installation : étiquette signée par une autre clé que celle de l'éditeur acceptée, ou configuration .git du dépôt exécutée" >&2; err=1; etape_ko "signataire de l'étiquette (essai-arbre-signe)" "$rc"; }; else NON_JOUES_ROOT="$NON_JOUES_ROOT essai-arbre-signe"; fi
+  ( cd "$RACINE" && garde_hd essai-mode-install bash banc/essai-mode-install.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  installation : une machine en banc peut être réinstallée en production (ou l'inverse) sans refus" >&2; err=1; etape_ko "mode d'installation figé (essai-mode-install)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-routeur-netplan python3 -I banc/essai-routeur-netplan.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  mode routeur : carte d'administration perdue, ou configuration réseau d'origine écrasée ou supprimée" >&2; err=1; etape_ko "configuration réseau gardée en mode routeur (essai-routeur-netplan)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-agent-windows-integrite python3 -I banc/essai-agent-windows-integrite.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  agent Windows : programme non authentifié exécuté en administrateur, ou SHA-256 affiché par la box faux" >&2; err=1; etape_ko "intégrité de l'agent Windows (essai-agent-windows-integrite)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-maj-revue bash banc/essai-maj-revue.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  mises à jour : ordre de clé rejoué qui révoque la clé active, reprise qui laisse une version sans contrôle, ou plancher désarmé" >&2; err=1; etape_ko "mises à jour (essai-maj-revue)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-arp-switchs bash banc/essai-arp-switchs.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  garde ARP des switchs vidée en silence sur fichier illisible" >&2; err=1; etape_ko "garde ARP des switchs (essai-arp-switchs)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-revue-bas bash banc/essai-revue-bas.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  alerte Suricata fausse en mode strict, pont réglable ignoré à la désinstallation, ou secret exposé à l'installation" >&2; err=1; etape_ko "constats bas de la revue de sécurité (essai-revue-bas)" "$rc"; }
+  ( cd "$RACINE" && garde_hd essai-action-concurrence "$PY" -B banc/essai-action-concurrence.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  deux opérations root simultanées se remplacent leur plan réseau ou leur archive à installer" >&2; err=1; etape_ko "concurrence des opérations root (essai-action-concurrence)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-logrotate-copies bash banc/essai-logrotate-copies.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  copies de sauvegarde dans /etc/logrotate.d : logrotate en échec toutes les heures (P29-LOGROTATE)" >&2; err=1; etape_ko "copies hors de logrotate.d (essai-logrotate-copies)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-ports-admin python3 -I banc/essai-ports-admin.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  cartes réseau : la carte de l'administration en cours pourrait être prise côté PC ou mise dans le pont (P26-ADMIN)" >&2; err=1; etape_ko "cartes d'administration (essai-ports-admin)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-ports bash banc/essai-ports.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  cartes réseau : nom codé en dur, ou port disparu non re-détecté / sans alerte (P26-PORTS)" >&2; err=1; etape_ko "cartes réseau non re-détectées (P26-PORTS)" "$rc"; }
@@ -239,7 +239,7 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   ( cd "$RACINE" && garde_hd essai-arret-propre bash banc/essai-arret-propre.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  batterie : un TERM/INT ne finit pas la série, ne remet pas l'état ou n'est pas compté comme un échec" >&2; err=1; etape_ko "arrêt propre de la batterie (ARRÊT-PROPRE)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-garde-ids "$PY" -B banc/essai-garde-ids.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  inspection nulle (files manquantes + 0 paquet) : une des deux alertes, le texte réel ou le courriel traduit manque" >&2; err=1; etape_ko "inspection nulle signalée (P14B-GARDE-IDS)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-noms-attendus bash banc/essai-noms-attendus.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  batterie : noms attendus / portail réel / câblage de la garde de sortie en défaut" >&2; err=1; etape_ko "noms attendus et portail réel de la batterie (P14B-NOMS)" "$rc"; }
-  # P31-ORPHELINS (16/12/2026) : essais écrits mais joués NULLE PART jusque-là (ni porte ni batterie) ; tout essai
+  # 16/12/2026 : essais écrits mais joués NULLE PART jusque-là (ni porte ni batterie) ; tout essai
   # banc/essai-* et banc/preuve-* doit être joué ici, par la batterie, ou figurer dans banc/essais-exceptions.txt.
   ( cd "$RACINE" && garde_hd essai-references-essais "$PY" -I banc/essai-references-essais.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  un essai ou une preuve du banc n est joué nulle part (essai-references-essais.py)" >&2; err=1; etape_ko "un essai ou une preuve du banc n est joué nulle part (essai-references-essais.py)" "$rc"; }
   ( cd "$RACINE" && garde_hd essai-acme-webroot "$PY" -I banc/essai-acme-webroot.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  jetons ACME de la page de blocage (essai-acme-webroot.py)" >&2; err=1; etape_ko "jetons ACME de la page de blocage (essai-acme-webroot.py)" "$rc"; }
@@ -294,7 +294,7 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
   ( cd "$RACINE" && garde_hd essai-preuve-antivirus-a-blanc bash banc/essai-preuve-antivirus-a-blanc.sh ) >>"$sortie" 2>&1 || { rc=$?; echo "  preuve-antivirus : ordre arrêt/masque/restauration ou trap incorrects" >&2; err=1; etape_ko "preuve-antivirus : ordre arrêt/masque/restauration ou trap incorrects" $rc; }
   ( cd "$RACINE" && garde_hd essai-antivirus "$PY" -I banc/essai-antivirus.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  antivirus du courrier : panne de clamd sans relance ou sans alerte" >&2; err=1; etape_ko "antivirus du courrier : panne de clamd sans relance ou sans alerte" $rc; }
   ( cd "$RACINE" && garde_hd essai-sortie-json "$PY" -I banc/essai-sortie-json.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  sortie JSON : une réponse JSON mêlée au journal ou à une sortie héritée" >&2; err=1; etape_ko "sortie JSON : une réponse JSON mêlée au journal ou à une sortie héritée" $rc; }
-  ( cd "$RACINE" && garde_hd essai-netns-seccomp "$PY" -I banc/essai-netns-seccomp.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  « ip netns exec » sous un filtre d'appels système sans mount (passage 11b)" >&2; err=1; etape_ko "« ip netns exec » sous un filtre d'appels système sans mount (passage 11b)" $rc; }
+  ( cd "$RACINE" && garde_hd essai-netns-seccomp "$PY" -I banc/essai-netns-seccomp.py ) >>"$sortie" 2>&1 || { rc=$?; echo "  « ip netns exec » sous un filtre d'appels système sans mount" >&2; err=1; etape_ko "« ip netns exec » sous un filtre d'appels système sans mount" $rc; }
   echo "contrôle 4/5 : démarrage à blanc de l'agent et alertes de panne" >&2
   if [ "$(id -u)" = 0 ] && command -v nft >/dev/null && command -v unshare >/dev/null; then
     garde_hd essai-pare-feu-nft bash "$RACINE/banc/essai-pare-feu-nft.sh" >>"$sortie" 2>&1 || { rc=$?; echo "  jeu de règles refusé par « nft -c »" >&2; err=1; etape_ko "jeu de règles refusé par « nft -c »" $rc; }
@@ -309,7 +309,7 @@ echo "contrôle 3/5 : codes de retour des scripts du banc" >&2
     echo "  exige root : « nft -c » impossible ici (root, nft et unshare requis) : version NON livrable" >&2; err=1; etape_ko "contrôle 5 exige root (nft -c, unshare)" 1
   fi
   echo "contrôle 5/5 : jeu de règles complet passé à « nft -c »" >&2
-  # Y-B10 : passage de fin, une fois, SIGPIPE IGNORÉ (production : unités systemd) ; tube fermé ou hors dossier = refus
+  # passage de fin, une fois, SIGPIPE IGNORÉ (production : unités systemd) ; tube fermé ou hors dossier = refus
   # REJEU-NOMME (après 3127133) : l'essai en échec est NOMMÉ (« REJEU-ECHEC <essai> (code N) ») dans REFUS ÉTAPE
   if ! garde_hd_rejouer; then
     if ! grep -q '^TUBE-FERMÉ\|^HORS-DOSSIER' "$GARDE_HD_JOURNAL" 2>/dev/null; then
@@ -343,7 +343,7 @@ if [ "${IANPF_CONSTRUIRE_CASSEE:-0}" = 1 ]; then
   [ "$ESSAI" = 1 ] && [ "$MB" = banc ] || { echo "REFUS : IANPF_CONSTRUIRE_CASSEE seulement avec --cle-essai sur le banc" >&2; exit 1; }
   echo "ATTENTION : contrôles avant paquet SAUTÉS (version volontairement cassée d'une preuve du banc)" >&2
 else
-  # passage 30 : MODE=banc dans un modèle = refus IMMÉDIAT (avant plusieurs minutes de contrôles) ; même contrôle
+  # MODE=banc dans un modèle = refus IMMÉDIAT (avant plusieurs minutes de contrôles) ; même contrôle
   # repris plus bas sur l'archive elle-même
   if grep -rlE '^[[:space:]]*MODE=["]?banc' --exclude='*.bak*' "$RACINE/etc" >/dev/null 2>&1; then
     echo "REFUS : MODE=banc dans un modèle livré :" >&2; grep -rlE '^[[:space:]]*MODE=["]?banc' --exclude='*.bak*' "$RACINE/etc" >&2; exit 1
@@ -380,7 +380,7 @@ cle pkey -in "$CLE_ABS" -noout -text 2>/dev/null | grep -q 'ED25519 Private-Key'
 [[ ${SOURCE_DATE_EPOCH:-} =~ ^[0-9]{9,11}$ ]] || { echo "SOURCE_DATE_EPOCH requis (date de la version en secondes, ex. \$(date -d 2026-12-01 +%s))" >&2; exit 1; }
 
 TRAVAIL=$(mktemp -d)
-# INCIDENT-SOURCES (10/12/2026) : le dossier de construction est une COPIE jetable ; jamais vide, « / », la racine des
+# 10/12/2026 : le dossier de construction est une COPIE jetable ; jamais vide, « / », la racine des
 # sources ni un dossier dessous (tout retrait s'y fait, jamais dans l'arbre)
 case "$TRAVAIL" in ""|/|"$RACINE"|"$RACINE"/*|/mnt/?|/mnt/?/) echo "REFUS : dossier de construction interdit : '$TRAVAIL'" >&2; exit 1 ;; esac
 [ -d "$TRAVAIL" ] && [ -z "$(ls -A "$TRAVAIL")" ] || { echo "REFUS : dossier de construction non vide ou absent : '$TRAVAIL'" >&2; exit 1; }
@@ -418,10 +418,10 @@ fi
 printf 'LICENCE\tLICENCE\n' >> "$LISTE"
 [ -f "$RACINE/COPYING" ] || { echo "COPYING manquant" >&2; exit 1; }
 printf 'COPYING\tCOPYING\n' >> "$LISTE"
-# audit interne MAJ-1 : l'installateur lui-même est couvert par la signature et par SHA256SUMS
+# l'installateur lui-même est couvert par la signature et par SHA256SUMS
 [ -f "$RACINE/install.sh" ] || { echo "install.sh manquant" >&2; exit 1; }
 printf 'install.sh\tinstall.sh\n' >> "$LISTE"
-# audit interne MAJ-12 : notes internes d'intégration et de reprise du banc (adresses, comptes d'essai) jamais livrées
+# notes internes d'intégration et de reprise du banc (adresses, comptes d'essai) jamais livrées
 sed -i '/^docs\/integration\//d' "$LISTE"
 sort -t$'\t' -k2,2 -o "$LISTE" "$LISTE"
 
@@ -466,9 +466,9 @@ suricata	GPL-2.0-only	requis
 suricata-update	GPL-2.0-only	requis
 crowdsec	MIT	requis
 crowdsec-firewall-bouncer	MIT	requis
-crowdsec-firewall-bouncer-nftables	MIT	requis	dépôt signé de l'éditeur (D15), à la place du précédent
-ca-certificates	MPL-2.0 AND GPL-2.0-or-later	requis	dépôts signés des éditeurs (D15)
-gnupg	GPL-3.0-or-later	requis	vérification des clés des dépôts (D15), outil séparé, non lié
+crowdsec-firewall-bouncer-nftables	MIT	requis	dépôt signé de l'éditeur, à la place du précédent
+ca-certificates	MPL-2.0 AND GPL-2.0-or-later	requis	dépôts signés des éditeurs
+gnupg	GPL-3.0-or-later	requis	vérification des clés des dépôts, outil séparé, non lié
 unbound	BSD-3-Clause	requis
 unbound-anchor	BSD-3-Clause	requis
 rspamd	Apache-2.0	requis
@@ -561,11 +561,11 @@ for ligne in open(deps_path, encoding="utf-8"):
     deps.append((nom, lic, portee, note))
 
 # cohérence : tout paquet installé par install.sh doit être déclaré dans la SBOM.
-# P21 (11/12/2026) : la lecture ignore les commentaires shell et le texte entre guillemets (messages « echo ») ;
+# 11/12/2026 : la lecture ignore les commentaires shell et le texte entre guillemets (messages « echo ») ;
 # chaque jeton restant d'une ligne d'installation doit être une option, un descripteur de redirection, une variable
 # résolue par une affectation simple de install.sh, ou un nom de paquet Debian valide — sinon REFUS (rien n'est
-# ignoré en silence). Avant P21, le commentaire P19 « … vers le candidat … gnupg 2.4.8-4ubuntu3.1 » donnait
-# 7 faux paquets et refusait la construction au banc (passage 21, preuve-maj §13).
+# ignoré en silence). Avant, un commentaire « … vers le candidat … gnupg 2.4.8-4ubuntu3.1 » donnait
+# 7 faux paquets et refusait la construction au banc (preuve-maj §13).
 NOM_DEBIAN = re.compile(r"[a-z0-9][a-z0-9.+-]+")   # Debian Policy §5.6.1 (au moins 2 caractères)
 
 def ligne_utile(l):

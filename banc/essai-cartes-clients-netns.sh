@@ -170,12 +170,12 @@ cas_admin() {   # cas_admin <lettre> <carte admin> <cartes du pont dans l'ordre 
   ip -n "$(cli "$W")" addr add 10.77.0.20/24 dev c0; ip -n "$(cli "$Ln")" addr add 10.77.0.30/24 dev c0
   [ -n "$C" ] && ip -n "$(cli "$C")" addr add 10.77.0.40/24 dev c0
   ecoute
-  # revue de sécurité n° 5 : une AUTRE carte hors pont avec adresse privée (type docker0) ne doit rien ouvrir
+  # revue de sécurité : une AUTRE carte hors pont avec adresse privée (type docker0) ne doit rien ouvrir
   ip netns add "cli-dk$L"; ESP+=("cli-dk$L"); bx ip link del docker0 2>/dev/null
   bx ip link add docker0 type veth peer name c0 netns "cli-dk$L"; bx ip addr add 172.17.0.1/16 dev docker0; bx ip link set docker0 up
   ip -n "cli-dk$L" addr add 172.17.0.2/16 dev c0; ip -n "cli-dk$L" link set c0 up
   pare_feu "$W" "$Ln" "$C" "$S" "$A"; v "($L) jeu de règles complet généré et CHARGÉ (ADMIN_CARTE=$A)" $? "$(head -c 300 "$T/nft.err" 2>/dev/null)"
-  joint "cli-dk$L" 172.17.0.1 22; [ $? != 0 ]; v "($L) revue de sécurité 5 : SSH par une autre carte hors pont (docker0, 172.17.0.0/16) : refusé" $?
+  joint "cli-dk$L" 172.17.0.1 22; [ $? != 0 ]; v "($L) revue de sécurité : SSH par une autre carte hors pont (docker0, 172.17.0.0/16) : refusé" $?
   joint "$(cli "$A")" 192.168.60.1 22; v "($L) SSH par la carte d'administration $A (hors pont) : ouvert" $?
   joint "$(cli "$A")" 192.168.60.1 8443; v "($L) interface par la carte d'administration $A : ouverte" $?
   joint "$(cli "$Ln")" 10.77.0.1 22; v "($L) SSH depuis un PC ($Ln) : ouvert" $?

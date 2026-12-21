@@ -1,4 +1,4 @@
 #!/bin/sh
-# IA-N Pare-feu — contrat D13/D12-bis : poste qui rate SSH sur la box. Voir ianpf-ssh-local.
+# IA-N Pare-feu — poste qui rate SSH sur la box. Voir ianpf-ssh-local.
 #   ianpf-ssh-bloquer <ip>   administration : refusé (3) ; interne : port 22 seul 15 min ; autre : banni en entier
 exec /usr/bin/python3 -I /opt/ianpf/bin/ianpf-ssh-local --bloquer "$@"

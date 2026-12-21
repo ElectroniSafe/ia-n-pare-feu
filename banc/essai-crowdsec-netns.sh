@@ -1,10 +1,10 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (compte sans droits, aucun réseau, aucun CrowdSec réel) des régressions du passage 10
+# IA-N Pare-feu — essai HORS LIGNE (compte sans droits, aucun réseau, aucun CrowdSec réel) des régressions du 09/12/2026
 # (09/12/2026) autour de l'API locale de CrowdSec quand elle écoute dans l'espace réseau de la box (NETNS, banc rp-box) :
 #   1. bin/ianpf-ssh-local : cscli lancé dans l'espace NETNS (bannissement d'une adresse d'Internet, rejeu R16 ; passage
 #      du minuteur tué à 90 s quand cscli, hors espace, réessayait sur « connection refused ») ;
 #   2. bin/ianpf-crowdsec-capi : purge des décisions CAPI / lists dans l'espace NETNS quand le partage est « non »
-#      (D-CAPI-1 : elles restaient appliquées au banc) ; NETNS vide (production) : cscli lancé tel quel ;
+#      (elles restaient appliquées au banc) ; NETNS vide (production) : cscli lancé tel quel ;
 #   3. bin/ianpf-inspection-garde : transit CrowdSec INCOMPLET (ensemble créé à la volée par le videur après le
 #      chargement, sans règle de transit, rejeu R10) détecté et reposé.
 # Faux « ip » et faux « cscli » qui notent leurs arguments ; rien n'est exécuté dans un vrai espace de noms.
@@ -91,7 +91,7 @@ else
   v "garde : fonction transit_incomplet présente dans bin/ianpf-inspection-garde" 1 "(absente)"
 fi
 # P16S (10/12/2026) : depuis CROWDSEC-PROTÉGÉ (6b66155) la condition est « transit_incomplet … || proteges_incomplet … » :
-# même branche, même reprise « ianpf-pare-feu --crowdsec » ; l'essai exigeait la ligne d'avant mot pour mot
+# même branche, même reprise « ianpf-pare-feu --crowdsec » ; l'essai exigeait la ligne d'avant à l'identique
 E_TI='^elif transit_incomplet "\$regles"( \|\| [a-z_]+ "\$regles")*; then$'
 grep -Eq "$E_TI" "$G" && grep -E -A3 "$E_TI" "$G" | grep -q 'ianpf-pare-feu --crowdsec'
 v "garde : transit incomplet -> « ianpf-pare-feu --crowdsec » (chaque minute)" $?

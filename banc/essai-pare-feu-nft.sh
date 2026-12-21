@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — essai HORS LIGNE : le jeu de règles COMPLET produit par bin/ianpf-pare-feu est accepté par nftables,
-# dans plusieurs configurations (passage 8 du 09/12 : « ${SSH_EXEMPTS4:+… { … } …} » coupait l'expansion à la 1re
+# dans plusieurs configurations (09/12/2026 : « ${SSH_EXEMPTS4:+… { … } …} » coupait l'expansion à la 1re
 # accolade, nftables refusait TOUT le jeu, la box gardait les règles de la version précédente, et aucun essai ne
 # le voyait).
 #
@@ -97,17 +97,17 @@ essai() {   # essai <nom> <lignes de conf en plus> [reseau.json] [motif attendu]
 }
 
 essai pont-sans-exemption ''
-# preuve-vpn S5 (passage 10) : la garde de routage du mode pont doit rester générée après le correctif d'accolade
+# preuve-vpn S5 (09/12/2026) : la garde de routage du mode pont doit rester générée après le correctif d'accolade
 # (« ${ex4}counter ») : ianpf_vpn.py la cherche par son nom avant d'activer le routage vers un site
 # (docs/INTEGRATION-vpn.md : DEUX lignes, toutes deux avec l'exception « ct mark & 0x20000000 == 0 »)
 ng=$(grep -c 'meta mark & 0xf0 != 0 meta mark & 0x0f == 0 ct state != { established, related } ct mark & 0x20000000 == 0 counter drop comment "garde-routage"' "$D/pont-sans-exemption.nft")
 nl=$(grep -c 'meta mark & 0xf0 != 0 meta mark & 0x0f == 0 ct state != { established, related } ct mark & 0x20000000 == 0 counter limit rate 5/second log prefix "ianpf-zone "' "$D/pont-sans-exemption.nft")
 v "pont-sans-exemption : garde-routage présente (1 ligne « drop » nommée + 1 ligne journalisée)" "$([ "$ng" = 1 ] && [ "$nl" = 1 ]; echo $?)" "drop=$ng journal=$nl"
-# revue de sécurité n° 5 (15/12) : carte d'administration HORS pont en LISTE POSITIVE (ADMIN_CARTE) : ouverte en SSH et
+# revue de sécurité (15/12) : carte d'administration HORS pont en LISTE POSITIVE (ADMIN_CARTE) : ouverte en SSH et
 # interface AVANT le refus « zone non autorisée » ; sans ADMIN_CARTE, AUCUNE exception hors pont (docker0, virbr0…)
 F="$D/pont-sans-exemption.nft"
 ! grep -q 'administration : carte' "$F"; v "pont sans ADMIN_CARTE : aucune exception d'administration hors pont" $?
-! grep -q 'iifname != { "[^"]*", "[^"]*" } iifname != { "ppp' "$F"; v "plus aucune exception « toute carte hors pont » (revue de sécurité 5)" $?
+! grep -q 'iifname != { "[^"]*", "[^"]*" } iifname != { "ppp' "$F"; v "plus aucune exception « toute carte hors pont » (revue de sécurité)" $?
 essai pont-carte-admin 'ADMIN_CARTE=eno2'
 F="$D/pont-carte-admin.nft"
 la=$(grep -n 'comment "administration : carte d.administration eno2 (ADMIN_CARTE)"' "$F" | head -1 | cut -d: -f1)

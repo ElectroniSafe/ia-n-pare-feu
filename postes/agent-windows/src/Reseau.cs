@@ -120,7 +120,7 @@ namespace IAN.Agent
         {
             code = (code ?? "").Replace("-", "").Replace(" ", "").ToUpperInvariant();
             if (code.Length != 16) throw new ErreurBox(0, "code d'appairage : 16 caractères attendus");
-            Dossiers.Preparer();   // audit VPN-2 : dossier contrôlé AVANT tout échange (jamais de jeton dans un dossier douteux)
+            Dossiers.Preparer();   // dossier contrôlé AVANT tout échange (jamais de jeton dans un dossier douteux)
             string empreinte = Normaliser(empreinteAttendue);
             var nonceB = new byte[32];
             using (var g = RandomNumberGenerator.Create()) g.GetBytes(nonceB);

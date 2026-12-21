@@ -25,7 +25,7 @@ os.environ["IANPF_COURRIER_LISTES"] = os.path.join(TMP, "menaces.zone")
 os.environ["IANPF_CLAMD"] = os.path.join(TMP, "pas-de-clamd")
 os.environ["IANPF_RSPAMD"] = "http://127.0.0.1:9"          # aucun Rspamd ici : l'analyse doit s'en passer
 os.environ["IANPF_RSPAMD_CTRL"] = "http://127.0.0.1:9"
-# REJEU COURRIER (passage 12 : 147 réussis, 17 échoués au banc, 164/0 hors banc) : l'essai n'a PAS de ClamAV
+# REJEU COURRIER (10/12/2026 : 147 réussis, 17 échoués au banc, 164/0 hors banc) : l'essai n'a PAS de ClamAV
 # (IANPF_CLAMD ci-dessus) ; en « auto », la présence de /usr/sbin/clamd sur la MACHINE qui joue l'essai rendait
 # l'antivirus « attendu », donc chaque message « non analysé » -> signalé -> section L (défi) entière en « suspect ».
 # Le résultat ne dépend plus de la machine : antivirus non attendu ici (le cas « attendu mais muet » est prouvé
@@ -33,7 +33,7 @@ os.environ["IANPF_RSPAMD_CTRL"] = "http://127.0.0.1:9"
 os.environ["IANPF_COURRIER_ANTIVIRUS"] = "non"
 os.environ.pop("IANPF_COURRIER_CA_BANC", None)
 
-# NOMS-DNS-HORS-LISTE (passage 12) : « serveur-inexistant.invalid » était demandé (A et AAAA) au résolveur de l'hôte.
+# NOMS-DNS-HORS-LISTE (10/12/2026) : « serveur-inexistant.invalid » était demandé (A et AAAA) au résolveur de l'hôte.
 # AUCUNE résolution réelle dans cet essai : adresse littérale et « localhost » (boucle locale) répondues sans
 # requête ; tout autre nom = « introuvable » (gaierror), noté, et seuls les noms DÉCLARÉS ici sont admis (contrôle Z).
 import socket as _socket

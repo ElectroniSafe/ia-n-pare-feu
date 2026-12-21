@@ -3,7 +3,7 @@
 # du 09/12/2026 (audit DUR-6). Valable pour Rspamd 3.8 (universe) et 4.x (dépôt de l'éditeur).
 #   1. modèles etc/rspamd/local.d (hors ligne, partout) : fuzzy_check « enabled = false », aucune règle fuzzy ni
 #      serveur externe, RSPAMD_EMAILBL, RSPAMD_URIBL, MSBL_EBL et SURBL_HASHBL coupées, asn coupé, PhishTank et OpenPhish coupés ;
-#   1b. D-RSPAMD-SURBL (09/12/2026) : module rbl COUPÉ EN ENTIER, ou TOUTES ses listes d'origine coupées (sinon
+#   1b. 09/12/2026 : module rbl COUPÉ EN ENTIER, ou TOUTES ses listes d'origine coupées (sinon
 #      « il a manqué SURBL ») ; url_redirector coupé ; cartes maps.rspamd.com lues dans un miroir LOCAL (install.sh) ;
 #      réactivation seulement par bin/ianpf-courrier-tiers (case cochée : override.d/rbl.conf « enabled = true ») ;
 #   2. configuration PRODUITE (sur une box ou le banc, si rspamadm est là) : « rspamadm configdump -j » de chaque
@@ -57,7 +57,7 @@ verifier("aucun modèle local.d ne cite rspamd.com hors commentaire", "rspamd.co
 rb = lire("rbl.conf")
 for r in ("RSPAMD_EMAILBL", "RSPAMD_URIBL", "MSBL_EBL", "SURBL_HASHBL"):
     verifier(f"modèle rbl : {r} coupée", re.search(r + r"\s*\{\s*enabled\s*=\s*false\s*;\s*\}", rb) is not None, rb)
-# --- 1b. D-RSPAMD-SURBL (09/12/2026) : toutes les listes d'origine (règles du module rbl de Rspamd 4.3.2) ; si
+# --- 1b. 09/12/2026 : toutes les listes d'origine (règles du module rbl de Rspamd 4.3.2) ; si
 # /etc/rspamd/modules.d/rbl.conf est là (box, banc), ses règles sont lues en plus
 DEFAUTS = {"spamhaus", "mailspike", "sem", "semIPv6", "dnswl", "virusfree", "blocklistde", "dnswl_dwl", "RSPAMD_EMAILBL",
            "MSBL_EBL", "SURBL_MULTI", "SURBL_HASHBL", "URIBL_MULTI", "RSPAMD_URIBL", "DBL", "SEM_URIBL_UNKNOWN",
@@ -166,7 +166,7 @@ else:
 RA = shutil.which("rspamadm")
 # P16Q (10/12/2026) : « rspamadm » initialise le résolveur de Rspamd sur /etc/resolv.conf AVANT de lire la
 # configuration (dns.nameserver de options.inc ignoré à ce stade) : sur le banc, une connexion TCP vers 127.0.0.53:53
-# (systemd-resolved) par appel, 5 SYN jetés par la garde -> preuve-rejeu-courrier rc=97 (passage 16 quinquies).
+# (systemd-resolved) par appel, 5 SYN jetés par la garde -> preuve-rejeu-courrier rc=97 (10/12/2026).
 # configdump n'a besoin d'AUCUN réseau : il est lancé dans un espace réseau VIDE (unshare -n, bouclage seul), où
 # aucun paquet ne peut quitter le processus. Sans unshare (pas root), la partie 2 est SAUTÉE, jamais jouée sur le réseau.
 HORS_RESEAU = ["unshare", "--net", "--", "sh", "-c", 'ip link set lo up 2>/dev/null; exec "$0" "$@"']

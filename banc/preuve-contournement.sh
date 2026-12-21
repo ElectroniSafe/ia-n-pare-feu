@@ -141,12 +141,12 @@ flux() {
 }
 
 # --- 0. réglages livrés
-# K0 (passage 10, 09/12) : Suricata tournait avec 5 règles (règles ET illisibles, « No rule files match » en simple
+# K0 (09/12) : Suricata tournait avec 5 règles (règles ET illisibles, « No rule files match » en simple
 # avertissement) et D1-D4 étaient à 0 alerte sans qu'aucune erreur ne le dise. On exige maintenant, AVANT les attaques :
 # plus de 1000 règles chargées au dernier chargement (règles en échec notées ; D1, D3, D4 prouvent les sids utiles) (jeu ET Open ou jeu de RÉFÉRENCE embarqué,
 # regles/reference-et-open.rules, licence BSD d'ET), et les sids attendus par D1/D3 et D4 présents dans les fichiers lus.
 SLOG=/var/log/ianpf/suricata/suricata.log
-# passage 30 (16/12) : logrotate tourne vraiment depuis P29-LOGROTATE ; le dernier chargement peut être dans
+# 16/12 : logrotate tourne vraiment depuis P29-LOGROTATE ; le dernier chargement peut être dans
 # suricata.log.N.gz (K0 lisait « ? règles » à 08:xx). Lus du plus ancien au plus récent, comme batterie-fonctions.sh.
 chg=$( { for f in $(ls -1 "$SLOG".*.gz 2>/dev/null | sort -t. -k3,3nr); do zcat -f "$f"; done; cat "$SLOG"; } 2>/dev/null \
   | grep "rules successfully loaded" | tail -1)
@@ -159,7 +159,7 @@ r K0 "Règles réellement chargées par Suricata (sans réseau : jeu ET Open ou 
 d=$(suricata -c /etc/ianpf/suricata.yaml --dump-config 2>/dev/null)
 fo=$(sed -n 's/^nfq.fail-open = //p' <<<"$d"); bm=$(sed -n 's/^nfq.bypass-mark = //p' <<<"$d")
 th=$(sed -n 's/^app-layer.protocols.tls.encryption-handling = //p' <<<"$d"); rm_=$(sed -n 's/^runmode = //p' <<<"$d")
-# GEL-SURICATA (10/12/2026, décision de l'éditeur) : fail-open ACTIF par défaut (Internet jamais coupé par
+# GEL-SURICATA (choix ElectroniSafe, 10/12/2026) : fail-open ACTIF par défaut (Internet jamais coupé par
 # une panne de l'inspection), COUPÉ seulement en inspection stricte (/etc/ianpf/inspection-strict = oui)
 fo_att=true; [ "$(head -c 8 /etc/ianpf/inspection-strict 2>/dev/null | tr -cd a-z)" = oui ] && fo_att=false
 r K1 "Réglages Suricata livrés" "workers, fail-open $fo_att (défaut true, false en inspection stricte), repère 32768, TLS chiffré contourné" "runmode=$rm_ fail-open=$fo repère=$bm tls=$th" \
@@ -182,14 +182,14 @@ read -r mo ko m < <(flux tcp 198.51.100.102 3 - 5202)
 r W3 "TCP de protocole inconnu 3 s" "inspecté en entier (pas de repère)" "$mo Mio envoyés, $ko Kio vus par Suricata, marque ${m}" \
   $([ "$m" = 0 ] && [ "$mo" -ge 5 ] && [ "$ko" -ge $(( mo * 1024 * 9 / 10 )) ]; echo $?)
 
-# Adresse jetable 198.51.100.120 (D4, R1) : passage 10, elle était encore dans l'ensemble « crowdsec-blacklists-crowdsec »
+# Adresse jetable 198.51.100.120 (D4, R1) : le 09/12/2026, elle était encore dans l'ensemble « crowdsec-blacklists-crowdsec »
 # du videur (bannissement de 4 h posé à 19:09 par la série PRÉCÉDENTE, « cscli decisions delete » ne l'avait pas retirée de
 # l'ensemble) : D4 et R1 n'atteignaient jamais le serveur (« HTTP 000 », 0 alerte). Avant chaque usage : décision
 # CrowdSec supprimée, élément retiré de TOUS les ensembles des tables crowdsec et de « bannis », puis TÉMOIN : l'adresse
 # ne doit plus figurer nulle part dans les règles de la box. Même attaque, même attente ; seul l'état laissé est remis.
 jetable_libre() {   # jetable_libre <ip> : 0 = absente de toutes les règles de la box
   local t s
-  # passage 10 : « cscli » lancé dans l'espace de l'HÔTE ne joint pas l'API locale de CrowdSec (127.0.0.1:8080 dans
+  # 09/12/2026 : « cscli » lancé dans l'espace de l'HÔTE ne joint pas l'API locale de CrowdSec (127.0.0.1:8080 dans
   # rp-box) : la décision n'était pas supprimée ; lancé dans rp-box, comme le fait le produit (ianpf_commun.debannir)
   $BOX cscli decisions delete --ip "$1" >/dev/null 2>&1
   $BOX nft delete element inet ianpf bannis "{ $1 }" 2>/dev/null

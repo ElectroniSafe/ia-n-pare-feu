@@ -1,5 +1,5 @@
 #!/bin/bash
-# Essai local (sans banc, sans réseau) de la correction du passage 5 (09/12/2026) : suricata du PPA de l'OISF embarque
+# Essai local (sans banc, sans réseau) de la correction du 09/12/2026 : suricata du PPA de l'OISF embarque
 # /usr/bin/suricata-update ; le paquet Ubuntu suricata-update n'est plus demandé avec les dépôts des éditeurs, il est
 # enlevé dans la même transaction s'il est présent, jamais --force-overwrite ; reprise d'un état partiel (dpkg --audit) ;
 # mode distribution : suricata-update d'Ubuntu demandé (suricata d'Ubuntu ne fait que le recommander).

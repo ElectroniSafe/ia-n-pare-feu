@@ -726,7 +726,7 @@ class Essai:
         o.js(f"{f_pm}.querySelector('input[name=passerelle][value=non]').checked = true")   # remise à l'état initial
         o.cliquer_element(f"{f_pm}.querySelector('button.principal')")
         self.confirmer_si_besoin(o)
-        # D-PAGES-PANNE : règles refusées (anciennes gardées) + service en boucle, dans les deux modes, avec « que faire »
+        # règles refusées (anciennes gardées) + service en boucle, dans les deux modes, avec « que faire »
         with urllib.request.urlopen(self.base + "/__essai/panne?etat=2", context=SSL_ESSAI, timeout=15) as r:
             r.read()
         for mode in ("simple", "avance"):
@@ -742,7 +742,7 @@ class Essai:
         self.note("Alertes critiques traduites : règles refusées (anciennes gardées), service en boucle",
                   "REFUSÉES par nftables" in j and "Service suricata du pare-feu en boucle" in j and "msg.pf_" not in j
                   and "msg.service_en_boucle" not in j, f"page={o.chemin()}")
-        # D-DETECTION-1 : alerte « détection d'intrusion inactive » (< 1 h) = feu rouge + bandeau, causes en clair
+        # alerte « détection d'intrusion inactive » (< 1 h) = feu rouge + bandeau, causes en clair
         with urllib.request.urlopen(self.base + "/__essai/panne?etat=3", context=SSL_ESSAI, timeout=15) as r:
             r.read()
         for mode in ("simple", "avance"):
@@ -758,7 +758,7 @@ class Essai:
         self.note("Alerte critique « Détection d'intrusion INACTIVE » traduite, causes en clair",
                   "Détection d'intrusion INACTIVE (la base de règles n'est pas chargée, Suricata ne voit plus" in j
                   and "msg.inspection_detection" not in j, f"page={o.chemin()}")
-        # D-ANTIVIRUS-1 : antivirus du courrier en panne (bandeau rouge 2 modes, alerte traduite, page Courrier) ;
+        # antivirus du courrier en panne (bandeau rouge 2 modes, alerte traduite, page Courrier) ;
         # rétabli (ok) -> bandeau disparu ; non choisi -> « Antivirus non activé », jamais de panne
         def poser_av(n):
             with urllib.request.urlopen(self.base + f"/__essai/panne?etat={n}", context=SSL_ESSAI, timeout=15) as r:
@@ -791,7 +791,7 @@ class Essai:
         self.note("Antivirus non choisi : aucune panne ; page Courrier « Antivirus non activé »",
                   sans and c.strip() == "Antivirus non activé" and not o.js("!!document.querySelector('#sante-antivirus.erreur')"),
                   f"sans panne={sans} ; courrier={c!r}")
-        # D-VIDEUR-1 : réglage du videur refusé -> bandeau (2 modes) + ligne traduite aux Alertes ; refus levé -> plus de bandeau
+        # réglage du videur refusé -> bandeau (2 modes) + ligne traduite aux Alertes ; refus levé -> plus de bandeau
         with urllib.request.urlopen(self.base + "/__essai/panne?etat=4", context=SSL_ESSAI, timeout=15) as r:
             r.read()
         for mode in ("simple", "avance"):
@@ -817,7 +817,7 @@ class Essai:
                   not o.js("!!document.querySelector('#protection-panne')"), f"page={o.chemin()}")
         self.nav.fermer_onglet(o)
 
-    # ---------- 1 septies. écrans D-SYS / D-COU-2 / D-INSTALL-4 : alertes minimales, journaux pseudonymisés, switchs,
+    # ---------- 1 septies. écrans : alertes minimales, journaux pseudonymisés, switchs,
     # accord des options du portail, listes non à jour, santé du courrier
     def envoyer(self, o, js_bouton):
         """Session NON élevée d'abord (le code doit être redemandé), clic, code si demandé
@@ -837,11 +837,11 @@ class Essai:
     def parcours_dsys(self):
         o = self.nav.onglet()
         lire_journal(self.base, 0, abandon=True)
-        # alertes minimales (D-SYS-2) : case décochée par défaut + mention du service tiers, en mode simple
+        # alertes minimales : case décochée par défaut + mention du service tiers, en mode simple
         self.mode("simple"); self.aller(o, "/reglages")
         t = o.etat()["texte"]
         case = o.js("(e => e ? [e.checked, e.form.getAttribute('action')] : null)(document.querySelector('input[name=alerte_detail]'))")
-        self.note("Alertes (D-SYS-2) : case « Envoyer le détail » décochée par défaut, mention du service tiers (mode simple)",
+        self.note("Alertes : case « Envoyer le détail » décochée par défaut, mention du service tiers (mode simple)",
                   case == [False, "/reglages"] and "service tiers" in t and "Une alerte de niveau X" in t, f"case={case}")
         o.js("document.querySelector('input[name=alerte_detail]').checked = true")
         demande, classe, detail, appels = self.envoyer(o, "document.querySelector('input[name=alerte_detail]').form.querySelector('button.principal')")
@@ -861,14 +861,14 @@ class Essai:
         self.aller(o, "/reglages")
         url = o.js("document.querySelector('input[name=ntfy]').value") or ""
         sujet = url.rsplit("/", 1)[-1]
-        self.note("ntfy (D-SYS-2) : sujet court signalé, « Générer un sujet aléatoire » pose un sujet de 22 caractères ou plus",
+        self.note("ntfy : sujet court signalé, « Générer un sujet aléatoire » pose un sujet de 22 caractères ou plus",
                   court and classe == "ARRIVE" and url.startswith("https://ntfy.example/") and len(sujet) >= 22
                   and not o.js("!!document.querySelector('#ntfy-court')"), f"court={court} ; sujet={len(sujet)} car. ; {detail}", classe)
         jeton = bool(o.js("(e => e && e.type === 'password' && !e.value)(document.querySelector('#ntfy-jeton input[name=jeton]'))"))
         o.js("document.querySelector('#ntfy-jeton input[name=jeton]').value = 'jeton-essai-123'")
         demande, classe, detail, appels = self.envoyer(o, "document.querySelector('#ntfy-jeton').closest('form').querySelector('button')")
         self.aller(o, "/reglages")
-        self.note("Jeton ntfy (D-SYS-6) : champ mot de passe vide, code demandé, « ntfy_jeton » appelé, jamais réaffiché",
+        self.note("Jeton ntfy : champ mot de passe vide, code demandé, « ntfy_jeton » appelé, jamais réaffiché",
                   jeton and demande and "ntfy_jeton" in appels and o.js("document.querySelector('#ntfy-jeton input[name=jeton]').value") == "",
                   f"code={demande} ; {detail}", classe)
         # journaux distants : en clair = accord obligatoire ; pseudonymes renouvelés / stables
@@ -881,10 +881,10 @@ class Essai:
         o.js(f"{f_j}.querySelector('input[name=pseudonymiser]').checked = false; {f_j}.querySelector('input[name=clair_accord]').checked = true;"
              f"{f_j}.querySelector('input[name=pseudo_rotation][value=aucune]').checked = true")
         demande, classe, detail, appels = self.envoyer(o, f"{f_j}.querySelector('button.principal')")
-        self.note("Journaux distants (D-SYS-2) : pseudonymisé + renouvelé chaque jour par défaut ; en clair refusé sans accord, accepté avec accord (code)",
+        self.note("Journaux distants : pseudonymisé + renouvelé chaque jour par défaut ; en clair refusé sans accord, accepté avec accord (code)",
                   defaut == [True, "jour"] and refus and demande and "systeme" in appels and classe == "ARRIVE",
                   f"défaut={defaut} ; refus={refus} ; code={demande} ; {detail}", classe)
-        # switchs (D-SYS-SW-1 / SW-7)
+        # switchs
         self.aller(o, "/switchs")
         t = o.etat()["texte"]
         self.note("Switchs : switch réglé listé, refus « équipement déclaré » avec « Couper quand même »",
@@ -924,17 +924,17 @@ class Essai:
         f_ret = "[...document.querySelectorAll('form[action=\"/portail/accord\"]')].find(f => f.option.value === 'alertes' && f.accepter.value === 'non')"
         accepte = bool(o.js(f"!!({f_ret})"))
         demande2, classe2, detail2, appels2 = self.envoyer(o, f"({f_ret}).querySelector('button')")
-        self.note("Portail (D-SYS-6) : option proposée -> « Accepter » exige le code ; « Retirer » sans code",
+        self.note("Portail : option proposée -> « Accepter » exige le code ; « Retirer » sans code",
                   present and demande and accepte and not demande2 and "portail" in appels2 and classe2 == "ARRIVE",
                   f"accepter : code={demande} {detail} ; retirer : code={demande2} {detail2}", classe2)
-        # état : listes non à jour (D-INSTALL-4) ; courrier (D-COU-2)
+        # état : listes non à jour ; courrier
         self.mode("simple"); self.aller(o, "/")
         lignes = o.js("[...document.querySelectorAll('#listes-non-a-jour li')].map(e => e.textContent.trim())") or []
-        self.note("Listes non à jour (D-INSTALL-4) : signalées sur la page d'état avec la date du dernier succès",
+        self.note("Listes non à jour : signalées sur la page d'état avec la date du dernier succès",
                   len(lignes) == 1 and "Suricata" in lignes[0] and "2026" in lignes[0], f"lignes={lignes}")
         self.aller(o, "/courrier")
         t = o.etat()["texte"]
-        self.note("Courrier (D-COU-2) : antivirus absent, messages en attente, « Non analysé » / « Illisible » et leur raison",
+        self.note("Courrier : antivirus absent, messages en attente, « Non analysé » / « Illisible » et leur raison",
                   all(x in t for x in ("Aucun antivirus installé", "3 message(s) en attente", "Non analysé — à vérifier vous-même",
                                        "Illisible — mis en quarantaine", "message trop gros pour être analysé")), f"texte={len(t)} car.")
         self.mode("avance"); self.aller(o, "/reglages")   # remise à l'état initial : aucun ntfy (canal d'alerte absent)
@@ -942,7 +942,7 @@ class Essai:
         self.envoyer(o, "document.querySelector('input[name=ntfy]').form.querySelector('button.principal')")
         self.nav.fermer_onglet(o)
 
-    # ---------- 1 octies. partage avec la communauté CrowdSec (D-CAPI-2 / 2bis) : NON coché par défaut, code pour changer
+    # ---------- 1 octies. partage avec la communauté CrowdSec : NON coché par défaut, code pour changer
     def parcours_capi(self):
         o = self.nav.onglet()
         texte = ("Partager les adresses des attaquants avec la communauté CrowdSec (CrowdSec SAS, France) "
@@ -979,7 +979,7 @@ class Essai:
         self.nav.fermer_onglet(o)
 
     def parcours_debannir(self):
-        """D-DEBANNIR-1/2 : carte « Adresses bannies » (cause, origine, échéance), « Débannir » et « Annuler l'exception »
+        """carte « Adresses bannies » (cause, origine, échéance), « Débannir » et « Annuler l'exception »
         avec le code ; la ligne disparaît ; messages succès / incomplet / refus."""
         o = self.nav.onglet()
         def lignes(t):
@@ -1015,7 +1015,7 @@ class Essai:
         self.nav.fermer_onglet(o)
 
     def parcours_stats(self):
-        """D-STATS-2 : compteurs anonymes en opt-in (assistant, Réglages, Transparence), code exigé pour changer."""
+        """compteurs anonymes en opt-in (assistant, Réglages, Transparence), code exigé pour changer."""
         o = self.nav.onglet()
         ip = "L'adresse IP du pare-feu est vue au moment de l'envoi mais jamais enregistrée."
         champs = ["id", "evenement", "jour", "version", "langue", "offre", "alertes_traitees", "menaces_bloquees"]
@@ -1059,7 +1059,7 @@ class Essai:
         self.nav.fermer_onglet(o)
 
     def parcours_tiers(self):
-        """D-RSPAMD-TIERS : listes anti-spam de tiers sur /courrier, décochées par défaut, code exigé, dans les 2 modes."""
+        """listes anti-spam de tiers sur /courrier, décochées par défaut, code exigé, dans les 2 modes."""
         o = self.nav.onglet()
         f_t = "document.querySelector('#courrier-tiers form')"
         for mode in ("simple", "avance"):
@@ -1094,7 +1094,7 @@ class Essai:
                   f"refus={echec} ; évènement={evt}")
         self.nav.fermer_onglet(o)
 
-    # ---------- 1 quater. assistance : écran RGPD avant le ticket, choix avec / sans IA obligatoire (audit IA-4)
+    # ---------- 1 quater. assistance : écran RGPD avant le ticket, choix avec / sans IA obligatoire
     def parcours_assistance(self):
         o = self.nav.onglet()
         self.aller(o, "/assistance")
@@ -1313,7 +1313,7 @@ class Essai:
 
     @staticmethod
     def reprise(f, c, d):
-        """Passage 30 (revue de sécurité n° 8) : la page /confirmer rejoue UNE demande mise de côté. Renvoyée une 2e fois
+        """16/12/2026 (revue de sécurité) : la page /confirmer rejoue UNE demande mise de côté. Renvoyée une 2e fois
         (2e onglet, ou après que la 1re a consommé la demande), elle n'a plus rien à rejouer : formulaire sans jeton,
         refusé, RIEN d'appelé. C'est le comportement voulu (double clic sur « Valider » sans effet) : classe
         REPRISE_CONSOMMEE, acceptée seulement si aucun appel n'a atteint le service."""
@@ -1644,11 +1644,11 @@ def main():
             print("1 quater. assistance : écran RGPD, choix avec / sans IA obligatoire"); E.parcours_assistance()
             print("1 quinquies. code frais + machine protégée (D6)"); E.parcours_code_frais()
             print("1 sexies. protection en panne, état illisible, canal d'alerte (D10)"); E.parcours_panne()
-            print("1 septies. alertes, journaux, switchs, portail, listes, courrier (D-SYS, D-COU-2, D-INSTALL-4)"); E.parcours_dsys()
-            print("1 octies. partage CrowdSec (D-CAPI)"); E.parcours_capi()
-            print("1 nonies. listes anti-spam de tiers (D-RSPAMD-TIERS)"); E.parcours_tiers()
-            print("1 decies. compteurs anonymes en opt-in (D-STATS-2)"); E.parcours_stats()
-            print("1 undecies. adresses bannies, Débannir, exceptions (D-DEBANNIR-1/2)"); E.parcours_debannir()
+            print("1 septies. alertes, journaux, switchs, portail, listes, courrier"); E.parcours_dsys()
+            print("1 octies. partage CrowdSec"); E.parcours_capi()
+            print("1 nonies. listes anti-spam de tiers"); E.parcours_tiers()
+            print("1 decies. compteurs anonymes en opt-in"); E.parcours_stats()
+            print("1 undecies. adresses bannies, Débannir, exceptions"); E.parcours_debannir()
             print("1 ter. mode simple : aller-retour des formulaires enregistrés"); E.aller_retour_simple()
         if not a.courrier_seul and not a.parcours_seul:
             print("2. relevé des formulaires"); E.explorer()

@@ -16,7 +16,7 @@ reg() { python3 - "$1" "$2" <<'EOF'
 import sys; sys.path.insert(0, "/opt/ianpf/agent"); import ianpf_commun as C; C.ecrire_conf(sys.argv[1], sys.argv[2])
 EOF
 }
-# D-STATS-1 (09/12) : le choix passe par l'action root « stats_anonymes » (même code que la case de l'interface,
+# Compteurs anonymes (09/12/2026) : le choix passe par l'action root « stats_anonymes » (même code que la case de l'interface,
 # STATS_CHOIX daté, évènement) ; un « oui » écrit à la main dans ianpf.conf n'envoie plus rien
 choix() { python3 -I - "$1" <<'EOF'
 import sys; sys.path.insert(0, "/opt/ianpf/agent"); import ianpf_action as A; A.a_stats_anonymes({"choix": sys.argv[1]})
@@ -36,7 +36,7 @@ reg STATS_URL "http://127.0.0.1:8091/api/ianpf/stats/v1"
 reg STATS_ANONYMES non; reg STATS_CHOIX ""
 python3 /opt/ianpf/agent/ianpf_stats.py quotidien >/dev/null; sleep 1
 n=$(wc -l < $J 2>/dev/null || echo 0)
-r S0 "Case jamais cochée (défaut, D-STATS-1)" "rien n'est envoyé" "$n message(s)" $([ "$n" = 0 ]; echo $?)
+r S0 "Case jamais cochée (défaut)" "rien n'est envoyé" "$n message(s)" $([ "$n" = 0 ]; echo $?)
 
 # 1. refus : rien ne part
 choix non
@@ -44,7 +44,7 @@ python3 /opt/ianpf/agent/ianpf_stats.py quotidien >/dev/null; sleep 1
 n=$(wc -l < $J 2>/dev/null || echo 0)
 r S1 "Statistiques refusées par l'utilisateur" "rien n'est envoyé" "$n message(s)" $([ "$n" = 0 ]; echo $?)
 
-# 1 bis. passage 30 (16/12) : box pas encore mise en service (batterie partie d'une box NEUVE, sans admin.json) :
+# 1 bis. 16/12 : box pas encore mise en service (batterie partie d'une box NEUVE, sans admin.json) :
 # même avec l'accord, rien ne part (la question est posée à la mise en service). Prouvé ici, puis les essais
 # suivants simulent la mise en service par IANPF_STATS_ESSAI (comme essai-stats-optin), sans créer de compte.
 if [ ! -e /etc/ianpf/admin.json ]; then
@@ -111,5 +111,5 @@ if [ "${AVANT_S:-non}" = oui ] && [ -n "${AVANT_C:-}" ]; then
 fi
 echo >> $OUT; echo "**Bilan : $OK réussis, $KO échoués.** ($(date '+%d/%m/%Y %H:%M'))" >> $OUT
 echo "Bilan : $OK réussis, $KO échoués."
-# passage 8 (09/12) : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
+# 09/12 : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
 [ "${KO:-1}" = 0 ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IA-N Pare-feu — cartes réseau de la box : inventaire, carte d'ADMINISTRATION en cours, choix proposé (P26-ADMIN).
+"""IA-N Pare-feu — cartes réseau de la box : inventaire, carte d'ADMINISTRATION en cours, choix proposé.
 
 Exigence (15/12/2026) : l'installation ne doit jamais couper l'accès de l'administrateur. Avant, l'installateur
 prenait les 2 premières cartes dans l'ordre du système (eno1 = Internet, eno2 = PC) : sur une machine dont eno2 porte
@@ -24,7 +24,7 @@ import os
 import re
 import subprocess
 import sys
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -143,7 +143,7 @@ def cartes_admin(client=None):
 
 
 def pont_actif(pont):
-    """P31-ASSISTANT (16/12) : {"pont", "membres", "adresses"} si le pont existe et a au moins une carte, sinon None.
+    """16/12/2026 : {"pont", "membres", "adresses"} si le pont existe et a au moins une carte, sinon None.
     Chez un client, l'assistant tourne APRÈS ianpf-activer-pont (aucun service avant) : les cartes sont déjà dans le
     pont, rien n'est à choisir (avant : toutes marquées « administration en cours », case « l'accès sera coupé » exigée)."""
     if not pont or not RE_IF.match(pont) or not os.path.isdir(os.path.join(SYSNET, pont, "bridge")):
@@ -177,7 +177,7 @@ def proposer(inv):
     """{PORT_WAN, PORT_LAN, PORT_CAM, PORT_SRV} : jamais une carte d'administration (voir l'en-tête)."""
     cand = [p for p in inv if not p["admin"]]
     choix = {"PORT_WAN": "", "PORT_LAN": "", "PORT_CAM": "", "PORT_SRV": ""}
-    # P29-2PORTS (15/12) : petite box à 2 cartes (cas le plus courant) : l'administrateur est branché, comme la box, sur
+    # 15/12/2026 : petite box à 2 cartes (cas le plus courant) : l'administrateur est branché, comme la box, sur
     # le réseau de la box opérateur, donc sa session arrive par la future carte INTERNET. Sans autre carte libre, la
     # carte d'administration QUI PORTE LA ROUTE PAR DÉFAUT devient le port Internet : son adresse passe au pont (même
     # adresse matérielle, même réglage DHCP ou fixe : ianpf-activer-pont), la session continue ; ensuite
@@ -235,6 +235,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_ports.py")
     sys.exit(main(sys.argv[1:]))

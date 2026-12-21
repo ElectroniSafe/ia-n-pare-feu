@@ -133,7 +133,7 @@ class Refus(Exception):
 
 
 def journal(*a):
-    # Passage 12 (10/12/2026, preuve-vpn S2) : le journal allait sur la SORTIE STANDARD. En « --cli », une erreur
+    # 10/12/2026 : le journal allait sur la SORTIE STANDARD. En « --cli », une erreur
     # d'application (ex. « vpn : application : ports:… », chaîne box_vpn_ports absente) précédait la réponse JSON :
     # réponse illisible (jq : « Invalid numeric literal »), jeton de retour perdu, liaison jamais finalisée. Journal sur
     # la sortie d'erreur (journald la garde de même pour le service) ; la sortie standard ne porte que la réponse.
@@ -196,7 +196,7 @@ PLAGES_DISTANTES = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/
 
 
 def reseau_distant(v):
-    """Audit VPN-10 : réseau annoncé par un site ou un pair distant = plage PRIVÉE seulement (RFC 1918, 100.64/10).
+    """Réseau annoncé par un site ou un pair distant = plage PRIVÉE seulement (RFC 1918, 100.64/10).
     Une plage publique annoncée (le résolveur DNS de la box, par exemple) détournerait le trafic de la box elle-même
     dans le tunnel du partenaire."""
     n = reseau_ipv4(v) if not isinstance(v, ipaddress.IPv4Network) else v
@@ -323,7 +323,7 @@ class Verrou:
             self.f = open(os.path.join(ETC_VPN, ".verrou"), "a")
         except OSError:
             pass
-        if self.f and not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # Y-M1 : attente bornée
+        if self.f and not C.flock_borne(self.f, C.VERROU_SECONDAIRE_S):   # attente bornée
             self.f.close()
             self.f = None
             Verrou._local.release()
@@ -825,7 +825,7 @@ def compiler_nft(c):
         distants += [ipaddress.ip_network(x) for x in pr.get("reseaux_distants", [])]
     reglages = c["reglages"]
     ui_port = cb.get("UI_PORT", "8443") if (cb.get("UI_PORT", "8443") or "").isdigit() else "8443"
-    # audit VPN-3 : port du récepteur des battements des postes Windows (agent IA-N)
+    # port du récepteur des battements des postes Windows (agent IA-N)
     pp = cb.get("POSTES_PORT", "8444") if (cb.get("POSTES_PORT", "8444") or "").isdigit() else "8444"
     pp = pp if 1024 <= int(pp) <= 65535 else "8444"
 
@@ -879,7 +879,7 @@ def compiler_nft(c):
           "    meta mark set ct mark",
           "    ct state established,related accept",
           "    meta l4proto { tcp, udp } th dport 853 counter drop comment \"DNS chiffré (DoT) : il contournerait le DNS filtrant\"",
-          # audit B12 : un droit large (« reseau:10.0.0.0/8 », objet couvrant RESEAU_VPN) ne rouvre JAMAIS le passage
+          # un droit large (« reseau:10.0.0.0/8 », objet couvrant RESEAU_VPN) ne rouvre JAMAIS le passage
           # d'un utilisateur VPN vers un autre : avant toute règle de droits
           f"    iifname \"{IF_ACCES}\" oifname \"{IF_ACCES}\" counter drop comment \"VPN : jamais d'un utilisateur a un autre\""]
     L += regles
@@ -927,7 +927,7 @@ def compiler_nft(c):
           ]
     if reglages.get("portail"):
         L.append(f"    iifname \"{IF_ACCES}\" tcp dport {int(reglages['portail_port'])} ct mark set ct mark or {BIT_BOX:#x} accept comment \"portail VPN\"")
-    # audit VPN-3 : un portable en VPN doit pouvoir signaler « compromis » (avant : 8444 jeté ici, le portable attaqué
+    # un portable en VPN doit pouvoir signaler « compromis » (avant : 8444 jeté ici, le portable attaqué
     # n'était ni signalé ni coupé). Seulement vers le récepteur, depuis une adresse du VPN, débit borné comme côté
     # réseau local ; accepté même pour un accès en quarantaine_vpn (la chaîne « box » de inet ianpf le laisse passer)
     L += [f"    iifname \"{IF_ACCES}\" ip saddr {rv} tcp dport {int(pp)} ct state new add @postes_debit {{ ip saddr limit rate over 60/minute burst 30 packets }} counter drop comment \"postes Windows en VPN : débit borné\"",
@@ -1031,7 +1031,7 @@ def activer_routage():
     prendrait la box pour passerelle sortirait de sa zone). Mode routeur : déjà actif (brique routeur)."""
     if mode_reseau() == "pont" and not garde_routage_presente():
         return ["garde_routage_absente"]
-    # audit filtrage M3 : mode routeur, jamais de routage sans les règles du mode routeur chargées
+    # mode routeur, jamais de routage sans les règles du mode routeur chargées
     if mode_reseau() == "routeur" and cmd(["nft", "list", "chain", "inet", "ianpf", "nat_sortie"])[0] != 0:
         return ["pare_feu_absent"]
     cmd(["sysctl", "-qw", "net.ipv6.conf.all.forwarding=0"])
@@ -1213,7 +1213,7 @@ PARE_FEU = os.environ.get("IANPF_PARE_FEU", "/opt/ianpf/bin/ianpf-pare-feu")
 
 
 def recharger_ports_vpn():
-    """Audit VPN-21 : le pare-feu n'ouvre les ports du VPN (WireGuard des accès s'il existe un appareil, sites actifs,
+    """Le pare-feu n'ouvre les ports du VPN (WireGuard des accès s'il existe un appareil, sites actifs,
     IKE/ESP depuis les pairs) que d'après vpn.json, dans la chaîne inet ianpf box_vpn_ports. Après chaque changement
     enregistré, la chaîne est rechargée seule (« ianpf-pare-feu --vpn-ports », sans toucher au reste du pare-feu).
     Échec = événement, jamais bloquant : l'enregistrement est fait, la chaîne sera reprise au prochain chargement."""
@@ -1239,7 +1239,7 @@ def appliquer(c=None):
         if not SANS_IPSEC:
             err += appliquer_ipsec(c)
         ecrire_contrat(c)
-    e_ports = recharger_ports_vpn()   # VPN-21 : appareils, sites et pairs passent tous par appliquer() après sauver()
+    e_ports = recharger_ports_vpn()   # appareils, sites et pairs passent tous par appliquer() après sauver()
     if e_ports:
         err.append(e_ports)
     for e in err:
@@ -1256,7 +1256,7 @@ def couper_flux(ip):
 
 
 def couper_flux_utilisateurs(c, uids):
-    """Audit VPN-9 : après un retrait de droit, un changement de groupe ou d'objet, les connexions DÉJÀ ouvertes des
+    """Après un retrait de droit, un changement de groupe ou d'objet, les connexions DÉJÀ ouvertes des
     appareils concernés sont purgées (APRÈS l'application des nouvelles règles) : une session ouverte avant le retrait
     ne continue plus sans limite. Les nouvelles connexions repassent par les droits à jour."""
     for uid in sorted(set(uids)):
@@ -1326,13 +1326,13 @@ def config_client(c, u, a, priv=None, point=""):
     if ":" not in point:
         point = f"{point}:{reg['port']}"
     if u.get("tunnel_complet"):
-        # audit VPN-14 : « ::/0 » aussi, sinon l'IPv6 de l'appareil sort hors du tunnel (non filtrée, non inspectée) ;
+        # « ::/0 » aussi, sinon l'IPv6 de l'appareil sort hors du tunnel (non filtrée, non inspectée) ;
         # la box jette l'IPv6 du tunnel : en tunnel complet, l'appareil n'a donc plus d'IPv6 vers Internet (voulu)
         permis = ["0.0.0.0/0", "::/0"]
     else:
         nets = [ipaddress.ip_network(ip_box_vpn(c) + "/32")] + tous_les_locaux()
         if C.ipv4(cb.get("BOX_IP", "")):
-            nets.append(ipaddress.ip_network(cb["BOX_IP"] + "/32"))   # audit VPN-3 : battements de l'agent vers la box
+            nets.append(ipaddress.ip_network(cb["BOX_IP"] + "/32"))   # battements de l'agent vers la box
         for s in c["sites"].values():
             if s.get("etat") == "actif":
                 nets += [ipaddress.ip_network(x) for x in s.get("reseaux_distants", [])]
@@ -1462,8 +1462,8 @@ def jeton_decoder(jeton):
 
 def _chevauche(c, nets, sauf_site=None, sauf_pair=None):
     """Refus si un réseau distant chevauche un réseau local, le VPN, le transit ou un autre site / pair IPsec, ou une
-    adresse dont la box dépend (audit VPN-10 : passerelle, résolveurs DNS amont, DNS internes, adresses de la box,
-    liste blanche). sauf_pair : le pair IPsec en cours de MODIFICATION (audit VPN-11 : contrôle aussi en modification)."""
+    adresse dont la box dépend (passerelle, résolveurs DNS amont, DNS internes, adresses de la box,
+    liste blanche). sauf_pair : le pair IPsec en cours de MODIFICATION (contrôle aussi en modification)."""
     deja = tous_les_locaux() + [reseau_vpn(c)]
     for sid, s in c["sites"].items():
         if sid != sauf_site:
@@ -1728,7 +1728,7 @@ def a_vpn_utilisateur(p):
             c["utilisateurs"].pop(uid)
             cle_evt = "vpn.msg.utilisateur_supprime"
         elif op in ("reinit_mdp", "reinit_totp"):
-            # audit VPN-15 : la clé WireGuard d'un appareil donne l'accès sans mot de passe ni code ; un compte réinitialisé
+            # la clé WireGuard d'un appareil donne l'accès sans mot de passe ni code ; un compte réinitialisé
             # (compromis ?) peut voir ses appareils révoqués dans le même geste (revoquer_appareils=oui)
             if booleen(p, "revoquer_appareils"):
                 for aid in list(u.get("appareils", {})):
@@ -1760,7 +1760,7 @@ def a_vpn_utilisateur(p):
     if appliquer_apres:
         res["erreurs"] = appliquer()
         if op in ("modifier", "droit_retirer"):
-            couper_flux_utilisateurs(c, [uid])   # audit VPN-9 : APRÈS les nouvelles règles
+            couper_flux_utilisateurs(c, [uid])   # APRÈS les nouvelles règles
     return res
 
 
@@ -1790,7 +1790,7 @@ def a_vpn_groupe(p):
     evenement("info", "vpn.msg.groupe_modifie", groupe=gid)
     err = appliquer()
     if op in ("supprimer", "droit_retirer"):
-        couper_flux_utilisateurs(c, membres)   # audit VPN-9 : groupe supprimé ou droit retiré au groupe
+        couper_flux_utilisateurs(c, membres)   # groupe supprimé ou droit retiré au groupe
     return {"erreurs": err}
 
 
@@ -1799,7 +1799,7 @@ def a_vpn_objet(p):
     oid = ident(texte(p, "id", 16))
     with Verrou():
         c = charger()
-        concernes = [uid for uid, u in c["utilisateurs"].items()   # avant le changement (audit VPN-9)
+        concernes = [uid for uid, u in c["utilisateurs"].items()   # avant le changement
                      if any(str(d.get("vers", "")) == f"objet:{oid}" for d in droits_effectifs(c, u))]
         if op == "enregistrer":
             adr = [str(reseau_ipv4(a)) for a in liste(p, "adresses", 32)]
@@ -1815,7 +1815,7 @@ def a_vpn_objet(p):
         sauver(c)
     evenement("info", "vpn.msg.objet_modifie", objet=oid)
     err = appliquer()
-    couper_flux_utilisateurs(c, concernes)   # audit VPN-9 : objet réduit ou supprimé -> sessions ouvertes purgées
+    couper_flux_utilisateurs(c, concernes)   # objet réduit ou supprimé -> sessions ouvertes purgées
     return {"erreurs": err}
 
 
@@ -1859,7 +1859,7 @@ def a_vpn_reglages(p):
             r["portail"] = booleen(p, "portail")
         if "portail_port" in p:
             pp = entier(p, "portail_port", 1024, 65535)
-            # audit VPN-12 : jamais le port d'un autre service de la box (administration, postes, page des machines
+            # jamais le port d'un autre service de la box (administration, postes, page des machines
             # isolées, WireGuard…) : il serait ouvert à tous les comptes VPN et à toutes les zones internes
             cb = lire_conf_box()
             pris = {22, 25, 53, 80, 443, 853, 8090}
@@ -2037,7 +2037,7 @@ def a_vpn_ipsec(p):
             distants = [str(reseau_distant(x)) for x in liste(p, "reseaux_distants", 16)]
             if not locaux or not distants:
                 raise Refus("reseau")
-            # audit VPN-11 : contrôlé AUSSI quand on modifie un pair existant (sauf ses propres réseaux d'avant)
+            # contrôlé AUSSI quand on modifie un pair existant (sauf ses propres réseaux d'avant)
             if _chevauche(c, [ipaddress.ip_network(x) for x in distants], sauf_pair=pid):
                 raise Refus("chevauchement")
             ids = {}
@@ -2178,13 +2178,13 @@ def _nouvelle_session(uid, gen, etat):
     return j
 
 
-ECHECS_RESEAU = {}                  # préfixe /24 (ou adresse IPv6 /64) -> échecs récents (audit B13)
+ECHECS_RESEAU = {}                  # préfixe /24 (ou adresse IPv6 /64) -> échecs récents
 ECHECS_RESEAU_MAX = 30              # échecs en 15 min depuis un même réseau : réponses « occupe » pour CE réseau
 
 
 def _prefixe(ip):
     """Réseau de l'appelant (/24 en IPv4, /64 en IPv6) : le blocage d'un compte et le plafond « occupe » sont
-    tenus PAR RÉSEAU, un poste d'un autre réseau ne peut pas bloquer un utilisateur ni tout le portail (audit B13)."""
+    tenus PAR RÉSEAU, un poste d'un autre réseau ne peut pas bloquer un utilisateur ni tout le portail."""
     try:
         a = ipaddress.ip_address(str(ip))
     except ValueError:
@@ -2286,8 +2286,8 @@ def p_totp_valider(p):
         if not u or u.get("gen", 0) != s["gen"]:
             raise Refus("session")
         if u.get("totp_actif"):
-            # une autre session (parallèle, même étape) a déjà enrôlé le 2e facteur : il n'est JAMAIS remplacé
-            # par cette voie (audit B14) ; réenrôlement = réinitialisation par l'administrateur
+            # une session parallèle (même étape) a déjà enrôlé le 2e facteur : il n'est JAMAIS remplacé
+            # par cette voie ; réenrôlement = réinitialisation par l'administrateur
             raise Refus("etape")
         # gen+1 : toutes les AUTRES sessions du compte (dont une session parallèle à l'étape « totp ») sont closes
         u.update(totp=secret, totp_actif=True, dernier_pas=pas, gen=u.get("gen", 0) + 1)
@@ -2635,7 +2635,7 @@ def servir():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_vpn.py")
     a = sys.argv[1:]
     if a == ["--service"]:

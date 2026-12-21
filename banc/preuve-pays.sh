@@ -75,7 +75,7 @@ pol '{"actif": false}'
 $BOX nft list table inet ianpf_pays >/dev/null 2>&1; a=$?
 r P1 "Rien de choisi" "aucune table ianpf_pays" "$([ $a = 0 ] && echo table présente || echo aucune table)" $([ $a != 0 ]; echo $?)
 c=$(web); r P2 "PC → site (XA) sans règle" "page reçue" "HTTP $c" $([ "$c" = 200 ]; echo $?)
-# P15B-PAYS (10/12/2026) : au passage 15 bis, P3 (UN seul essai de 3 s, premier contact de .50 après preuve-systeme)
+# P15B-PAYS (10/12/2026) : P3 (UN seul essai de 3 s, premier contact de .50 après preuve-systeme)
 # a échoué alors que le même trajet était joignable 25 s plus tard (O3), sans aucune table ianpf_pays ; E2 et O3,
 # observés corrects, étaient notés en échec faute de témoin, et rien ne permettait d'en établir la cause.
 # Le témoin est une condition POSITIVE (prérequis de E2/O3) : jusqu'à 3 essais, nombre d'essais affiché ; au premier

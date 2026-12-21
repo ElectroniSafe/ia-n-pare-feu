@@ -37,7 +37,7 @@
       window.setInterval(function () {
         var a = document.activeElement;
         if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { return; }
-        // revue de sécurité n° 30 : « auto=1 » = rechargement automatique, qui ne compte pas comme une activité
+        // 16/12/2026 : « auto=1 » = rechargement automatique, qui ne compte pas comme une activité
         var u = new URL(window.location.href);
         u.searchParams.set("auto", "1");
         window.location.replace(u.toString());

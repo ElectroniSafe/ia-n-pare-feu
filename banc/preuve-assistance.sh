@@ -193,7 +193,7 @@ asr accorder "$DI" >/dev/null 2>&1; attendre_es "$S1" "$DI" fait; c=$?
 TECH resultats "$S1" --brut > "$T/res2.json" 2>/dev/null; SC=$(scan "$T/res2.json")
 r C2 "Accord du client → diagnostic envoyé, contrôlé" "fait ; aucun élément interdit" "rc=$c contrôle=$SC" $([ $c = 0 ] && [ "${SC%% *}" = aucun ]; echo $?)
 AT=$(TECH demander "$S1" autotests | jq1 'd["id"]'); attendre_es "$S1" "$AT" fait; c1=$?
-# audit IA-12 : en mode « chaque », le redémarrage attend le clic du client (comme le diagnostic)
+# audit en mode « chaque », le redémarrage attend le clic du client (comme le diagnostic)
 RS=$(TECH demander "$S1" redemarrer_service service=ianpf-agent | jq1 'd["id"]'); attendre_box "$RS" attente_accord
 asr accorder "$RS" >/dev/null 2>&1; attendre_es "$S1" "$RS" fait; c2=$?
 nj=$(grep -c '"quoi": "demande"' "$JBOX")

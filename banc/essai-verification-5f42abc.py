@@ -151,7 +151,7 @@ essai("AD-M1", ad_m1)
 def ad_b1():
     ins = texte("install.sh")
     k = ins.find("python3 -I /opt/ianpf/agent/ianpf_stats.py migrer")
-    verifier("AD-B1 install.sh : sans marque stats-oui (refus d'avant, arrêt forcé D-STATS-1) : identifiant et journal "
+    verifier("AD-B1 install.sh : sans marque stats-oui (refus d'avant, arrêt forcé des compteurs) : identifiant et journal "
              "EFFACÉS, jamais migrés", "if [ -f /var/lib/ianpf/stats-oui ]; then" in ins[max(0, k - 300):k]
              and "python3 -I /opt/ianpf/agent/ianpf_stats.py effacer" in ins[k:k + 500])
     ad = texte("bin", "ianpf-adapter")

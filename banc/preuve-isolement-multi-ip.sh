@@ -23,7 +23,7 @@ echo "| # | Essai | Attendu | Obtenu | Verdict |" > "$OUT"; echo "|---|---|---|-
 r() { local v; if [ "$5" = 0 ]; then v="✅"; OK=$((OK+1)); else v="❌"; KO=$((KO+1)); fi
   echo "| $1 | $2 | $3 | $(printf '%s' "$4" | tr '|\n' '/ ' | cut -c1-200) | $v |" >> "$OUT"; echo "$v $1 $2 → $4"; }
 py() { python3 -I -c "import sys; sys.path.insert(0, '$SRC/agent'); import ianpf_commun as C; $1"; }
-# 10/12/2026 (passage 10, n°1 « 000 » AVANT tout isolement) : 1 = réponse, 0 = AUCUNE réponse (ping rend 1), E = la
+# 10/12/2026 (n°1 « 000 » AVANT tout isolement) : 1 = réponse, 0 = AUCUNE réponse (ping rend 1), E = la
 # mesure n'a pas eu lieu (ping rend 2 : adresse absente, IPv6 coupée… ; 126+ : commande tuée). Avant, toute erreur
 # valait « 0 » : n°3 (« 000 » attendu) pouvait passer sans qu'aucun paquet soit parti.
 mesure() { "$@" >/dev/null 2>&1; case $? in 0) echo 1 ;; 1) echo 0 ;; *) echo E ;; esac; }
@@ -67,7 +67,7 @@ for f, n, v in (('bridge', 'quarantaine', '$IP2'), ('bridge', 'quarantaine_mac',
 trap fin EXIT
 
 # ------------------------------------------------------------------ préparation : 2e IPv4 + IPv6 sur la même carte
-# 10/12/2026 (passage 10) : banc/ianpf-banc.sh COUPE l'IPv6 dans rp-pc2 / rp-pc3 (« IPv6 is disabled on this device » :
+# 10/12/2026 : banc/ianpf-banc.sh COUPE l'IPv6 dans rp-pc2 / rp-pc3 (« IPv6 is disabled on this device » :
 # l'adresse IPv6 n'était jamais posée, 3e chiffre toujours 0, n°1 et n°6 en échec). L'essai l'ouvre LUI-MÊME sur rp-pc3
 # le temps de la preuve, et la recoupe à la fin (même attaque, même attendu : seule la préparation change).
 V6_ALL=$(ip netns exec rp-pc3 sysctl -n net.ipv6.conf.all.disable_ipv6 2>/dev/null)
@@ -79,7 +79,7 @@ ip -n rp-pc3 addr add $IP6/64 dev "$IF" nodad || prep="$prep IPv6-PC"
 ip -n rp-srv addr add $SRV6/64 dev "$IFS_SRV" nodad || prep="$prep IPv6-serveur"
 r 0 "Préparation : 2e IPv4 et IPv6 posées sur rp-pc3, IPv6 sur le serveur (sinon rien n'est mesuré)" "posées" \
   "${prep:-posées}" "$([ -z "$prep" ]; echo $?)"
-# ISOLEMENT (passage 12, 10/12/2026 : n°1 à « 001 ») : rp-pc3 tenait 10.99.0.30 -> MAC de rp-pc2 (9a:e5…, état PROBE),
+# ISOLEMENT (10/12/2026 : n°1 à « 001 ») : rp-pc3 tenait 10.99.0.30 -> MAC de rp-pc2 (9a:e5…, état PROBE),
 # posée par les ARP forgés de preuve-rejeu-filtrage R25 (même commutateur rp-sw1, hors de portée de la box) ; le
 # serveur, lui, n'avait pas changé d'adresse matérielle. Contrôle AVANT la mesure, dit dans le tableau (jamais caché) :
 # entrée ARP du serveur différente de sa vraie adresse matérielle -> retirée, puis mesure.
@@ -123,7 +123,7 @@ P.verifier_isolements({}, C.charger_etat().get('isolees', {}), time.time())
 print(' '.join(evts) or 'aucun')")
 r 5 "Adresse matérielle retirée à la main (isolement partiel) : alerte + notification" "msg.isolement_partiel prevenir" "$e" \
   "$(grep -q 'isolement_partiel.*prevenir\|prevenir.*isolement_partiel' <<<"$e"; echo $?)"
-# ISOLEMENT (passage 12 : n°5 « aucun ») : hors ligne, le même code signale bien la fuite (banc/essai-isolement-partiel.py) ;
+# ISOLEMENT (10/12/2026 : n°5 « aucun ») : hors ligne, le même code signale bien la fuite (banc/essai-isolement-partiel.py) ;
 # il faut donc savoir ce que le contrôle a VU : retrait réellement fait, adresse matérielle encore présente, état.
 if ! grep -q isolement_partiel <<<"$e"; then
   echo "--- diagnostic (n°5 : $e)"

@@ -86,7 +86,7 @@ cc=$(/usr/sbin/unbound-checkconf /etc/ianpf/unbound.conf >/dev/null 2>&1; echo $
 inc=$(grep -c 'categories/unbound-categories.conf' /etc/ianpf/unbound.conf)
 r W2 "Configuration DNS après compilation" "unbound-checkconf OK, fichier inclus" "checkconf=$cc, inclus=$inc" $([ "$cc" = 0 ] && [ "$inc" -ge 1 ]; echo $?)
 
-# P14B-W3 (10/12/2026) : passage 14, W3 « '' / NXDOMAIN ». La compilation de W1 tourne hors de l'espace de la box :
+# P14B-W3 (10/12/2026) : W3 « '' / NXDOMAIN ». La compilation de W1 tourne hors de l'espace de la box :
 # elle ne voit pas les adresses IPv6 des postes (« ip -6 neigh » de rp-box). Le minuteur de la minute
 # (ianpf-categories-horaires, espace de la box) les a trouvées à 08:07:00, a recompilé et rechargé Unbound à 08:07:17
 # (~5 s sans réponse : rechargement complet, 127 449 noms de menaces) : la 1re question de W3 (attente 3 s) est
@@ -191,5 +191,5 @@ r W19 "100 000 domaines chargés (mesure de la mémoire d'Unbound)" "≤ budget 
 
 echo >> "$OUT"; echo "**Bilan : $OK réussis, $KO échoués.** ($(date '+%d/%m/%Y %H:%M'))" >> "$OUT"
 echo "Bilan : $OK réussis, $KO échoués."
-# passage 8 (09/12) : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
+# 09/12 : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
 [ "${KO:-1}" = 0 ]

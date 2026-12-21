@@ -27,7 +27,7 @@
 import argparse, base64, calendar, contextvars, datetime, json, os, random, re, sys, tempfile, time
 
 # ------------------------------------------------------------------ garde-fous
-# Un /etc/ianpf VIDE n'est pas une box (porte de construction : dossier masqué par un tmpfs vide, P31-ORPHELINS) ;
+# Un /etc/ianpf VIDE n'est pas une box (porte de construction : dossier masqué par un tmpfs vide) ;
 # tout autre cas (fichier, lien, dossier non vide ou illisible) = refus.
 def _vraie_box():
     if not os.path.lexists("/etc/ianpf"):
@@ -111,13 +111,13 @@ def evenements_demo():
                    mac=MAC_CAM_ENTREPOT, compte="admin"))
     ev.append(_evt(MAINTENANT - 40 * 60, "info", "admin", "192.168.10.11", "msg.connexion", auteur="interface"))
     ev.append(_evt(MAINTENANT - 5 * 86400, "info", "demarrage", "", "msg.demarrage", n=0))
-    # D-SYS-SW-1 / D-INSTALL-4bis : refus « équipement déclaré » (bouton « Couper quand même ») et listes non à jour
+    # refus « équipement déclaré » (bouton « Couper quand même ») et listes non à jour
     ev.append(_evt(MAINTENANT - 3 * 3600, "important", "switch", "192.168.30.5", "switch.refus_serveur", ip="192.168.30.5"))
     ev.append(_evt(MAINTENANT - 9 * 3600, "important", "systeme", "", "msg.listes_non_a_jour", source="suricata",
                    depuis="2026-12-01T04:10:00", motif="telechargement"))
-    # D-RSPAMD-TIERS : échec du changement des listes anti-spam de tiers
+    # échec du changement des listes anti-spam de tiers
     ev.append(_evt(MAINTENANT - 2 * 3600, "important", "admin", "box", "msg.courrier_tiers_echec", auteur="administrateur"))
-    # D-DEBANNIR-1 : cause du bannissement de 203.0.113.45 (carte « Adresses bannies »)
+    # cause du bannissement de 203.0.113.45 (carte « Adresses bannies »)
     ev.append(_evt(MAINTENANT - 10 * 60, "important", "bannissement", "203.0.113.45", "msg.banni",
                    raison=C0.texte_fr("motif.balayage", {"sig": SIGNATURES[0]})))
     ev.sort(key=lambda e: e["ts"])
@@ -190,7 +190,7 @@ FICHIERS = {
          "detail": "CAM-ENTREPOT est branchée sur le port des PC : la déplacer sur le port caméras."},
         {"id": "5e4d3c2b1a09", "statut": "attente", "type": "isoler", "cible": "192.168.30.5", "titre": "",
          "detail": "Trafic inhabituel vers l'extérieur (démonstration : serveur critique, donc machine protégée)."}]),
-    # D-INSTALL-4 : la mise à jour des signatures d'attaques a échoué (ClamAV, elle, est à jour)
+    # la mise à jour des signatures d'attaques a échoué (ClamAV, elle, est à jour)
     "signatures-etat": json.dumps({"suricata": {"dernier_succes": "2026-12-01T04:10:00", "dernier_echec": "2026-12-09T04:10:00"},
                                    "clamav": {"dernier_succes": "2026-12-09T03:00:00", "dernier_echec": None}}),
     "maj-etat": json.dumps({"courante": "0.4.0", "precedente": "0.3.2", "date": "2026-12-01T09:12:44",
@@ -235,7 +235,7 @@ ELEVEES = {}
 # sinon condition par opération), importée telle quelle pour ne jamais diverger. Simple import : aucune
 # fonction du service n'est appelée, aucune socket n'est ouverte.
 from ianpf_action import SENSIBLES, CODE_FRAIS, DUREE_CODE_FRAIS
-FRAIS_APERCU = {}   # session -> [heure du code, déjà servi ?] : même règle « code frais » que le vrai service (D6)
+FRAIS_APERCU = {}   # session -> [heure du code, déjà servi ?] : même règle « code frais » que le vrai service 
 PROTEGEES_APERCU = ("192.168.10.11", "192.168.30.5")   # postes admin + serveurs critiques de la démonstration
 
 
@@ -494,7 +494,7 @@ def postes_etat():
             "recus": copy.deepcopy(POSTES_MODULE["recus"]), "port": int(c.get("POSTES_PORT", "8444")), "box_ip": c.get("BOX_IP", "")}
 
 
-# D-VPN-2 : le dernier poste de démonstration s'est appairé par un code de déploiement et attend l'approbation
+# le dernier poste de démonstration s'est appairé par un code de déploiement et attend l'approbation
 for _q in POSTES_MODULE["postes"]:
     _q.setdefault("approuve", True); _q.setdefault("type_code", "unique")
 POSTES_MODULE["postes"][-1].update(approuve=False, type_code="deploiement")
@@ -1048,7 +1048,7 @@ def faux_service(action, p=None, delai=30):
             return {"ok": True, "resultat": "ok"} if p.get("fournisseur") in IA_CLES else {"ok": False, "erreur": "cle_absente"}
         return {"ok": True, "resultat": "cle_refusee" if len(cle) < 8 or "refus" in cle else "ok"}
     if action == "ia_conf":
-        # comme le vrai service (audit RTE-2) : un champ non envoyé (mode simple) garde la valeur actuelle
+        # comme le vrai service : un champ non envoyé (mode simple) garde la valeur actuelle
         IA_CONF.update({k: p[k] for k in ("fournisseur", "droits", "adresse", "modele") if p.get(k)})
         if p.get("cle"):
             IA_CLES.add(p["fournisseur"])
@@ -1123,11 +1123,11 @@ def faux_service(action, p=None, delai=30):
     if action == "courrier" and p.get("op") == "reglages":   # gardé en mémoire, comme le vrai service
         COURRIER_APERCU["reglages"].update({k: v for k, v in (p.get("p") or {}).items() if k in COURRIER_APERCU["reglages"]})
         return {"ok": True}
-    if action == "switchs":       # D-SYS-SW-1 : switchs SNMPv3 (secrets jamais rendus, comme le vrai service)
+    if action == "switchs":       # switchs SNMPv3 (secrets jamais rendus, comme le vrai service)
         return switchs_apercu(p)
     if action == "switch_couper_accord":
         return {"ok": True} if p.get("ip") == "192.168.30.5" else {"ok": False, "erreur": "absent"}
-    if action == "bannissements":   # D-DEBANNIR-1/2 : 2 adresses bannies (pare-feu, CrowdSec) + 1 exception
+    if action == "bannissements":   # 2 adresses bannies (pare-feu, CrowdSec) + 1 exception
         return {"ok": True, "bannies": [dict(b) for b in BANNIES_APERCU], "exceptions": [dict(x) for x in EXCEPTIONS_APERCU]}
     if action == "debannir":
         ip = p.get("ip_cible")
@@ -1141,21 +1141,21 @@ def faux_service(action, p=None, delai=30):
             return {"ok": False, "erreur": "adresse"}
         EXCEPTIONS_APERCU[:] = [x for x in EXCEPTIONS_APERCU if x["adresse"] != ip]
         return {"ok": True}
-    if action == "stats_anonymes":   # D-STATS-2 : compteurs anonymes, opt-in (aperçu : rien n'est envoyé)
+    if action == "stats_anonymes":   # compteurs anonymes, opt-in (aperçu : rien n'est envoyé)
         if p.get("choix") == "etat":
             return {"ok": True, "choix": STATS_APERCU["choix"], "date": STATS_APERCU["date"]}
         if p.get("choix") not in ("oui", "non"):
             return {"ok": False, "erreur": "parametre"}
         STATS_APERCU.update(choix=p["choix"], date=time.strftime("%Y-%m-%dT%H:%M:%S"))
         return {"ok": True, "choix": p["choix"]}
-    if action == "courrier_tiers":   # D-RSPAMD-TIERS : listes anti-spam de tiers, coupées par défaut (aperçu : rien n'est interrogé)
+    if action == "courrier_tiers":   # listes anti-spam de tiers, coupées par défaut (aperçu : rien n'est interrogé)
         if p.get("choix") == "etat":
             return {"ok": True, "choix": TIERS_APERCU["choix"], "surcouche": TIERS_APERCU["choix"] == "oui"}
         if p.get("choix") not in ("oui", "non"):
             return {"ok": False, "erreur": "parametre"}
         TIERS_APERCU["choix"] = p["choix"]
         return {"ok": True, "choix": p["choix"]}
-    if action == "crowdsec_capi":   # D-CAPI-2bis : partage CrowdSec, désactivé par défaut, rien n'est envoyé (aperçu)
+    if action == "crowdsec_capi":   # partage CrowdSec, désactivé par défaut, rien n'est envoyé (aperçu)
         if p.get("choix") == "etat":
             return {"ok": True, "choix": CAPI_APERCU["choix"], "identifiants": CAPI_APERCU["identifiants"], "surcouche": False}
         if p.get("choix") not in ("oui", "non"):
@@ -1183,19 +1183,19 @@ def faux_service(action, p=None, delai=30):
             CONSOLE_APERCU["lie"] = False
             return {"ok": True, "lie": False}
         return {"ok": False, "erreur": "parametre"}
-    if action == "ntfy_jeton":    # D-SYS-6 : jeton gardé « posé / absent » seulement
+    if action == "ntfy_jeton":    # jeton gardé « posé / absent » seulement
         return {"ok": True}
-    if action == "portail" and p.get("op") == "accord":   # D-SYS-6 (SYS-11) : accord local d'une option proposée
+    if action == "portail" and p.get("op") == "accord":   # accord local d'une option proposée
         (ACCORDS_APERCU.add if p.get("accepter") else ACCORDS_APERCU.discard)(p.get("option"))
         return {"ok": True}
-    if action == "assistance":   # assistance payante FICTIVE : formulaire de ticket + écran RGPD (audit IA-4)
+    if action == "assistance":   # assistance payante FICTIVE : formulaire de ticket + écran RGPD
         return assistance_apercu(p)
     return {"ok": True}       # autres actions (dont « reseau ») : réponse générique sans données
 
 
 # nettoyeur de boîtes mail : une boîte fictive, le mode « défi humain » activé, 1 message en attente, 1 observation
 # Assistance payante (aperçu) : fournisseur du modèle tel que l'annonce le vrai service (ianpf_assistance.FOURNISSEURS_IA,
-# défaut Mistral AI, France, hébergement UE : décision du 09/12/2026, D1-bis) ; le ticket note le choix avec / sans IA, rien d'autre ne part.
+# défaut Mistral AI, France, hébergement UE : choix ElectroniSafe du 09/12/2026) ; le ticket note le choix avec / sans IA, rien d'autre ne part.
 ASSISTANCE_APERCU = {"session": {}, "conversation": []}
 
 
@@ -1227,10 +1227,10 @@ BANNIES_APERCU = [{"ip": "203.0.113.45", "source": "box", "jusqu": MAINTENANT + 
                   {"ip": "198.51.100.7", "source": "crowdsec", "jusqu": 0}]
 EXCEPTIONS_APERCU = [{"adresse": "192.0.2.150", "jusqu_a": MAINTENANT + 20 * 3600, "auteur": "administrateur",
                       "cree": MAINTENANT - 4 * 3600}]
-STATS_APERCU = {"choix": "non", "date": ""}   # D-STATS-2 : compteurs anonymes non choisis par défaut
-TIERS_APERCU = {"choix": "non"}   # D-RSPAMD-TIERS : listes de réputation de tiers coupées par défaut
+STATS_APERCU = {"choix": "non", "date": ""}   # compteurs anonymes non choisis par défaut
+TIERS_APERCU = {"choix": "non"}   # listes de réputation de tiers coupées par défaut
 CONSOLE_APERCU = {"lie": False}   # travail CS : Console CrowdSec non liée au départ
-CAPI_APERCU = {"choix": "non", "identifiants": False}   # D-CAPI : partage CrowdSec coupé par défaut
+CAPI_APERCU = {"choix": "non", "identifiants": False}   # partage CrowdSec coupé par défaut
 ACCORDS_APERCU = {"maj_auto", "sauvegarde"}   # options du portail acceptées sur la box (alertes : proposée, non acceptée)
 SWITCHS_APERCU = {"faible": False, "switchs": [
     {"adresse": "192.168.1.2", "utilisateur": "ianpf", "auth": "SHA-256", "priv": "AES", "proteges": "24,25", "max_mac": 3,

@@ -1,12 +1,12 @@
 # IA-N Pare-feu face à Sophos Firewall (XGS) : parité fonction par fonction
 
-*Document de travail interne, rédigé le 7 décembre 2026. Rien n'est publié.*
+*Rédigé le 7 décembre 2026.*
 
 Ce document dresse l'**inventaire complet** des fonctions de Sophos Firewall (logiciel SFOS v22, appareils XGS), avec la **licence Sophos** qui les ouvre. En face, il donne l'**état réel** d'IA-N Pare-feu 0.4.0. Il complète [COMPARATIF.md](COMPARATIF.md), qui reste la version courte et publique.
 
 **Règles suivies**
 - Côté Sophos, une fonction n'est notée que si une **page officielle Sophos** la décrit (liste des sources en fin de document, consultées le 07/12/2026). La source principale est la *Sophos Firewall Feature List* datée du **25/11/2026**. Son tableau « Features by Subscription Summary » (page 11) dit quelle licence ouvre chaque fonction.
-- Côté IA-N, « oui » veut dire **présent dans le dépôt** `C:\IA-N-Parefeu` (vérifié dans le code le 07/12/2026). Cela ne veut pas dire « prouvé chez un client » : rien n'est encore déployé chez un client.
+- Côté IA-N, « oui » veut dire **présent dans le dépôt** (vérifié dans le code le 07/12/2026). Cela ne veut pas dire « prouvé chez un client » : rien n'est encore déployé chez un client.
 - Aucun prix Sophos n'est donné : il dépend du modèle, de la durée et du revendeur.
 
 ---

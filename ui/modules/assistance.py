@@ -71,7 +71,7 @@ def brancher(app, o):
                        apercu_json=json.dumps(apercu.get("paquet", {}), ensure_ascii=False, indent=1) if apercu.get("ok") else "",
                        empreinte=str(apercu.get("empreinte", ""))[:64], controle=apercu.get("controle", []),
                        journal=e.get("journal", {}) if isinstance(e.get("journal"), dict) else {},
-                       fournisseur=e.get("fournisseur_ia", {}) if isinstance(e.get("fournisseur_ia"), dict) else {},   # audit IA-4
+                       fournisseur=e.get("fournisseur_ia", {}) if isinstance(e.get("fournisseur_ia"), dict) else {},
                        envoyes=envoyes, rapports=e.get("rapports", [])[:10] if isinstance(e.get("rapports"), list) else [],
                        message=m if m in MESSAGES else "", message_classe=MESSAGES.get(m, ""))
 
@@ -115,7 +115,7 @@ def brancher(app, o):
             return redir
         if f.get("cgv") != "oui":
             return aller("cgv")
-        if f.get("ia") not in ("oui", "non"):   # audit IA-4 : choix avec / sans IA obligatoire, rien par défaut
+        if f.get("ia") not in ("oui", "non"):   # choix avec / sans IA obligatoire, rien par défaut
             return aller("ia")
         code = f.get("code", "").strip().upper()
         texte = f.get("texte", "").strip()

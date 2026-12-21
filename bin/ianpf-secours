@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — procédure de SECOURS du compte administrateur, en console root (audit interne AUT-8, 09/12/2026).
+# IA-N Pare-feu — procédure de SECOURS du compte administrateur, en console root (09/12/2026).
 #   sudo ianpf-secours etat            verrous de connexion en cours (sans rien changer)
 #   sudo ianpf-secours deverrouiller   efface les verrous de connexion (toutes adresses) ; le compte ne change pas
 #   sudo ianpf-secours reinitialiser   mot de passe oublié, téléphone perdu, session volée : le compte est RETIRÉ
@@ -9,7 +9,7 @@
 # Rien d'autre n'est touché : réglages, règles, isolements, sauvegardes restent en place.
 # Licence : GPL-3.0-or-later
 set -euo pipefail
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 [ "$(id -u)" = 0 ] || case " $(compgen -e | tr '\n' ' ')" in *" IANPF_"*) ;; *) echo "$(basename "$0") : à lancer en root (aucune écriture faite)" >&2; exit 77 ;; esac
 export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
 [ "$(id -u)" = 0 ] || { echo "Lancer avec sudo, en console (ou SSH) sur la box." >&2; exit 1; }
@@ -18,9 +18,9 @@ ADMIN=/etc/ianpf/admin.json
 CODE=/etc/ianpf/code-installation
 ISSUE=/etc/issue.d/ianpf.issue
 TS=$(date +%Y%m%d_%H%M%S)
-# BAK-REGLE (10/12/2026) : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
+# 10/12/2026 : une copie de secours ne remplace JAMAIS une autre. Nom = horloge réelle au moment de la copie
 # + PID (+ « _N » si une copie du même fichier existe déjà dans la même seconde) ; copie par « cp -n » en plus.
-cp_n() {   # P29 : « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
+cp_n() {   # « cp -n » sans l'avertissement de coreutils ≥ 9.3 (« non-portable ») ; repli -n sur les anciens
   cp --update=none "$@" 2>/dev/null || cp -n "$@"
 }
 bak_nom() {   # <fichier> : nom de copie libre

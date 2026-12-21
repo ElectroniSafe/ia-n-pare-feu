@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# IA-N Pare-feu — zone des menaces DÉCOUPÉE en PARTS pour Unbound (P17R, 10/12/2026).
+# IA-N Pare-feu — zone des menaces DÉCOUPÉE en PARTS pour Unbound (10/12/2026).
 # mesure-dns-maj-listes L3/M3 : 5,2 s sans réponse pendant « auth_zone_reload » de la zone des menaces (254 903
 # lignes) : Unbound garde la zone verrouillée toute la relecture et les questions qui passent par le résolveur
 # l'attendent. Mesure (banc/mesure-rpz-decoupe.sh, Unbound 1.24.2 du banc, zone réelle) : zone unique 4 422 ms de
@@ -16,7 +16,7 @@
 import json, os, sys, zlib
 
 
-# AB-B3 (vérification de c7475cb, 17/12/2026) : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
+# 17/12/2026 : ROOT-EXIGE — même règle que ianpf_variables.exiger_root (ce
 # programme n'importe rien du produit) : hors root, sans variable d'essai IANPF_*, sortie 77 AVANT toute écriture
 def exiger_root(programme):
     if not hasattr(os, "geteuid") or os.geteuid() == 0 or any(k.startswith("IANPF_") for k in os.environ):

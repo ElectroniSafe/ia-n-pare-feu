@@ -1,7 +1,7 @@
 #!/bin/bash
 # IA-N Pare-feu - banc : met en pause les mises à jour automatiques d'Ubuntu DU SERVEUR DE BANC
 # (pas du produit) pendant une batterie, avec un filet qui remet tout en place au bout de 6 h maximum.
-# décision de l'éditeur du 10/12/2026 (incident du passage 13 bis : unattended-upgrades a relancé la batterie).
+# choix ElectroniSafe (10/12/2026), après l'incident du même jour (unattended-upgrades a relancé la batterie).
 #   pause-maj-hote.sh poser   <dossier>   -> remet d'abord un état resté noté (passage interrompu), attend la fin
 #                                            d'apt/dpkg, note l'état, arrête et masque (runtime), pose le filet
 #   pause-maj-hote.sh remettre <dossier>  -> remet l'état noté, vérifie, annule le filet

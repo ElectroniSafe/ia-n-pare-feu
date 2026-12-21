@@ -10,10 +10,10 @@
 # vers hub-data.crowdsec.net ni raw.githubusercontent.com. Aucune donnée personnelle traitée.
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 CFG=(); [ "${1:-}" = -c ] && { CFG=(-c "$2"); shift 2; }
 BASE_SRC=${IANPF_HUB_BASE:-/opt/ianpf/etc-modeles/crowdsec/ianpf-base.yaml}

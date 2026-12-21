@@ -52,7 +52,7 @@ case ${1:-} in
     ok=0; for i in $(seq 1 20); do ip netns exec rp-net dig +short +time=1 +tries=1 example.com "@$IP" 2>/dev/null | grep -qx 198.51.100.80 && { ok=1; break; }; sleep 0.5; done
     [ $ok = 1 ] || { echo "faux DNS : aucune réponse sur $IP" >&2; exit 1; }
     mkdir -p "$(dirname "$DRAPEAU")"; echo "$IP" > "$DRAPEAU"
-    # passage 6 (09/12/2026) : ne dépend plus de la version installée (ancienne : drapeau ignoré ; nouvelle : modèle
+    # 09/12/2026 : ne dépend plus de la version installée (ancienne : drapeau ignoré ; nouvelle : modèle
     # refusé par unbound-checkconf) -> après ianpf-unbound-conf, banc/faux-dns-unbound.sh (copie root dans /run) force
     # le faux DNS dans la configuration ; unité d'exécution dans /run (disparaît au redémarrage, retirée par « off »)
     install -m 700 -o root -g root "$ICI/faux-dns-unbound.sh" "$SCRIPT_RUN"

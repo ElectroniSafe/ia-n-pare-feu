@@ -9,7 +9,7 @@
 //                                          contrôlé ; --purger efface aussi C:\ProgramData\IA-N\Agent
 //   IA-N-Agent.exe --console               fait tourner l'agent au premier plan (VM d'essai seulement : il AGIT)
 //   IA-N-Agent.exe --preparer-dossier [D]  installation (MSI, script) : crée le dossier de données FERMÉ s'il n'existe
-//                                          pas, sinon le CONTRÔLE ; code 3 = refusé (audit VPN-2). D : essais seulement
+//                                          pas, sinon le CONTRÔLE ; code 3 = refusé. D : essais seulement
 //   IA-N-Agent.exe --verifier-dossier [D]  contrôle en lecture seule (propriétaire, liste d'accès, liens, fichiers)
 // Licence : GPL-3.0-or-later
 using System;
@@ -63,7 +63,7 @@ namespace IAN.Agent
                         int port;
                         if (!int.TryParse(Option(args, "--port", "8444"), out port) || port < 1024 || port > 65535) return 2;
                         Langues.Charger(Option(args, "--langue", ""));
-                        // revue de sécurité n° 27 (16/12) : une empreinte DONNÉE mais mal formée était ramenée à « aucune »
+                        // 16/12/2026 : une empreinte DONNÉE mais mal formée était ramenée à « aucune »
                         // (tout certificat accepté) ; elle est maintenant refusée avant tout contact avec la box
                         string empreinte = Option(args, "--empreinte", "");
                         if (empreinte.Length > 0 && Reseau.Normaliser(empreinte).Length == 0)

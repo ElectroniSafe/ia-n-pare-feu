@@ -1,7 +1,7 @@
 # IA-N Pare-feu
   /etc/ianpf/unbound.conf r,
   /var/lib/ianpf/rpz-menaces.zone r,
-  # P17R : Unbound lit la zone des menaces en 16 parts (bin/ianpf-rpz-decouper, refaites par ianpf-unbound-conf)
+  # Unbound lit la zone des menaces en 16 parts (bin/ianpf-rpz-decouper, refaites par ianpf-unbound-conf)
   /var/lib/ianpf/rpz-menaces-[0-9][0-9].zone r,
   /var/log/ianpf/unbound.log rw,
   /run/ianpf-unbound.pid rw,

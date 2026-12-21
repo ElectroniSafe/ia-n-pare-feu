@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité n° 22 (16/12/2026) : la garde ARP des
+# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité (16/12/2026) : la garde ARP des
 # switchs (fonction switchs_arp de bin/ianpf-pare-feu, jouée telle quelle, nft remplacé par un témoin) ne VIDE
 # jamais ses ensembles quand switchs.conf ou switch-ports.json est illisible : code ≠ 0 (l'appelant alerte), rien
 # appliqué. Fichiers lisibles : ensembles remplacés ; aucun switch : ensembles vidés (normal).

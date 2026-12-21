@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE : passerelle mail FERMÉE par défaut en production (audit interne DUR-2, 09/12/2026 ;
+# IA-N Pare-feu — essai HORS LIGNE : passerelle mail FERMÉE par défaut en production (DUR-2, 09/12/2026 ;
 # complète le correctif M10). Rien n'est installé ni démarré : copie du modèle dans un dossier temporaire.
 #   1. modèle etc/ianpf.conf : MAIL_PASSERELLE=non, DOMAINE_MAIL et SERVEUR_MAIL vides ; aucune valeur du banc
 #      (exemple-interne.test, 10.99.0.30, *.test) dans les modèles de la passerelle (ianpf.conf, etc/rspamd) ;
@@ -27,7 +27,7 @@ def verifier(nom, cond, detail=""):
 
 
 def plus_tard(nom, cond):
-    """Ancien « changement confié à un autre agent ». 10/12/2026 : tous appliqués ; une ATTENTE n'existe plus,
+    """Ancien cas « en attente ». Depuis le 10/12/2026, une ATTENTE n'existe plus,
     un cas non rempli est un ÉCHEC (règle de la batterie : en attente ou sauté = échec)."""
     verifier(nom, cond)
 
@@ -128,8 +128,8 @@ if {cond_25.group(1)}; then echo "PORT25=ouvert"; else echo "PORT25=ferme"; fi
     verifier("production : passerelle COMPLÈTE activée par l'administrateur → relais vers SON serveur, port 25 ouvert",
              "POSTCONF relay_domains = client.fr" in p.stdout and "[192.168.1.20]:25" in p.stdout and "PORT25=ouvert" in p.stdout,
              p.stdout + p.stderr[-300:])
-    # D-COU-1 (COU-10/13/14) : bloc Postfix extrait et joué avec un postconf simulé, passerelle fermée puis ouverte
-    cou = re.search(r"(?ms)^# --- D-COU-1 \(audit courrier\) : début.*?^# --- fin du bloc Postfix COU-10/13/14\n", install)
+    # COU-10/13/14 : bloc Postfix extrait et joué avec un postconf simulé, passerelle fermée puis ouverte
+    cou = re.search(r"(?ms)^# --- [^\n]*début du bloc Postfix.*?^# --- fin du bloc Postfix[^\n]*\n", install)
     verifier("install.sh : bloc Postfix COU-10/13/14 trouvé", bool(cou))
     if cou:
         for passerelle, dom in (("non", ""), ("oui", "client.fr")):
@@ -175,7 +175,7 @@ postmap() {{ :; }}; chown() {{ :; }}; mkdir() {{ :; }}
 
 # ======================================================================= 3. changements confiés aux autres agents
 # 10/12/2026 : l'ancienne forme exigeait le sed JUSTE après le « if » ; install.sh y a depuis ajouté le sed MODE/NETNS
-# du banc (même bloc) → « ATTENTE » à tort au passage 10. Même exigence, mesurée sur le BLOC : toute ligne qui pose
+# du banc (même bloc) → « ATTENTE » à tort le 09/12/2026. Même exigence, mesurée sur le BLOC : toute ligne qui pose
 # MAIL_PASSERELLE=oui ou les valeurs d'exemple (exemple-interne.test, 10.99.0.30) dans /etc/ianpf est dans un bloc banc.
 verifier("install.sh : valeurs d'exemple de la passerelle posées au BANC seulement (bloc DUR-2 du premier dépôt)",
          dans_bloc_banc(install, "s/^MAIL_PASSERELLE=.*/MAIL_PASSERELLE=oui/")
@@ -185,7 +185,7 @@ verifier("install.sh : valeurs d'exemple de la passerelle posées au BANC seulem
 # l'ancien grep -> échec sur un produit juste. Désormais le bloc DUR-2 d'install.sh est JOUÉ (bash) sur 4 modèles de
 # production : valeurs du banc nues ou entre guillemets -> passerelle refermée ; vraies valeurs -> rien ne change.
 def migration_dur2():
-    m = re.search(r"(?ms)^# audit interne DUR-2[^\n]*\n(if \[ \$MODE = production \].*?^fi)$", install)
+    m = re.search(r"(?ms)^(if \[ \$MODE = production \] && grep -Eq '\^DOMAINE_MAIL=.*?^fi)$", install)
     if not m:
         return False, "bloc DUR-2 introuvable dans install.sh"
     if not bash or os.name != "posix":

@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE (porte) de P30-MODE (revue de sécurité n° 16, 16/12/2026) : install.sh refuse, AVANT
+# IA-N Pare-feu — essai HORS LIGNE (porte) de P30-MODE (revue de sécurité du 16/12/2026) : install.sh refuse, AVANT
 # toute modification, de réinstaller une machine dans l'AUTRE mode (banc <-> production), et la configuration
 # rechargée ne peut jamais changer le mode demandé. Le bloc P30-MODE d'install.sh est joué tel quel sur des
 # configurations jetables (rien hors de $T).

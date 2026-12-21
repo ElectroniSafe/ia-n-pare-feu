@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — « Détection d'intrusion inactive » : Suricata ne doit JAMAIS devenir aveugle en silence
-# (passage 10 du 09/12/2026 : règles ET illisibles après une mise à jour du paquet, 5 règles maison seulement, aucune
+# (09/12/2026 : règles ET illisibles après une mise à jour du paquet, 5 règles maison seulement, aucune
 # erreur ; un client hors ligne ou dont le téléchargement d'ET Open est en panne ne l'aurait jamais su).
 # Appelé chaque minute par ianpf-inspection-garde (« --garde <dossier d'état> »), y compris quand des files sont sans
-# lecteur (P14B-GARDE-IDS, 10/12/2026 : la garde des files sortait AVANT d'appeler ce contrôle ; au passage 14 bis,
+# lecteur (10/12/2026 : la garde des files sortait AVANT d'appeler ce contrôle ; lors d'un essai au banc,
 # Suricata n'a plus rien analysé de 08:12 à la fin sans « Détection d'intrusion inactive », seule « 2 files sur 24 »).
 # Paquets CONFIÉS : compteur de la règle nft d'inspection (IANPF_NFT_CONFIES, tout le trafic envoyé aux files, y compris
 # celui d'une file SANS lecteur, qui passe alors sans inspection) ; à défaut, séquence des files NFQUEUE du noyau (qui
@@ -11,19 +11,19 @@
 # Lit la DERNIÈRE ligne de statistiques de Suricata (stats.json : detect.engines[].rules_loaded, decoder.pkts) et le
 # numéro de séquence des files NFQUEUE du noyau (paquets confiés à Suricata). Causes signalées :
 #   regles   : 0 règle chargée, ou pas plus que les règles MAISON + BASE_MIN (100) : la base de détection (jeu ET Open ou
-#              jeu de référence embarqué, > 4500 règles) n'est pas chargée — c'est la situation du passage 10 (5 règles) ;
+#              jeu de référence embarqué, > 4500 règles) n'est pas chargée — c'est la situation du 09/12/2026 (5 règles) ;
 #   paquets  : des paquets sont confiés à Suricata (séquence NFQUEUE qui avance) mais il n'en voit AUCUN depuis
 #              SEUIL minutes (10 par défaut : 10 relevés de statistiques à 60 s ; un réseau calme n'alerte pas, car
 #              rien n'est alors confié aux files) ;
 #   stats    : statistiques de Suricata absentes ou figées depuis SEUIL minutes (Suricata ne rend plus compte).
-#   FIN-14BIS (10/12/2026, preuve-maj-ppa P9 : dossier réduit à 50 règles, référence retirée, 42 règles chargées) :
+#   10/12/2026 (preuve-maj-ppa P9 : dossier réduit à 50 règles, référence retirée, 42 règles chargées) :
 #   regles   : aussi quand les règles chargées tombent sous MIN_ET (1000, + maison) : c'est le plancher sous lequel
 #              ianpf-signatures REFUSE un jeu ET (IANPF_SIGNATURES_MIN_ET) ; aucun jeu posé par la box n'en a moins, donc
 #              moins de 1000 règles chargées = jeu cassé (4531 -> 600 n'est plus muet au-dessus du plancher de 100) ;
 #   reference: le jeu de référence embarqué (/opt/ianpf/regles/reference-et-open.rules) est absent ou vide : la box ne
 #              peut plus réparer son jeu de règles si ET Open est inaccessible.
-#   (Au passage 14 bis, l'alerte manquait surtout parce que la garde installée sortait au contrôle des files — 2 sur
-#   24 — AVANT ce contrôle ; corrigé par P14B-GARDE-IDS, qui le fait passer en premier.)
+#   (Lors de cet essai, l'alerte manquait surtout parce que la garde installée sortait au contrôle des files — 2 sur
+#   24 — AVANT ce contrôle ; corrigé depuis : il passe en premier.)
 #   DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : Suricata (re)lancé depuis MOINS de SEUIL (« --depuis <s> », temps écoulé
 #   depuis l'entrée de ianpf-suricata en « active ») et AUCUNE statistique de CETTE instance encore écrite (absentes, ou
 #   antérieures à son départ) : il charge ses règles (~53 000 avec ET Open, plusieurs minutes sur un petit processeur).
@@ -34,7 +34,7 @@
 # donnée personnelle.
 # Licence : GPL-3.0-or-later
 import json, os, re, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -132,7 +132,7 @@ def evaluer(t_stats, stats, seq, etat, t, seuil=SEUIL_S, maison=1, reference=Non
         alertes.append({"cause": "regles", "regles": n, "maison": maison, "minimum": maison + MIN_ET})
     p = paquets_vus(stats)
     if p is not None:
-        # historique (10 min) : paquets analysés sur la fenêtre, pour le texte de l'alerte des files (P14B-GARDE-IDS)
+        # historique (10 min) : paquets analysés sur la fenêtre, pour le texte de l'alerte des files
         hist = [h for h in etat.get("hist", []) if isinstance(h, list) and len(h) == 2 and t - h[0] <= seuil + 90]
         if hist and p < hist[-1][1]:
             hist = []                                           # Suricata relancé : compteur retombé
@@ -186,7 +186,7 @@ def garde(dossier, demarre=None):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_suricata_garde.py")
     if len(sys.argv) == 3 and sys.argv[1] == "--garde":
         print(json.dumps(garde(sys.argv[2]), ensure_ascii=False))

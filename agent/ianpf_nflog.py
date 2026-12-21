@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — lecteur NFLOG des paquets journalisés par nftables (audit DUR-5, 09/12/2026).
+# IA-N Pare-feu — lecteur NFLOG des paquets journalisés par nftables (09/12/2026).
 # Problème : « log prefix » écrit chaque ligne dans le journal du NOYAU avec « MAC= » (adresses matérielles source et
 # destination), que le noyau ajoute lui-même et qu'aucune option nft ne retire ; ces lignes partent dans journald et
 # kern.log, hors de la purge à 30 jours du produit.
@@ -14,7 +14,7 @@
 # Écrites dans /var/log/ianpf/pare-feu.log (0640, rotation logrotate 30 jours / 50 Mo).
 # Licence : GPL-3.0-or-later
 import ipaddress, os, socket, struct, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -222,7 +222,7 @@ def suivre(fonction, groupe=GROUPE, netns="", erreur=None, actif=None):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_nflog.py")
     # diagnostic : python3 ianpf_nflog.py [groupe] [netns] -> affiche les lignes minimisées reçues
     g = int(sys.argv[1]) if len(sys.argv) > 1 else GROUPE

@@ -91,7 +91,7 @@ v("G8b strict : Suricata revenu -> trafic rétabli, état ok", e8b["etat"] == "n
 e9, a9 = G.decider({"etat": "suspendue", "depuis": 140, "m": m(140, {"0": [111, 9, 109, 0]}, 1100, fige=True)},
                    m(155, {"0": [111, 9, 109, 0]}, 1100, fige=True, handle=None), False)
 v("G9 suspendue + pare-feu rechargé : la redirection est retirée de nouveau", e9["etat"] == "suspendue" and "suspendre" in actions(a9), actions(a9))
-# --- G9b revue de sécurité n° 7 : suspendue (accept en place) puis inspection STRICTE choisie, Suricata toujours en panne
+# --- G9b revue de sécurité : suspendue (accept en place) puis inspection STRICTE choisie, Suricata toujours en panne
 e9b, a9b = G.decider({"etat": "suspendue", "depuis": 140, "m": m(140, {}, 1100, actif=False)},
                      m(155, {}, 1100, actif=False, handle=7), True)
 e9c, a9c = G.decider(e9b, m(170, {}, 1100, actif=False, handle=None), True)
@@ -101,7 +101,7 @@ v("G9b n° 7 : strict choisi pendant la panne : exception RETIRÉE, état coupee
   (actions(a9b), actions(a9c)))
 e9d, a9d = G.decider({"etat": "coupee", "depuis": 140, "m": m(140, {}, 1100, actif=False)}, m(155, {}, 1100, actif=False), False)
 v("G9c strict retiré pendant la panne : état suspendue (exception remise)", e9d["etat"] == "suspendue" and "suspendre" in actions(a9d), actions(a9d))
-# --- G9d revue de sécurité n° 7 : ianpf-inspection-strict remet l'ancien choix si l'application échoue
+# --- G9d revue de sécurité : ianpf-inspection-strict remet l'ancien choix si l'application échoue
 import subprocess as _sp, tempfile as _tf
 if os.name == "posix":
     _d = _tf.mkdtemp(); _c = os.path.join(_d, "choix"); open(_c, "w").write("non\n")

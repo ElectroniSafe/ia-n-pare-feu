@@ -122,7 +122,7 @@ r V1 "clamd arrêté, relance empêchée (masque temporaire)" "ne répond pas, i
 # V2 2 courriels d'essai analysés par le vrai nettoyeur (antivirus choisi, clamd muet)
 [ "$A_BLANC" = 1 ] && note_ab "COURRIELS"
 rm -f "$CPT"
-# passage 30 (16/12) : sur une box neuve, ianpf-courrier n'a jamais démarré (arrêté hors batterie) : son dossier d'état
+# 16/12 : sur une box neuve, ianpf-courrier n'a jamais démarré (arrêté hors batterie) : son dossier d'état
 # (StateDirectory=ianpf-courrier, 0700) n'existe pas et le nettoyeur ne pouvait rien écrire (compteur vide). Créé
 # ici exactement comme systemd le ferait, puis retiré en fin d'essai s'il n'existait pas avant.
 if [ "$A_BLANC" != 1 ] && [ ! -d /var/lib/ianpf-courrier ]; then

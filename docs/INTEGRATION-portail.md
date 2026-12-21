@@ -1,6 +1,6 @@
 # Intégration du connecteur « portail ElectroniSafe »
 
-Ce lot **ne modifie aucun fichier existant**. Il ajoute :
+Ce module ajoute (sans modifier de fichier existant) :
 
 | Fichier | Rôle |
 |---|---|
@@ -356,7 +356,7 @@ S'y ajoutent : `ast` des 3 fichiers Python, `bash -n` du script de preuve, 24 fi
 paramètres `{…}` que `fr.json`, offre limitée aux 4 éléments décidés), et le rendu du gabarit dans 4 langues (aucune clé non
 traduite, jeton CSRF dans chaque formulaire).
 
-Sur le banc (à lancer, accès serveur non disponible pour ce lot) :
+Sur le banc (à lancer) :
 
 ```bash
 sudo /opt/ianpf/banc/preuve-portail.sh /var/lib/ianpf/preuve-portail.md

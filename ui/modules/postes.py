@@ -53,7 +53,7 @@ def entier(f, cle, mini, maxi, defaut):
 
 
 def sha_agent():
-    """revue de sécurité n° 2 : SHA-256 de IA-N-Agent.exe livré avec CETTE version (etc/agent-windows.sha256, couvert par la
+    """SHA-256 de IA-N-Agent.exe livré avec CETTE version (etc/agent-windows.sha256, couvert par la
     signature de l'étiquette et du paquet) ; affiché dans la commande d'installation (-Sha256Agent). "" si absent."""
     ici = os.path.dirname(os.path.abspath(__file__))
     for d in ("etc-modeles", "etc"):
@@ -188,7 +188,7 @@ def brancher(app, o):
         elif quoi == "retirer":
             if f.get("confirmer") != "oui":
                 return o.RedirectResponse("/postes?e=confirmer", 303)
-        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par code de déploiement (D-VPN-2)
+        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par code de déploiement
             return o.RedirectResponse("/postes?e=echec", 303)
         r = await o.action_sensible(req, s, f, "postes", p, delai=20)
         ok = "retire" if quoi == "retirer" else "enregistre"

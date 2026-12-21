@@ -36,7 +36,7 @@ import ianpf_portail as P
 
 INSTALLATION = os.path.join(P.ETC, "abonnement-installation")
 ETAT_A = os.path.join(P.DOSSIER, "abonnement.json")
-# PF-M1 / PF-H3 appliqués à l'abonnement (17/12) : la demande (clé saisie, offre) est déposée par le service d'actions
+# 17/12/2026, abonnement : la demande (clé saisie, offre) est déposée par le service d'actions
 # dans le dossier root 0700 masqué au service du portail ; l'ancien emplacement (dossier du portail, où ce service
 # écrit) n'est plus jamais lu, seulement effacé s'il traîne d'une version précédente
 DEMANDE_A = os.path.join(P.DOSSIER_RESTAURATION, "abonnement-demande.json")
@@ -77,7 +77,7 @@ def installation(creer=False):
     l'abonnement (aucun lien avec l'identifiant des compteurs anonymes). Vide si jamais créé et creer=False."""
     try:
         fd = os.open(INSTALLATION, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        with C.fdopen_ordinaire(fd, "r", encoding="ascii", errors="replace") as f:     # W-M2
+        with C.fdopen_ordinaire(fd, "r", encoding="ascii", errors="replace") as f:
             v = f.read(200).strip()
         if RE_INSTALLATION.fullmatch(v):
             return v
@@ -132,7 +132,7 @@ def appeler(route, corps=None):
         rep = P.appeler(base, CHEMIN + route, corps, methode="GET" if corps is None else "POST")
     except P.ErreurPortail as e:
         if getattr(e, "detail", "") == "debit" or (e.attente and e.code == "statut"):
-            with P.Verrou():   # X-B8 : lecture-écriture de l'état sous le verrou (réentrant)
+            with P.Verrou():   # lecture-écriture de l'état sous le verrou (réentrant)
                 st = lire_etat()
                 st["pause_jusqu"] = time.time() + max(int(e.attente or 60), 60)
                 ecrire_etat(st)
@@ -207,7 +207,7 @@ def verifier_signature(inst, licence, rep):
     sinon ErreurPortail("signature") : la licence n'est NI gardée NI utilisée."""
     try:
         fd = os.open(CLE_PUBLIQUE, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-        with C.fdopen_ordinaire(fd, "rb") as f:     # W-M2
+        with C.fdopen_ordinaire(fd, "rb") as f:
             pem = f.read(8192)
     except OSError:
         return None
@@ -260,7 +260,7 @@ def relier_si_besoin(st, licence):
     except P.ErreurPortail as e:
         st["liaison"] = "refusee" if e.code == "refuse" else e.code
         raise P.ErreurPortail("liaison_" + ("refusee" if e.code == "refuse" else "impossible"), detail=e.code)
-    # PF-H3 / PF-M1 (revue du 17/12, restauration) : dossier root masqué au service du portail, sans suivre de lien
+    # 17/12/2026 : dossier root masqué au service du portail, sans suivre de lien
     P.ecrire_octets(P.CODE_A_MONTRER, code.encode("ascii"), 0o600)
     st["liaison"] = "ok"
     evenement("msg.abonnement_relie")
@@ -310,7 +310,7 @@ def op_etat(relier=True):
         st["abonnement"], st["maj"] = {"etat": "aucune"}, time.time()
         return st
     rep = appeler("etat", {"protocole": P.PROTOCOLE, "installation": inst})
-    with P.Verrou():   # X-B8 : appelé aussi par le cycle du connecteur, hors verrou : relu et réécrit sous le verrou
+    with P.Verrou():   # appelé aussi par le cycle du connecteur, hors verrou : relu et réécrit sous le verrou
         st = lire_etat()
         try:
             traiter_etat(st, inst, rep, relier)
@@ -381,9 +381,9 @@ def suivre():
 
 
 def etat_quotidien():
-    """Appelé par le cycle du connecteur (box reliée) HORS du verrou du portail depuis W-B5 : « etat » une fois par
+    """Appelé par le cycle du connecteur (box reliée) HORS du verrou du portail : « etat » une fois par
     jour (contrat § 4), et seulement si l'administrateur a déjà agi sur la page Abonnement (identifiant d'installation
-    présent). X-B8 (vérification de 1c4adb8, 17/12) : la date est lue et réécrite SOUS le verrou du portail (une
+    présent). 17/12/2026 : la date est lue et réécrite SOUS le verrou du portail (une
     opération lancée par l'interface ne perd plus son écriture) ; l'appel au portail se fait hors verrou."""
     if not installation():
         return
@@ -438,6 +438,6 @@ def principal(argv):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_abonnement.py")
     sys.exit(principal(sys.argv))

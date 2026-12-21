@@ -49,7 +49,7 @@ python3 - "$RACINE" <<'PY'
 import json, glob, os, sys
 r = sys.argv[1]; manque = []
 fr = json.load(open(os.path.join(r, "ui/langues/courrier/fr.json"), encoding="utf-8"))
-# texte imposé mot pour mot (éditeur, 10/12 : « du pare-feu », nom du produit dans toute l'interface)
+# texte imposé à l'identique (choix ElectroniSafe, 10/12/2026 : « du pare-feu », nom du produit dans toute l'interface)
 assert fr["co.av.info"] == "Les mises à jour de l'antivirus contactent les serveurs de ClamAV (Cisco, États-Unis) avec l'adresse IP du pare-feu et un identifiant aléatoire propre à l'installation.", "texte imposé : " + fr["co.av.info"]
 for f in glob.glob(os.path.join(r, "ui/langues/courrier/*.json")):
     if ".bak" in f: continue
@@ -64,7 +64,7 @@ for f in glob.glob(os.path.join(r, "ui/langues/*.json")):
         if not d.get(k): manque.append(os.path.basename(f) + ":" + k)
 assert n == 24 and not manque, manque
 PY
-v "A11 textes dans les 24 langues (texte français imposé mot pour mot)" $?
+v "A11 textes dans les 24 langues (texte français imposé à l'identique)" $?
 grep -ac '^/opt/ianpf/bin/ianpf-antivirus-maj appliquer' <(tr -d '\r' < "$RACINE/install.sh") | grep -qvx 0 && ! grep -ac 'systemctl enable --now clamav-freshclam' <(tr -d '\r' < "$RACINE/install.sh") | grep -qvx 0
 v "A12 install.sh applique le choix enregistré (plus d'activation inconditionnelle de freshclam)" $?
 echo "Bilan : $ok réussis, $ko échoués."

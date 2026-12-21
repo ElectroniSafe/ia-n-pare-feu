@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # IA-N Pare-feu — essai HORS LIGNE (porte) : FIN-14BIS P9 (10/12/2026). Si notre jeu de règles perd des règles ou si sa
 # référence embarquée disparaît, l'alerte « Détection d'intrusion inactive » part.
-# Au passage 14 bis (preuve-maj-ppa P9 : dossier réduit à 50 règles, référence retirée, 42 règles chargées, AUCUNE
+# Le 10/12/2026 (preuve-maj-ppa P9 : dossier réduit à 50 règles, référence retirée, 42 règles chargées, AUCUNE
 # alerte), Suricata avait bien rechargé (statistiques écrites après le redémarrage) ; le contrôle « règles » aurait
 # alerté (42 < 5 + 100), mais la garde INSTALLÉE sortait au contrôle des files (2 sur 24) AVANT lui — défaut déjà corrigé
 # par P14B-GARDE-IDS (e9ce519, pas encore dans le paquet de ce passage). Restaient deux trous, fermés ici :
@@ -54,7 +54,7 @@ v("R4 référence embarquée absente ou vide (0 règle) : alerte « reference »
 open(os.path.join(T, "vide.rules"), "w").write("# rien\n")
 v("R5 compte de la référence : fichier réel 4531, vide 0, absent 0",
   G.nb_reference(REF) == 4531 and G.nb_reference(os.path.join(T, "vide.rules")) == 0 and G.nb_reference(os.path.join(T, "x")) == 0)
-# R6 : garde complète, cas exact du passage 14 bis (42 règles chargées, référence retirée)
+# R6 : garde complète, cas exact du 10/12/2026 (42 règles chargées, référence retirée)
 stats = os.path.join(T, "stats.json")
 open(stats, "w").write(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000000+0100"), "stats": st(42)}) + "\n")
 os.makedirs(os.path.join(T, "etat"))

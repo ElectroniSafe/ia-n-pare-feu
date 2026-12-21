@@ -189,5 +189,5 @@ echo >> "$OUT"
 echo "Instantanés avant l'essai 5 : $liste_avant" >> "$OUT"
 echo >> "$OUT"; echo "**Bilan : $OK réussis, $KO échoués.** ($(date '+%d/%m/%Y %H:%M'))" >> "$OUT"
 echo "Bilan : $OK réussis, $KO échoués. Tableau : $OUT"
-# passage 8 (09/12) : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
+# 09/12 : code de sortie = échecs comptés (une série ne finit JAMAIS à 0 avec un essai en échec)
 [ "${KO:-1}" = 0 ]

@@ -1,7 +1,6 @@
 # Plan anti-DDoS du portail ElectroniSafe (IA-N Pare-feu)
 
-Rédigé le 07/12/2026. **Rien n'est activé** : les décisions, les comptes et les paiements reviennent à
-l'éditeur. Le portail en production est géré par une autre session et **n'a pas été touché**.
+Rédigé le 07/12/2026. **Statut : conception, non déployé.** Ce plan ne modifie pas le portail en production.
 
 ## 0. Le principe : le pare-feu ne dépend pas de nos serveurs
 

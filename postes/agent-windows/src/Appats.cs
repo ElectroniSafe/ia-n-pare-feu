@@ -111,7 +111,7 @@ namespace IAN.Agent
         int Proteger(string dossier, string lieu)
         {
             int n = 0;
-            // audit VPN-16 : le service (SYSTEM) n'écrit jamais au travers d'un lien : un utilisateur qui remplace son
+            // le service (SYSTEM) n'écrit jamais au travers d'un lien : un utilisateur qui remplace son
             // dossier Documents par un point de jonction ne fait pas créer de fichier ailleurs
             if (!Outils.SansLien(dossier)) { Journal.Ecrire("appâts " + lieu + " : dossier lié (jonction ou lien), ignoré"); return 0; }
             ecritureAgent = true;
@@ -189,7 +189,7 @@ namespace IAN.Agent
             foreach (string d in dossiers)
                 try
                 {
-                    if (!Outils.SansLien(d)) continue;   // audit VPN-16 : jamais d'effacement au travers d'un lien
+                    if (!Outils.SansLien(d)) continue;   // jamais d'effacement au travers d'un lien
                     foreach (string f in Directory.GetFiles(d, "!*0000-*"))
                     {
                         var fi = new FileInfo(f);

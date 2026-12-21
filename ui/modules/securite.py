@@ -23,7 +23,7 @@ def canonical(C):
 def adresse_box(req, C):
     """Adresse HTTPS de la box telle que le visiteur l'a jointe (validée), sinon celle des réglages."""
     hote = req.headers.get("host", "")
-    # audit I2 : l'en-tête Host n'est repris que s'il désigne la box (adresse IP littérale ou nom réglé : adresse fixe,
+    # l'en-tête Host n'est repris que s'il désigne la box (adresse IP littérale ou nom réglé : adresse fixe,
     # DNS dynamique, certificat) ; un nom quelconque (« evil.example ») n'est jamais recopié dans la politique
     c = C.lire_conf()
     nom = hote.rsplit(":", 1)[0].strip("[]").lower() if RE_HOTE.fullmatch(hote) else ""

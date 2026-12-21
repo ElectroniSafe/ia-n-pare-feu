@@ -10,12 +10,12 @@ After=network.target ianpf-vpn.service
 Wants=ianpf-vpn.service
 [Service]
 User=ianpf-vpnp
-# audit interne DUR-1 : identifiants de l'API CrowdSec hors de portée
+# identifiants de l'API CrowdSec hors de portée
 InaccessiblePaths=-/etc/crowdsec
 Group=ianpf-vpnp
 LoadCredential=cle.pem:/etc/ianpf/tls-vpn/cle.pem
 LoadCredential=cert.pem:/etc/ianpf/tls-vpn/cert.pem
-# D-VPN-3 (VPN-20) : -I = rien importé du dossier courant ni de PYTHONPATH (le portail n importe que des modules système)
+# -I = rien importé du dossier courant ni de PYTHONPATH (le portail n importe que des modules système)
 ExecStart=/usr/bin/python3 -I -B /opt/ianpf/ui/portail_vpn/portail_vpn.py
 # sortie 0 = portail désactivé dans les réglages : pas de relance
 Restart=on-failure

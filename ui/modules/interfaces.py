@@ -271,7 +271,7 @@ def brancher(app, o):
             b = BROUILLONS.get(s["csrf"])
             actuel = etat["actuel"]
             e_actuel = empreinte(actuel)
-            # brouillon sans changement mais configuration changée ailleurs (page Adresses IP, autre session) : repris
+            # brouillon sans changement mais configuration changée ailleurs (page Adresses IP, autre onglet ou autre connexion) : repris
             if b and b["base"] != e_actuel and empreinte(b["r"]) == b["depart"]:
                 b = None
             if not b and creer:

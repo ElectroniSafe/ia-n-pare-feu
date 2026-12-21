@@ -38,7 +38,7 @@ def brancher(app, o):
             return redir
         # stats.json (identifiant aléatoire) est root seul : l'exemple est calculé par le service d'actions
         exemple = str(o.action("exemple_stats", delai=15).get("exemple", ""))
-        # D-STATS-2 : état lu par le service root (« oui » seulement si choisi ET daté), jamais STATS_ANONYMES seul
+        # état lu par le service root (« oui » seulement si choisi ET daté), jamais STATS_ANONYMES seul
         st = o.action("stats_anonymes", {"choix": "etat"}, delai=15)
         es = req.query_params.get("es", "")
         return o.rendu(req, "transparence.html", s, stats_actif=bool(st.get("ok")) and st.get("choix") == "oui",
@@ -56,7 +56,7 @@ def brancher(app, o):
         f = await o.formulaire(req)
         if not o.csrf_ok(req, f, s):
             return o.RedirectResponse("/transparence", 303)
-        # D-STATS-2 : case cochée = « oui », sinon « non » ; sans effet si inchangé ; code exigé (évènement posé par root)
+        # case cochée = « oui », sinon « non » ; sans effet si inchangé ; code exigé (évènement posé par root)
         choix = "oui" if f.get("stats") == "oui" else "non"
         st = await o.action_async("stats_anonymes", {"choix": "etat"}, delai=15)
         if st.get("ok") and st.get("choix") == choix:

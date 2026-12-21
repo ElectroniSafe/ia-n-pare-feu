@@ -7,7 +7,7 @@
 #   IANPF_CHRONY_SEUL=oui ianpf-unbound-conf   : seulement /etc/chrony/conf.d/ianpf.conf (installation)
 # Licence : GPL-3.0-or-later
 set -eu
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+# Appel égaré hors root = sortie propre AVANT toute lecture ou écriture
 . /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf
 # FENÊTRE ET REDÉMARRAGES (10/12/2026) : chaque démarrage d'Unbound charge le programme à jour : un « redémarrage du
 # DNS prévu à 3 h » (bin/ianpf-relance-paquets) n'a plus d'objet (box éteinte à 3 h puis rallumée, par exemple)
@@ -87,7 +87,7 @@ if [ -n "$RES6" ]; then
   awk -v ac="$AC" '{ print } $0 == "  access-control: fe80::/10 allow" && !fait { printf "  # IPv6 du réseau local (pont + RESEAUX_INTERNES6)\n%s", ac; fait = 1 }' \
     /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
 fi
-# audit résilience RES-13 (D9) : débit DNS par adresse cliente. Un poste de bureau fait quelques requêtes par seconde
+# débit DNS par adresse cliente. Un poste de bureau fait quelques requêtes par seconde
 # (pointes de 30 à 50 à l'ouverture d'un navigateur) : 200 requêtes/s par adresse ne gêne aucun poste normal mais un
 # poste infecté (tunnel DNS, inondation) ne prive plus tout le site de DNS. Au-delà, 1 requête sur 10 reste servie
 # (ip-ratelimit-factor : jamais coupure totale). DNS_DEBIT (requêtes/s, 0 = sans limite ; lu si ianpf-conf.sh le déclare), défaut 200.
@@ -97,10 +97,10 @@ if ! grep -q '^[[:space:]]*ip-ratelimit:' /etc/ianpf/unbound.conf.tmp; then
   awk -v d="$DNS_DEBIT" '{ print } /^server:[[:space:]]*$/ && !fait { printf "  # débit DNS par adresse cliente (RES-13, ianpf-unbound-conf)\n  ip-ratelimit: %s\n  ip-ratelimit-factor: 10\n", d; fait = 1 }' \
     /etc/ianpf/unbound.conf.tmp > /etc/ianpf/unbound.conf.tmp2 && mv -f /etc/ianpf/unbound.conf.tmp2 /etc/ianpf/unbound.conf.tmp
 fi
-# D15-ter (DUR-6, décision RGPD 09/12) : le Rspamd de la box ne joint plus les services en ligne de rspamd.com
+# (décision RGPD 09/12) : le Rspamd de la box ne joint plus les services en ligne de rspamd.com
 # (empreintes « fuzzy », listes, ASN, cartes). Vue limitée à la BOX elle-même (boucle locale : Rspamd interroge
 # 127.0.0.1) : les postes et un éventuel serveur de messagerie du client ne sont pas touchés. Zones listées
-# SEULEMENT : jamais « rspamd.com » en entier (dépôt des paquets Rspamd, D15). view-first : le reste suit la
+# SEULEMENT : jamais « rspamd.com » en entier (dépôt des paquets Rspamd). view-first : le reste suit la
 # configuration générale (RPZ, catégories).
 if ! grep -q '^[[:space:]]*name: "ianpf_box"' /etc/ianpf/unbound.conf.tmp; then
   awk '{ print } /^server:[[:space:]]*$/ && !fait { printf "  # vue de la box elle-même (D15-ter : services en ligne de Rspamd coupés)\n  access-control-view: 127.0.0.0/8 ianpf_box\n  access-control-view: ::1/128 ianpf_box\n"; fait = 1 }' \
@@ -128,7 +128,7 @@ sys.exit(0 if any(a in ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51
       # DNS4EU-ELECTRONISAFE (19/12) : CHAQUE zone de renvoi (« . » et electronisafe.cloud) passe au faux DNS
       fz && /^[[:space:]]*name:/ { print; printf "  # BANC : faux DNS du banc (banc/faux-dns.py) seul, aucune requête vers le vrai Internet\n  forward-addr: %s\n", fd; next }
       # BANC (faux DNS) : réponses non signées du faux Internet -> validation DNSSEC levée en RETIRANT l ancre de la
-      # racine (sans ancre, rien n est validé). Passage 6 (09/12/2026) : « domain-insecure: "." » à côté de
+      # racine (sans ancre, rien n est validé). 09/12/2026 : « domain-insecure: "." » à côté de
       # auto-trust-anchor-file est refusé par unbound-checkconf 1.24 (« trust anchor for . presented twice ») ->
       # modèle refusé, ANCIENS résolveurs gardés (DNS4EU / Quad9 en 2026-12) pendant toute la batterie.
       /^[[:space:]]*(auto-trust-anchor-file|trust-anchor-file|trust-anchor|domain-insecure):/ { print "  # BANC (faux DNS) : ancre DNSSEC de la racine retirée pendant la batterie"; next }
@@ -148,16 +148,16 @@ if [ "$(cat "$D6" 2>/dev/null)" != "$N6" ]; then
     systemd-run --quiet --collect --on-active=30 --unit="ianpf-categories-ipv6-$$" \
       /usr/bin/python3 -I /opt/ianpf/agent/ianpf_categories.py appliquer >/dev/null 2>&1 || true
   fi
-  # audit FIL-2 : HOME_NET de Suricata suit les préfixes IPv6 du réseau local (rechargement à chaud USR2 : la
+  # HOME_NET de Suricata suit les préfixes IPv6 du réseau local (rechargement à chaud USR2 : la
   # configuration, variables d'adresses comprises, est relue sans couper l'inspection)
   if systemctl -q is-active ianpf-suricata 2>/dev/null && command -v systemd-run >/dev/null; then
     systemd-run --quiet --collect --on-active=40 --unit="ianpf-suricata-home6-$$" \
       /bin/sh -c '/opt/ianpf/bin/ianpf-suricata-conf && systemctl reload ianpf-suricata' >/dev/null 2>&1 || true
   fi
 fi
-# audit filtrage H3 / FIL-1 : zone des menaces validée AVANT chaque démarrage, ligne par ligne avec les limites
+# zone des menaces validée AVANT chaque démarrage, ligne par ligne avec les limites
 # d'Unbound (nom complet <= 255 octets) ; refusée -> dernière zone valide (.ok), sinon zone minimale (en-tête seul) :
-# Unbound ne reste JAMAIS arrêté. Audit FIL-1 : .ok n'est PLUS écrite ici (une zone piégée acceptée par l'ancien
+# Unbound ne reste JAMAIS arrêté. .ok n'est PLUS écrite ici (une zone piégée acceptée par l'ancien
 # validateur l'écrasait avant même le contrôle d'Unbound) : seul ianpf-listes la pose, après un démarrage réussi ET une
 # réponse d'essai. (unbound-checkconf 1.24 LIT les fichiers de zone RPZ : il est utilisé plus bas comme second contrôle.)
 Z=/var/lib/ianpf/rpz-menaces.zone
@@ -174,7 +174,7 @@ else:
     C.evenement("critique", "dns", "box", "msg.dns_zone_refusee", auteur="box")
 PY
 }
-# P17R : Unbound lit les PARTS de la zone (rpz-menaces-NN.zone, etc/unbound-ianpf.conf) : refaites depuis $Z à chaque
+# Unbound lit les PARTS de la zone (rpz-menaces-NN.zone, etc/unbound-ianpf.conf) : refaites depuis $Z à chaque
 # démarrage et après chaque zone de secours (seules les parts différentes sont réécrites)
 decouper_zone() { python3 -I /opt/ianpf/bin/ianpf-rpz-decouper "$Z" /var/lib/ianpf >/dev/null || echo "zone des menaces : parts NON refaites" >&2; }
 zone_de_secours() {   # met de côté la zone en place, pose .ok (si valide et différente), sinon la zone minimale
@@ -191,7 +191,7 @@ zone_de_secours() {   # met de côté la zone en place, pose .ok (si valide et d
   decouper_zone
 }
 ZONE_SECOURS=""
-# ZONE-CIBLES-RÉSEAU (10/12/2026) : commentaires ignorés quel que soit leur encodage, lignes invalides ÉCARTÉES et
+# 10/12/2026 : commentaires ignorés quel que soit leur encodage, lignes invalides ÉCARTÉES et
 # comptées, zone réécrite propre ; refus seulement au-delà de 1 % de lignes écartées : la dernière zone valide est
 # alors GARDÉE (zone vide seulement s'il n'en a jamais existé, avec l'alerte « filtrage DNS des menaces inactif »)
 RV=$(/opt/ianpf/bin/ianpf-rpz-valider --nettoyer "$Z" 2>&1 >/dev/null); rv=$?
@@ -208,7 +208,7 @@ if [ $rv != 0 ]; then
   # DNS des menaces inactif » (ianpf-dns-menaces-etat, plus bas)
   [ "$ZONE_SECOURS" = ok ] && zone_evenement $ec
 fi
-# LISTES-RÉFÉRENCE (passage 13 bis, 10/12/2026) : zone refusée ET .ok refusée -> zone minimale (0 domaine) posée EN
+# 10/12/2026 : zone refusée ET .ok refusée -> zone minimale (0 domaine) posée EN
 # SILENCE, « dernière zone valide remise » annoncée à tort ; plus rien n'était bloqué. Désormais : état tenu dans
 # /var/lib/ianpf/dns-menaces.json (lu par l'interface : feu ROUGE « Filtrage DNS des menaces inactif ») et alerte
 # critique msg.dns_menaces_inactif dès que la zone en service ne bloque AUCUN domaine (calculé en fin de script,
@@ -220,10 +220,10 @@ C=/var/lib/ianpf/categories/unbound-categories.conf
 [ -s "$C" ] || printf 'server:\n' > "$C"
 # une seule vérification dans le cas normal : unbound-checkconf relit toutes les zones (≈ 10 s avec les listes de
 # menaces et de catégories) ; elle n'est refaite que si le fichier des catégories a dû être écarté
-# P8 (passage 10, 10/12/2026) : chaque démarrage d'Unbound coûtait ~23 s SANS DNS au banc (journal : « Starting » ->
+# P8 (10/12/2026) : chaque démarrage d'Unbound coûtait ~23 s SANS DNS au banc (journal : « Starting » ->
 # « Started » 20:50:41 -> 20:51:04, 21:04:00 -> 21:04:23, 22:41:25 -> 22:41:48… ; 34 s de CPU sur 37 s) : ~2 s de
 # ianpf-rpz-valider, ~10 s d'unbound-checkconf (relit les 260 000 lignes de la zone des menaces), puis ~10 s de
-# chargement par Unbound lui-même. Une mise à jour en redémarre deux fois (P8 : retour arrière à 90 s). Or la
+# chargement par Unbound lui-même. Une mise à jour en redémarre deux fois (retour arrière à 90 s). Or la
 # configuration et les zones sont le plus souvent IDENTIQUES octet pour octet à celles qu'unbound-checkconf vient
 # d'accepter : même entrée, même verdict. Empreinte (SHA-256) de la configuration, de CHAQUE fichier qu'elle lit (zones,
 # inclusions, deux niveaux) et du programme de contrôle ; identique à la dernière acceptée -> contrôle sauté. Toute
@@ -259,7 +259,7 @@ checkconf_memo() {   # 0 = configuration acceptée (contrôle fait, ou empreinte
 }
 OKC=0
 if ! checkconf_memo /etc/ianpf/unbound.conf.tmp; then
-  # audit filtrage H3 : les catégories ne sont écartées QUE si la configuration passe sans elles (test séparé) ; un
+  # les catégories ne sont écartées QUE si la configuration passe sans elles (test séparé) ; un
   # refus déjà gardé n'est jamais écrasé (nom daté)
   R=$C.refuse.$(date +%Y%m%d%H%M%S); mv -f "$C" "$R"; printf 'server:\n' > "$C"
   if /usr/sbin/unbound-checkconf /etc/ianpf/unbound.conf.tmp >/dev/null 2>&1; then
@@ -269,7 +269,7 @@ if ! checkconf_memo /etc/ianpf/unbound.conf.tmp; then
   fi
 fi
 if [ $OKC = 1 ]; then
-  # audit FIL-1 : refus qui ne vient pas des catégories -> la zone des menaces est essayée en dernière zone valide
+  # refus qui ne vient pas des catégories -> la zone des menaces est essayée en dernière zone valide
   # (.ok), puis en zone minimale ; la première qui passe démarre, avec alerte. Aucune ne passe : le modèle est en
   # cause, la zone d'origine est remise et la configuration actuelle gardée (comportement précédent).
   cp -f "$Z" "$Z.essai-origine" 2>/dev/null || true

@@ -1,4 +1,4 @@
-# IA-N Pare-feu — client d'essai ASGI direct (passage 30, 16/12/2026) : remplaçant minimal de
+# IA-N Pare-feu — client d'essai ASGI direct (16/12/2026) : remplaçant minimal de
 # fastapi.testclient.TestClient quand httpx est absent (serveur de construction). Utilisé par essai-elevation.py
 # (volet interface) et essai-interfaces.py, seulement si « from fastapi.testclient import TestClient » échoue.
 # Licence : GPL-3.0-or-later
@@ -11,7 +11,7 @@ class Cookies(dict):
 
 
 class ClientASGI:
-    """Passage 30 : remplaçant minimal de fastapi.testclient.TestClient (qui exige httpx, absent du serveur de
+    """16/12/2026 : remplaçant minimal de fastapi.testclient.TestClient (qui exige httpx, absent du serveur de
     construction) : requêtes ASGI directes, en-têtes et cookies comme TestClient (aucun Origin ajouté), jamais de
     redirection suivie. Seuls get/post(data, headers), cookies.get, status_code, headers, text et json() servent ici."""
 

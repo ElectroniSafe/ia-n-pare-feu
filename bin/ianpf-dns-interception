@@ -7,7 +7,7 @@
 # seule la redirection de niveau 3 (inet ianpf dnat_dns) sert, la chaîne bridge dns_redir reste vide.
 # Licence : GPL-3.0-or-later
 set -u
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute lecture ou écriture
+# Appel égaré hors root = sortie propre AVANT toute lecture ou écriture
 . /opt/ianpf/bin/ianpf-conf.sh; declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root; ianpf_charger_conf "${IANPF_CONF:-/etc/ianpf/ianpf.conf}"
 X() { if [ -n "${NETNS:-}" ]; then ip netns exec "$NETNS" "$@"; else "$@"; fi; }
 X nft list table bridge ianpf >/dev/null 2>&1 || exit 0

@@ -15,7 +15,7 @@
 #   ianpf_antivirus_garde.py --garde      (sortie standard : UN objet JSON, le journal va sur la sortie d'erreur)
 # Licence : GPL-3.0-or-later
 import glob, json, os, socket, subprocess, sys, time
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ianpf_variables  # noqa: E402,F401
 sys.path.pop(0)
@@ -32,7 +32,7 @@ DELAI_PING = float(os.environ.get("IANPF_ANTIVIRUS_DELAI_PING", "5"))
 ATTENTE_RELANCE = float(os.environ.get("IANPF_ANTIVIRUS_ATTENTE", "150"))   # chargement des signatures : ~30-90 s
 # QUATRE POINTS (10/12/2026) : délai de démarrage BORNÉ, y compris pendant « activating ». 180 s = clamd prêt en
 # 18-19 s au banc (journal 09-10/12 : « Started » -> « Self checking », 4 démarrages), marge x10 sur la mesure du
-# serveur-1 (Xeon L5639 de 2010 ; pas de mesure sur N100/N150 : décision de l'éditeur du 10/12/2026 : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150) ; bien en deçà du TimeoutStartSec de clamav-daemon (7 min). Au-delà : contrôle normal
+# serveur-1 (Xeon L5639 de 2010 ; choix ElectroniSafe (10/12/2026) : pas de mesure sur N100/N150, ce qui va vite sur le serveur-1 (2010) passe sur N97/N150) ; bien en deçà du TimeoutStartSec de clamav-daemon (7 min). Au-delà : contrôle normal
 # (relance, puis alerte « Antivirus du courrier inactif » si clamd ne revient pas).
 DEMARRAGE_GRACE = float(os.environ.get("IANPF_ANTIVIRUS_GRACE", "180"))   # clamd démarré depuis moins : pas de relance
 PERIODE_ALERTE = 3600
@@ -228,7 +228,7 @@ def garde(maintenant=None):
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_antivirus_garde.py")
     if sys.argv[1:] == ["--garde"]:
         print(json.dumps(garde(), ensure_ascii=False))

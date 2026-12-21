@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité n° 21 (16/12/2026) : deux requêtes root
+# IA-N Pare-feu — essai HORS LIGNE (porte, sans droits) de la revue de sécurité (16/12/2026) : deux requêtes root
 # simultanées ne se remplacent plus leurs fichiers de travail.
 #   - réseau « appliquer » : le plan lancé est celui que CETTE requête a contrôlé ; la seconde voit « occupe »
 #     sans avoir touché au fichier proposé ;

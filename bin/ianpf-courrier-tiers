@@ -1,6 +1,6 @@
 #!/bin/bash
 # IA-N Pare-feu — listes DNS de réputation de TIERS pour l'analyse du courrier (Rspamd) : DÉSACTIVÉES par défaut
-# (D-RSPAMD-SURBL, décision RGPD du 09/12/2026 : même règle que la CAPI ; nous sommes le fabricant, le choix revient à
+# (décision RGPD du 09/12/2026 : même règle que la CAPI ; nous sommes le fabricant, le choix revient à
 # l'exploitant, case non cochée, code exigé).
 #   ianpf-courrier-tiers etat                  {"choix": oui|non, "surcouche": true|false}
 #   ianpf-courrier-tiers appliquer             pose le choix enregistré (défaut non) ; install.sh
@@ -18,10 +18,10 @@
 # à l'administrateur de décider (texte de la case).
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 OV=${IANPF_RSPAMD_OVERRIDE:-/etc/rspamd/override.d}
 CHOIX=${IANPF_COURRIER_TIERS:-/etc/ianpf/courrier-tiers}
@@ -32,7 +32,7 @@ F=$OV/rbl.conf
 MARQUE="# IA-N Pare-feu (D-RSPAMD-SURBL) : listes de réputation de tiers ACTIVÉES par l'administrateur"
 
 choix() { local c; c=$(head -c 8 "$CHOIX" 2>/dev/null | tr -cd 'a-z'); [ "$c" = oui ] && echo oui || echo non; }
-# Passage 8 (09/12) : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
+# 09/12/2026 : « install -d -m 755 /etc/ianpf » remettait /etc/ianpf en 0755 SANS setgid à chaque choix
 # (install -d impose le mode d'un dossier existant) : le dossier parent n'est créé que s'il manque, jamais retouché.
 ecrire_choix() { [ -d "$(dirname "$CHOIX")" ] || install -d -m 750 "$(dirname "$CHOIX")"; printf '%s\n' "$1" > "$CHOIX.tmp" && chmod 644 "$CHOIX.tmp" && mv -f "$CHOIX.tmp" "$CHOIX"; }
 relancer() {

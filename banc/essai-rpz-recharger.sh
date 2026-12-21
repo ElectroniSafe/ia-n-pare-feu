@@ -39,7 +39,7 @@ EOF
 printf 'import json\ndef evenement(*a, **k):\n    open("%s/evenements.log", "a").write(json.dumps([a, k]) + "\\n")\n' "$T" > "$T/agent/ianpf_commun.py"
 # P21 : le validateur est EXÉCUTÉ par ianpf-rpz-recharger ; le dépôt git le garde en 100644 (dépôt tenu sous Windows,
 # core.fileMode=false) et seule l'archive livrée le pose en 0755 (construire-version.sh, liste « exec »). Sur une copie
-# fraîche du dépôt (porte au banc, passage 21), « Permission non accordée » -> code 4 -> 13 échecs. Copie exécutable ici.
+# fraîche du dépôt (porte au banc, 11/12/2026), « Permission non accordée » -> code 4 -> 13 échecs. Copie exécutable ici.
 tr -d '\r' < "$RACINE/bin/ianpf-rpz-valider" > "$T/bin/ianpf-rpz-valider"
 mkdir -p "$T/agent"; tr -d '\r' < "$RACINE/agent/ianpf_variables.py" > "$T/agent/ianpf_variables.py"   # AA-M2 / p32g : le programme importe ianpf_variables (../agent)
 export IANPF_RPZ_VALIDER=$T/bin/ianpf-rpz-valider
@@ -85,7 +85,7 @@ lancer "$T/cand"; rc=$?
 [ $rc = 3 ] && grep -q '^restart ianpf-unbound' "$T/systemctl.log"
 v "l'ancienne zone ne se recharge pas non plus : redémarrage en DERNIER recours (code 3)" $? "rc=$rc"
 
-# RPZ-À-CHAUD (passage 13 bis : code 3 et 8,8 s de coupure) : zone en place VIDE (en-tête seul, aucune règle, pas
+# RPZ-À-CHAUD (10/12/2026 : code 3 et 8,8 s de coupure) : zone en place VIDE (en-tête seul, aucune règle, pas
 # de c2-test) + candidate « zone en place + 1 nom » (comme mesure-dns-maj-listes) -> rechargée à chaud (code 0), SANS
 # redémarrage ; puis retour à la zone vide : à chaud aussi, et la dernière zone valide (.ok) n'est JAMAIS une zone vide
 vide() { printf '$TTL 300\n@ SOA localhost. root.localhost. 1 3600 600 86400 300\n  NS localhost.\n'; }
@@ -160,7 +160,7 @@ pok=$(sed -n 's/^PY ok=\([0-9]*\) ko=\([0-9]*\)$/\1/p' <<<"$sortie")
 pko=$(sed -n 's/^PY ok=\([0-9]*\) ko=\([0-9]*\)$/\2/p' <<<"$sortie")
 [ -n "$pok" ] || { pok=0; pko=1; echo "ECHEC partie catégories : aucun bilan"; }
 ok=$((ok + pok)); ko=$((ko + pko))
-# P14-RECHARGEMENT (passage 14, 10/12/2026) : rechaud de listes-reference.sh prenait sain.ianpf.test pour témoin ; c'est
+# P14-RECHARGEMENT (10/12/2026) : rechaud de listes-reference.sh prenait sain.ianpf.test pour témoin ; c'est
 # un local-data d'Unbound (local-zone « ianpf.test. » static), servi AVANT la RPZ : jamais bloqué, rechargement réussi
 # jugé raté (code 2). Reproduction : faux résolveur qui sert les zones locales avant la zone chargée.
 grep -E '^[[:space:]]*local-(data|zone):' "$RACINE/etc/unbound-ianpf.conf" | tr -d '\r' | sed -E 's/^[^"]*"([^" ]*)\.?[" ].*/\1/; s/\.$//' > "$T/locales"
@@ -175,7 +175,7 @@ lancer_local() { PATH="$T/bin:$PATH" IANPF_LISTES_DIR=$T/d UNBOUND_CONTROLE=$T/b
   IANPF_RPZ_DELAI=2 IANPF_AGENT_DIR=$T/agent IANPF_UNBOUND_CONF=$T/u.conf bash "$RX" "$@" >/dev/null 2>&1; }
 remise; zone ancien.example sain.ianpf.test > "$T/cand"
 IANPF_RPZ_NOM_TEMOIN=sain.ianpf.test lancer_local "$T/cand"; rc=$?
-[ $rc = 2 ]; v "reproduction passage 14 : témoin en zone locale (sain.ianpf.test) -> jamais bloqué, rechargement jugé raté (code 2)" $? "rc=$rc"
+[ $rc = 2 ]; v "reproduction du 10/12/2026 : témoin en zone locale (sain.ianpf.test) -> jamais bloqué, rechargement jugé raté (code 2)" $? "rc=$rc"
 LR=$RACINE/banc/listes-reference.sh
 w=$(tr -d '\r' < "$LR" | sed -n 's/^TEMOIN_RECHAUD=\${LR_TEMOIN_RECHAUD:-\([a-z0-9.-]*\)}$/\1/p')
 remise; zone ancien.example "${w:-aucun}" > "$T/cand"

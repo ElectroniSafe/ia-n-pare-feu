@@ -8,14 +8,14 @@
 # (mêmes règles que d'habitude : aucune donnée personnelle).
 # Licence : GPL-3.0-or-later
 set -u
-# Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
+# variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
 _ici_conf=$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")
 [ -f "$_ici_conf/ianpf-conf.sh" ] && . "$_ici_conf/ianpf-conf.sh"
-# P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+# Appel égaré hors root = sortie propre AVANT toute écriture
 declare -F ianpf_exiger_root >/dev/null && ianpf_exiger_root
 [ "$(id -u)" = 0 ] || { echo "Lancer avec sudo."; exit 1; }
 TOUT=non; [ "${1:-}" = --tout ] && TOUT=oui
-# revue de sécurité n° 25 (16/12) : nom du pont LU dans la configuration (réglable : PONT=) ; br0 seulement par défaut
+# 16/12/2026 : nom du pont LU dans la configuration (réglable : PONT=) ; br0 seulement par défaut
 PONT_DES=$(sed -n 's/^PONT=["'"'"']\{0,1\}\([A-Za-z0-9_.-]\{1,15\}\).*/\1/p' /etc/ianpf/ianpf.conf 2>/dev/null | tail -1)
 PONT_DES=${PONT_DES:-br0}
 if ip link show "$PONT_DES" >/dev/null 2>&1 && [ "${IANPF_CABLAGE_REMIS:-}" != oui ]; then
@@ -32,8 +32,8 @@ if [ -f /etc/netplan/99-ianpf-reseau.yaml ] && [ "${IANPF_CABLAGE_REMIS:-}" != o
 fi
 DHCP_BOX=non; [ -e /var/lib/ianpf-dhcp/actif ] && DHCP_BOX=oui
 python3 /opt/ianpf/agent/ianpf_stats.py desinstallation 2>/dev/null || true
-# P31-CAPI (16/12, vu au serveur-1 : box de production désinstallée, CrowdSec toujours relié à la CAPI de CrowdSec SAS) :
-# le partage est un choix fait dans l'interface d'IA-N (D-CAPI-1, RGPD) ; IA-N retirée, plus aucune interface pour le
+# (16/12, vu au serveur-1 : box de production désinstallée, CrowdSec toujours relié à la CAPI de CrowdSec SAS) :
+# le partage est un choix fait dans l'interface d'IA-N (RGPD) ; IA-N retirée, plus aucune interface pour le
 # retirer -> il est COUPÉ ici, par le même moyen que la case décochée (surcouche, listes reçues purgées, identifiants
 # gardés : réversible). Sans --tout, le choix enregistré est remis tel quel : une réinstallation le réapplique.
 if [ -x /opt/ianpf/bin/ianpf-crowdsec-capi ]; then
@@ -43,29 +43,29 @@ if [ -x /opt/ianpf/bin/ianpf-crowdsec-capi ]; then
   [ "$TOUT" = non ] && [ -n "$CAPI_CHOIX" ] && printf '%s\n' "$CAPI_CHOIX" > /etc/ianpf/crowdsec-capi
 fi
 # une réinstallation tirera un NOUVEL identifiant (une désinstallation n'est jamais recomptée)
-# AC-B4 (vérification de a68fa54) : restes d'écriture (.tmp) compris, puis le dossier (fichiers seuls retirés : jamais
+# restes d'écriture (.tmp) compris, puis le dossier (fichiers seuls retirés : jamais
 # de suppression récursive ; un lien n'est jamais suivi)
 rm -f /var/lib/ianpf/stats.json /var/lib/ianpf/stats-envoyes.jsonl /var/lib/ianpf/stats.json.tmp /var/lib/ianpf/stats-envoyes.jsonl.tmp
 if [ -d /var/lib/ianpf/stats ] && [ ! -L /var/lib/ianpf/stats ]; then
   find /var/lib/ianpf/stats -xdev -mindepth 1 -maxdepth 1 \( -type f -o -type l \) -exec rm -f -- {} + 2>/dev/null
   rmdir /var/lib/ianpf/stats 2>/dev/null || echo "  !! /var/lib/ianpf/stats non vide : laissé"
 fi
-# N4 (vérification du 17/12) : sauvegarde du portail ouverte et non confirmée (configuration en clair) : jamais gardée
+# 17/12/2026 : sauvegarde du portail ouverte et non confirmée (configuration en clair) : jamais gardée
 rm -f /var/lib/ianpf-restauration/restauration-proposee.json /var/lib/ianpf-restauration/resume.json /etc/tmpfiles.d/ianpf-restauration.conf
-# PF-M1 / PF-M4 (revue du 17/12, restauration) : demande et code de récupération en attente, fichiers d'ajout systemd
+# 17/12/2026 : demande et code de récupération en attente, fichiers d'ajout systemd
 # posés par ianpf-adapter
 rm -f /var/lib/ianpf-restauration/demande.json /var/lib/ianpf-restauration/code-a-montrer
 # demande d'abonnement (clé saisie, offre) en attente, ici et à l'ancien emplacement
 rm -f /var/lib/ianpf-restauration/abonnement-demande.json /var/lib/ianpf/portail/abonnement-demande.json
-# V-H1 (vérification de 937cc39) : journal des envois et évènements du service du portail (nouveau et ancien chemin)
+# journal des envois et évènements du service du portail (nouveau et ancien chemin)
 rm -f /var/lib/ianpf/portail/envoyes.jsonl /var/lib/ianpf/portail/evenements-service.jsonl /var/lib/ianpf/portail/.verrou-service /var/lib/ianpf/portail-envoyes.jsonl
 rm -f /etc/systemd/system/ianpf-portail.service.d/ianpf-restauration.conf /etc/systemd/system/ianpf-action.service.d/ianpf-restauration.conf \
       /etc/systemd/system/ianpf-sauvegardes-smb.service.d/ianpf-durcissement.conf \
       /etc/systemd/system/ianpf-stats.service.d/ianpf-stats-dossier.conf
-# AC-M1 / AC-B4 : minuteur du contrôle quotidien des droits (et son lien posé par ianpf-adapter)
+# minuteur du contrôle quotidien des droits (et son lien posé par ianpf-adapter)
 systemctl disable --now ianpf-verif-droits.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/timers.target.wants/ianpf-verif-droits.timer
-# W-M2 / W-B2 / W-B3 (vérification de 732d921) : borne des descripteurs de l'agent, minuteur de cohérence, manifestes
+# borne des descripteurs de l'agent, minuteur de cohérence, manifestes
 systemctl disable --now ianpf-adapter-coherence.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/ianpf-agent.service.d/ianpf-descripteurs.conf /etc/systemd/system/ianpf-adapter-coherence.service \
       /etc/systemd/system/ianpf-adapter-coherence.timer /etc/systemd/system/timers.target.wants/ianpf-adapter-coherence.timer
@@ -86,12 +86,12 @@ rm -f /etc/systemd/system/ianpf-assistance*.service /etc/systemd/system/ianpf-as
 for s in rspamd redis-server postfix postfix@- crowdsec crowdsec-firewall-bouncer strongswan; do
   rm -f "/etc/systemd/system/$s.service.d/ianpf.conf"
 done
-rm -f /etc/systemd/system/rspamd.service.d/ianpf-reseau.conf   # D15-ter
-rm -f /etc/systemd/system/crowdsec-firewall-bouncer.service.d/ianpf-transit.conf   # FIL-4 (chaîne de transit)
+rm -f /etc/systemd/system/rspamd.service.d/ianpf-reseau.conf
+rm -f /etc/systemd/system/crowdsec-firewall-bouncer.service.d/ianpf-transit.conf   # (chaîne de transit)
 # IPsec (strongSwan) : lancé par ianpf-vpn seulement s'il était activé ; remis à l'arrêt
 systemctl disable --now strongswan >/dev/null 2>&1 || true
 systemctl daemon-reload
-# P29-DEMARRAGE (15/12) : unités retirées restées « failed » (not-found) dans systemctl --failed chez le client
+# 15/12/2026 : unités retirées restées « failed » (not-found) dans systemctl --failed chez le client
 systemctl reset-failed 'ianpf-*' >/dev/null 2>&1 || true
 nft delete table bridge ianpf 2>/dev/null; nft delete table inet ianpf 2>/dev/null; nft delete table ip ianpf_vpn 2>/dev/null
 # VPN : tables des droits, interfaces des accès, des sites et d'IPsec
@@ -114,7 +114,7 @@ for i in $(ip -o link show type ifb 2>/dev/null | awk -F': ' '{print $2}' | grep
 # mode routeur : configuration réseau d'avant le premier passage en routeur (copie gardée par ianpf-reseau)
 if [ -f /etc/netplan/99-ianpf-reseau.yaml ] || [ -f /etc/sysctl.d/91-ianpf-routeur.conf ]; then
   rm -f /etc/netplan/99-ianpf-reseau.yaml /etc/netplan/98-ianpf-admin.yaml /etc/sysctl.d/91-ianpf-routeur.conf
-  # revue de sécurité n° 11 : d'abord les fichiers mis de côté par le ROUTEUR (état du pont) ; les « .ianpf-desactive »
+  # d'abord les fichiers mis de côté par le ROUTEUR (état du pont) ; les « .ianpf-desactive »
   # (originaux d'avant l'installation) sont remis par le bloc du pont plus bas, ou ici s'il n'y a pas de pont
   for f in /etc/netplan/*.yaml.ianpf-routeur; do [ -e "$f" ] && mv -f "$f" "${f%.ianpf-routeur}"; done
   if [ ! -f /etc/netplan/99-rempart-pont.yaml ] && [ ! -f /etc/netplan/99-ianpf-pont.yaml ]; then
@@ -135,19 +135,19 @@ fi
 # pour ne laisser ni relais de courrier ouvert, ni serveur d'heure ouvert au réseau
 remettre() {   # <fichier> : restaure la plus ancienne copie .bak_ ; sans copie, le fichier posé par IA-N est retiré
   local b; b=$(ls -1 "$1".bak_* 2>/dev/null | sort | head -1)
-  [ -e "/var/lib/ianpf-origine$1" ] && b="/var/lib/ianpf-origine$1"   # P29-LOGROTATE : original gardé hors du dossier
+  [ -e "/var/lib/ianpf-origine$1" ] && b="/var/lib/ianpf-origine$1"   # original gardé hors du dossier
   if [ -n "$b" ]; then cp -a "$b" "$1"; elif [ "${2:-}" = retirer ]; then rm -f "$1"; fi
 }
 remettre /etc/postfix/main.cf
 remettre /etc/clamav/clamd.conf
-remettre /etc/redis/redis.conf                     # D-COU-1 (COU-22) : mot de passe Redis retiré
-remettre /etc/logrotate.d/rspamd                   # D-COU-1 (COU-23)
+remettre /etc/redis/redis.conf                     # mot de passe Redis retiré
+remettre /etc/logrotate.d/rspamd                   # copie de l'ancienne version
 remettre /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
 for f in antivirus.conf force_actions.conf greylist.conf options.inc redis.conf worker-proxy.inc \
          actions.conf composites.conf multimap.conf logging.inc fuzzy_check.conf rbl.conf asn.conf phishing.conf; do
   remettre "/etc/rspamd/local.d/$f" retirer
 done
-# D-COU-1 (COU-22) : contrôleur Rspamd, cartes et règles Postfix d'IA-N, copies de secours qui contiennent un secret
+# contrôleur Rspamd, cartes et règles Postfix d'IA-N, copies de secours qui contiennent un secret
 rm -f /etc/rspamd/override.d/worker-controller.inc /etc/ianpf/mail-domaine-interne.map \
       /etc/postfix/ianpf-expediteur-interne /etc/postfix/ianpf-expediteur-interne.db /etc/postfix/ianpf-serveurs-envoi.cidr \
       /etc/rspamd/local.d/ianpf-adresses-locales.map
@@ -160,7 +160,7 @@ if [ -s /var/lib/ianpf/paquets-courrier-ianpf ]; then
     esac
   done < /var/lib/ianpf/paquets-courrier-ianpf
 fi
-# P31-FRESHCLAM (16/12, vu au serveur-1 : box désinstallée, clamav-freshclam toujours actif et activé au démarrage :
+# (16/12, vu au serveur-1 : box désinstallée, clamav-freshclam toujours actif et activé au démarrage :
 # le marqueur ci-dessus ne connaît que les paquets ABSENTS avant IA-N) : chaque service du courrier est remis dans
 # l'état noté par install.sh AVANT IA-N (activé ou non au démarrage, en marche ou non). Box installée avant ce
 # correctif (aucun état noté) : rien de plus qu'avant.
@@ -182,8 +182,8 @@ remettre_services_courrier /var/lib/ianpf/services-courrier-avant
 rm -f /etc/chrony/conf.d/ianpf.conf
 rm -f /etc/systemd/journald.conf.d/ianpf.conf /etc/systemd/system/logrotate.timer.d/ianpf.conf /etc/sysctl.d/90-ianpf-conntrack.conf
 remettre /etc/logrotate.d/rsyslog
-rm -f /etc/logrotate.d/rspamd.bak_* /etc/logrotate.d/rsyslog.bak_*   # P29-LOGROTATE : copies des anciennes versions
-# P29-DNS-LOCAL : DNS local d'Ubuntu (systemd-resolved) remis comme avant
+rm -f /etc/logrotate.d/rspamd.bak_* /etc/logrotate.d/rsyslog.bak_*   # copies des anciennes versions
+# DNS local d'Ubuntu (systemd-resolved) remis comme avant
 if [ -f /etc/systemd/resolved.conf.d/90-ianpf.conf ]; then
   rm -f /etc/systemd/resolved.conf.d/90-ianpf.conf
   if [ -s /var/lib/ianpf-origine/resolv.conf.lien ]; then ln -sfn "$(cat /var/lib/ianpf-origine/resolv.conf.lien)" /etc/resolv.conf
@@ -195,22 +195,22 @@ systemctl restart systemd-journald >/dev/null 2>&1 || true
 for s in postfix rspamd clamav-daemon chrony crowdsec; do systemctl try-restart $s >/dev/null 2>&1 || true; done
 rm -f /etc/logrotate.d/ianpf /etc/crowdsec/acquis.d/ianpf.yaml /etc/issue.d/ianpf.issue /etc/apparmor.d/local/usr.sbin.unbound /etc/apparmor.d/local/wg
 rm -f /etc/crowdsec/parsers/s02-enrich/ianpf-prise-en-main.yaml /etc/crowdsec/parsers/s02-enrich/ianpf-regles-ia.yaml
-# D15 (DUR-6) : dépôts signés des éditeurs retirés (les paquets restent installés, comme avant)
+# dépôts signés des éditeurs retirés (les paquets restent installés, comme avant)
 rm -f /etc/apt/sources.list.d/ianpf-crowdsec.sources /etc/apt/sources.list.d/ianpf-suricata.sources \
       /etc/apt/sources.list.d/ianpf-rspamd.sources /etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg \
       /etc/apt/keyrings/oisf-suricata-stable.gpg /etc/apt/keyrings/rspamd.gpg /etc/apt/preferences.d/ianpf-depots \
       /etc/apt/apt.conf.d/52ianpf-depots /etc/apt/apt.conf.d/99ianpf-apres-paquets       /etc/systemd/system/apt-daily-upgrade.service.d/ianpf-crowdsec.conf
 apt-get update -q >/dev/null 2>&1 || true
-# DUR-3 / D12-bis : listes blanches et profil SSH d'IA-N retirés, liste blanche du hub remise
+# listes blanches et profil SSH d'IA-N retirés, liste blanche du hub remise
 rm -f /etc/crowdsec/parsers/s02-enrich/ianpf-boucle-locale.yaml /etc/crowdsec/parsers/s02-enrich/ianpf-reseau-local.yaml \
       /etc/crowdsec/parsers/s02-enrich/ianpf-admin.yaml /etc/crowdsec/acquis.d/ianpf-ssh.yaml
 remettre /etc/crowdsec/profiles.yaml
 cscli parsers install crowdsecurity/whitelists >/dev/null 2>&1 || true
 systemctl try-restart crowdsec >/dev/null 2>&1 || true
-# DUR-3 : durcissement SSH d'IA-N retiré (sshd vérifié avant rechargement)
+# durcissement SSH d'IA-N retiré (sshd vérifié avant rechargement)
 rm -f /etc/ssh/sshd_config.d/10-ianpf*.conf /etc/ssh/sshd_config.d/11-ianpf*.conf
 if sshd -t >/dev/null 2>&1; then systemctl reload ssh >/dev/null 2>&1 || systemctl reload sshd >/dev/null 2>&1 || true; fi
-systemctl unmask nftables.service >/dev/null 2>&1 || true   # masqué à l'installation (audit interne FIL-9)
+systemctl unmask nftables.service >/dev/null 2>&1 || true   # masqué à l'installation
 # DHCP de la box : baux et configuration générée (les réservations restent dans /etc/ianpf sans --tout)
 rm -rf /var/lib/ianpf-dhcp /etc/ianpf/dnsmasq-ianpf.conf /etc/ianpf/unbound-noms-locaux.conf
 rm -rf /opt/ianpf /opt/ianpf-versions /opt/ianpf-ia-locale   # moteur de l'IA locale (unité ianpf-ollama retirée plus haut)
@@ -229,12 +229,12 @@ if [ "$TOUT" = oui ]; then
   rm -rf /var/lib/ianpf-courrier /var/lib/private/ianpf-courrier
   # modèles de l'IA locale (plusieurs Go ; gardés sans --tout, comme les autres données)
   rm -rf /var/lib/ianpf-ia-locale
-  # journal système : les lignes d'IA-N (adresses IP du réseau) ne restent pas après « --tout » (demande D8, RGPD)
+  # journal système : les lignes d'IA-N (adresses IP du réseau) ne restent pas après « --tout » (RGPD)
   journalctl --rotate >/dev/null 2>&1 && journalctl --vacuum-time=1s >/dev/null 2>&1 || true
   for u in ianpf-suricata ianpf-ui ianpf-sauvegarde ianpf-dhcp ianpf-postes ianpf-vpnp ianpf-courrier ianpf-blocage ianpf-assistance ianpf-ollama; do id "$u" >/dev/null 2>&1 && userdel "$u" >/dev/null 2>&1; done
 fi
 echo "IA-N Pare-feu est désinstallé.$( [ "$TOUT" = non ] && echo ' Réglages et données gardés dans /etc/ianpf et /var/lib/ianpf.')"
-# PF-B8 (revue du 17/12, restauration) : la copie EN CLAIR de la configuration d'avant la dernière restauration est dite
+# 17/12/2026 : la copie EN CLAIR de la configuration d'avant la dernière restauration est dite
 if [ "$TOUT" = non ] && [ -e /var/lib/ianpf-restauration/avant-restauration.tar.gz ]; then
   echo "Copie de la configuration d'avant la dernière restauration gardée : /var/lib/ianpf-restauration/avant-restauration.tar.gz (effacée avec --tout)."
 fi
@@ -242,7 +242,7 @@ if [ "$DHCP_BOX" = oui ]; then
   echo "IMPORTANT : le DHCP de la box était actif. Réactivez le DHCP de la box Internet (ou de votre serveur),"
   echo "sinon les machines n'obtiendront plus d'adresse à l'échéance de leur bail."
 fi
-# P29-PONT-RETRAIT (15/12), EN DERNIER (une session ouverte par le pont tombe à cet instant, tout le reste est fait) : le câblage d'origine est remis (garde en tête : IANPF_CABLAGE_REMIS=oui si br0 existe) ->
+# (15/12), EN DERNIER (une session ouverte par le pont tombe à cet instant, tout le reste est fait) : le câblage d'origine est remis (garde en tête : IANPF_CABLAGE_REMIS=oui si br0 existe) ->
 # la configuration du pont est retirée et celle d'avant revient (fichiers .ianpf-desactive posés par ianpf-activer-pont) ;
 # avant, elle restait « à retirer à la main » et la machine gardait un pont et une 2e route par défaut. Copie gardée.
 if [ -f /etc/netplan/99-rempart-pont.yaml ] || [ -f /etc/netplan/99-ianpf-pont.yaml ]; then

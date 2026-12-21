@@ -34,7 +34,7 @@ import ianpf_nflog
 
 def interne(ip):
     """Adresse du réseau local : BOX_RESEAU et VPN (ianpf_commun) et, en MODE ROUTEUR, réseaux des zones
-    de /etc/ianpf/reseau.json (mode pont : strictement inchangé). Audit FIL-2 (D4) : aussi l'IPv6 du réseau local
+    de /etc/ianpf/reseau.json (mode pont : strictement inchangé). Aussi l'IPv6 du réseau local
     (fe80::/10, fc00::/7, préfixes de /var/lib/ianpf/dns-ipv6.txt) — une machine en IPv6 seule n'est plus « externe »
     (elle ne peut plus être bannie comme un serveur d'Internet, et ses indices sont comptés)."""
     if ":" in str(ip):
@@ -43,7 +43,7 @@ def interne(ip):
 
 
 def vers_ipv4(ip):
-    """FIL-2 (D4) : adresse IPv6 du RÉSEAU LOCAL ramenée à l'IPv4 de la même machine (même adresse matérielle) ;
+    """Adresse IPv6 du RÉSEAU LOCAL ramenée à l'IPv4 de la même machine (même adresse matérielle) ;
     sinon inchangée. Jamais de recherche pour une IPv6 d'Internet (rien à trouver, coût inutile)."""
     if ":" in str(ip) and C.interne6(ip):
         return ipv4_de_ipv6(str(ip)) or ip
@@ -55,7 +55,7 @@ def isoler(ip, cle_motif, type_, **params):
     routeur, donc ce cas ne se présente plus. S'il revenait (ianpf_commun plus ancien), jamais en silence :
     alerte critique (au plus 1/h par machine)."""
     if ":" in str(ip):
-        # FIL-2 (D4) : l'isolement se fait par IPv4 / adresse matérielle ; une IPv6 sans IPv4 connue n'est PAS isolée
+        # l'isolement se fait par IPv4 / adresse matérielle ; une IPv6 sans IPv4 connue n'est PAS isolée
         # en silence : alerte critique (au plus 1/h par machine)
         if une_fois(("isolement-ipv6", ip), 3600):
             evenement("critique", type_, ip, "msg.alerte",
@@ -106,7 +106,7 @@ def extension(nom):
 
 class Fenetre:
     """Compte des événements par machine sur une fenêtre glissante.
-    Audit résilience RES-6 : mémoire BORNÉE (une inondation ne fait plus grossir l'agent sans fin) — au plus
+    Mémoire BORNÉE (une inondation ne fait plus grossir l'agent sans fin) — au plus
     PAR_CLE entrées par machine (les seuils sont bien plus bas : le compte sature, la décision est la même) et au plus
     CLES machines suivies (les plus anciennes inactives sont oubliées)."""
     PAR_CLE = 2000
@@ -141,7 +141,7 @@ indices_faibles = collections.defaultdict(dict)   # ip -> {type d'indice: horoda
 verrou_faibles = threading.Lock()
 
 
-# P25 (revue R3 T1) : FAMILLE = la mesure dont vient l'indice. Deux sortes tirées d'une même mesure (même évènement,
+# FAMILLE = la mesure dont vient l'indice. Deux sortes tirées d'une même mesure (même évènement,
 # même règle sur une même fenêtre, ou les mêmes connexions vues sous deux angles) ne comptent que pour UN indice : une
 # page web qui fait ouvrir ~240 connexions à un poste donne « balayage » (SYN, 9900010), « balayage_soutenu » (3e alerte)
 # et « refus » (les RST des ports fermés qui RÉPONDENT à ces SYN, 9900011) : c'est UNE seule preuve, pas deux.
@@ -160,7 +160,7 @@ def famille_indice(sorte):
 
 
 def indice_faible(ip, sorte, cle_motif, type_, **params):
-    """Un indice falsifiable seul ne fait qu'alerter ; deux FAMILLES différentes en 10 min isolent 4 h (P25 : deux sortes
+    """Un indice falsifiable seul ne fait qu'alerter ; deux FAMILLES différentes en 10 min isolent 4 h (deux sortes
     de la même famille — même mesure — ne comptent qu'une fois)."""
     if not interne(ip):
         return
@@ -229,7 +229,7 @@ def commande_confirmee(ip):
 
 def traiter_eve(ev):
     t = ev.get("event_type")
-    # FIL-2 (D4) : une machine locale vue en IPv6 est ramenée à son IPv4 AVANT interne() / isoler / indice_faible
+    # une machine locale vue en IPv6 est ramenée à son IPv4 AVANT interne() / isoler / indice_faible
     src, dst = vers_ipv4(ev.get("src_ip", "")), vers_ipv4(ev.get("dest_ip", ""))
     if t == "smb":
         s = ev.get("smb", {})
@@ -251,12 +251,12 @@ def traiter_eve(ev):
             # compteur séparé : une note seule (ou un nom de fichier piégé) ne pèse plus sur les renommages
             n = notes.ajouter(client, "note")
             indice_faible(client, "note", "motif.note_rancon", "rancon")
-            if n >= 3:   # notes dans plusieurs dossiers : même famille « note » (P25 : pas un 2e indice)
+            if n >= 3:   # notes dans plusieurs dossiers : même famille « note » (pas un 2e indice)
                 indice_faible(client, "notes_multiples", "motif.note_rancon", "rancon")
         elif sid in (9900010, 9900012) or (sig.startswith("ET SCAN") and interne(src)):
             if interne(src):
                 indice_faible(src, "balayage", "motif.balayage", "balayage", sig=sig)
-                if rafales.ajouter(src) >= 3:   # balayage qui dure : même famille « balayage » (P25 : pas un 2e indice)
+                if rafales.ajouter(src) >= 3:   # balayage qui dure : même famille « balayage » (pas un 2e indice)
                     indice_faible(src, "balayage_soutenu", "motif.balayage", "balayage", sig=sig)
             elif flux_double_sens(ev):
                 bannir(src, "msg.alerte", sig=sig)
@@ -291,7 +291,7 @@ RE_NFT = re.compile(r"ianpf-(menace|zone|quarantaine|usurpation|admin-refus) .*?
 RE_L2 = re.compile(r"ianpf-l2 .*?IN=(\S+)")
 derniere = collections.OrderedDict()
 _derniere_verrou = threading.Lock()
-UNE_FOIS_MAX = 50000          # audit résilience RES-6 : table bornée (clés choisies par le réseau : noms DNS…)
+UNE_FOIS_MAX = 50000          # table bornée (clés choisies par le réseau : noms DNS…)
 
 
 def une_fois(cle, secondes=600):
@@ -307,7 +307,7 @@ def une_fois(cle, secondes=600):
 
 
 def domaine_enregistre(nom):
-    """« x7f3.c2.exemple.co.uk » -> « exemple.co.uk » (RES-6 : des sous-domaines aléatoires d'une entrée joker
+    """« x7f3.c2.exemple.co.uk » -> « exemple.co.uk » (des sous-domaines aléatoires d'une entrée joker
     ne créent plus une clé ni un évènement chacun)."""
     p = [x for x in nom.lower().strip(".").split(".") if x]
     if len(p) >= 3 and p[-2] in C.SUFFIXES_PUBLICS and len(p[-1]) == 2:
@@ -332,17 +332,17 @@ def traiter_noyau(ligne):
     elif quoi == "usurpation" and une_fois((quoi, src)):
         evenement("important", "alerte", src, "msg.usurpation", src=src)
     elif quoi == "admin-refus" and une_fois((quoi, src)):
-        # audit interne AUT-10 : une machine d'une zone non autorisée cherche l'administration (SSH ou interface)
+        # une machine d'une zone non autorisée cherche l'administration (SSH ou interface)
         evenement("important", "alerte", src, "msg.admin_refus", src=src)
 
 
 # zone « menaces » SEULEMENT : les blocages du filtrage web par catégories (réseaux sociaux, jeux…) ne sont
 # jamais des indices de serveur de commande (ils sont comptés, agrégés, par ianpf_categories.py)
-# audit filtrage M9 : IPv4 ET IPv6 (une requête AAAA par le lien local était bloquée mais jamais signalée)
+# IPv4 ET IPv6 (une requête AAAA par le lien local était bloquée mais jamais signalée)
 RE_RPZ = re.compile(r"rpz: applied \[menaces\] (?P<nom>\S+) .*? (?P<ip>\d+\.\d+\.\d+\.\d+|[0-9a-fA-F:]*:[0-9a-fA-F:.]+)(?:%[A-Za-z0-9_.-]{1,15})?@")
 
 
-_v6_cache = collections.OrderedDict()   # RES-6 : ip6 -> (horodatage, ipv4) ; 2 sous-processus par ligne sinon
+_v6_cache = collections.OrderedDict()   # ip6 -> (horodatage, ipv4) ; 2 sous-processus par ligne sinon
 
 
 def ipv4_de_ipv6(ip6):
@@ -481,7 +481,7 @@ def traiter_audit(ligne):
         indice_faible(ip, "appat", "motif.appat", "rancon", fichier=(de or "")[-80:])
 
 
-# --- Audit résilience RES-4 : erreurs des capteurs comptées et signalées, jamais avalées ---------------------------
+# --- erreurs des capteurs comptées et signalées, jamais avalées ---------------------------
 _erreurs = {"n": 0, "par_capteur": collections.defaultdict(lambda: [0, 0.0, ""])}   # nom -> [n, début, dernière]
 _erreurs_verrou = threading.Lock()
 etat_capteurs = {}            # nom -> dernière activité (horodatage)
@@ -490,7 +490,7 @@ etat_capteurs = {}            # nom -> dernière activité (horodatage)
 def erreur_capteur(capteur, e):
     """Une erreur dans un capteur (écriture impossible, disque plein, état illisible…) : journalisée tout de suite sur
     la sortie d'erreur (journal systemd), comptée, et alerte critique au plus une fois par heure et par capteur."""
-    # DUR-5 : vers journald, sans adresse IP ni MAC (le détail reste dans le journal de la box, purgé à 30 jours)
+    # vers journald, sans adresse IP ni MAC (le détail reste dans le journal de la box, purgé à 30 jours)
     print(f"erreur dans le capteur {capteur} : {type(e).__name__}: {C.sans_donnees_perso(e)}", file=sys.stderr, flush=True)
     maintenant = time.time()
     with _erreurs_verrou:
@@ -559,14 +559,14 @@ def suivre_commande(cmd, fonction, nom=None):
         time.sleep(2)
 
 
-STATS = "/var/log/ianpf/suricata/stats.json"   # compteurs de Suricata (audit M5), une ligne par minute
+STATS = "/var/log/ianpf/suricata/stats.json"   # compteurs de Suricata, une ligne par minute
 suivi_stats = R.SuiviStats()
 
 
 def _etape(nom, f, *a, **kw):
-    """Étape de la boucle principale : une erreur (disque plein, état illisible…) n'arrête plus l'agent (RES-4) ;
+    """Étape de la boucle principale : une erreur (disque plein, état illisible…) n'arrête plus l'agent ;
     elle est signalée, la détection continue. Renvoie (résultat, message d'erreur).
-    Les arguments nommés (n=, auteur=, detail=…) sont transmis à f (passage 8 : TypeError au démarrage)."""
+    Les arguments nommés (n=, auteur=, detail=…) sont transmis à f (TypeError au démarrage)."""
     try:
         return f(*a, **kw), ""
     except Exception as e:
@@ -589,12 +589,12 @@ def _purge():
 
 
 def main():
-    os.makedirs(os.path.dirname(BALAYAGE_ARP) or ".", exist_ok=True)   # /var/lib/ianpf en production (P29 : suit l'essai)
+    os.makedirs(os.path.dirname(BALAYAGE_ARP) or ".", exist_ok=True)   # /var/lib/ianpf en production (suit l'essai)
     try:   # le fichier doit exister AVANT d'être suivi (lecture depuis la fin) : sinon le 1er signal serait perdu
         os.close(os.open(BALAYAGE_ARP, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o640))
     except OSError:
         pass
-    # RES-4 : un état illisible ou un disque plein au démarrage ne doit plus empêcher le lancement des capteurs
+    # un état illisible ou un disque plein au démarrage ne doit plus empêcher le lancement des capteurs
     n, degrade = _etape("remise des isolements", reappliquer)
     _etape("journal", evenement, "info", "demarrage", "box", "msg.demarrage", n=n if n is not None else "?")
     fils = {
@@ -604,7 +604,7 @@ def main():
         "balayage-arp": threading.Thread(target=suivre_fichier, args=(BALAYAGE_ARP, traiter_balayage_arp, True, "balayage-arp"), daemon=True),
         "smb-audit": threading.Thread(target=suivre_commande, args=(["journalctl", "-f", "-n", "0", "-o", "cat", "SYSLOG_FACILITY=21", "SYSLOG_IDENTIFIER=smbd_audit", "_EXE=/usr/sbin/smbd"], traiter_audit, "smb-audit"), daemon=True),
         "stats.json": threading.Thread(target=suivre_fichier, args=(STATS, suivi_stats.traiter, True, "stats.json"), daemon=True),
-        # DUR-5 : paquets journalisés par « log group 46 » (NFLOG), sans adresse matérielle ; mêmes traitements que
+        # paquets journalisés par « log group 46 » (NFLOG), sans adresse matérielle ; mêmes traitements que
         # les lignes du noyau (le fil « noyau » reste pour les règles encore en « log prefix »)
         "nflog": threading.Thread(target=ianpf_nflog.suivre, kwargs={
             "fonction": traiter_noyau, "netns": CONF.get("NETNS", ""),
@@ -621,7 +621,7 @@ def main():
         if tour % 5 == 0:
             _r, e = _etape("remise des isolements", reappliquer)   # purge des isolements de 4 h arrivés à échéance
             erreurs.append(e)
-            # Z-B7 (vérification de c287570) : levées de bannissement interrompues (« en_cours ») reprises
+            # levées de bannissement interrompues (« en_cours ») reprises
             _etape("levées de bannissement interrompues", C.reprendre_debannir_en_cours)
             try:
                 rates = [ip for ip, v in charger_etat()["isolees"].items() if not v.get("applique", True)]
@@ -629,16 +629,16 @@ def main():
                 rates = []
             if rates and une_fois(("non-applique",), 3600):
                 _etape("journal", evenement, "critique", "pare-feu", "box", "msg.isolements_non_appliques", n=len(rates))
-        # RES-1 : place disque (la garde le fait aussi, indépendamment de l'agent)
+        # place disque (la garde le fait aussi, indépendamment de l'agent)
         erreurs.append(_etape("contrôle du disque", R.controle_disque)[1])
-        # RES-3 : purge une fois par jour, date gardée sur disque (plus 5 min après chaque démarrage)
+        # purge une fois par jour, date gardée sur disque (plus 5 min après chaque démarrage)
         if C.purge_due():
             erreurs.append(_etape("purge du journal", _purge)[1])
-            # AC-M1 (vérification de a68fa54) : le contrôle quotidien des droits n'est plus lancé d'ici (systemd masqué
+            # le contrôle quotidien des droits n'est plus lancé d'ici (systemd masqué
             # dans le bac à sable de l'agent : l'appel échouait en silence) ; minuteur ianpf-verif-droits.timer
-        # RES-2 : résumés des évènements regroupés et des alertes plafonnées
+        # résumés des évènements regroupés et des alertes plafonnées
         _etape("résumés", C.vider_regroupes)
-        # V-M1 (17/12) : évènements du service du portail (son fichier à lui) versés au journal, après contrôle
+        # 17/12/2026 : évènements du service du portail (son fichier à lui) versés au journal, après contrôle
         _etape("évènements du portail", C.importer_evenements_portail)
         _etape("résumé des alertes", C.prevenir_resume)
         vivants = {k: t.is_alive() for k, t in fils.items()}
@@ -652,6 +652,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # P32F / AA-M1 (vérification de 9646e3b) : appel égaré hors root = sortie propre AVANT toute écriture
+    # Appel égaré hors root = sortie propre AVANT toute écriture
     sys.modules["ianpf_variables"].exiger_root("ianpf_agent.py")
     main()

@@ -83,7 +83,7 @@ def brancher(app, o):
                 "verifiable": a.get("categorie") in ("camera", "objet") and inv.adresse_verifiable(a.get("ip", "")),
                 "mdp_txt": _("inv.mdp." + res, compte=m.get("compte", "")) if res else "",
                 "mdp_quand": o.date(lang, m["quand"]) if res and m.get("quand") else "",
-                # D-SYS-SW-1 (SYS-10) : type deviné d'après le nom seulement ; cible montrée avant la vérification
+                # type deviné d'après le nom seulement ; cible montrée avant la vérification
                 "par_nom": a.get("categorie_par_nom") is True, "fabricant": ident["fabricant"],
                 "premiere": o.date(lang, a["premiere"]) if a.get("premiere") else "",
             })
@@ -143,7 +143,7 @@ def brancher(app, o):
             return o.RedirectResponse("/appareils?e=adresse", 303)
         # contrôles (catégorie, adresse vérifiable, une seule vérification à la fois), marque « en cours »,
         # journal et lancement dans l'espace réseau de la box : tout côté root, dans le service d'actions
-        # SYS-10 : le service root peut exiger le code (élévation redemandée puis requête rejouée)
+        # le service root peut exiger le code (élévation redemandée puis requête rejouée)
         r = await o.action_sensible(req, s, f, "verifier_mdp", {"mac": mac}, delai=30)
         if not r.get("ok"):
             err = r.get("erreur", "")

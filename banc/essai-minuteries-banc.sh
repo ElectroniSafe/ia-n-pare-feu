@@ -2,7 +2,7 @@
 # Essai hors ligne MINUTERIES-BANC (10/12/2026) : après une batterie simulée, AUCUNE minuterie produit qui télécharge
 # n'est active ni activée (ianpf-listes, -categories-maj, -pays-maj, -regles, crowdsec-hubupdate…), le nettoyeur des
 # boîtes n'est pas repris, la CAPI est VÉRIFIÉE coupée (jamais reprise) ; install.sh --banc n'active aucune de ces
-# minuteries ; ianpf-apres-paquets recoupe crowdsec-hubupdate au banc ; verrou NTP de la garde (D-CAPTURE-NTP (a)).
+# minuteries ; ianpf-apres-paquets recoupe crowdsec-hubupdate au banc ; verrou NTP de la garde.
 # Échoue sur l'ancien code : bash banc/essai-minuteries-banc.sh <batterie-fonctions.sh> <batterie.sh> <install.sh> anciens
 # Aucun réseau, aucun vrai systemctl (fonction de remplacement), fichiers dans un dossier temporaire.
 # Licence : GPL-3.0-or-later
@@ -109,7 +109,7 @@ if [ -s "$T/capi.sh" ]; then
 credentials_path is empty : the Central API (CAPI) must be configured"; c1=$?
   capi_cas oui "You can successfully interact with Central API (CAPI)"; c2=$?
   capi_cas non "You can successfully interact with Central API (CAPI)"; c3=$?
-  # banc neuf (passage 30) : outil de la box absent ; au DÉBUT seul l'avis de cscli compte, jamais ensuite
+  # banc neuf (16/12/2026) : outil de la box absent ; au DÉBUT seul l'avis de cscli compte, jamais ensuite
   sans() { printf '%s\n' "$2" > "$T/cscli-sortie"; ( ip() { :; }; CAPI=$T/absent; CSCLI_BANC=$T/cscli-faux; . "$T/capi.sh"; capi_verifier "$1" ) >/dev/null 2>&1; }
   sans debut "the Central API (CAPI) must be configured"; c4=$?
   sans debut "You can successfully interact with Central API (CAPI)"; c5=$?
@@ -168,10 +168,10 @@ apres production; p=$(grep -c '^disable --now crowdsec-hubupdate.timer$' "$T/sc.
 v "C3 ianpf-apres-paquets : au banc, crowdsec-hubupdate.timer réactivé par le postinst est recoupé ; chez un client, laissé" \
   "$([ "$b" = 1 ] && [ "$p" = 0 ]; echo $?)" "banc=$b production=$p"
 
-# ---------------------------------------------------------------- D. verrou NTP de la garde (D-CAPTURE-NTP (a))
+# ---------------------------------------------------------------- D. verrou NTP de la garde
 # P20 (11/12/2026) : D1 juge la SÉMANTIQUE de la table que garde_charger écrit réellement, plus une ligne exacte du
 # source : la table est rendue SANS root (nft remplacé par une capture de son entrée : rien n'est posé ni compilé),
-# découpée en « chaîne <tab> instruction », puis jugée. Au passage 20, la ligne « stub_hote » ajoutée par P18 après
+# découpée en « chaîne <tab> instruction », puis jugée. Le 11/12/2026, la ligne « stub_hote » ajoutée par P18 après
 # « $sortie_cg » avait déplacé l'accolade fermante : l'ancien D1 (grep « ${NTP_SORTIE:-}; $sortie_cg; } ») échouait
 # alors que le verrou était intact -> construction refusée (MINUTERIES-BANC) -> preuve-maj 13 échecs, preuve-resilience M1.
 awk '/^garde_charger\(\) \{/{f=1} f{print} f && /^NFT$/{g=1} g && /^}$/{exit}' "$T/batterie-lf.sh" > "$T/gc.sh"   # Y-B9 : fichier, pas de tube
@@ -227,7 +227,7 @@ d1=$(d1_juger); rd1=$?
 v "D1 garde : UDP 123 permis pour _chrony seul (skuid), tout autre émis ou routé JETÉ et compté (ntp_jete, ntp_route)" \
   "$rd1" "$(printf '%s' "$d1" | head -3 | tr '\n' ' ')"
 # P17S (11/12/2026) : depuis P16S la chaîne « sortie » commence par la garde de eno2 (plusieurs lignes) ; D1 cherchait
-# l'ancienne chaîne d'UNE ligne et échouait (passage 17 : construction refusée -> preuve-maj 12 échecs, preuve-resilience
+# l'ancienne chaîne d'UNE ligne et échouait (11/12/2026 : construction refusée -> preuve-maj 12 échecs, preuve-resilience
 # M1). Le verrou NTP est cherché DANS le bloc de la chaîne sortie. D3 : garde_charger lit GARDE_IF (P16S) que le
 # fragment extrait ne définissait pas (« GARDE_IF: unbound variable ») ; garde_charger a désormais ses valeurs par défaut.
 v "D2 NTP hors chrony compté en « jetés » (ARRÊT 97), aussi entre deux séries ; capture : NTP exclu sous le verrou seul" \

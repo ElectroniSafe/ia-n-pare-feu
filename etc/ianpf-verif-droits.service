@@ -1,13 +1,13 @@
-# IA-N Pare-feu — contrôle QUOTIDIEN des droits (AB-B2 / AC-M1, vérifications de c7475cb et a68fa54, 17/12/2026) :
+# IA-N Pare-feu — contrôle QUOTIDIEN des droits (vérifications de c7475cb et a68fa54, 17/12/2026) :
 # lancé chaque jour par ianpf-verif-droits.timer (plus par l'agent : son bac à sable masque systemd, l'appel échouait
 # en silence) ; lecture seule, une dérive = évènement « important » (chemins seuls) et unité en échec (code 1, voulu :
-# visible dans « systemctl --failed » et le journal de systemd ; AD-B5, vérification de 5f42abc : unité statique, le
+# visible dans « systemctl --failed » et le journal de systemd ; unité statique, le
 # contrôle des services du banc ne la lit PAS) ; évènement impossible à écrire = code 2 ; délai ou mémoire dépassés =
 # unité en échec SANS évènement (à connaître).
 # Posé par install.sh et, sur une box mise à jour, par ianpf-adapter (mêmes fichiers, etc-modeles/).
 [Unit]
 Description=IA-N Pare-feu - controle quotidien des droits de /etc/ianpf, /var/lib/ianpf et /run/ianpf
-# AE-B7 (vérification de a1168d0) : au BANC, pendant une batterie (marque /run/ianpf-banc-batterie posée par
+# au BANC, pendant une batterie (marque /run/ianpf-banc-batterie posée par
 # banc/batterie.sh, retirée à sa sortie, effacée au redémarrage), le contrôle quotidien est SAUTÉ nommément : il ne
 # tombe plus au milieu d'une série sur un état passager. La batterie juge les droits elle-même (après l'installation,
 # en fin de batterie). Jamais présente chez un client.
@@ -16,7 +16,7 @@ ConditionPathExists=!/run/ianpf-banc-batterie
 Type=oneshot
 ExecStart=/bin/bash /opt/ianpf/bin/ianpf-verif-droits --evenement
 TimeoutStartSec=170
-# AC-B6 : root SANS capacités autres que la lecture de tout (dossiers des comptes de service en 0700) ; systemd et le
+# root SANS capacités autres que la lecture de tout (dossiers des comptes de service en 0700) ; systemd et le
 # bus masqués (règle SANS_SYSTEMD de la maison) ; mémoire bornée ; appels système de service seulement
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
 AmbientCapabilities=

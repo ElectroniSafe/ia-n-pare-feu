@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # IA-N Pare-feu — nettoyage commun des essais et preuves du banc (P19, 11/12/2026). À sourcer.
-# Passage 19 : essai-depots-dns-hote.sh laissait « python3 -I /tmp/tmp.X/dns.py bureau … » vivant (parent 1, dans son
+# 11/12/2026 : essai-depots-dns-hote.sh laissait « python3 -I /tmp/tmp.X/dns.py bureau … » vivant (parent 1, dans son
 # espace réseau jetable) : lancé par une FONCTION en arrière-plan (B_ … &), seul le sous-shell était tué ; le serveur
 # avait hérité de la sortie de l'appelant et le « | tail -1 » de celui-ci a attendu de 01:51 à 08:15.
 #   essai_pieger [commande] : EXIT -> tous les descendants tués, puis <commande>, puis les processus qui tiennent
@@ -30,7 +30,7 @@ essai_tenants() {   # $1 = répertoire
   local dir=${1%/} d p c anc
   case $dir in ""|/|/tmp|/run|/var/tmp) return 0 ;; esac
   anc=" $(essai_ancetres "$BASHPID" | tr '\n' ' ') $$ "
-  # passage 20 : la boucle shell sur /proc prenait 14 s sur le banc (centaines de processus) -> grep/find (outils en C)
+  # 11/12/2026 : la boucle shell sur /proc prenait 14 s sur le banc (centaines de processus) -> grep/find (outils en C)
   { grep -lsaF -- "$dir" /proc/[0-9]*/cmdline 2>/dev/null
     find /proc/[0-9]*/cwd -maxdepth 0 \( -lname "$dir" -o -lname "$dir/*" \) 2>/dev/null
     find /proc/[0-9]*/fd -mindepth 1 -maxdepth 1 \( -lname "$dir" -o -lname "$dir/*" \) 2>/dev/null

@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai hors ligne D-INSTALL-3 de bin/ianpf-listes : sources injoignables (HaGeZi, Feodo, Spamhaus
+# IA-N Pare-feu — essai hors ligne de bin/ianpf-listes : sources injoignables (HaGeZi, Feodo, Spamhaus
 # DROP, DoH-IP) -> code 0, listes en place IDENTIQUES à l'octet, aucun redémarrage (ni Unbound ni pare-feu),
 # évènement « msg.listes_non_a_jour » par source avec la date du dernier succès, état gardé (autres sources comprises).
 #   (a) toujours : faux « curl » qui échoue (aucun réseau touché, sans root)
@@ -53,7 +53,7 @@ lancer() {   # lancer <préfixe de commande…> : ianpf-listes avec les chemins 
     IANPF_AGENT_DIR="$W/agent" IANPF_BIN="$W/bin-absent" IANPF_CONF="$W/d/ianpf.conf" IANPF_ESSAI_EVT="$W/evt.jsonl" \
     bash "$W/ianpf-listes" > "$W/sortie" 2>&1
 }
-# passage 10 : le script est lancé sous nobody ; le dépôt du banc est dans /home/serveur-1 (0750), illisible pour
+# 09/12/2026 : le script est lancé sous nobody ; le dépôt du banc est dans le dossier personnel du compte du banc (0750), illisible pour
 # nobody (bash : Permission denied, code 126) -> R0 en échec sans rapport avec ianpf-listes. Copie lisible dans $W.
 install -m 755 "$ICI/bin/ianpf-listes" "$W/ianpf-listes"
 

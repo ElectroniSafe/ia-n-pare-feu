@@ -1,5 +1,5 @@
 #!/bin/bash
-# IA-N Pare-feu — essai HORS LIGNE de LISTES (passage 13, 10/12/2026 : ianpf-listes a téléchargé ET Open et 127 450
+# IA-N Pare-feu — essai HORS LIGNE de LISTES (10/12/2026 : ianpf-listes a téléchargé ET Open et 127 450
 # domaines hors de la garde pendant l'installation, minuterie Persistent=true rattrapée).
 #   I1-I4  install.sh : aucun téléchargement lancé directement ; minuteries sans rattrapage ; unités qui téléchargent
 #          dans l'espace réseau de la box ($NSOPT) ; NetworkNamespacePath JAMAIS écrit en clair dans une unité livrée
@@ -10,7 +10,7 @@
 #          préexistant gardé, retrait de ce qui a été posé seulement
 #   L1-L6  banc/listes-reference.sh : remise vérifiée (Suricata à l'octet, listes par empreinte), cache de l'incident
 #          DÉPLACÉ avec ses dates (jamais supprimé), échec si une vérification ne passe pas
-# Ancienne version : INSTALL=install.sh.bak_… bash banc/essai-listes-garde.sh (I1-I7 échouent).
+# Ancienne version : INSTALL=<ancien install.sh> bash banc/essai-listes-garde.sh (I1-I7 échouent).
 # Licence : GPL-3.0-or-later
 set -u
 ICI=$(cd "$(dirname "$0")" && pwd); S=$(dirname "$ICI")
@@ -48,7 +48,7 @@ PY
 [ ! -s "$T/livre" ]; v $? "I3 unités livrées sans NetworkNamespacePath ni banc $(tr '\n' ' ' < "$T/livre" | cut -c1-160)"
 grep -q '^  NSOPT="NetworkNamespacePath=/run/netns/\$NETNS"' "$T/i.sh" || grep -q 'NSOPT="NetworkNamespacePath=/run/netns/\$NETNS"' "$T/i.sh"; v $? "I4 NetworkNamespacePath seulement par NSOPT (banc)"
 # I5/I6 : première mise à jour — extrait exécuté avec un faux systemctl
-awk '/^# LISTES \(passage 13, 10\/12\/2026\) : première mise à jour/ {f=1} f {print} f && /^fi$/ {exit}' "$T/i.sh" > "$T/premiere"
+awk '/^# LISTES [^:]*: première mise à jour/ {f=1} f {print} f && /^fi$/ {exit}' "$T/i.sh" > "$T/premiere"
 mkdir -p "$T/b" "$T/var"; printf '#!/bin/sh\necho "systemctl $*" >> "%s/appels"\n' "$T" > "$T/b/systemctl"; chmod +x "$T/b/systemctl"
 premiere() { sed "s#/var/lib/ianpf/#$T/var/#g" "$T/premiere" > "$T/p.sh"; : > "$T/appels"; MODE=$1 PATH="$T/b:$PATH" bash "$T/p.sh"; }
 o=$(premiere client); grep -qx 'systemctl start --no-block ianpf-listes.service' "$T/appels" && grep -q 'journalctl -u ianpf-listes' <<<"$o"
@@ -134,7 +134,7 @@ v $? "L4 cache de l'incident DÉPLACÉ avec sa date, l'autre cache intact"
 [ "$(grep -c ' CNAME \.$' "$L/var/rpz-menaces.zone")" = 100 ] && grep -q '^c2-test.banc-ianpf.example CNAME \.$' "$L/var/rpz-menaces.zone" \
   && [ "$(cat "$L/var/menaces-publiques.txt")" = 198.19.254.0/24 ] && ! grep -vqE '(banc-ianpf|menace-banc)\.example CNAME \.$|^[$@;]| NS ' "$L/var/rpz-menaces.zone"
 v $? "L5 listes de référence : noms synthétiques .example seulement, plage d'essais seulement (198.19.254.0/24, hors des bancs : P14B-ROUTEUR)"
-# LISTES-RÉFÉRENCE (passage 13 bis) : zone acceptée par le VALIDATEUR DU PRODUIT (ASCII strict), .ok = zone validée
+# LISTES-RÉFÉRENCE (10/12/2026) : zone acceptée par le VALIDATEUR DU PRODUIT (ASCII strict), .ok = zone validée
 "$T/valider.sh" "$L/var/rpz-menaces.zone" >/dev/null && ! LC_ALL=C grep -q '[^ -~]' "$L/var/rpz-menaces.zone" \
   && cmp -s "$L/var/rpz-menaces.zone" "$L/var/rpz-menaces.zone.ok"
 v $? "L7 zone de référence acceptée par le validateur du produit (ASCII seul), .ok posée après validation"
