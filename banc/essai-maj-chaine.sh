@@ -70,7 +70,7 @@ mkdir -p "$T/src"
 # de la box (DOSSIERS de construire-version.sh, voulu : il tourne chez l'éditeur), mais la porte joue ses essais
 # (essai-assistance-minimisation, essai-mistral-bastion) : sans lui, la porte de cette copie refusait à tort
 for d in bin agent ui banc regles etc outils docs postes assistance; do cp -r "$SRC/$d" "$T/src/"; done   # passage 30 : postes/ (agent Windows, revue de sécurité 2, 27)
-cp "$SRC/LICENCE" "$SRC/install.sh" "$SRC/README.md" "$SRC/README.en.md" "$T/src/"   # passage 30 : README (revue de sécurité 1)
+cp "$SRC/LICENCE" "$SRC/COPYING" "$SRC/install.sh" "$SRC/README.md" "$SRC/README.en.md" "$T/src/"   # passage 30 : README (revue de sécurité 1)
 find "$T/src" \( -name '*.bak*' -o -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} + 2>/dev/null
 find "$T/src" -type f \( -name '*.sh' -o -path '*/bin/*' \) -exec sed -i 's/\r$//' {} +
 MAJ=$T/src/bin/ianpf-maj

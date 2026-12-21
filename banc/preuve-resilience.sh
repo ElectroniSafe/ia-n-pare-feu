@@ -332,7 +332,7 @@ openssl genpkey -algorithm ED25519 -out "$T/m/a.pem" 2>/dev/null; openssl pkey -
 openssl genpkey -algorithm ED25519 -out "$T/m/b.pem" 2>/dev/null
 mkdir -p "$T/src"
 cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$SRC"/etc "$SRC"/outils "$SRC"/docs "$SRC"/postes "$SRC"/assistance "$T/src"/   # 18/12 : + assistance/ (exigée par la porte) ; passage 30 : agent Windows lu par les contrôles (revue de sécurité 2, 27)
-cp "$SRC"/LICENCE "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$T/src"/; echo "$VM" > "$T/src/VERSION"   # passage 30 : README lu par essai-arbre-signe (revue de sécurité 1)
+cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$T/src"/; echo "$VM" > "$T/src/VERSION"   # passage 30 : README lu par essai-arbre-signe (revue de sécurité 1)
 find "$T/src" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
 find "$T/src" -name '*.bak_*' -delete 2>/dev/null
 find "$T/src" -type f \( -name '*.sh' -o -path '*/bin/*' \) -exec sed -i 's/\r$//' {} +

@@ -43,7 +43,7 @@ rr() {   # rr <n°> <essai> <attendu> <obtenu> <code> <prérequis manquant (text
 copier_source() {   # <destination> [version] : copie des chemins autorisés + install.sh (liste des paquets)
   mkdir -p "$1"
   cp -r "$SRC"/bin "$SRC"/agent "$SRC"/ui "$SRC"/banc "$SRC"/regles "$SRC"/etc "$SRC"/outils "$SRC"/docs "$SRC"/postes "$SRC"/assistance "$1"/   # 18/12 : assistance/ exigée par la porte (essai-assistance-minimisation, essai-mistral-bastion)
-  cp "$SRC"/LICENCE "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$1"/   # passage 30 : agent Windows et README lus par les contrôles (revue de sécurité 1, 2, 27)
+  cp "$SRC"/LICENCE "$SRC"/COPYING "$SRC"/install.sh "$SRC"/README.md "$SRC"/README.en.md "$1"/   # passage 30 : agent Windows et README lus par les contrôles (revue de sécurité 1, 2, 27)
   [ -n "${2:-}" ] && echo "$2" > "$1/VERSION"
   find "$1" -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
   find "$1" -name "*.bak*" -type f -delete 2>/dev/null   # copies .bak_ des sources : refusées par la construction
