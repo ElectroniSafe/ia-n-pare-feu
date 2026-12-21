@@ -753,15 +753,33 @@ def pannes_protection():
         if isinstance(ge, dict) and ge.get("etat") in ("suspendue", "coupee"):
             v.append(("pp.inspection_gel" if ge["etat"] == "suspendue" else "pp.inspection_gel_coupee", {}))
         # D-DETECTION-1 : alerte « détection d'intrusion inactive » (ianpf_suricata_garde) de moins d'une heure = ROUGE
+        # DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : ... SAUF si la garde a constaté APRÈS elle la détection « active »
+        # (detection-etat.json, bin/ianpf-inspection-garde) : panne finie, le rouge disparaît. Sans constat postérieur
+        # (garde arrêtée, fichier absent, détection toujours inactive ou en cours de démarrage) : rouge, comme avant.
+        de = lire_var("detection-etat")
         for e in reversed(A.lire_evenements(300, t - 3600)):
             if isinstance(e, dict) and e.get("cle") == "msg.inspection_detection_inactive":
+                if de.get("etat") == "active" and _nb(de.get("ts")) and _nb(e.get("ts")) and de["ts"] > e["ts"]:
+                    break
                 pr = e.get("params") if isinstance(e.get("params"), dict) else {}
-                v.append(("pp.detection", {"cause": str(pr.get("cause", ""))[:60]}))
+                v.append(("pp.detection", {"cause": str(pr.get("cause", "") or de.get("cause", ""))[:60]}))
                 break
     except Exception:
         pass
     _CACHE["pannes"] = (t, v)
     return v
+
+
+def demarrages_protection():
+    """DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : protections en cours de démarrage (ni panne ni rouge) : clés à afficher.
+    Détection d'intrusion « demarrage » écrite par la garde depuis moins de 5 minutes (Suricata charge ses règles)."""
+    try:
+        de = lire_var("detection-etat")
+        if de.get("etat") == "demarrage" and _nb(de.get("ts")) and 0 <= time.time() - de["ts"] < 300:
+            return ["pd.detection"]
+    except Exception:
+        pass
+    return []
 
 
 def etat_illisible(evts):
@@ -793,6 +811,8 @@ def rendu(req, gabarit, s=None, **ctx):
     if s and "pannes" not in ctx:
         _t = traducteur(lang)   # paramètres codés (causes de D-DETECTION-1) traduits dans la langue de la page
         ctx["pannes"] = [(k, params_lisibles(k, p, _t)) for k, p in pannes_protection()]
+    if s and "demarrages" not in ctx:
+        ctx["demarrages"] = [k for k in demarrages_protection() if not any(p[0] == "pp.detection" for p in ctx.get("pannes") or [])]
     ctx.update(_=traducteur(lang), lang=lang, langues=[(c, langues()[c].get("_langue", c)) for c in CODES if c in langues()],
                csrf=s["csrf"] if s else "", connecte=bool(s), page=gabarit.split(".")[0], menu=menu, mode=mode,
                chemin=req.url.path, theme=theme_de(req), menu_groupes=menu_groupe(menu), page_active=page_active,

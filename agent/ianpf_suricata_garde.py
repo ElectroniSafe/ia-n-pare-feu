@@ -24,7 +24,14 @@
 #              peut plus réparer son jeu de règles si ET Open est inaccessible.
 #   (Au passage 14 bis, l'alerte manquait surtout parce que la garde installée sortait au contrôle des files — 2 sur
 #   24 — AVANT ce contrôle ; corrigé par P14B-GARDE-IDS, qui le fait passer en premier.)
-# Sortie : une ligne JSON {"alertes": [{"cause": …, …}], "regles": n, "paquets": n}. Aucune donnée personnelle.
+#   DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : Suricata (re)lancé depuis MOINS de SEUIL (« --depuis <s> », temps écoulé
+#   depuis l'entrée de ianpf-suricata en « active ») et AUCUNE statistique de CETTE instance encore écrite (absentes, ou
+#   antérieures à son départ) : il charge ses règles (~53 000 avec ET Open, plusieurs minutes sur un petit processeur).
+#   Ce n'est PAS « stats » : « demarrage » vrai, aucune alerte. Au-delà de SEUIL sans statistique : « stats », comme avant.
+#   (Avant : à l'activation du pont et à chaque redémarrage, « Détection d'intrusion inactive » partait pendant le
+#   chargement et le tableau de bord restait rouge une heure, Suricata tournant pourtant avec toutes ses règles.)
+# Sortie : une ligne JSON {"alertes": [{"cause": …, …}], "regles": n, "paquets": n, "demarrage": bool}. Aucune
+# donnée personnelle.
 # Licence : GPL-3.0-or-later
 import json, os, re, sys, time
 # Z-B4 (vérification de c287570) : variables IANPF_* d'essai retirées AVANT toute lecture (unité du produit)
@@ -99,13 +106,24 @@ def nb_reference(chemin=REFERENCE):
     return nb_maison(chemin)
 
 
-def evaluer(t_stats, stats, seq, etat, t, seuil=SEUIL_S, maison=1, reference=None):
+def en_demarrage(t_stats, stats, t, demarre, seuil=SEUIL_S):
+    """Vrai si Suricata a démarré il y a moins de seuil secondes (demarre = secondes écoulées, None = inconnu) et
+    qu'aucune statistique de CETTE instance n'existe encore (absentes, ou écrites avant son départ)."""
+    if not isinstance(demarre, (int, float)) or isinstance(demarre, bool) or not 0 <= demarre < seuil:
+        return False
+    return stats is None or t_stats is None or t_stats < t - demarre
+
+
+def evaluer(t_stats, stats, seq, etat, t, seuil=SEUIL_S, maison=1, reference=None, demarre=None):
     """Renvoie (nouvel état, alertes). etat : {"pkts", "depuis", "seq_ref"} (vide au premier passage).
-    reference : règles du jeu de référence embarqué (None = non contrôlé ; 0 = absent ou vide -> alerte)."""
+    reference : règles du jeu de référence embarqué (None = non contrôlé ; 0 = absent ou vide -> alerte).
+    demarre : secondes depuis le départ de Suricata (None = inconnu : comportement d'avant, « stats » sans délai)."""
     alertes = []
     etat = dict(etat or {})
     if reference == 0:
         alertes.append({"cause": "reference"})
+    if en_demarrage(t_stats, stats, t, demarre, seuil):
+        return etat, alertes                                    # chargement des règles : ni « stats » ni « paquets »
     if stats is None or t_stats is None or t - t_stats >= seuil:
         alertes.append({"cause": "stats", "minutes": int((t - t_stats) // 60) if t_stats else -1})
         return etat, alertes
@@ -138,7 +156,7 @@ def analyses_fenetre(etat):
     return max(0, n), etat.get("vu", etat.get("depuis"))
 
 
-def garde(dossier):
+def garde(dossier, demarre=None):
     fe = os.path.join(dossier, "detection.json")
     try:
         etat = json.load(open(fe, encoding="utf-8"))
@@ -153,8 +171,9 @@ def garde(dossier):
             seq = sequence_nfq(open(NFQ, encoding="utf-8").read())
         except OSError:
             seq = 0
-    etat, alertes = evaluer(t_stats, stats, seq, etat, time.time(), maison=max(1, nb_maison(MAISON)),
-                            reference=nb_reference(REFERENCE))
+    t = time.time()
+    etat, alertes = evaluer(t_stats, stats, seq, etat, t, maison=max(1, nb_maison(MAISON)),
+                            reference=nb_reference(REFERENCE), demarre=demarre)
     tmp = fe + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(etat, f)
@@ -162,7 +181,8 @@ def garde(dossier):
     n10, dernier = analyses_fenetre(etat)
     return {"alertes": alertes, "regles": regles_chargees(stats) if stats else None,
             "paquets": paquets_vus(stats) if stats else None, "analyses_10min": n10,
-            "dernier": time.strftime("%H:%M", time.localtime(dernier)) if dernier else None}
+            "dernier": time.strftime("%H:%M", time.localtime(dernier)) if dernier else None,
+            "demarrage": en_demarrage(t_stats, stats, t, demarre)}
 
 
 if __name__ == "__main__":
@@ -170,6 +190,8 @@ if __name__ == "__main__":
     sys.modules["ianpf_variables"].exiger_root("ianpf_suricata_garde.py")
     if len(sys.argv) == 3 and sys.argv[1] == "--garde":
         print(json.dumps(garde(sys.argv[2]), ensure_ascii=False))
+    elif len(sys.argv) == 5 and sys.argv[1] == "--garde" and sys.argv[3] == "--depuis" and sys.argv[4].isdigit():
+        print(json.dumps(garde(sys.argv[2], demarre=int(sys.argv[4])), ensure_ascii=False))
     else:
-        print("usage : ianpf_suricata_garde.py --garde <dossier d'état>", file=sys.stderr)
+        print("usage : ianpf_suricata_garde.py --garde <dossier d'état> [--depuis <secondes>]", file=sys.stderr)
         sys.exit(2)

@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Nimettömät laskurit: lähetyksen hylkäsi ylläpitäjä",
   "msg.stats_effacees": "Nimettömät laskurit: tunniste ja lähetysloki poistettu palomuurista (ei voimassa olevaa suostumusta)",
   "pp.detection": "Tunkeutumisen havaitseminen ei ole käytössä: {cause}. Liikenne kulkee ilman analysointia. Mitä tehdä: käynnistä palomuurilaite uudelleen; jos hälytys palaa, soita asentajallesi",
+  "pd.titre": "Suojaus käynnistyy",
+  "pd.detection": "Tunkeutumisen havaitseminen käynnistyy: Suricata lataa sääntöjään (muutama minuutti). Siihen asti liikennettä ei analysoida; muu suojaus toimii. Toimenpiteitä ei tarvita.",
   "pp.inspection_files": "Puutteellinen tarkastus: {attendues} jonosta analysoitu {lues}. 10 minuutissa analysoidut paketit: {paquets}; viimeksi nähty paketti: {dernier}. Muu liikenne kulkee analysoimatta. Mitä tehdä: käynnistä palomuurilaite uudelleen; jos hälytys palaa, soita asentajallesi",
   "detection.cause.regles": "sääntökantaa ei ole ladattu",
   "detection.cause.paquets": "Suricata ei ole nähnyt yhtään pakettia 10 minuuttiin",

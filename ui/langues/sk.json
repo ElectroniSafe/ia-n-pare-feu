@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonymné počítadlá: odosielanie administrátor odmietol",
   "msg.stats_effacees": "Anonymné počítadlá: identifikátor a záznam odoslaní vo firewalle vymazané (žiadny platný súhlas)",
   "pp.detection": "Detekcia prienikov neaktívna: {cause}. Prevádzka prechádza bez analýzy. Čo robiť: reštartujte zariadenie firewallu; ak sa upozornenie vráti, zavolajte svojmu inštalačnému technikovi",
+  "pd.titre": "Ochrana sa spúšťa",
+  "pd.detection": "Detekcia prienikov sa spúšťa: Suricata načítava svoje pravidlá (niekoľko minút). Dovtedy sa prevádzka neanalyzuje; zvyšok ochrany funguje. Nie je potrebné nič robiť.",
   "pp.inspection_files": "Neúplná kontrola: analyzovaných {lues} z {attendues} frontov. Paketov analyzovaných za 10 min: {paquets}; posledný videný paket: {dernier}. Zvyšok prevádzky prechádza bez analýzy. Čo robiť: reštartujte zariadenie firewallu; ak sa upozornenie vráti, zavolajte inštalačnému technikovi",
   "detection.cause.regles": "databáza pravidiel nie je načítaná",
   "detection.cause.paquets": "Suricata už 10 minút nevidí žiadny paket",

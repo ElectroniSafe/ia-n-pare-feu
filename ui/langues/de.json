@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonyme Zähler: Senden vom Administrator abgelehnt",
   "msg.stats_effacees": "Anonyme Zähler: Kennung und Sendeprotokoll auf der Firewall gelöscht (keine gültige Zustimmung)",
   "pp.detection": "Angriffserkennung inaktiv: {cause}. Der Verkehr läuft ohne Analyse durch. Was tun: die Firewall neu starten; falls die Warnung wiederkommt, Ihren Installateur anrufen",
+  "pd.titre": "Schutz wird gestartet",
+  "pd.detection": "Angriffserkennung wird gestartet: Suricata lädt seine Regeln (einige Minuten). Bis dahin wird der Datenverkehr nicht analysiert; der übrige Schutz ist aktiv. Nichts zu tun.",
   "pp.inspection_files": "Unvollständige Prüfung: {lues} von {attendues} Warteschlange(n) analysiert. In 10 Min. analysierte Pakete: {paquets}; letztes Paket gesehen: {dernier}. Der übrige Verkehr wird nicht analysiert. Was tun: Firewall neu starten; kehrt die Meldung zurück, Ihren Installateur anrufen",
   "detection.cause.regles": "die Regelbasis ist nicht geladen",
   "detection.cause.paquets": "Suricata sieht seit 10 Minuten keine Pakete mehr",

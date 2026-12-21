@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Contadores anónimos: envio recusado pelo administrador",
   "msg.stats_effacees": "Contadores anónimos: identificador e registo de envios apagados na firewall (sem consentimento em vigor)",
   "pp.detection": "Deteção de intrusões inativa: {cause}. O tráfego passa sem ser analisado. O que fazer: reiniciar a firewall; se o alerta voltar, ligar ao seu instalador",
+  "pd.titre": "Proteção a iniciar",
+  "pd.detection": "Deteção de intrusões a iniciar: o Suricata está a carregar as suas regras (alguns minutos). Até lá, o tráfego não é analisado; o resto da proteção funciona. Nada a fazer.",
   "pp.inspection_files": "Inspeção incompleta: {lues} de {attendues} fila(s) analisada(s). Pacotes analisados em 10 min: {paquets}; último pacote visto: {dernier}. O restante tráfego passa sem análise. O que fazer: reiniciar a firewall; se o alerta voltar, contacte o seu instalador",
   "detection.cause.regles": "a base de regras não está carregada",
   "detection.cause.paquets": "o Suricata não vê nenhum pacote há 10 minutos",

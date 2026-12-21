@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Kontaturi anonimi: bgħit miċħud mill-amministratur",
   "msg.stats_effacees": "Counters anonimi: l-identifikatur u r-reġistru tal-messaġġi mibgħuta tħassru mill-firewall (l-ebda kunsens fis-seħħ)",
   "pp.detection": "Skoperta ta' intrużjoni inattiva: {cause}. It-traffiku jgħaddi mingħajr ma jiġi analizzat. X'għandek tagħmel: erġa' ibda l-firewall; jekk it-twissija terġa' tidher, ċempel lill-installatur tiegħek",
+  "pd.titre": "Il-protezzjoni qed tibda",
+  "pd.detection": "Is-sejbien tal-intrużjonijiet qed jibda: Suricata qed ittella' r-regoli tagħha (ftit minuti). Sa dakinhar, it-traffiku ma jiġix analizzat; il-bqija tal-protezzjoni qed taħdem. M'hemm xejn x'tagħmel.",
   "pp.inspection_files": "Spezzjoni mhux kompluta: {lues} minn {attendues} kju analizzati. Pakketti analizzati f'10 min: {paquets}; l-aħħar pakkett li deher: {dernier}. Il-bqija tat-traffiku jgħaddi mingħajr analiżi. X'għandek tagħmel: erġa' ixgħel il-firewall; jekk it-twissija terġa' lura, ċempel lill-installatur tiegħek",
   "detection.cause.regles": "il-bażi tar-regoli mhix mgħobbija",
   "detection.cause.paquets": "Suricata ma rat l-ebda pakkett għal 10 minuti",

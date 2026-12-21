@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonieme tellers: verzending geweigerd door de beheerder",
   "msg.stats_effacees": "Anonieme tellers: identificatie en verzendlogboek op de firewall gewist (geen geldige toestemming)",
   "pp.detection": "Inbraakdetectie inactief: {cause}. Het verkeer gaat door zonder te worden geanalyseerd. Wat te doen: de firewall herstarten; als de melding terugkomt, uw installateur bellen",
+  "pd.titre": "Beveiliging wordt gestart",
+  "pd.detection": "Inbraakdetectie wordt gestart: Suricata laadt zijn regels (enkele minuten). Tot dan wordt het verkeer niet geanalyseerd; de rest van de beveiliging werkt. U hoeft niets te doen.",
   "pp.inspection_files": "Onvolledige inspectie: {lues} van {attendues} wachtrij(en) geanalyseerd. Pakketten geanalyseerd in 10 min: {paquets}; laatste pakket gezien: {dernier}. Het overige verkeer gaat ongeanalyseerd door. Wat te doen: de firewall herstarten; komt de melding terug, bel uw installateur",
   "detection.cause.regles": "de regelbasis is niet geladen",
   "detection.cause.paquets": "Suricata ziet al 10 minuten geen enkel pakket meer",

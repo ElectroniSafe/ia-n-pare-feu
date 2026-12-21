@@ -44,9 +44,12 @@ alerter() {   # alerter <gravité> <clé msg.inspection_*> <sujet> <texte> [para
   env IANPF_G="$grav" IANPF_CLE="$cle" IANPF_SUJET="$sujet" IANPF_TEXTE="$texte" "${params[@]+"${params[@]}"}" \
     timeout 40 python3 -I - <<'PY' >/dev/null 2>&1 || true
 import os, re, sys
+# PARAMS-ALERTE (0.4.1, 21/12/2026) : paramètres lus AVANT l'import d'ianpf_commun, qui importe ianpf_variables : en
+# production (unité ianpf-*, hors MODE=banc), celui-ci RETIRE les IANPF_P_* (variables d'essai) -> l'évènement partait
+# sans « cause » ni « regles » et le tableau de bord affichait « Détection d'intrusion inactive : . » (cause vide)
+p = {k[8:]: v[:100] for k, v in os.environ.items() if k.startswith("IANPF_P_") and re.fullmatch(r"[a-z_]{1,20}", k[8:])}
 sys.path.insert(0, "/opt/ianpf/agent")
 import ianpf_commun as C
-p = {k[8:]: v[:100] for k, v in os.environ.items() if k.startswith("IANPF_P_") and re.fullmatch(r"[a-z_]{1,20}", k[8:])}
 cle = os.environ["IANPF_CLE"] if re.fullmatch(r"msg\.inspection_[a-z_]{1,30}", os.environ.get("IANPF_CLE", "")) else "msg.alerte"
 C.evenement(os.environ.get("IANPF_G", "critique"), "inspection", "box", cle, auteur="box", sig=os.environ.get("IANPF_TEXTE", "")[:280], **p)
 C.prevenir(os.environ.get("IANPF_SUJET", "inspection"), os.environ.get("IANPF_TEXTE", ""), cle=cle, params=p)   # P14B-GARDE-IDS : objet et texte dans la langue du site
@@ -225,10 +228,21 @@ DEPUIS=$(( $(date +%s) - $(date -d "$(systemctl show -p ActiveEnterTimestamp --v
 #    (détection.json du banc figé depuis 06:57). Il passe désormais AVANT, files manquantes comprises, et les paquets
 #    confiés sont lus sur le compteur de la règle nft (tout le trafic envoyé aux files, lues ou non).
 AN=""; DERNIER=""
+# DEMARRAGE-DETECTION (0.4.1, 21/12/2026) : état de la détection écrit pour l'interface (0644, aucun détail personnel) :
+# « demarrage » (Suricata relancé depuis moins de 10 min, règles en cours de chargement : PAS une panne, pas de rouge),
+# « inactive » (cause trouvée par la garde) ou « active ». L'interface garde le rouge d'une alerte « Détection
+# d'intrusion inactive » tant qu'aucun « active » ne l'a suivie (avant : rouge une heure, même rétablie).
+FICHIER_DETECTION=${IANPF_DETECTION_ETAT:-/var/lib/ianpf/detection-etat.json}
+SURI_ACTIF=""; systemctl -q is-active ianpf-suricata 2>/dev/null && SURI_ACTIF=1   # départ connu seulement si actif
+etat_detection() {   # etat_detection demarrage|inactive|active [cause]
+  local tmp="$FICHIER_DETECTION.tmp"
+  printf '{"etat": "%s", "cause": "%s", "ts": %s}\n' "$1" "${2:-}" "$(date +%s)" > "$tmp" 2>/dev/null || return 0
+  chmod 644 "$tmp" 2>/dev/null; mv -f "$tmp" "$FICHIER_DETECTION" 2>/dev/null || true
+}
 if [ "$DEPUIS" -ge 180 ] || [ "$LIES" -lt "$N" ]; then
   echo "$A" > "$ETAT/nfq.txt"
   CONFIES=$(X nft list chain inet ianpf inspection 2>/dev/null | sed -n 's/.* counter packets \([0-9]*\) bytes [0-9]* queue .*/\1/p' | awk '{s += $1} END {if (NR) print s}')
-  det=$(IANPF_NFQ="$ETAT/nfq.txt" IANPF_NFT_CONFIES="${CONFIES:-}" timeout 30 python3 -I /opt/ianpf/agent/ianpf_suricata_garde.py --garde "$ETAT" 2>/dev/null)
+  det=$(IANPF_NFQ="$ETAT/nfq.txt" IANPF_NFT_CONFIES="${CONFIES:-}" timeout 30 python3 -I /opt/ianpf/agent/ianpf_suricata_garde.py --garde "$ETAT" ${SURI_ACTIF:+--depuis "$DEPUIS"} 2>/dev/null)
   cause=$(python3 -I -c 'import json,sys
 try: a=json.loads(sys.argv[1]).get("alertes") or []
 except ValueError: a=[]
@@ -238,12 +252,20 @@ try: d=json.loads(sys.argv[1])
 except ValueError: d={}
 n=d.get("analyses_10min"); h=d.get("dernier")
 print(n if isinstance(n,int) else "?", h if isinstance(h,str) and len(h)==5 else "?")' "$det" 2>/dev/null) || true
+  dem=$(python3 -I -c 'import json,sys
+try: print("oui" if json.loads(sys.argv[1]).get("demarrage") is True else "non")
+except ValueError: print("non")' "$det" 2>/dev/null)
+  if [ -n "$cause" ]; then etat_detection inactive "${cause// /,}"
+  elif [ "$dem" = oui ]; then etat_detection demarrage
+  elif [ -n "$det" ]; then etat_detection active; fi
   if [ -n "$cause" ] && une_fois alerte-detection 3600; then
     nreg=$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get("regles"))' "$det" 2>/dev/null)
     alerter critique msg.inspection_detection_inactive "Détection d'intrusion inactive" \
       "Détection d'intrusion INACTIVE ($cause) : Suricata tourne mais ne peut rien détecter (règles chargées : ${nreg:-inconnu} ; aucun paquet vu ou statistiques figées depuis 10 min selon la cause). Le trafic n'est pas coupé, mais il n'est plus analysé." \
       cause="${cause// /,}" regles="${nreg:-inconnu}"
   fi
+elif [ -n "$SURI_ACTIF" ] && [ "$DEPUIS" -ge 0 ] && [ "$DEPUIS" -lt 180 ]; then
+  etat_detection demarrage   # Suricata relancé il y a moins de 3 min, toutes files lues : contrôle complet à 3 min
 fi
 
 # 1. files sans lecteur (au-delà de 3 minutes : un démarrage de Suricata prend ~50 s sur un processeur de 2010) ;

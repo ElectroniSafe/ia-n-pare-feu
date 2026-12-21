@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonīmie skaitītāji: administrators sūtīšanu noraidīja",
   "msg.stats_effacees": "Anonīmie skaitītāji: identifikators un sūtījumu žurnāls izdzēsti no ugunsmūra (nav spēkā esošas piekrišanas)",
   "pp.detection": "Ielaušanās noteikšana nav aktīva: {cause}. Datplūsma iet bez analīzes. Ko darīt: restartējiet ugunsmūra iekārtu; ja brīdinājums atkārtojas, zvaniet savam instalētājam",
+  "pd.titre": "Aizsardzība tiek palaista",
+  "pd.detection": "Ielaušanās noteikšana tiek palaista: Suricata ielādē savus noteikumus (dažas minūtes). Līdz tam datplūsma netiek analizēta; pārējā aizsardzība darbojas. Nekas nav jādara.",
   "pp.inspection_files": "Nepilnīga pārbaude: analizētas {lues} no {attendues} rindām. 10 min laikā analizētās paketes: {paquets}; pēdējā redzētā pakete: {dernier}. Pārējā datplūsma iet cauri bez analīzes. Ko darīt: restartējiet ugunsmūra iekārtu; ja brīdinājums atkārtojas, zvaniet uzstādītājam",
   "detection.cause.regles": "noteikumu bāze nav ielādēta",
   "detection.cause.paquets": "Suricata jau 10 minūtes neredz nevienu paketi",

@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonymous counters: sending declined by the administrator",
   "msg.stats_effacees": "Anonymous counters: identifier and log of sent messages erased on the firewall (no consent in force)",
   "pp.detection": "Intrusion detection inactive: {cause}. Traffic passes without being analysed. What to do: restart the firewall; if the alert comes back, call your installer",
+  "pd.titre": "Protection starting",
+  "pd.detection": "Intrusion detection starting: Suricata is loading its rules (a few minutes). Until then, traffic is not analysed; the rest of the protection is working. Nothing to do.",
   "pp.inspection_files": "Incomplete inspection: {lues} of {attendues} queue(s) analysed. Packets analysed in 10 min: {paquets}; last packet seen: {dernier}. The rest of the traffic passes without being analysed. What to do: restart the firewall; if the alert comes back, call your installer",
   "detection.cause.regles": "the rule base is not loaded",
   "detection.cause.paquets": "Suricata has not seen any packets for 10 minutes",

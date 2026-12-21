@@ -327,6 +327,8 @@ alerter() {   # journal de la box + courriel/ntfy ; ne fait jamais échouer le s
   logger -p daemon.crit -t ianpf-pare-feu -- "$texte" 2>/dev/null || true
   env IANPF_CLE="$cle" IANPF_TEXTE="$texte" "${params[@]+"${params[@]}"}" timeout 40 python3 - <<'PY' >/dev/null 2>&1 || true
 import os, re, sys
+# PARAMS-ALERTE (0.4.1) : paramètres lus AVANT l'import d'ianpf_commun (ianpf_variables retire les IANPF_P_* en production)
+p = {k[8:]: v[:200] for k, v in os.environ.items() if k.startswith("IANPF_P_") and re.fullmatch(r"[a-z_]{1,20}", k[8:])}
 sys.path.insert(0, "/opt/ianpf/agent")
 import ianpf_commun as C
 d = os.environ.get("IANPF_ETAT_DIR", "")
@@ -334,7 +336,6 @@ if d and d != "/var/lib/ianpf":   # banc du mode routeur : son propre journal
     C.ETAT, C.EVTS, C.VERROU = d + "/etat.json", d + "/evenements.jsonl", d + "/.verrou"
 t = os.environ.get("IANPF_TEXTE", "")[:280]
 cle = os.environ.get("IANPF_CLE", "")
-p = {k[8:]: v[:200] for k, v in os.environ.items() if k.startswith("IANPF_P_") and re.fullmatch(r"[a-z_]{1,20}", k[8:])}
 if re.fullmatch(r"msg\.pf_[a-z_]{1,40}", cle):
     C.evenement("critique", "pare-feu", "box", cle, auteur="box", **p)
 else:

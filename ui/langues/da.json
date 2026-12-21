@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonyme tællere: afsendelse afvist af administratoren",
   "msg.stats_effacees": "Anonyme tællere: identifikator og afsendelseslog slettet på firewallen (intet gældende samtykke)",
   "pp.detection": "Indtrængningsdetektion inaktiv: {cause}. Trafikken passerer uden at blive analyseret. Hvad skal du gøre: genstart firewallen; hvis advarslen kommer igen, så ring til din installatør",
+  "pd.titre": "Beskyttelsen starter",
+  "pd.detection": "Indtrængningsdetektering starter: Suricata indlæser sine regler (nogle minutter). Indtil da analyseres trafikken ikke; resten af beskyttelsen virker. Du skal ikke gøre noget.",
   "pp.inspection_files": "Ufuldstændig inspektion: {lues} af {attendues} kø(er) analyseret. Pakker analyseret på 10 min: {paquets}; sidste pakke set: {dernier}. Resten af trafikken passerer uden analyse. Hvad gør du: genstart firewallen; hvis advarslen vender tilbage, ring til din installatør",
   "detection.cause.regles": "regelbasen er ikke indlæst",
   "detection.cause.paquets": "Suricata har ikke set nogen pakker i 10 minutter",

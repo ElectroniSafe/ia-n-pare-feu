@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonyma räknare: sändning avböjd av administratören",
   "msg.stats_effacees": "Anonyma räknare: identifierare och utskickslogg raderade i brandväggen (inget gällande samtycke)",
   "pp.detection": "Intrångsdetektering inaktiv: {cause}. Trafiken passerar utan att analyseras. Vad du ska göra: starta om brandväggen; om larmet kommer tillbaka, ring din installatör",
+  "pd.titre": "Skyddet startar",
+  "pd.detection": "Intrångsdetekteringen startar: Suricata läser in sina regler (några minuter). Till dess analyseras inte trafiken; resten av skyddet fungerar. Inget att göra.",
   "pp.inspection_files": "Ofullständig inspektion: {lues} av {attendues} kö(er) analyserade. Paket analyserade på 10 min: {paquets}; senaste paket sett: {dernier}. Resten av trafiken passerar utan analys. Vad göra: starta om brandväggen; om larmet återkommer, ring din installatör",
   "detection.cause.regles": "regelbasen är inte inläst",
   "detection.cause.paquets": "Suricata har inte sett några paket på 10 minuter",

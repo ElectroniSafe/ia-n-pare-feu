@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Contoare anonime: trimitere refuzată de administrator",
   "msg.stats_effacees": "Contoare anonime: identificatorul și jurnalul trimiterilor șterse de pe firewall (niciun acord în vigoare)",
   "pp.detection": "Detectarea intruziunilor inactivă: {cause}. Traficul trece fără a fi analizat. Ce trebuie făcut: reporniți firewallul; dacă alerta revine, sunați-vă instalatorul",
+  "pd.titre": "Protecția pornește",
+  "pd.detection": "Detectarea intruziunilor pornește: Suricata își încarcă regulile (câteva minute). Până atunci, traficul nu este analizat; restul protecției funcționează. Nu trebuie făcut nimic.",
   "pp.inspection_files": "Inspecție incompletă: {lues} din {attendues} cozi analizate. Pachete analizate în 10 min: {paquets}; ultimul pachet văzut: {dernier}. Restul traficului trece neanalizat. Ce trebuie făcut: reporniți firewallul; dacă alerta revine, sunați instalatorul",
   "detection.cause.regles": "baza de reguli nu este încărcată",
   "detection.cause.paquets": "Suricata nu mai vede niciun pachet de 10 minute",

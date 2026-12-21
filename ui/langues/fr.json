@@ -361,6 +361,8 @@
   "msg.antivirus_relance": "Antivirus du courrier arrêté ou muet ({cause}) : relance automatique (une seule tentative).",
   "msg.antivirus_retabli": "Antivirus du courrier de nouveau en service.",
   "pp.detection": "Détection d'intrusion inactive : {cause}. Le trafic passe sans être analysé. Que faire : redémarrer la machine du pare-feu ; si l'alerte revient, appeler votre installateur",
+  "pd.titre": "Protection en cours de démarrage",
+  "pd.detection": "Détection d'intrusion en cours de démarrage : Suricata charge ses règles (quelques minutes). D'ici là, le trafic n'est pas analysé ; le reste de la protection fonctionne. Rien à faire.",
   "pp.inspection_files": "Inspection incomplète : {lues} file(s) analysée(s) sur {attendues}. Paquets analysés en 10 min : {paquets} ; dernier paquet vu : {dernier}. Le reste du trafic passe sans être analysé. Que faire : redémarrer la machine du pare-feu ; si l'alerte revient, appeler votre installateur",
   "detection.cause.regles": "la base de règles n'est pas chargée",
   "detection.cause.paquets": "Suricata ne voit plus aucun paquet depuis 10 minutes",

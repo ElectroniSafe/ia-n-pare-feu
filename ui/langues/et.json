@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonüümsed loendurid: administraator keeldus saatmisest",
   "msg.stats_effacees": "Anonüümsed loendurid: identifikaator ja saatmiste logi tulemüürist kustutatud (kehtivat nõusolekut pole)",
   "pp.detection": "Sissetungi tuvastamine ei tööta: {cause}. Liiklus läbib analüüsimata. Mida teha: taaskäivitage tulemüüri seade; kui hoiatus naaseb, helistage oma paigaldajale",
+  "pd.titre": "Kaitse käivitub",
+  "pd.detection": "Sissetungituvastus käivitub: Suricata laadib oma reegleid (mõni minut). Seni liiklust ei analüüsita; ülejäänud kaitse töötab. Midagi pole vaja teha.",
   "pp.inspection_files": "Puudulik kontroll: analüüsitud {lues} järjekorda {attendues}-st. 10 minutiga analüüsitud pakette: {paquets}; viimati nähtud pakett: {dernier}. Ülejäänud liiklus läbib analüüsimata. Mida teha: taaskäivitage tulemüüri seade; kui hoiatus naaseb, helistage paigaldajale",
   "detection.cause.regles": "reeglibaas ei ole laaditud",
   "detection.cause.paquets": "Suricata pole 10 minutit ühtegi paketti näinud",

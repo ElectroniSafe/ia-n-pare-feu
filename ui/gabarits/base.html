@@ -91,6 +91,8 @@
   <main class="page" id="contenu">
   {% if pannes %}<section class="message erreur" id="protection-panne" role="alert"><b>{{ _('pp.titre') }}</b>
     <ul>{% for k, p in pannes %}<li>{{ _(k, **p) }}</li>{% endfor %}</ul></section>{% endif %}
+  {% if demarrages %}<section class="message" id="protection-demarrage" role="status"><b>{{ _('pd.titre') }}</b>
+    <ul>{% for k in demarrages %}<li>{{ _(k) }}</li>{% endfor %}</ul></section>{% endif %}
   {% if protegee %}<section class="carte" id="cible-protegee">
     <p class="message attention">{{ _('protegee.message') }}{% if protegee.cible %} <span class="mono">{{ protegee.cible }}</span>{% endif %}</p>
     <form method="post" action="{{ protegee.chemin }}" class="ligne">

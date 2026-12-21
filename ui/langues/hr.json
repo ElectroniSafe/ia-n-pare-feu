@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonimni brojači: slanje odbio administrator",
   "msg.stats_effacees": "Anonimni brojači: identifikator i zapisnik slanja na vatrozidu izbrisani (nema važeće suglasnosti)",
   "pp.detection": "Otkrivanje upada neaktivno: {cause}. Promet prolazi bez analize. Što učiniti: ponovno pokrenite računalo vatrozida; ako se upozorenje vrati, nazovite svojeg instalatera",
+  "pd.titre": "Zaštita se pokreće",
+  "pd.detection": "Otkrivanje upada se pokreće: Suricata učitava svoja pravila (nekoliko minuta). Do tada se promet ne analizira; ostatak zaštite radi. Ništa ne treba poduzeti.",
   "pp.inspection_files": "Nepotpuna provjera: analizirano {lues} od {attendues} redova. Paketa analizirano u 10 min: {paquets}; zadnji viđeni paket: {dernier}. Ostali promet prolazi bez analize. Što učiniti: ponovno pokrenite računalo vatrozida; ako se upozorenje vrati, nazovite instalatera",
   "detection.cause.regles": "baza pravila nije učitana",
   "detection.cause.paquets": "Suricata već 10 minuta ne vidi nijedan paket",

@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Névtelen számlálók: a küldést a rendszergazda elutasította",
   "msg.stats_effacees": "Névtelen számlálók: az azonosító és a küldési napló törölve a tűzfalon (nincs érvényes hozzájárulás)",
   "pp.detection": "A behatolásészlelés inaktív: {cause}. A forgalom elemzés nélkül halad át. Teendő: indítsa újra a tűzfalat futtató gépet; ha a riasztás visszatér, hívja a telepítőjét",
+  "pd.titre": "A védelem indul",
+  "pd.detection": "A behatolásészlelés indul: a Suricata betölti a szabályait (néhány perc). Addig a forgalmat nem elemzi; a védelem többi része működik. Nincs teendő.",
   "pp.inspection_files": "Hiányos ellenőrzés: {attendues} sorból {lues} elemezve. 10 perc alatt elemzett csomagok: {paquets}; utoljára látott csomag: {dernier}. A forgalom többi része elemzés nélkül halad át. Teendő: indítsa újra a tűzfalat futtató gépet; ha a riasztás visszatér, hívja a telepítőt",
   "detection.cause.regles": "a szabálybázis nincs betöltve",
   "detection.cause.paquets": "a Suricata 10 perce egyetlen csomagot sem lát",

@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Contatori anonimi: invio rifiutato dall'amministratore",
   "msg.stats_effacees": "Contatori anonimi: identificativo e registro degli invii cancellati sul firewall (nessun consenso in vigore)",
   "pp.detection": "Rilevamento delle intrusioni inattivo: {cause}. Il traffico passa senza essere analizzato. Cosa fare: riavviare il firewall; se l'avviso si ripresenta, chiamare il tuo installatore",
+  "pd.titre": "Protezione in avvio",
+  "pd.detection": "Rilevamento delle intrusioni in avvio: Suricata sta caricando le sue regole (alcuni minuti). Nel frattempo il traffico non viene analizzato; il resto della protezione funziona. Nessuna azione richiesta.",
   "pp.inspection_files": "Ispezione incompleta: {lues} coda/e su {attendues} analizzata/e. Pacchetti analizzati in 10 min: {paquets}; ultimo pacchetto visto: {dernier}. Il resto del traffico passa senza analisi. Cosa fare: riavviare il firewall; se l'avviso ritorna, chiamare il vostro installatore",
   "detection.cause.regles": "la base delle regole non è caricata",
   "detection.cause.paquets": "Suricata non vede più alcun pacchetto da 10 minuti",

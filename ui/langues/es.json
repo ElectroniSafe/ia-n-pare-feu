@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Contadores anónimos: envío rechazado por el administrador",
   "msg.stats_effacees": "Contadores anónimos: identificador y registro de envíos borrados en el cortafuegos (sin consentimiento vigente)",
   "pp.detection": "Detección de intrusiones inactiva: {cause}. El tráfico pasa sin ser analizado. Qué hacer: reiniciar el cortafuegos; si la alerta vuelve, llamar a su instalador",
+  "pd.titre": "Protección en proceso de arranque",
+  "pd.detection": "Detección de intrusiones en proceso de arranque: Suricata está cargando sus reglas (unos minutos). Hasta entonces, el tráfico no se analiza; el resto de la protección funciona. No hay nada que hacer.",
   "pp.inspection_files": "Inspección incompleta: {lues} de {attendues} cola(s) analizada(s). Paquetes analizados en 10 min: {paquets}; último paquete visto: {dernier}. El resto del tráfico pasa sin analizar. Qué hacer: reiniciar el cortafuegos; si la alerta vuelve, llame a su instalador",
   "detection.cause.regles": "la base de reglas no está cargada",
   "detection.cause.paquets": "Suricata no ve ningún paquete desde hace 10 minutos",

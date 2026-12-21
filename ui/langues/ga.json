@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Áiritheoirí gan ainm: dhiúltaigh an riarthóir don seoladh",
   "msg.stats_effacees": "Áiritheoirí gan ainm: scriosadh an t-aitheantóir agus logáil na seoltaí ón mballa dóiteáin (níl aon toiliú i bhfeidhm)",
   "pp.detection": "Brath ionsaithe neamhghníomhach: {cause}. Téann an trácht tríd gan anailís a dhéanamh air. Cad atá le déanamh: atosaigh meaisín an bhalla dóiteáin; má thagann an rabhadh ar ais, glaoigh ar do shuiteálaí",
+  "pd.titre": "Cosaint á tosú",
+  "pd.detection": "Brath ionsaithe á thosú: tá Suricata ag lódáil a rialacha (cúpla nóiméad). Go dtí sin, ní dhéantar anailís ar an trácht; tá an chuid eile den chosaint ag obair. Níl aon rud le déanamh.",
   "pp.inspection_files": "Iniúchadh neamhiomlán: {lues} as {attendues} scuaine anailísithe. Paicéid a anailísíodh i 10 nóim: {paquets}; an paicéad deireanach a chonacthas: {dernier}. Téann an chuid eile den trácht tríd gan anailís. Cad atá le déanamh: atosaigh meaisín an bhalla dóiteáin; má fhilleann an foláireamh, glaoigh ar do shuiteálaí",
   "detection.cause.regles": "níl an bonn rialacha luchtaithe",
   "detection.cause.paquets": "ní fhaca Suricata aon phaicéad le 10 nóiméad",

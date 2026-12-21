@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonimni števci: pošiljanje je skrbnik zavrnil",
   "msg.stats_effacees": "Anonimni števci: identifikator in dnevnik pošiljanj v požarnem zidu izbrisana (ni veljavnega soglasja)",
   "pp.detection": "Zaznavanje vdorov neaktivno: {cause}. Promet poteka brez analize. Kaj storiti: znova zaženite požarni zid; če se opozorilo vrne, pokličite svojega namestitelja",
+  "pd.titre": "Zaščita se zaganja",
+  "pd.detection": "Zaznavanje vdorov se zaganja: Suricata nalaga svoja pravila (nekaj minut). Do takrat se promet ne analizira; preostala zaščita deluje. Ničesar vam ni treba storiti.",
   "pp.inspection_files": "Nepopoln pregled: analiziranih {lues} od {attendues} vrst. Paketi, analizirani v 10 min: {paquets}; zadnji viden paket: {dernier}. Preostali promet gre skozi brez analize. Kaj storiti: znova zaženite napravo požarnega zidu; če se opozorilo vrne, pokličite inštalaterja",
   "detection.cause.regles": "zbirka pravil ni naložena",
   "detection.cause.paquets": "Suricata že 10 minut ne vidi nobenega paketa",

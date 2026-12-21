@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anonimowe liczniki: wysyłanie odrzucone przez administratora",
   "msg.stats_effacees": "Liczniki anonimowe: identyfikator i dziennik wysyłek usunięte z zapory (brak obowiązującej zgody)",
   "pp.detection": "Wykrywanie włamań nieaktywne: {cause}. Ruch przechodzi bez analizy. Co zrobić: uruchom ponownie komputer zapory; jeśli alert powróci, zadzwoń do swojego instalatora",
+  "pd.titre": "Ochrona w trakcie uruchamiania",
+  "pd.detection": "Wykrywanie włamań w trakcie uruchamiania: Suricata wczytuje swoje reguły (kilka minut). Do tego czasu ruch nie jest analizowany; pozostała ochrona działa. Nie trzeba nic robić.",
   "pp.inspection_files": "Niepełna inspekcja: przeanalizowano {lues} z {attendues} kolejek. Pakiety przeanalizowane w 10 min: {paquets}; ostatni widziany pakiet: {dernier}. Reszta ruchu przechodzi bez analizy. Co zrobić: uruchom ponownie komputer zapory; jeśli alert wróci, zadzwoń do instalatora",
   "detection.cause.regles": "baza reguł nie jest załadowana",
   "detection.cause.paquets": "Suricata od 10 minut nie widzi żadnego pakietu",

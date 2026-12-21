@@ -345,6 +345,8 @@
   "msg.stats_anonymes_non": "Anoniminiai skaitikliai: administratorius siuntimą atmetė",
   "msg.stats_effacees": "Anoniminiai skaitikliai: identifikatorius ir siuntimų žurnalas ištrinti iš užkardos (nėra galiojančio sutikimo)",
   "pp.detection": "Įsibrovimų aptikimas neveikia: {cause}. Srautas eina neanalizuojamas. Ką daryti: paleiskite ugniasienės įrenginį iš naujo; jei įspėjimas pasikartoja, paskambinkite savo įrengėjui",
+  "pd.titre": "Apsauga paleidžiama",
+  "pd.detection": "Įsilaužimų aptikimas paleidžiamas: Suricata įkelia savo taisykles (kelias minutes). Iki tol srautas neanalizuojamas; likusi apsauga veikia. Nieko daryti nereikia.",
   "pp.inspection_files": "Nepilna patikra: išanalizuota {lues} iš {attendues} eilių. Per 10 min išanalizuota paketų: {paquets}; paskutinis matytas paketas: {dernier}. Likęs srautas praeina neanalizuotas. Ką daryti: iš naujo paleiskite ugniasienės įrenginį; jei įspėjimas pasikartoja, skambinkite montuotojui",
   "detection.cause.regles": "taisyklių bazė neįkelta",
   "detection.cause.paquets": "Suricata jau 10 minučių nemato jokio paketo",
