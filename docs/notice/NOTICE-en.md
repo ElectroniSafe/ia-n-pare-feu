@@ -1,6 +1,6 @@
 # IA-N Pare-feu — Installation and user guide
 
-**Software version: 0.4.0.** A guide for small business owners and installers setting up their first box. No networking knowledge is needed: follow the steps in order.
+**Software version: 0.4.1.** A guide for small business owners and installers setting up their first box. No networking knowledge is needed: follow the steps in order.
 
 > **Read this first.** IA-N Pare-feu is free and open-source software (GPL-3.0 licence). It is a **prototype proven on a test bench**: it is not yet in service at any customer site. The box **limits the damage** of an attack. It does not replace an unplugged backup, nor a well-configured Microsoft Defender on each PC.
 
@@ -136,7 +136,7 @@ The box runs on **Ubuntu 26.04 LTS** (tested version). The installer also accept
 Get the software sources, then run the installer:
 
 ```
-V=0.4.0; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
 > **Note.** The public repository is **not published yet**. In the meantime, copy the cloned and verified folder, **including its `.git` folder**, to the machine (USB stick), then run `sudo ./install.sh --production` in that folder.
@@ -725,6 +725,7 @@ Uninstalling restores the original configuration of the services used. If anonym
 | Sign-in blocked | Wait 15 minutes. |
 | Two-factor phone lost | Recreate the code with the key you saved at step 3 of setup. |
 | Orange or red light | Read "What happened?" and follow the recommended actions. |
+| "Protection starting" | Normal for a few minutes after bridge activation or a restart: intrusion detection is loading its rules. Nothing to do, the box goes away on its own. |
 | "A protection is stopped" | Restart the box. If it continues, tell your IT person. Internet keeps working. |
 | A legitimate PC was isolated by mistake | Release it, then add its address to "Addresses never isolated" ([section 10](#10-a-machine-is-isolated-what-to-do)). |
 | PCs get no address (DHCP on an internal server) | An undeclared DHCP server is blocked. Add its address to `SERVEURS_DHCP` in `/etc/ianpf/ianpf.conf`, then `sudo systemctl restart ianpf-pare-feu`. |

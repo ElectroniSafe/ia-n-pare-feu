@@ -1,6 +1,6 @@
 # IA-N Pare-feu — Notice d'installation et d'utilisation
 
-**Version du logiciel : 0.4.0.** Notice pour le gérant d'une petite entreprise ou l'installateur qui pose sa première box. Aucune connaissance en réseau n'est demandée : suivez les étapes dans l'ordre.
+**Version du logiciel : 0.4.1.** Notice pour le gérant d'une petite entreprise ou l'installateur qui pose sa première box. Aucune connaissance en réseau n'est demandée : suivez les étapes dans l'ordre.
 
 > **À savoir avant de commencer.** IA-N Pare-feu est un logiciel libre et gratuit (licence GPL-3.0). C'est un **prototype prouvé sur un banc d'essai** : il n'est pas encore en service chez un client. La box **limite les dégâts** d'une attaque. Elle ne remplace ni une sauvegarde débranchée, ni Microsoft Defender bien réglé sur chaque PC.
 
@@ -136,7 +136,7 @@ La box tourne sur **Ubuntu 26.04 LTS** (version essayée). Debian 13 et Ubuntu 2
 Récupérez les sources du logiciel, puis lancez l'installation :
 
 ```
-V=0.4.0; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
+V=0.4.1; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
 > **À savoir.** Le dépôt public n'est **pas encore publié**. En attendant, copiez le dossier cloné et vérifié, **avec son dossier `.git`**, sur la machine (clé USB), puis lancez `sudo ./install.sh --production` dans ce dossier.
@@ -723,6 +723,7 @@ La désinstallation remet les configurations d'origine des services utilisés. S
 | Connexion bloquée | Attendez 15 minutes. |
 | Téléphone de double authentification perdu | Recréez le code avec la clé notée à l'étape 3 de la mise en service. |
 | Feu orange ou rouge | Lisez « Que s'est-il passé ? » et suivez les actions recommandées. |
+| « Protection en cours de démarrage » | Normal pendant quelques minutes après la mise en pont ou un redémarrage : la détection d'intrusion charge ses règles. Rien à faire, l'encadré disparaît seul. |
 | « Une protection est arrêtée » | Redémarrez la box. Si cela continue, prévenez votre informaticien. Internet continue de fonctionner. |
 | Un PC légitime est isolé à tort | Libérez-le, puis ajoutez son adresse aux « Adresses jamais isolées » ([section 10](#10-une-machine-est-isolée-que-faire)). |
 | Les PC n'ont plus d'adresse (DHCP sur un serveur interne) | Un serveur DHCP non déclaré est bloqué. Ajoutez son adresse dans `SERVEURS_DHCP` de `/etc/ianpf/ianpf.conf`, puis `sudo systemctl restart ianpf-pare-feu`. |
