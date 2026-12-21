@@ -142,7 +142,7 @@ for d in "$E" "$R/var/lib/ianpf" "$R/run/ianpf"; do
 done
 [ "$n" = 0 ] && ok "/etc/ianpf, /var/lib/ianpf, /run/ianpf : rien de modifiable par tous ; aucun dossier ni fichier de root ouvert à son groupe"
 
-# PROPRIÉTAIRES sous /etc/ianpf, /var/lib/ianpf et /run/ianpf : root partout, SAUF la liste fermée des
+# AB-B2 : PROPRIÉTAIRES sous /etc/ianpf, /var/lib/ianpf et /run/ianpf : root partout, SAUF la liste fermée des
 # dossiers d'un compte de service (et leur contenu, au même compte) ; tout autre propriétaire = dérive.
 # /etc/ianpf compris (liste vide) ; noms lus séparés par un octet nul (un nom à saut de ligne n'est plus coupé)
 n=0

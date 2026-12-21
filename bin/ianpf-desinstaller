@@ -183,7 +183,7 @@ rm -f /etc/chrony/conf.d/ianpf.conf
 rm -f /etc/systemd/journald.conf.d/ianpf.conf /etc/systemd/system/logrotate.timer.d/ianpf.conf /etc/sysctl.d/90-ianpf-conntrack.conf
 remettre /etc/logrotate.d/rsyslog
 rm -f /etc/logrotate.d/rspamd.bak_* /etc/logrotate.d/rsyslog.bak_*   # copies des anciennes versions
-# DNS local d'Ubuntu (systemd-resolved) remis comme avant
+# P29-DNS-LOCAL : DNS local d'Ubuntu (systemd-resolved) remis comme avant
 if [ -f /etc/systemd/resolved.conf.d/90-ianpf.conf ]; then
   rm -f /etc/systemd/resolved.conf.d/90-ianpf.conf
   if [ -s /var/lib/ianpf-origine/resolv.conf.lien ]; then ln -sfn "$(cat /var/lib/ianpf-origine/resolv.conf.lien)" /etc/resolv.conf
@@ -242,7 +242,7 @@ if [ "$DHCP_BOX" = oui ]; then
   echo "IMPORTANT : le DHCP de la box était actif. Réactivez le DHCP de la box Internet (ou de votre serveur),"
   echo "sinon les machines n'obtiendront plus d'adresse à l'échéance de leur bail."
 fi
-# (15/12), EN DERNIER (une session ouverte par le pont tombe à cet instant, tout le reste est fait) : le câblage d'origine est remis (garde en tête : IANPF_CABLAGE_REMIS=oui si br0 existe) ->
+# P29-PONT-RETRAIT (15/12), EN DERNIER (une session ouverte par le pont tombe à cet instant, tout le reste est fait) : le câblage d'origine est remis (garde en tête : IANPF_CABLAGE_REMIS=oui si br0 existe) ->
 # la configuration du pont est retirée et celle d'avant revient (fichiers .ianpf-desactive posés par ianpf-activer-pont) ;
 # avant, elle restait « à retirer à la main » et la machine gardait un pont et une 2e route par défaut. Copie gardée.
 if [ -f /etc/netplan/99-rempart-pont.yaml ] || [ -f /etc/netplan/99-ianpf-pont.yaml ]; then

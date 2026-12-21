@@ -414,7 +414,7 @@ fi
 # version, ou arrêt forcé par l'installation) : identifiant et journal EFFACÉS (anciens et nouveaux noms), jamais migrés
 # chaque déplacement est noté dès qu'il est fait, même si la migration échoue ensuite
 if [ $SOUS_ROOT = oui ] && [ -z "${IANPF_VARLIB:-}" ] && [ -f "$R/agent/ianpf_stats.py" ]; then
-  # décidé sur l'ACCORD, comme install.sh (« oui » ET choix daté dans ianpf.conf) ET
+  # AE-B1 (vérification de a1168d0) : décidé sur l'ACCORD, comme install.sh (« oui » ET choix daté dans ianpf.conf) ET
   # la marque : l'un ou l'autre manque = effacé. Service arrêté avant ; effacement réel = évènement « info »
   if [ ! -f "$VARLIB/stats-oui" ] || ! grep -Eq '^STATS_ANONYMES="?oui' /etc/ianpf/ianpf.conf 2>/dev/null \
      || ! grep -Eq '^STATS_CHOIX="?[0-9]{4}-' /etc/ianpf/ianpf.conf 2>/dev/null; then
