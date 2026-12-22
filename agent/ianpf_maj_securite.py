@@ -122,9 +122,17 @@ def _utc(t=None):
 def declencheur():
     """Qui a lancé ce contrôle : minuteur (systemd ≥ 250 pose TRIGGER_UNIT et l'heure réelle du départ) ou main."""
     u = os.environ.get("TRIGGER_UNIT", "")
-    us = os.environ.get("TRIGGER_TIMER_REALTIME_USEC", "")
+    mono = os.environ.get("TRIGGER_TIMER_MONOTONIC_USEC", "")
+    rt = os.environ.get("TRIGGER_TIMER_REALTIME_USEC", "")
+    depart = None
+    # 22/12/2026 : minuteur monotone (OnActiveSec / OnUnitActiveSec) : TRIGGER_TIMER_REALTIME_USEC garde l'heure du 1er
+    # départ ; l'heure réelle se déduit de l'horloge monotone (même horloge que systemd)
+    if mono.isdigit() and int(mono) > 0:
+        depart = time.time() - (time.clock_gettime(time.CLOCK_MONOTONIC) - int(mono) / 1e6)
+    elif rt.isdigit() and int(rt) > 0:
+        depart = int(rt) / 1e6
     return {"minuteur": u if re.fullmatch(r"[\w@.-]{1,80}", u) else None,
-            "depart_utc": _utc(int(us) / 1e6) if us.isdigit() else None, "manuel": not u}
+            "depart_utc": _utc(depart) if depart else None, "manuel": not u}
 
 
 def journal_cycle(d):

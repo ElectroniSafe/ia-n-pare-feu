@@ -173,12 +173,17 @@ publier("0.4.2")
 e = tour()
 v("S5 journal : version publiée plus récente (0.4.9) non marquée sécurité -> « ignoree »",
   dernier_cycle().get("decision") == "ignoree", dernier_cycle())
-os.environ.update(TRIGGER_UNIT="ianpf-maj-securite.timer", TRIGGER_TIMER_REALTIME_USEC=str(int(time.time() * 1e6)))
+# minuteur monotone : systemd laisse dans TRIGGER_TIMER_REALTIME_USEC l'heure du 1er départ (ici : 1 h plus tôt) ;
+# l'heure réelle vient de TRIGGER_TIMER_MONOTONIC_USEC (départ 7 s avant l'appel)
+os.environ.update(TRIGGER_UNIT="ianpf-maj-securite.timer", TRIGGER_TIMER_REALTIME_USEC=str(int((time.time() - 3600) * 1e6)),
+                  TRIGGER_TIMER_MONOTONIC_USEC=str(int((time.clock_gettime(time.CLOCK_MONOTONIC) - 7) * 1e6)))
 tour()
 d = dernier_cycle()["declencheur"]
-v("S5 journal : départ par le minuteur noté (nom, heure réelle, manuel=false)",
-  d["minuteur"] == "ianpf-maj-securite.timer" and d["manuel"] is False and d["depart_utc"], d)
-del os.environ["TRIGGER_UNIT"], os.environ["TRIGGER_TIMER_REALTIME_USEC"]
+attendu = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 7))
+v("S5 journal : départ par le minuteur noté (nom, heure RÉELLE du départ, pas celle du 1er départ, manuel=false)",
+  d["minuteur"] == "ianpf-maj-securite.timer" and d["manuel"] is False and d["depart_utc"]
+  and abs(time.mktime(time.strptime(d["depart_utc"], "%Y-%m-%dT%H:%M:%SZ")) - time.mktime(time.strptime(attendu, "%Y-%m-%dT%H:%M:%SZ"))) <= 5, (d, attendu))
+del os.environ["TRIGGER_UNIT"], os.environ["TRIGGER_TIMER_REALTIME_USEC"], os.environ["TRIGGER_TIMER_MONOTONIC_USEC"]
 v("S5 version sûre plus ancienne que la box -> rien", LANCES == [] and e.get("resultat") == "ok" and e.get("attente") == "", e)
 # S6
 publier("0.4.6")
