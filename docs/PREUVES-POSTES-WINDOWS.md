@@ -193,24 +193,80 @@ relance après 5 s aux 3 premiers échecs ; propriétés publiques `BOX`, `CODE`
    en main) ; ne jamais utiliser un vrai poste de production.
 5. La partie pare-feu (quarantaine réelle du pont) se prouve sur le banc Linux par `banc/preuve-postes.sh`.
 
-## 9. À mesurer pour la 0.4.2 (rien de mesuré ici)
+## 9. Essais de la 0.4.3 en VM (22/12/2026)
 
-Les mesures des sections 1 à 8 portent sur les versions 0.4.0 et 0.4.1 ; elles ne sont **pas** reprises pour la 0.4.2.
-Aucun chiffre de la 0.4.2 n'est donné tant que ces essais ne sont pas faits sur VM Windows (instantané avant chaque essai,
-jamais un poste de production). Essais prévus :
+**Montage.** Une VM Hyper-V jetable : Windows Server 2022 Standard (évaluation), .NET 4.8, Defender actif (temps réel,
+signatures anciennes), **2 processeurs virtuels, 1,5 Go**, disque différentiel, commutateur **privé** (ni réseau local, ni
+Internet), point de contrôle remis avant chaque essai. Agent installé comme service, **sans pare-feu** (non appairé) :
+on mesure ce que fait le poste seul. Simulateur `SimuRancon.exe` (C#, non signé, non destructif) : parcourt Documents,
+XOR réversible **en place** puis renommage `*.locked`, journal horodaté fichier par fichier. 505 fichiers d'essai.
+Comparaison : l'agent livré avec la 0.4.2 (identique à celui de la 0.4.1) et la 0.4.3.
 
-| # | Essai | Mode opératoire | Attendu |
+### Rançongiciel simulé, appâts atteints en premier (ordre alphabétique)
+
+| Version | Manches | Arrêté par l'agent | Appât touché → programme arrêté | Fichiers chiffrés avant l'arrêt | Alerte « renommages en série » |
+|---|---|---|---|---|---|
+| 0.4.2 | 4 | 4 / 4 (« SimuRancon.exe arrêté ») | 2,0 à 3,5 s | 43 à 59 | — (n'existe pas) |
+| 0.4.3 | 5 | 5 / 5 (« SimuRancon.exe arrêté ») | 1,3 à 6,8 s | 39 à 84 | 0,2 à 0,6 s après le début |
+
+L'écart de fichiers chiffrés entre les deux versions est dans la dispersion d'une manche à l'autre (charge de Defender
+dans une VM de 1,5 Go) : **aucun gain ni recul mesuré** sur l'arrêt, qui reste la mesure des écritures de la 0.4.1.
+Audit Windows (4663) **éteint** dans toutes les manches (réglage par défaut).
+
+### Rançongiciel simulé, appâts atteints en dernier (sous-dossiers d'abord)
+
+Une manche par version : les 505 documents sont chiffrés avant l'appât ; le programme a fini avant d'être identifié
+(« non identifié ») dans les deux versions. La 0.4.3 envoie l'alerte « renommages en série » **21 s avant** que l'appât
+soit touché ; elle n'agit pas sur le poste (c'est le pare-feu qui décide, et seulement si l'option d'isolement est cochée).
+
+### Fausses alertes : charges légitimes dans Documents (0.4.3, puis 0.4.2 pour comparer)
+
+| Charge | 0.4.3 : alertes « renommages en série » | 0.4.3 : incidents d'appât | 0.4.2 : alertes / incidents |
 |---|---|---|---|
-| A1 | Rançongiciel simulé, 0.4.2 contre la proposition externe | même simulateur non destructif (XOR puis renommage `*.locked`, `.exe` non signé) sur l'agent 0.4.1, la proposition externe et la 0.4.2, audit Windows **éteint** (réglage par défaut) | 0.4.2 : programme désigné par la mesure des écritures et arrêté comme en 0.4.1 ; délai appât → isolé, nombre de fichiers touchés, comparés aux deux autres |
-| A2 | Même essai, audit 4663 activé par l'administrateur | `"arret_audit": true` + audit des objets et liste d'audit sur les appâts | preuve d'audit lue si présente, sinon mesure ; jamais moins bien que A1 |
-| A3 | Consommation sur un petit poste | Celeron, 4 Go, disque dur, OneDrive et Outlook actifs, 24 h, Performance Monitor | processeur moyen et pointe, mémoire privée, nombre d'événements 105 (renommages en série) |
-| A4 | Faux positifs : OneDrive | synchronisation d'un dossier de 1 000 fichiers mixtes, conflits de version | nombre d'alertes « renommages en série », aucun isolement |
-| A5 | Faux positifs : Office | enregistrements répétés Word / Excel / PowerPoint, récupération automatique | idem |
-| A6 | Faux positifs : git | `git clone`, `git checkout` d'une autre branche, `git gc` dans Documents | idem |
-| A7 | Faux positifs : zip | extraction d'une archive de 500 documents, compression d'un dossier | idem |
-| A8 | Faux positifs : sauvegarde | logiciel de sauvegarde qui renomme ou versionne (`.1`, date) | idem |
-| A9 | Faux positifs : renommage en lot | renommage par l'Explorateur et par un outil de renommage en lot (préfixe, suffixe, numérotation) | idem |
-| A10 | Faux positifs : export daté | export de 8 fichiers ou plus de types différents suffixés par la date (`.csv.20261222`, `.xlsx.20261222`) | alerte attendue (limite connue), **aucun isolement** par défaut ; avec « isoler aussi » coché : aucun isolement sans appât touché |
-| A11 | Isolement sur convergence | « isoler aussi » coché, rafale puis appât touché dans la fenêtre | isolement « faible », levé à 4 h ou par « Libérer » ; règle SMB du poste retirée au plus tard 1 h après la dernière réponse du pare-feu (pare-feu débranché) |
-| A12 | Installation sans certificat | paquet téléchargé (marque Internet), commande de la console ; puis un fichier modifié, un fichier ajouté | installé sans changer la stratégie d'exécution (`Get-ExecutionPolicy -List` inchangé) ; refus sur fichier modifié ou en trop ; SmartScreen / « éditeur inconnu » noté |
-| A13 | Désinstallation après une version d'essai | poste où une version d'essai avait laissé `copie-locale.bin` et un dossier restauré | copies effacées, autres dossiers de `C:\ProgramData\IA-N` intacts |
+| Enregistrements façon Office (fichier temporaire puis permutation par renommages), 30 enregistrements docx/xlsx/pptx | 0 | 0 | 0 / 0 |
+| Motif de synchronisation **simulé** (OneDrive réel impossible sans Internet) : 1 000 fichiers mixtes reçus via `.partial` puis renommés, 20 copies de conflit « nom-PC.ext » | 0 | 0 | 0 / 0 |
+| **git réel** (Git pour Windows 2.54) : clone, checkout d'une autre étiquette et retour, `gc` | 0 | 0 | 0 / 0 |
+| zip (Compress-Archive / Expand-Archive de Windows) : 2 compressions, 2 extractions de 250 fichiers | 0 | 0 | 0 / 0 |
+| Sauvegarde qui versionne sur place (rotation `.1` / `.2` de 20 documents de types variés) | **1** | 0 | 0 / 0 |
+| Renommage en lot (préfixe et numérotation) de 150 fichiers | 0 | 0 | 0 / 0 |
+| Export daté : 10 fichiers de 5 types suffixés `.20261222` (passé seul) | **1** | 0 | 0 / 0 |
+
+Les deux alertes sont des **limites connues** du signal (même suffixe ajouté à au moins 8 documents de types différents
+en 5 s) : alerte seule, **aucune action sur le poste**, aucun isolement par défaut. Pendant toutes ces charges, aucun
+programme n'a été arrêté et aucune règle de pare-feu Windows n'a été posée. Office, OneDrive et les logiciels de
+sauvegarde réels ne sont **pas** éprouvés (VM sans licence ni Internet) : seuls leurs motifs de fichiers sont simulés.
+
+### Consommation au repos (15 min par version, même VM 2 processeurs / 1,5 Go)
+
+| Version | Processeur moyen | Pointe sur 10 s | Mémoire privée | Ensemble de travail (max) |
+|---|---|---|---|---|
+| 0.4.2 | 0,003 % | 0,08 % | 25 à 25,6 Mo | 14,9 Mo |
+| 0.4.3 | 0,002 % | 0,08 % | 25,1 à 25,4 Mo | 14,9 Mo |
+
+Pendant les charges légitimes ci-dessus (≈ 4 min), l'agent 0.4.3 a consommé 1,1 s de processeur au total (0,7 s pour la
+0.4.2), mémoire privée 27,5 Mo, pointe de l'ensemble de travail 40,3 Mo (39,9 Mo). Ce n'est **pas** la mesure de 24 h sur
+un Celeron avec disque dur demandée en W14 : celle-ci reste à faire sur un vrai petit poste.
+
+### Installation sans certificat (commande de la console, paquet marqué « provenant d'Internet »)
+
+| Cas | Résultat |
+|---|---|
+| Paquet intact | vérifié (« Agent sans signature Authenticode : intégrité vérifiée par la liste du paquet »), copié, puis attente du code d'appairage (pas de pare-feu dans cet essai) |
+| Un octet changé dans `langues\fr.txt` | refusé (« Empreinte SHA-256 inattendue »), service non installé |
+| Fichier en trop `langues\zz.txt` | refusé (« Fichier en trop dans le paquet »), service non installé |
+| `installer-agent.ps1` modifié | refusé par la commande avant tout lancement |
+| `IA-N-Agent.exe` modifié (dernier octet) | refusé (« Empreinte SHA-256 inattendue »), service non installé |
+| Stratégie d'exécution de la machine | identique avant et après (`LocalMachine=RemoteSigned`, autres étendues non définies) |
+
+Après un refus, la copie temporaire dans `Program Files\IA-N` est effacée. Un lancement **tué** pendant l'attente du code
+(processus arrêté de force, pas Ctrl+C) laisse un dossier `installation-<identifiant>` vide de service : à retirer à la
+main. Le message SmartScreen / « éditeur inconnu » n'apparaît que si l'exécutable est ouvert depuis l'Explorateur : il
+n'est pas observable sans session graphique et n'a donc pas été vu ici ; la notice le signale.
+
+### Non éprouvé en VM
+
+Isolement par signaux convergents, levée à 4 h ou par « Libérer » et retrait de la règle SMB du poste : prouvés hors ligne
+(`banc/essai-incident-windows.py`) et côté pare-feu par le banc Linux (`banc/preuve-postes.sh`), **pas** sur un poste
+Windows client (la VM est un Windows Server, où l'agent ne pose pas de règle de pare-feu). Désinstallation après une
+version d'essai qui aurait laissé une copie locale : essai hors ligne seulement. Windows 10/11, clé USB réelle, logiciels
+réels de prise en main, Office, OneDrive et sauvegarde : non éprouvés.

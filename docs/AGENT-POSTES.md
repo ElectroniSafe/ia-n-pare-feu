@@ -698,7 +698,7 @@ Installer l'agent par la commande de la console sur les 3 PC. Noter `IA-N-Agent.
 
 1. **Essais sur VM Windows Server 2022 faits le 07/12/2026** (`PREUVES-POSTES-WINDOWS.md`), **MSI compris** (§ 6 de ce fichier de preuves). Restent : clé USB réelle (lecteur amovible), `WTSSendMessage` observé, annonce « extinction » (échec TLS pendant l'arrêt de Windows), veille, Windows 10/11, Server 2016, vraie GPO de domaine (simulée par une tâche SYSTEM au démarrage), Intune, 24 h de consommation.
 2. **`banc/preuve-postes.sh` pas encore exécuté** sur le serveur de test ; la présence ARP (`REACHABLE`) n'est pas éprouvée sur de vrais commutateurs.
-3. **MSI retiré en 0.4.2** (il passait le code d'appairage en ligne de commande). Installation par la commande de la console et la liste signée du paquet ; **à prouver en VM** (`PREUVES-POSTES-WINDOWS.md`, section « À mesurer »). Paquet non signé : SmartScreen / « éditeur inconnu » attendus (point 8).
+3. **MSI retiré en 0.4.3** (il passait le code d'appairage en ligne de commande). Installation par la commande de la console et la liste signée du paquet : essayée en VM le 22/12/2026 (paquet marqué « provenant d'Internet » accepté, fichier modifié ou en trop refusé, stratégie d'exécution inchangée ; `PREUVES-POSTES-WINDOWS.md` § 9). Paquet non signé : SmartScreen / « éditeur inconnu » attendus (point 8), non observés en VM faute de session graphique.
 4. Lignes de **`install.sh`, `ianpf_action.py` et `ianpf-pare-feu`** : décrites (§ 6), **non appliquées**. Corrections « prise en main » dans `ianpf_agent.py`, `ianpf-listes` et CrowdSec : décrites (§ 7), non appliquées. Le champ CrowdSec est à vérifier.
 5. **Catalogue des outils de prise en main** (noms d'exécutables) à confirmer sur VM, en particulier N-able, ManageEngine, Datto, Kaseya et Splashtop.
 6. **Mémoire** : 32 à 33 Mo mesurés en ponctuel, cible de 30 Mo non démontrée en service.
@@ -722,5 +722,5 @@ Installer l'agent par la commande de la console sur les 3 PC. Noter `IA-N-Agent.
     sur l'adresse IP, il le complète par l'adresse matérielle quand c'est sûr (un seul port, aucune adresse protégée) ;
     sinon il prévient (« isolement PARTIEL ») et conseille de couper le port du switch. Le correctif de fond (isolement par
     adresse matérielle et par port dans `ianpf_commun.py` et les règles nft) reste à faire.
-14. **Renommages en série et arrêt par la mesure des écritures (0.4.2)** : non mesurés en VM. Taux de fausses alertes inconnu tant que les essais OneDrive, Office, git, zip, sauvegarde, renommage en lot et export daté ne sont pas faits (`PREUVES-POSTES-WINDOWS.md`, section « À mesurer »).
+14. **Renommages en série et arrêt par la mesure des écritures (0.4.3)** : mesurés en VM le 22/12/2026 (`PREUVES-POSTES-WINDOWS.md` § 9). Arrêt du programme comme en 0.4.2 ; alerte « renommages en série » sur la sauvegarde qui versionne sur place et sur l'export daté (alerte seule, aucune action sur le poste) ; aucune alerte sur git, zip, renommage en lot et les motifs Office et synchronisation simulés. Office, OneDrive et logiciels de sauvegarde réels non éprouvés.
 
