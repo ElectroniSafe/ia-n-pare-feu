@@ -211,7 +211,8 @@ Comparaison : l'agent livré avec la 0.4.2 (identique à celui de la 0.4.1) et l
 
 L'écart de fichiers chiffrés entre les deux versions est dans la dispersion d'une manche à l'autre (charge de Defender
 dans une VM de 1,5 Go) : **aucun gain ni recul mesuré** sur l'arrêt, qui reste la mesure des écritures de la 0.4.1.
-Audit Windows (4663) **éteint** dans toutes les manches (réglage par défaut).
+Audit Windows (4663) **éteint** dans toutes les manches (réglage par défaut). Pour la 0.4.3 : 4 manches avec la construction
+faite juste avant le passage du numéro de version à 0.4.3 (même code source), 1 manche avec le paquet 0.4.3 livré.
 
 ### Rançongiciel simulé, appâts atteints en dernier (sous-dossiers d'abord)
 
