@@ -9,8 +9,8 @@ chaque essai (fichiers JSON et journaux bruts) sont publiés avec la version, da
 
 ## Machine d'essai
 
-- Machine virtuelle **jetable**, créée depuis l'image officielle Ubuntu 26.04.1 : 2 processeurs, 3 Go de mémoire, réseau
-  de labo isolé. Ce n'est pas une box de client.
+- Machine virtuelle **jetable**, créée depuis l'image officielle Ubuntu 26.04.1 : 2 processeurs, 4 Go de mémoire (le
+  minimum documenté), réseau de labo isolé. Ce n'est pas une box de client.
 - **0.4.2 publiée** installée par la commande du README, depuis GitHub. Assistant de première mise en service fait dans un
   vrai navigateur. Box **gratuite**, **sans portail** : aucune licence, aucun abonnement.
 - Ajouts locaux **d'essai**, posés avant les essais et écrits dans chaque fichier de preuve :
@@ -23,6 +23,10 @@ chaque essai (fichiers JSON et journaux bruts) sont publiés avec la version, da
     toutes les 6 h, + 0 à 30 min.
 - Passage **manuel unique** de 0.4.2 à la 0.4.3 candidate (A), comme le fera chaque administrateur. Il est noté à part :
   il ne fait pas partie de l'essai automatique.
+- **Sous le minimum, retour arrière.** Avec 3 Go (sous le minimum), ce passage a fait deux fois un retour arrière
+  automatique vers 0.4.2. Pendant le contrôle de santé de 90 s, Suricata rechargeait ses règles et la machine
+  échangeait sa mémoire avec le disque. Le retour arrière a joué son rôle : la box est restée saine en 0.4.2. Avec 4 Go,
+  le même passage a réussi du premier coup, en 94 s.
 
 ## Règle des essais
 
@@ -94,8 +98,8 @@ logs) ship with the release in `preuves-canal-securite-0.4.3.tar.gz`, with its `
 
 ## Test machine
 
-- **Disposable** virtual machine built from the official Ubuntu 26.04.1 image: 2 vCPU, 3 GB of memory, isolated lab
-  network. Not a customer box.
+- **Disposable** virtual machine built from the official Ubuntu 26.04.1 image: 2 vCPU, 4 GB of memory (the documented
+  minimum), isolated lab network. Not a customer box.
 - **Published 0.4.2** installed with the README command, from GitHub. First-run wizard done in a real browser. **Free**
   box, **no portal**, no licence, no subscription.
 - Local **test** changes, made before the tests and written in each proof file:
@@ -107,6 +111,9 @@ logs) ship with the release in `preuves-canal-securite-0.4.3.tar.gz`, with its `
     + 0 to 30 min.
 - **One-time manual** upgrade from 0.4.2 to the 0.4.3 candidate (A), as every administrator will do. It is recorded
   separately and is not part of the automatic test.
+- **Below the minimum, rollback.** With 3 GB (below the minimum), this upgrade rolled back automatically to 0.4.2
+  twice. During the 90 s health check, Suricata was reloading its rules while the machine was swapping. The rollback did
+  its job: the box stayed healthy on 0.4.2. With 4 GB, the same upgrade succeeded on the first try, in 94 s.
 
 ## Test rule
 

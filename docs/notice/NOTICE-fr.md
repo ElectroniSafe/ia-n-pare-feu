@@ -599,7 +599,7 @@ Page **Système › Mises à jour** (Mode avancé).
 - Carte **« Correctifs de sécurité automatiques »** de la page Mises à jour : **Installer automatiquement** (par défaut), **Prévenir seulement** ou **Désactivé**. **Reporter** l'installation de 24 heures, 3 jours ou 7 jours ; **Annuler le report**. Code à 6 chiffres pour changer le réglage ou reporter.
 - Si la box **ne peut plus vérifier** depuis 3 jours (réseau, fichier introuvable, signature invalide), elle envoie une alerte.
 - Ce qui sort : aucune donnée. Le site qui sert le fichier (GitHub, Codeberg ou votre miroir) voit l'adresse IP de la box.
-- **Box en 0.4.0, 0.4.1 ou 0.4.2** : passez à la 0.4.3 **une fois à la main** (étapes 1 à 3 ci-dessus). Le canal est actif ensuite.
+- **Box en 0.4.0, 0.4.1 ou 0.4.2** : passez à la 0.4.3 **une fois à la main** (étapes 1 à 3 ci-dessus), de préférence quand la box est au repos. Si elle revient seule à l'ancienne version (box chargée), elle reste protégée : recommencez 30 minutes plus tard. Le canal est actif ensuite.
 - Détails et preuves : `docs/MISES-A-JOUR-SECURITE.md`.
 
 Les **versions de nouveautés** s'installent **à la main** en version gratuite. L'abonnement facultatif les installe automatiquement.

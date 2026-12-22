@@ -76,10 +76,12 @@ controle_unique() {   # crochet : « plante » au N-ième contrôle (fichier cro
     echo "y\$(cat $T/f/inv.ianpf-agent.service 2>/dev/null)" > $T/f/inv.ianpf-agent.service
     [ "\$(cut -d' ' -f2 $T/f/crochet)" = auto ] && echo \$(( \$(cat $T/f/n.ianpf-agent.service 2>/dev/null || echo 0) + 1 )) > $T/f/n.ianpf-agent.service
   fi
+  [ -f $T/f/echoue ] && { echo "service ianpf-agent.service non actif (ActiveState=failed)"; return 0; }
   [ -f $T/f/malade ] && echo "service ianpf-agent.service non actif (ActiveState=activating)"; return 0; }
 EOF
 lancer_sante() {   # <redemarrer avant : 0|1> -> « rc secondes raison »
   ( DELAI_SANTE=${DELAI_ESSAI:-8} STABLE=2 UNITES="ianpf-agent.service ianpf-unbound.service"; REDEMARRE=0
+    DELAI_SANTE_MAX=${MAX_ESSAI:-${DELAI_ESSAI:-8}}   # sans MAX_ESSAI : budget fixe (essais d'avant le 22/12)
     export IANPF_MAJ_MARQUES=$T/marques
     . "$T/maj.sh"
     [ "$1" = 1 ] && redemarrer
@@ -118,6 +120,22 @@ raz; echo 235 > "$T/f/version"
 echo 7 > "$T/f/n.ianpf-agent.service"
 r=$(lancer_sante 1); set -- $r
 [ "$1" = 0 ]; v "M4 systemd < 236 (compteur gardé) : base relue après le redémarrage, pas de faux échec" $? "$r"
+
+# A1-A3 (22/12/2026) : service qui DÉMARRE encore (activating, Suricata qui charge ses règles sur une box lente) : le
+# budget suit jusqu'au plafond ; un service en ÉCHEC (failed) n'a aucune prolongation
+raz; touch "$T/f/malade"; ( sleep 6; rm -f "$T/f/malade" ) &
+r=$(DELAI_ESSAI=3 MAX_ESSAI=30 lancer_sante 0); set -- $r; wait
+[ "$1" = 0 ] && [ "$2" -ge 6 ] && [ "$2" -lt 20 ]
+v "A1 service encore en démarrage 6 s (budget 3 s, plafond 30 s) : attendu, puis sain : AUCUN retour arrière" $? "$r"
+raz; touch "$T/f/malade"
+r=$(DELAI_ESSAI=3 MAX_ESSAI=10 lancer_sante 0); set -- $r
+[ "$1" = 1 ] && [ "$2" -ge 9 ] && [ "$2" -le 14 ] && [[ $r == *activating* ]]
+v "A2 service qui ne finit jamais de démarrer : retour arrière au PLAFOND (10 s), cause nommée" $? "$r"
+raz; touch "$T/f/echoue"
+r=$(DELAI_ESSAI=3 MAX_ESSAI=30 lancer_sante 0); set -- $r
+[ "$1" = 1 ] && [ "$2" -le 6 ] && [[ $r == *failed* ]]
+v "A3 service en ÉCHEC (failed) : aucune prolongation, retour arrière au budget normal (3 s)" $? "$r"
+raz
 
 # P1-P5 (QUATRE POINTS, 10/12/2026) : le compteur ne masque rien ; seul le redémarrage demandé ET marqué est exclu
 raz; echo "2 auto" > "$T/f/crochet"

@@ -73,6 +73,20 @@ sudo /opt/ianpf/bin/ianpf-maj installer /var/lib/ianpf/maj/depot/ianpf-0.4.3.tar
 
 Après la bascule, la page **Mises à jour** montre la carte **« Correctifs de sécurité automatiques »**. La première vérification a lieu dans l'heure qui suit.
 
+**Sur une petite box (2 processeurs), faites ce passage quand la box est au repos.** Évitez la première heure après
+l'installation, pendant le premier chargement des listes.
+
+- **Pourquoi.** La version en place (0.4.0 à 0.4.2) contrôle la nouvelle version pendant 90 s. Sur une box chargée,
+  Suricata peut mettre plus longtemps à recharger ses règles. La box revient alors seule à l'ancienne version et reste
+  protégée.
+- **Si cela arrive.** Recommencez 30 min plus tard.
+- **Mesuré en machine virtuelle à 2 processeurs :**
+  - 4 retours arrière sur 8 essais (dont 2 avec 3 Go de mémoire, sous le minimum), tous quand la box était chargée ;
+  - succès en 94 à 116 s, les 4 fois où la box était au repos.
+
+À partir de 0.4.3, le contrôle attend un service qui démarre encore, jusqu'à 5 minutes. Un service en panne ou qui
+plante provoque toujours un retour immédiat.
+
 ## Règlement européen sur la cyberrésilience (CRA)
 
 Le règlement (UE) 2024/2847 (CRA) demande notamment aux fabricants de produits comportant des éléments numériques de corriger les vulnérabilités par des mises à jour de sécurité. Lorsque c'est techniquement possible, ces mises à jour doivent être automatiques par défaut, avec un moyen simple de les refuser ou de les reporter (annexe I, partie I, point 2 c).
@@ -167,6 +181,19 @@ sudo /opt/ianpf/bin/ianpf-maj installer /var/lib/ianpf/maj/depot/ianpf-0.4.3.tar
 ```
 
 After the switch, the **Updates** page shows the **"Automatic security fixes"** card. The first check happens within the hour.
+
+**On a small box (2 CPUs), do this upgrade when the box is idle.** Avoid the first hour after installation, while the
+lists load for the first time.
+
+- **Why.** The running version (0.4.0 to 0.4.2) checks the new one for 90 s. On a busy box, Suricata may take longer to
+  reload its rules. The box then rolls back by itself to the old version and stays protected.
+- **If that happens.** Try again 30 minutes later.
+- **Measured on a 2-CPU virtual machine:**
+  - 4 rollbacks out of 8 attempts (2 of them with 3 GB of memory, below the minimum), all while the box was busy;
+  - success in 94 to 116 s, all 4 times the box was idle.
+
+From 0.4.3 on, the check waits for a service that is still starting, for up to 5 minutes. A failed or crashing service
+still triggers an immediate rollback.
 
 ## EU Cyber Resilience Act (CRA)
 

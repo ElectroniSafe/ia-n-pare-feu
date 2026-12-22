@@ -601,7 +601,7 @@ Page **System › Updates** (Advanced mode).
 - **"Automatic security fixes"** card on the Updates page: **Install automatically** (default), **Notify only** or **Off**. **Postpone** installation by 24 hours, 3 days or 7 days; **Cancel postponement**. 6-digit code to change the setting or postpone.
 - If the box **can no longer check** for 3 days (network, file not found, invalid signature), it sends an alert.
 - What leaves the box: no data. The site serving the file (GitHub, Codeberg or your mirror) sees the box's IP address.
-- **Box on 0.4.0, 0.4.1 or 0.4.2**: move to 0.4.3 **once by hand** (steps 1 to 3 above). The channel runs after that.
+- **Box on 0.4.0, 0.4.1 or 0.4.2**: move to 0.4.3 **once by hand** (steps 1 to 3 above), preferably when the box is idle. If it rolls back by itself to the old version (busy box), it stays protected: try again 30 minutes later. The channel runs after that.
 - Details and proofs: `docs/MISES-A-JOUR-SECURITE.md`.
 
 **Feature releases** are installed **by hand** in the free version. The optional subscription installs them automatically.

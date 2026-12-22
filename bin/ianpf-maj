@@ -56,6 +56,10 @@ TAILLE_MAX=52428800          # 50 Mo
 DEPOT_MAX=3                  # archives gardées au plus dans le dépôt
 DELAI_SANTE=90               # secondes, contrôle de santé complet
 STABLE=20                    # secondes de bonne santé continue exigées
+# 22/12/2026 : budget prolongé TANT QU'UN SERVICE DÉMARRE ENCORE (ActiveState=activating : Suricata charge ses règles,
+# 12 s sur une box au repos, ~70 s sur 2 processeurs chargés), sans plantage ni échec, jusqu'à ce plafond. Avant, une
+# box lente mais saine revenait en arrière à chaque fois (mesuré : 3 retours sur 5 essais en VM 2 processeurs).
+DELAI_SANTE_MAX=300
 RE_VERSION='^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(-[a-z0-9]{1,16})?$'
 PY=$(command -v python3 || command -v python || true)
 OP=""; UNITES=""; RAISON_SANTE=""; TRAV=""; CUR_SAUVE=""
@@ -724,7 +728,7 @@ controle_unique() {   # n'affiche rien si tout va bien, sinon la raison
   [[ $code =~ ^[23][0-9][0-9]$ ]] || echo "interface HTTPS muette sur $hote:${port:-8443} (code ${code:-aucun})"
 }
 sante() {   # 0 = sain en continu pendant STABLE s ; 1 = échec (RAISON_SANTE) ; budget DELAI_SANTE s
-  local debut=$1 ok_depuis=-1 r=""
+  local debut=$1 ok_depuis=-1 r="" vu="" vu_t=0
   [ "$REDEMARRE" = 1 ] || { rm -f -- "$MARQUES"/* 2>/dev/null; photo_unites; }   # reprise : aucune marque ne vaut
   REDEMARRE=0
   # marques lues une seule fois, appliquées au 1er relevé seulement : une marque dont l'unité n'a pas (encore)
@@ -734,10 +738,16 @@ sante() {   # 0 = sain en continu pendant STABLE s ; 1 = échec (RAISON_SANTE) ;
   # n'étaient jugés que dans la boucle : si ce 1er relevé dépassait le budget (machine très chargée), la boucle ne
   # tournait pas et la raison devenait « instable » (retour arrière quand même, mais cause perdue).
   if [ "$PLANT" -ge 1 ]; then RAISON_SANTE="service qui a planté pendant la mise à jour ($PLANT fois :${RAISON_PLANT})"; return 1; fi
-  while [ $((SECONDS - debut)) -lt "$DELAI_SANTE" ]; do
+  local fin=$((debut + DELAI_SANTE))
+  while [ "$SECONDS" -lt "$fin" ]; do
     r=$(controle_unique)
     plantages
     if [ "$PLANT" -ge 1 ]; then RAISON_SANTE="service qui a planté pendant la mise à jour ($PLANT fois :${RAISON_PLANT})"; return 1; fi
+    [ -n "$r" ] && { vu=$r; vu_t=$SECONDS; }
+    # service qui démarre encore (pas d'échec) : le budget suit, avec la fenêtre de stabilité, sous le plafond
+    case "$r" in *ActiveState=activating*|*ActiveState=reloading*)
+      fin=$((SECONDS + STABLE + 10)); [ "$fin" -gt $((debut + ${DELAI_SANTE_MAX:-300})) ] && fin=$((debut + ${DELAI_SANTE_MAX:-300})) ;;
+    esac
     if [ -z "$r" ]; then
       [ "$ok_depuis" -lt 0 ] && ok_depuis=$SECONDS
       [ $((SECONDS - ok_depuis)) -ge "$STABLE" ] && return 0
@@ -746,7 +756,8 @@ sante() {   # 0 = sain en continu pendant STABLE s ; 1 = échec (RAISON_SANTE) ;
     fi
     sleep 2
   done
-  RAISON_SANTE=${r:-instable pendant ${DELAI_SANTE} s}
+  # 22/12/2026 : « instable » dit le dernier défaut vu et quand (avant : cause perdue, diagnostic impossible)
+  RAISON_SANTE=${r:-instable pendant $((SECONDS - debut)) s${vu:+ (dernier défaut vu il y a $((SECONDS - vu_t)) s : $vu)}}
   return 1
 }
 
