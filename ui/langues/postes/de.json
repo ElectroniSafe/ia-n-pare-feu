@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} Arbeitsplatz/Arbeitsplätze, bis {expire}",
  "postes.code.revoquer": "Widerrufen",
  "postes.pem.titre": "Fernwartung (Zulassungsliste)",
- "postes.pem.aide": "Wählen Sie die üblichen Werkzeuge aus. Der Agent 0.4.2 meldet ungewöhnliche Nutzung, ohne für diese Werkzeuge Ausnahmen anzulegen. Verwalten Sie Ausnahmen in Defender oder per Gruppenrichtlinie (GPO). Eine Isolierung kann die Fernwartung unterbrechen.",
+ "postes.pem.aide": "Wählen Sie die üblichen Werkzeuge aus. Der Agent 0.4.3 meldet ungewöhnliche Nutzung, ohne für diese Werkzeuge Ausnahmen anzulegen. Verwalten Sie Ausnahmen in Defender oder per Gruppenrichtlinie (GPO). Eine Isolierung kann die Fernwartung unterbrechen.",
  "postes.pem.vus": "Auf diesem Arbeitsplatz gesehen: {liste}",
  "postes.adr.titre": "Wer Zugriff auf die Arbeitsplätze behält",
  "postes.adr.aide": "Dateifreigabe, Remotedesktop, RPC und WinRM von anderen PCs werden abgelehnt. Sie bleiben erlaubt von der Firewall und von den Adressen unten (durch Leerzeichen getrennt).",

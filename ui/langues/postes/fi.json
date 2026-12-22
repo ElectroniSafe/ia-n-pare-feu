@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} tietokonetta, {expire} asti",
  "postes.code.revoquer": "Peruuta",
  "postes.pem.titre": "Etätuki (sallittujen luettelo)",
- "postes.pem.aide": "Valitse tavallisesti käytetyt työkalut. Agentti 0.4.2 ilmoittaa poikkeavasta käytöstä lisäämättä näille työkaluille poikkeuksia. Hallitse poikkeuksia Defenderissä tai ryhmäkäytännöllä (GPO). Eristäminen voi katkaista etätukiyhteyden.",
+ "postes.pem.aide": "Valitse tavallisesti käytetyt työkalut. Agentti 0.4.3 ilmoittaa poikkeavasta käytöstä lisäämättä näille työkaluille poikkeuksia. Hallitse poikkeuksia Defenderissä tai ryhmäkäytännöllä (GPO). Eristäminen voi katkaista etätukiyhteyden.",
  "postes.pem.vus": "Nähty tällä tietokoneella: {liste}",
  "postes.adr.titre": "Kuka säilyttää pääsyn tietokoneisiin",
  "postes.adr.aide": "Tiedostojen jakaminen, Etätyöpöytä, RPC ja WinRM muilta tietokoneilta estetään. Ne ovat yhä sallittuja palomuurista ja alla olevista osoitteista (välilyönnillä erotettuina).",

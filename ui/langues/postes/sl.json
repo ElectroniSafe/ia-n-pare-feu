@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} računalnikov, do {expire}",
  "postes.code.revoquer": "Prekliči",
  "postes.pem.titre": "Oddaljeni dostop (seznam dovoljenih)",
- "postes.pem.aide": "Označite običajna orodja. Agent 0.4.2 opozori na neobičajno uporabo, ne da bi za ta orodja ustvaril izjeme. Izjeme upravljajte v programu Defender ali s pravilnikom skupine (GPO). Izolacija lahko prekine pomoč na daljavo.",
+ "postes.pem.aide": "Označite običajna orodja. Agent 0.4.3 opozori na neobičajno uporabo, ne da bi za ta orodja ustvaril izjeme. Izjeme upravljajte v programu Defender ali s pravilnikom skupine (GPO). Izolacija lahko prekine pomoč na daljavo.",
  "postes.pem.vus": "Zaznano na tem računalniku: {liste}",
  "postes.adr.titre": "Kdo ohrani dostop do računalnikov",
  "postes.adr.aide": "Skupna raba datotek, Oddaljeno namizje, RPC in WinRM z drugih računalnikov so zavrnjeni. Še vedno so dovoljeni s požarnega zidu in s spodnjih naslovov (ločenih s presledki).",

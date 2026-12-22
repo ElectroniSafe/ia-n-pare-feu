@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} ríomhaire, go dtí {expire}",
  "postes.code.revoquer": "Cealaigh",
  "postes.pem.titre": "Cianrochtain (liosta bán)",
- "postes.pem.aide": "Roghnaigh na huirlisí a úsáideann tú de ghnáth. Tuairiscíonn gníomhaire 0.4.2 úsáid neamhghnách gan eisceachtaí a chruthú do na huirlisí sin. Bainistigh eisceachtaí in Defender nó trí bheartas grúpa (GPO). D’fhéadfadh leithlisiú cur isteach ar chianchúnamh.",
+ "postes.pem.aide": "Roghnaigh na huirlisí a úsáideann tú de ghnáth. Tuairiscíonn gníomhaire 0.4.3 úsáid neamhghnách gan eisceachtaí a chruthú do na huirlisí sin. Bainistigh eisceachtaí in Defender nó trí bheartas grúpa (GPO). D’fhéadfadh leithlisiú cur isteach ar chianchúnamh.",
  "postes.pem.vus": "Feicthe ar an ríomhaire seo: {liste}",
  "postes.adr.titre": "Cé a choinníonn rochtain ar na ríomhairí",
  "postes.adr.aide": "Diúltaítear do chomhroinnt comhad, don Deasc Chianda, do RPC agus do WinRM ó ríomhairí eile. Tá siad fós ceadaithe ón mballa dóiteáin agus ó na seoltaí thíos (scartha le spásanna).",

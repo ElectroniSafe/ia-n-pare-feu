@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} werkplek(ken), tot {expire}",
  "postes.code.revoquer": "Intrekken",
  "postes.pem.titre": "Overname op afstand (toegestane lijst)",
- "postes.pem.aide": "Vink de gebruikelijke hulpmiddelen aan. Agent 0.4.2 meldt ongebruikelijk gebruik zonder uitzonderingen voor deze hulpmiddelen toe te voegen. Beheer uitzonderingen in Defender of via groepsbeleid (GPO). Isolatie kan hulp op afstand onderbreken.",
+ "postes.pem.aide": "Vink de gebruikelijke hulpmiddelen aan. Agent 0.4.3 meldt ongebruikelijk gebruik zonder uitzonderingen voor deze hulpmiddelen toe te voegen. Beheer uitzonderingen in Defender of via groepsbeleid (GPO). Isolatie kan hulp op afstand onderbreken.",
  "postes.pem.vus": "Gezien op deze werkplek: {liste}",
  "postes.adr.titre": "Wie toegang houdt tot de werkplekken",
  "postes.adr.aide": "Bestandsdeling, Extern bureaublad, RPC en WinRM vanaf andere pc's worden geweigerd. Ze blijven toegestaan vanaf de firewall en vanaf de adressen hieronder (gescheiden door spaties).",

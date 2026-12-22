@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, kompiuteriai: {utilises}/{max}, iki {expire}",
  "postes.code.revoquer": "Atšaukti",
  "postes.pem.titre": "Nuotolinė prieiga (leidžiamųjų sąrašas)",
- "postes.pem.aide": "Pažymėkite įprastus įrankius. Agentas 0.4.2 praneša apie neįprastą naudojimą ir nekuria išimčių šiems įrankiams. Išimtis valdykite per „Defender“ arba grupės strategiją (GPO). Izoliavimas gali nutraukti nuotolinę pagalbą.",
+ "postes.pem.aide": "Pažymėkite įprastus įrankius. Agentas 0.4.3 praneša apie neįprastą naudojimą ir nekuria išimčių šiems įrankiams. Išimtis valdykite per „Defender“ arba grupės strategiją (GPO). Izoliavimas gali nutraukti nuotolinę pagalbą.",
  "postes.pem.vus": "Aptikta šiame kompiuteryje: {liste}",
  "postes.adr.titre": "Kas išlaiko prieigą prie kompiuterių",
  "postes.adr.aide": "Failų bendrinimas, Nuotolinis darbalaukis, RPC ir WinRM iš kitų kompiuterių atmetami. Jie lieka leidžiami iš ugniasienės ir iš toliau nurodytų adresų (atskirtų tarpais).",

@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyCompany("ElectroniSafe")]
 [assembly: AssemblyProduct("IA-N Pare-feu")]
 [assembly: AssemblyCopyright("GPL-3.0-or-later")]
-[assembly: AssemblyVersion("0.4.2.0")]
-[assembly: AssemblyFileVersion("0.4.2.0")]
+[assembly: AssemblyVersion("0.4.3.0")]
+[assembly: AssemblyFileVersion("0.4.3.0")]

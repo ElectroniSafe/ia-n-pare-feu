@@ -22,7 +22,7 @@ namespace IAN.Agent
 {
     public static class Programme
     {
-        public const string VERSION = "0.4.2";
+        public const string VERSION = "0.4.3";
 
         static string Option(string[] a, string nom, string defaut)
         {

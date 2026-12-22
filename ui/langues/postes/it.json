@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} postazione/i, fino al {expire}",
  "postes.code.revoquer": "Annulla",
  "postes.pem.titre": "Controllo remoto (lista bianca)",
- "postes.pem.aide": "Seleziona gli strumenti abituali. L’agente 0.4.2 segnala usi insoliti senza creare eccezioni per questi strumenti. Gestisci le eccezioni in Defender o tramite criteri di gruppo (GPO). L’isolamento può interrompere l’assistenza remota.",
+ "postes.pem.aide": "Seleziona gli strumenti abituali. L’agente 0.4.3 segnala usi insoliti senza creare eccezioni per questi strumenti. Gestisci le eccezioni in Defender o tramite criteri di gruppo (GPO). L’isolamento può interrompere l’assistenza remota.",
  "postes.pem.vus": "Visti su questa postazione: {liste}",
  "postes.adr.titre": "Chi mantiene l'accesso alle postazioni",
  "postes.adr.aide": "La condivisione file, Desktop remoto, RPC e WinRM provenienti dagli altri PC vengono rifiutati. Restano consentiti dal firewall e dagli indirizzi qui sotto (separati da spazi).",

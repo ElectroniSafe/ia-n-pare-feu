@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} equipo(s), hasta el {expire}",
  "postes.code.revoquer": "Anular",
  "postes.pem.titre": "Control remoto (lista blanca)",
- "postes.pem.aide": "Marque las herramientas habituales. El agente 0.4.2 avisa del uso inusual sin crear excepciones para estas herramientas. Gestione las excepciones en Defender o mediante una directiva de grupo (GPO). El aislamiento puede interrumpir la asistencia remota.",
+ "postes.pem.aide": "Marque las herramientas habituales. El agente 0.4.3 avisa del uso inusual sin crear excepciones para estas herramientas. Gestione las excepciones en Defender o mediante una directiva de grupo (GPO). El aislamiento puede interrumpir la asistencia remota.",
  "postes.pem.vus": "Vistos en este equipo: {liste}",
  "postes.adr.titre": "Quién mantiene el acceso a los equipos",
  "postes.adr.aide": "Se rechazan el uso compartido de archivos, Escritorio remoto, RPC y WinRM procedentes de los demás PC. Siguen permitidos desde el cortafuegos y desde las direcciones de abajo (separadas por espacios).",

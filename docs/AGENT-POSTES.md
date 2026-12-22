@@ -84,7 +84,7 @@ Dans ces deux cas, il remonte seulement l'état.
 
 Sous **Windows Server 2016**, l'accès contrôlé aux dossiers et les règles ASR n'existent pas sans Defender for Endpoint. L'agent l'affiche comme « indisponible ».
 
-Les événements Defender « aurait bloqué » (1121 à 1124) sont lus pendant l'apprentissage et **affichés** dans le pare-feu (nom de l'exécutable et règle), pour information. **Le pare-feu ne pousse plus aucune exclusion Defender**, ni aux agents 0.4.2 ni aux anciens agents 0.4.0 et 0.4.1 (`asr_autorises` toujours vide) : une exclusion ASR de Windows vaut pour toutes les règles, elle se décide dans la politique Defender du client (GPO, Intune ou console locale), pas depuis le pare-feu.
+Les événements Defender « aurait bloqué » (1121 à 1124) sont lus pendant l'apprentissage et **affichés** dans le pare-feu (nom de l'exécutable et règle), pour information. **Le pare-feu ne pousse plus aucune exclusion Defender**, ni aux agents 0.4.3 ni aux anciens agents (versions 0.4.0 à 0.4.2) (`asr_autorises` toujours vide) : une exclusion ASR de Windows vaut pour toutes les règles, elle se décide dans la politique Defender du client (GPO, Intune ou console locale), pas depuis le pare-feu.
 
 La seule application que l'agent ajoute aux applications autorisées de l'accès contrôlé aux dossiers est **lui-même**, installé dans `Program Files\IA-N\Agent` (ni lien ni jonction), comme en 0.4.1 : il doit pouvoir reposer ses appâts dans Documents. Aucune signature n'est exigée pour cela. Aucune autre exclusion Defender n'est posée.
 
@@ -253,7 +253,7 @@ Tout reste **sur le réseau local**, chiffré, et vers le pare-feu seulement. Ri
 - nom d'utilisateur, nom de la machine ;
 - historique, contenu.
 
-Les seules exceptions sont le **nom du processus fautif** (incident d'appât, ou audit Defender, pour information) et l'**adresse locale** d'un PC qui se connecte (pour proposer de l'autoriser). L'**empreinte de chemin** qu'envoyaient les agents 0.4.0 et 0.4.1 dans `asr_audit` n'est plus envoyée par l'agent 0.4.2 et n'est plus gardée par le pare-feu : elle ne servait qu'aux exclusions Defender, retirées.
+Les seules exceptions sont le **nom du processus fautif** (incident d'appât, ou audit Defender, pour information) et l'**adresse locale** d'un PC qui se connecte (pour proposer de l'autoriser). L'**empreinte de chemin** qu'envoyaient les agents des versions 0.4.0 à 0.4.2 dans `asr_audit` n'est plus envoyée par l'agent 0.4.3 et n'est plus gardée par le pare-feu : elle ne servait qu'aux exclusions Defender, retirées.
 
 Le pare-feu garde :
 - les 20 derniers incidents par poste, **90 jours au plus** (purge horaire, y compris pour un poste qui ne bat plus ; un incident purgé n'est jamais repris d'un battement ultérieur). Le poste applique la même durée à ses propres incidents ;
@@ -643,7 +643,7 @@ Facultative. Un certificat **OV** (≈ 200–400 € par an) ou **EV** (≈ 300�
 | Essai local du récepteur et du surveillant avec le faux agent du banc, nftables remplacé par des doublures (`essai_local.py`, hors dépôt) | ✅ **25/25** : défi, code faux, code unique réutilisé, jeton faux, empreinte, 20 Ko → 413, chemin → 404, GET → 405, compromis → isolé, libération → acquitté, même incident → pas de ré-isolement, nouvel incident → isolé, arrêt propre → rien, muet présent → isolé, libéré muet → rien, absent → rien, revenu muet → isolé, `sc stop` → isolé, disjoncteur, transparence sans secret, vue interface sans secret, rafale → 429, IP publique refusée |
 | Page `/postes` rendue par l'aperçu de l'interface (fr, de, ga) | ✅ aucune clé de traduction manquante |
 | 24 langues : mêmes clés et mêmes paramètres `{…}` que le français, JSON valide, sans BOM | ✅ 45 fichiers contrôlés |
-| Scripts PowerShell (analyseur PowerShell) | ✅ syntaxe valide ; liste du paquet, fichier en trop ou modifié : `banc/essai-installation-agent.ps1` (hors ligne, sans élévation). Le MSI des versions 0.4.0 et 0.4.1 avait été prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) ; il est retiré de la 0.4.2 |
+| Scripts PowerShell (analyseur PowerShell) | ✅ syntaxe valide ; liste du paquet, fichier en trop ou modifié : `banc/essai-installation-agent.ps1` (hors ligne, sans élévation). Le MSI des versions 0.4.0 et 0.4.1 avait été prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) ; il est retiré de la 0.4.3 |
 
 ### 10.2 Sur le banc Linux : `sudo banc/preuve-postes.sh`
 

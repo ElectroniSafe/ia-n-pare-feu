@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} kompjuter(s), sa {expire}",
  "postes.code.revoquer": "Ikkanċella",
  "postes.pem.titre": "Aċċess mill-bogħod (lista bajda)",
- "postes.pem.aide": "Agħżel l-għodod li tuża s-soltu. L-aġent 0.4.2 jirrapporta użu mhux tas-soltu mingħajr ma joħloq eċċezzjonijiet għal dawn l-għodod. Immaniġġja l-eċċezzjonijiet f’Defender jew permezz ta’ politika tal-grupp (GPO). L-iżolament jista’ jwaqqaf l-assistenza mill-bogħod.",
+ "postes.pem.aide": "Agħżel l-għodod li tuża s-soltu. L-aġent 0.4.3 jirrapporta użu mhux tas-soltu mingħajr ma joħloq eċċezzjonijiet għal dawn l-għodod. Immaniġġja l-eċċezzjonijiet f’Defender jew permezz ta’ politika tal-grupp (GPO). L-iżolament jista’ jwaqqaf l-assistenza mill-bogħod.",
  "postes.pem.vus": "Dehru fuq dan il-kompjuter: {liste}",
  "postes.adr.titre": "Min iżomm l-aċċess għall-kompjuters",
  "postes.adr.aide": "Il-qsim tal-fajls, Desktop mill-Bogħod, RPC u WinRM li ġejjin minn PCs oħra huma miċħuda. Jibqgħu permessi mill-firewall u mill-indirizzi hawn taħt (separati bi spazji).",

@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} poste(s), jusqu'au {expire}",
  "postes.code.revoquer": "Annuler",
  "postes.pem.titre": "Prise en main à distance (liste blanche)",
- "postes.pem.aide": "Cochez les outils habituels. L’agent 0.4.2 signale les usages inhabituels sans créer d’exception pour ces outils. Gérez les exceptions dans Defender ou par stratégie de groupe (GPO). L’isolement peut interrompre la téléassistance.",
+ "postes.pem.aide": "Cochez les outils habituels. L’agent 0.4.3 signale les usages inhabituels sans créer d’exception pour ces outils. Gérez les exceptions dans Defender ou par stratégie de groupe (GPO). L’isolement peut interrompre la téléassistance.",
  "postes.pem.vus": "Vus sur ce poste : {liste}",
  "postes.adr.titre": "Qui garde l'accès aux postes",
  "postes.adr.aide": "Le partage de fichiers, le Bureau à distance, RPC et WinRM venant des autres PC sont refusés. Ils restent permis depuis le pare-feu et depuis les adresses ci-dessous (séparées par des espaces).",

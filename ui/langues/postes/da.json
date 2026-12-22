@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} computer(e), indtil {expire}",
  "postes.code.revoquer": "Annuller",
  "postes.pem.titre": "Fjernhjælp (godkendt liste)",
- "postes.pem.aide": "Markér de værktøjer, I normalt bruger. Agent 0.4.2 rapporterer usædvanlig brug uden at tilføje undtagelser for disse værktøjer. Administrer undtagelser i Defender eller via gruppepolitik (GPO). Isolering kan afbryde fjernhjælp.",
+ "postes.pem.aide": "Markér de værktøjer, I normalt bruger. Agent 0.4.3 rapporterer usædvanlig brug uden at tilføje undtagelser for disse værktøjer. Administrer undtagelser i Defender eller via gruppepolitik (GPO). Isolering kan afbryde fjernhjælp.",
  "postes.pem.vus": "Set på denne computer: {liste}",
  "postes.adr.titre": "Hvem beholder adgang til computerne",
  "postes.adr.aide": "Fildeling, Fjernskrivebord, RPC og WinRM fra andre pc'er afvises. De er stadig tilladt fra firewallen og fra adresserne nedenfor (adskilt med mellemrum).",

@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} komputer(y), do {expire}",
  "postes.code.revoquer": "Anuluj",
  "postes.pem.titre": "Zdalny dostęp (biała lista)",
- "postes.pem.aide": "Zaznacz zwykle używane narzędzia. Agent 0.4.2 zgłasza nietypowe użycie bez tworzenia wyjątków dla tych narzędzi. Wyjątkami zarządzaj w programie Defender lub za pomocą zasad grupy (GPO). Izolacja może przerwać pomoc zdalną.",
+ "postes.pem.aide": "Zaznacz zwykle używane narzędzia. Agent 0.4.3 zgłasza nietypowe użycie bez tworzenia wyjątków dla tych narzędzi. Wyjątkami zarządzaj w programie Defender lub za pomocą zasad grupy (GPO). Izolacja może przerwać pomoc zdalną.",
  "postes.pem.vus": "Wykryte na tym komputerze: {liste}",
  "postes.adr.titre": "Kto zachowuje dostęp do komputerów",
  "postes.adr.aide": "Udostępnianie plików, Pulpit zdalny, RPC i WinRM z innych komputerów są odrzucane. Pozostają dozwolone z zapory i z adresów poniżej (oddzielonych spacjami).",

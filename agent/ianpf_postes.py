@@ -388,7 +388,7 @@ def valider_battement(b):
     for e in (a.get("asr_audit") if isinstance(a.get("asr_audit"), list) else [])[:50]:
         if isinstance(e, dict) and isinstance(e.get("regle"), str) and RE_GUID.fullmatch(e["regle"]) \
                 and isinstance(e.get("exe"), str) and RE_EXE.fullmatch(e["exe"]):
-            # l'empreinte de chemin « h » des agents 0.4.0/0.4.1 n'est plus gardée : aucun usage depuis la 0.4.2
+            # l'empreinte de chemin « h » des agents 0.4.0/0.4.1 n'est plus gardée : aucun usage depuis la 0.4.3
             asr_a.append({"regle": e["regle"], "exe": e["exe"]})
         else:
             ign += 1

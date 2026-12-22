@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} dator(er), till {expire}",
  "postes.code.revoquer": "Avbryt",
  "postes.pem.titre": "Fjärrsupport (godkänd lista)",
- "postes.pem.aide": "Markera de verktyg ni brukar använda. Agent 0.4.2 rapporterar ovanlig användning utan att skapa undantag för dessa verktyg. Hantera undantag i Defender eller via grupprinciper (GPO). Isolering kan avbryta fjärrsupporten.",
+ "postes.pem.aide": "Markera de verktyg ni brukar använda. Agent 0.4.3 rapporterar ovanlig användning utan att skapa undantag för dessa verktyg. Hantera undantag i Defender eller via grupprinciper (GPO). Isolering kan avbryta fjärrsupporten.",
  "postes.pem.vus": "Sedda på den här datorn: {liste}",
  "postes.adr.titre": "Vem som behåller åtkomst till datorerna",
  "postes.adr.aide": "Fildelning, Fjärrskrivbord, RPC och WinRM från andra datorer nekas. De är fortfarande tillåtna från brandväggen och från adresserna nedan (åtskilda med mellanslag).",

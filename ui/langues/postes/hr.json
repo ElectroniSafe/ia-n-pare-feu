@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} računal(a), do {expire}",
  "postes.code.revoquer": "Poništi",
  "postes.pem.titre": "Daljinsko upravljanje (popis dopuštenih)",
- "postes.pem.aide": "Označite uobičajene alate. Agent 0.4.2 prijavljuje neuobičajenu upotrebu bez stvaranja iznimki za te alate. Iznimkama upravljajte u Defenderu ili putem pravila grupe (GPO). Izolacija može prekinuti podršku na daljinu.",
+ "postes.pem.aide": "Označite uobičajene alate. Agent 0.4.3 prijavljuje neuobičajenu upotrebu bez stvaranja iznimki za te alate. Iznimkama upravljajte u Defenderu ili putem pravila grupe (GPO). Izolacija može prekinuti podršku na daljinu.",
  "postes.pem.vus": "Viđeno na ovom računalu: {liste}",
  "postes.adr.titre": "Tko zadržava pristup računalima",
  "postes.adr.aide": "Dijeljenje datoteka, Udaljena radna površina, RPC i WinRM s drugih računala se odbijaju. I dalje su dopušteni s vatrozida i s adresa ispod (odvojenih razmacima).",

@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, datori: {utilises}/{max}, līdz {expire}",
  "postes.code.revoquer": "Atcelt",
  "postes.pem.titre": "Attālā piekļuve (atļauto saraksts)",
- "postes.pem.aide": "Atzīmējiet ierastos rīkus. Aģents 0.4.2 ziņo par neparastu lietojumu, neveidojot izņēmumus šiem rīkiem. Pārvaldiet izņēmumus Defender iestatījumos vai grupas politikā (GPO). Izolācija var pārtraukt attālināto atbalstu.",
+ "postes.pem.aide": "Atzīmējiet ierastos rīkus. Aģents 0.4.3 ziņo par neparastu lietojumu, neveidojot izņēmumus šiem rīkiem. Pārvaldiet izņēmumus Defender iestatījumos vai grupas politikā (GPO). Izolācija var pārtraukt attālināto atbalstu.",
  "postes.pem.vus": "Konstatētas šajā datorā: {liste}",
  "postes.adr.titre": "Kas saglabā piekļuvi datoriem",
  "postes.adr.aide": "Failu koplietošana, Attālā darbvirsma, RPC un WinRM no citiem datoriem tiek atteikti. Tie joprojām ir atļauti no ugunsmūra un no tālāk norādītajām adresēm (atdalītām ar atstarpēm).",

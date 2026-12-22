@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} posto(s), até {expire}",
  "postes.code.revoquer": "Anular",
  "postes.pem.titre": "Controlo remoto (lista branca)",
- "postes.pem.aide": "Selecione as ferramentas habituais. O agente 0.4.2 sinaliza utilizações invulgares sem criar exceções para estas ferramentas. Faça a gestão das exceções no Defender ou através de uma política de grupo (GPO). O isolamento pode interromper a assistência remota.",
+ "postes.pem.aide": "Selecione as ferramentas habituais. O agente 0.4.3 sinaliza utilizações invulgares sem criar exceções para estas ferramentas. Faça a gestão das exceções no Defender ou através de uma política de grupo (GPO). O isolamento pode interromper a assistência remota.",
  "postes.pem.vus": "Vistos neste posto: {liste}",
  "postes.adr.titre": "Quem mantém o acesso aos postos",
  "postes.adr.aide": "A partilha de ficheiros, o Ambiente de Trabalho Remoto, RPC e WinRM vindos dos outros PC são recusados. Continuam permitidos a partir da firewall e dos endereços abaixo (separados por espaços).",

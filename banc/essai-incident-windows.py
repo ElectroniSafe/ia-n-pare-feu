@@ -17,7 +17,7 @@ import ianpf_postes as P
 IP, POSTE, JETON = "10.99.0.15", "p1234567890", "t" * 42
 INCIDENT = dict(id=14, type="renommages_masse", lieu="documents", processus="", arret="non_tente", heure=1234)
 APPAT = dict(id=15, type="appat_modifie", lieu="documents", processus="x.exe", arret="fait", heure=1235)
-CORPS = dict(v=1, poste=POSTE, agent="0.4.2", seq=1, etat="compromis",
+CORPS = dict(v=1, poste=POSTE, agent="0.4.3", seq=1, etat="compromis",
              incidents=[INCIDENT], pare_feu={"regles": "serveur"})
 
 

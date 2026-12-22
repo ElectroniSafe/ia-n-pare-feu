@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} calculator(e), până la {expire}",
  "postes.code.revoquer": "Anulează",
  "postes.pem.titre": "Control de la distanță (listă albă)",
- "postes.pem.aide": "Bifați instrumentele utilizate în mod obișnuit. Agentul 0.4.2 semnalează utilizarea neobișnuită fără a crea excepții pentru aceste instrumente. Gestionați excepțiile în Defender sau printr-o politică de grup (GPO). Izolarea poate întrerupe asistența de la distanță.",
+ "postes.pem.aide": "Bifați instrumentele utilizate în mod obișnuit. Agentul 0.4.3 semnalează utilizarea neobișnuită fără a crea excepții pentru aceste instrumente. Gestionați excepțiile în Defender sau printr-o politică de grup (GPO). Izolarea poate întrerupe asistența de la distanță.",
  "postes.pem.vus": "Văzute pe acest calculator: {liste}",
  "postes.adr.titre": "Cine păstrează accesul la calculatoare",
  "postes.adr.aide": "Partajarea fișierelor, Desktop la distanță, RPC și WinRM venite de la alte PC-uri sunt refuzate. Rămân permise de la firewall și de la adresele de mai jos (separate prin spații).",

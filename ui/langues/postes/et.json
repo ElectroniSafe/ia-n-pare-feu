@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} arvutit, kuni {expire}",
  "postes.code.revoquer": "Tühista",
  "postes.pem.titre": "Kaugtugi (lubatud loend)",
- "postes.pem.aide": "Märkige tavapärased tööriistad. Agent 0.4.2 teatab ebatavalisest kasutusest, lisamata nende tööriistade jaoks erandeid. Hallake erandeid Defenderis või rühmapoliitika (GPO) kaudu. Isoleerimine võib kaugtoe katkestada.",
+ "postes.pem.aide": "Märkige tavapärased tööriistad. Agent 0.4.3 teatab ebatavalisest kasutusest, lisamata nende tööriistade jaoks erandeid. Hallake erandeid Defenderis või rühmapoliitika (GPO) kaudu. Isoleerimine võib kaugtoe katkestada.",
  "postes.pem.vus": "Selles arvutis nähtud: {liste}",
  "postes.adr.titre": "Kellel jääb juurdepääs arvutitele",
  "postes.adr.aide": "Failide ühiskasutus, kaugtöölaud, RPC ja WinRM teistest arvutitest keelatakse. Need on endiselt lubatud tulemüürist ja allolevatelt aadressidelt (tühikuga eraldatud).",

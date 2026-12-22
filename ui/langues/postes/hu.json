@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} gép, eddig: {expire}",
  "postes.code.revoquer": "Visszavonás",
  "postes.pem.titre": "Távsegítség (engedélyezési lista)",
- "postes.pem.aide": "Jelölje be a szokásos eszközöket. A 0.4.2-es ügynök jelzi a szokatlan használatot, és nem hoz létre kivételeket ezekhez az eszközökhöz. A kivételeket a Defenderben vagy csoportházirenddel (GPO) kezelheti. Az elkülönítés megszakíthatja a távsegítséget.",
+ "postes.pem.aide": "Jelölje be a szokásos eszközöket. A 0.4.3-es ügynök jelzi a szokatlan használatot, és nem hoz létre kivételeket ezekhez az eszközökhöz. A kivételeket a Defenderben vagy csoportházirenddel (GPO) kezelheti. Az elkülönítés megszakíthatja a távsegítséget.",
  "postes.pem.vus": "Ezen a gépen látott: {liste}",
  "postes.adr.titre": "Ki fér hozzá továbbra is a gépekhez",
  "postes.adr.aide": "A más gépekről érkező fájlmegosztás, Távoli asztal, RPC és WinRM tiltva van. A tűzfalról és az alábbi címekről (szóközzel elválasztva) továbbra is engedélyezett.",

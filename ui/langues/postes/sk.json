@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} počítač(ov), do {expire}",
  "postes.code.revoquer": "Zrušiť",
  "postes.pem.titre": "Vzdialená správa (zoznam povolených)",
- "postes.pem.aide": "Začiarknite bežne používané nástroje. Agent 0.4.2 hlási nezvyčajné používanie bez vytvárania výnimiek pre tieto nástroje. Výnimky spravujte v Defenderi alebo pomocou skupinovej politiky (GPO). Izolácia môže prerušiť vzdialenú pomoc.",
+ "postes.pem.aide": "Začiarknite bežne používané nástroje. Agent 0.4.3 hlási nezvyčajné používanie bez vytvárania výnimiek pre tieto nástroje. Výnimky spravujte v Defenderi alebo pomocou skupinovej politiky (GPO). Izolácia môže prerušiť vzdialenú pomoc.",
  "postes.pem.vus": "Zistené na tomto počítači: {liste}",
  "postes.adr.titre": "Kto si ponechá prístup k počítačom",
  "postes.adr.aide": "Zdieľanie súborov, Vzdialená pracovná plocha, RPC a WinRM z ostatných počítačov sa odmietajú. Zostávajú povolené z firewallu a z adries nižšie (oddelených medzerami).",

@@ -82,7 +82,7 @@
  "postes.code.ligne": "{id}-…  {type}, {utilises}/{max} workstation(s), until {expire}",
  "postes.code.revoquer": "Cancel",
  "postes.pem.titre": "Remote access (allow list)",
- "postes.pem.aide": "Select the tools you normally use. Agent 0.4.2 reports unusual activity without adding exceptions for these tools. Manage exceptions in Defender or via Group Policy (GPO). Isolation can interrupt remote support.",
+ "postes.pem.aide": "Select the tools you normally use. Agent 0.4.3 reports unusual activity without adding exceptions for these tools. Manage exceptions in Defender or via Group Policy (GPO). Isolation can interrupt remote support.",
  "postes.pem.vus": "Seen on this workstation: {liste}",
  "postes.adr.titre": "Who keeps access to the workstations",
  "postes.adr.aide": "File sharing, Remote Desktop, RPC and WinRM coming from other PCs are refused. They remain allowed from the firewall and from the addresses below (separated by spaces).",
