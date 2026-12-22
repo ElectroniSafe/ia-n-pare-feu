@@ -195,6 +195,19 @@ b = Box(); poser(b); b.bannir_crowdsec(IP)
 verifier("liste pour l'interface : adresses du videur visibles (source crowdsec)",
          {"ip": IP, "source": "crowdsec", "jusqu": 0} in C.liste_bannies())
 
+# ---- 6a. ensemble PROTÉGÉ des tables du videur (« ianpf_proteges », adresses jamais bannies) : ni listé comme banni,
+# ni vidé par « Débannir », ni pris pour « encore bannie » (machine neuve du 22/12/2026 : CDN listés comme bannis)
+b = Box(); poser(b)
+b.ens[("ip", "crowdsec", "ianpf_proteges")] = {"203.0.113.9", IP}
+b.ens[("ip6", "crowdsec6", "ianpf_proteges")] = {"2001:db8::9"}
+l = [x["ip"] for x in C.liste_bannies()]
+verifier("adresses protégées absentes de la liste des bannies", "203.0.113.9" not in l and "2001:db8::9" not in l and IP not in l, l)
+b.bannir_crowdsec(IP)
+r = C.debannir(IP, depuis="x")
+verifier("débannir : fait, l'adresse RESTE dans l'ensemble protégé (jamais touché)",
+         r["fait"] and IP in b.ens[("ip", "crowdsec", "ianpf_proteges")] and r["reste"] == []
+         and not any(x[0] == "nft" and "ianpf_proteges" in x[1] for x in b.appels), (r, b.appels[-6:]))
+
 # ---- 6b. exception de 24 h visible, puis annulée (code) : une nouvelle attaque est de nouveau bannie
 b = Box(); poser(b); b.bannir_crowdsec(IP)
 with C.Verrou():

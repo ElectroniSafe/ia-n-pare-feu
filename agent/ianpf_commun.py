@@ -2872,9 +2872,15 @@ def _nft_json(*args):
         return []
 
 
+# Ensembles des tables crowdsec* posés par la box et qui ne sont PAS des bannissements : « ianpf_proteges » = adresses
+# protégées (jamais bannies). Ni listés comme bannis, ni vidés par « Débannir », ni pris pour « encore bannie ».
+ENSEMBLES_NON_BAN = frozenset({"ianpf_proteges"})
+
+
 def ensembles_ban(ip):
     """[(famille, table, ensemble)] où une adresse bannie peut se trouver : ensemble de la box (inet ianpf
-    bannis/bannis6) et TOUS les ensembles d'adresses de la bonne famille des tables crowdsec* (videur)."""
+    bannis/bannis6) et les ensembles d'adresses de la bonne famille des tables crowdsec* (videur), sauf
+    ENSEMBLES_NON_BAN."""
     v6 = ":" in str(ip)
     out = [("inet", "ianpf", ensemble_ban(ip))]
     tables = [o["table"] for o in _nft_json("list", "tables") if isinstance(o.get("table"), dict)]
@@ -2884,7 +2890,8 @@ def ensembles_ban(ip):
             continue
         for o in _nft_json("list", "table", fam, nom):
             e = o.get("set")
-            if isinstance(e, dict) and e.get("type") == ("ipv6_addr" if v6 else "ipv4_addr"):
+            if (isinstance(e, dict) and e.get("type") == ("ipv6_addr" if v6 else "ipv4_addr")
+                    and str(e.get("name")) not in ENSEMBLES_NON_BAN):
                 out.append((fam, nom, str(e.get("name"))))
     return out
 
