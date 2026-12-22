@@ -203,4 +203,7 @@ class Incident(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    r = unittest.main(verbosity=2, exit=False).result
+    ko = len(r.failures) + len(r.errors)
+    print(f"Bilan : {r.testsRun - ko} réussis, {ko} échoués.")
+    sys.exit(1 if ko or not r.testsRun else 0)

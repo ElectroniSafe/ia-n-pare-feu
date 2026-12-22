@@ -17,7 +17,7 @@ import os, re, sys
 R = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MONTANT = re.compile(r"\d[\d  .,]*\s?(?:€|\bEUR\b|\b[Ee]uros?\b)|(?:€|\bEUR\b)\s?\d")
 EXCEPTIONS = {   # fichier -> fragments de ligne permis
-    "docs/AGENT-POSTES.md": ("**OV** (≈ 200–400 € par an)", "**EV** (≈ 300–600 € par an)"),
+    "docs/AGENT-POSTES.md": ("**OV** (≈ 200–400 € par an)", "**EV** (≈ 300–600 € par an, clé sur jeton matériel)"),
     "docs/PLAN-ANTI-DDOS.md": ("| **Scaleway** (France)", "| **Gcore** (Luxembourg", "| **Total ajouté** | **≈ 11 $/mois, soit environ 10 € HT** |"),
     "docs/notice-finale/gabarit/LISEZMOI.md": ("nombre et unité insécables (8 Go, 15 minutes, 2 €…)",),
 }
