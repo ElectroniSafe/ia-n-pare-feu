@@ -1,5 +1,6 @@
 // GPL-3.0-or-later. Même programme témoin pour le tag v0.4.1 et la révision de travail.
 // Seul Appats est exercé. Pas de service, d'appairage, d'arrêt de programme ou de modification de Windows.
+// Le témoin « .bak » est ignoré par construction (Rafale.cs) : il ne mesure aucun taux de fausses alertes.
 using System;
 using System.IO;
 using System.Diagnostics;

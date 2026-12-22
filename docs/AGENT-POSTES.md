@@ -47,11 +47,12 @@ Fichiers livrés :
 
 | Fichier | Rôle |
 |---|---|
-| `postes/agent-windows/src/*.cs` | Agent C# (C# 5, .NET Framework 4.8) : `Programme`, `Agent` (moteur + service), `Defender`, `PareFeu`, `Appats` (+ `Processus`), `Observation` (+ `Catalogue`), `Reseau` (+ `Reglages`), `Commun` |
+| `postes/agent-windows/src/*.cs` | Agent C# (C# 5, .NET Framework 4.8) : `Programme`, `Agent` (moteur + service), `Defender`, `PareFeu`, `Appats` (+ `Processus`, `Rafale`), `Observation` (+ `Catalogue`), `Reseau` (+ `Reglages`), `Commun`, `Restes` (effacement à la désinstallation) |
 | `postes/agent-windows/langues/<code>.txt` | Messages de l'agent, 24 langues de l'UE |
-| `postes/agent-windows/construire.cmd` | Compilation sans SDK (`csc.exe` de .NET Framework) |
-| `postes/agent-windows/installateur/IA-N-Agent.wxs`, `construire-msi.cmd` | Paquet MSI (WiX v3) |
-| `postes/agent-windows/installateur/installer-agent.ps1`, `desinstaller-agent.ps1` | Installation sans MSI (UTF-8 avec BOM, prêts à signer) |
+| `postes/agent-windows/construire.cmd` | Compilation sans SDK (`csc.exe` de .NET Framework), paquet et liste `paquet.sha256` |
+| `postes/agent-windows/installateur/installer-agent.ps1`, `desinstaller-agent.ps1` | Installation et désinstallation (UTF-8 avec BOM), vérification de chaque fichier contre la liste |
+| `postes/agent-windows/sortie/` | Paquet de la version (exécutable construit depuis les sources de la même version) |
+| `etc/agent-windows-paquet.sha256`, `outils/paquet-agent-windows.py` | Liste signée du paquet, écrite et vérifiée à la construction |
 | `agent/ianpf_postes.py` | Pare-feu : récepteur, surveillant, actions de l'interface, catalogue des outils de prise en main |
 | `ui/modules/postes.py`, `ui/gabarits/postes.html`, `ui/langues/postes/<code>.json` | Page « Postes Windows » (24 langues) |
 | `banc/preuve-postes.sh` | Preuves sur le banc Linux, avec un faux agent (même protocole) |
@@ -83,12 +84,11 @@ Dans ces deux cas, il remonte seulement l'état.
 
 Sous **Windows Server 2016**, l'accès contrôlé aux dossiers et les règles ASR n'existent pas sans Defender for Endpoint. L'agent l'affiche comme « indisponible ».
 
-Les événements Defender « aurait bloqué » (1121 à 1124) sont lus pendant l'apprentissage et deviennent des **propositions** dans le pare-feu. Le bouton « autoriser » ajoute le programme aux exclusions ASR et aux applications autorisées de l'accès contrôlé aux dossiers. Attention : l'exclusion ASR de Windows vaut **pour toutes les règles**.
+Les événements Defender « aurait bloqué » (1121 à 1124) sont lus pendant l'apprentissage et **affichés** dans le pare-feu (nom de l'exécutable et règle), pour information. **Le pare-feu ne pousse plus aucune exclusion Defender**, ni aux agents 0.4.2 ni aux anciens agents 0.4.0 et 0.4.1 (`asr_autorises` toujours vide) : une exclusion ASR de Windows vaut pour toutes les règles, elle se décide dans la politique Defender du client (GPO, Intune ou console locale), pas depuis le pare-feu.
 
-**Jamais d'« Autoriser » pour un programme dangereux** (série 2) :
-- un programme réellement **bloqué** par Defender (1121, 1123) n'est jamais proposé : c'est Defender qui a eu raison ;
-- un programme **détecté** par Defender (1116, 1117) ou désigné **fautif d'un incident** (appât touché) devient « suspect » sur le poste (empreinte de chemin, 50 au plus, gardée après redémarrage) : jamais proposé, ses propositions en attente sont retirées, et une autorisation reçue du pare-feu **n'est pas appliquée** ;
-- côté pare-feu, la page n'affiche pas le bouton et l'action `autoriser_asr` est refusée pour un programme marqué bloqué ou portant le nom du fautif d'un incident de ce poste (`asr_autorisable`).
+La seule application que l'agent ajoute aux applications autorisées de l'accès contrôlé aux dossiers est **lui-même**, installé dans `Program Files\IA-N\Agent` (ni lien ni jonction), comme en 0.4.1 : il doit pouvoir reposer ses appâts dans Documents. Aucune signature n'est exigée pour cela. Aucune autre exclusion Defender n'est posée.
+
+Un programme **bloqué** (1121, 1123) ou **détecté** par Defender (1116, 1117), ou désigné **fautif d'un incident**, devient « suspect » sur le poste (empreinte de son chemin, gardée **sur le poste** seulement, 50 au plus) : il n'est plus jamais remonté comme audit.
 
 ### 3.2 Isolement des postes voisins (Pare-feu Windows)
 
@@ -131,11 +131,22 @@ Le préfixe commence par `!` (trié en tête par NTFS) et se termine par 8 carac
 
 La surveillance passe par `FileSystemWatcher`, sans balayage. Un appât **modifié, renommé ou supprimé** déclenche un incident (une rafale de 30 s compte pour un seul incident). L'agent ignore deux cas : un dossier ou un profil supprimé, et une clé retirée.
 
-**Arrêt du processus fautif**, s'il est identifiable :
-1. le gestionnaire de redémarrage Windows (`RmGetList`) dit qui tient le fichier ;
-2. sinon, l'agent prend le plus gros écrivain disque de la seconde (> 256 Ko).
+**Arrêt du processus fautif**, s'il est identifiable, **sans aucun réglage de Windows** (comportement de la 0.4.1, ne dépend pas de l'audit Windows) :
+1. le gestionnaire de redémarrage Windows (`RmGetList`) dit qui tient l'appât, puis qui tient les fichiers écrits ou renommés dans les dernières secondes sous les dossiers surveillés (32 chemins au plus, 10 s, en mémoire seulement) ;
+2. sinon, l'agent mesure les octets écrits par chaque processus (`GetProcessIoCounters`) sur 5 fenêtres d'une seconde et prend le plus gros écrivain au-delà de 8 Ko/s, en écartant les exécutables **signés** (OneDrive, sauvegarde, Office) : mieux vaut « non identifié » (le pare-feu isole quand même) qu'un innocent arrêté.
+
+**Complément facultatif, éteint par défaut** : si l'administrateur a lui-même activé l'audit du système de fichiers et posé une liste d'audit sur les appâts, `"arret_audit": true` dans `C:\ProgramData\IA-N\Agent\config.json` fait d'abord lire la preuve d'écriture de l'événement Sécurité 4663 (1 024 événements au plus, trois lectures sur une seconde). Elle ne remplace jamais la mesure : sans preuve, la mesure est faite. L'agent ne modifie jamais la stratégie d'audit.
 
 **Jamais arrêtés** : les processus critiques (`IsProcessCritical`), ceux de `C:\Windows`, Defender et les autres produits de sécurité, l'agent lui-même, et **tous les exécutables du catalogue des outils de prise en main**.
+
+### 3.3 bis Renommages en série (alerte seule par défaut)
+
+L'agent signale aussi l'ajout d'un **même suffixe** à des documents de **types différents** sous les dossiers surveillés (par défaut 8 fichiers en 5 secondes ; réglable depuis le pare-feu de 4 à 64 fichiers et de 2 à 60 s, bornes revérifiées par l'agent). Les suffixes usuels (`.bak`, `.tmp`, `.old`, `.zip`, `.part`…) et les fichiers temporaires d'Office (`~$`) sont ignorés ; seuls des noms relatifs, en mémoire, sont gardés quelques secondes.
+
+- Incident de type `renommages_masse`, lieu `documents`, `bureau` ou `amovible`, **sans nom de fichier ni de processus**, 30 s d'anti-rebond.
+- **Aucune fenêtre** à l'utilisateur, aucun message « rançongiciel », aucune action locale : une ligne au journal Application (événement 105) et une alerte dans le pare-feu.
+- **Par défaut, jamais d'isolement.** Un export daté (`rapport.csv` → `rapport.csv.20261222`, plusieurs types) ou une rotation (`.1`) peut produire cette alerte : c'est le prix d'une détection sans lecture des fichiers. Le bouton **« Incident vu »** de la page « Postes Windows » l'acquitte.
+- **Isolement facultatif** (case « Renommages en série : isoler aussi le poste… », décochée par défaut) : décidé **par le pare-feu seul** (`agent/ianpf_postes.py`, `decider`), jamais par le poste, si au moins N signaux (2 à 10, défaut 2) convergent en M minutes (1 à 120, défaut 10), **dont au moins une rafale et au moins un appât touché**. Des rafales seules, même répétées, n'isolent jamais. L'isolement est alors **limité à 4 h** (force « faible » de `C.isoler`, plafonds communs), levé plus tôt par « Libérer ». Un incident reçu avant que la case soit cochée n'isole jamais.
 
 Le poste passe **« compromis »** et le pare-feu est prévenu **avant** l'identification et l'arrêt du fautif : l'incident part tout de suite avec `arret = "en_cours"`, puis un 2e battement complète **le même incident** (même `id` : programme, résultat de l'arrêt). Le journal Application reçoit l'événement 100, puis l'utilisateur voit un message à l'écran (`WTSSendMessage`). Mesuré en VM : isolé **0,3 à 1,4 s** après le 1er appât chiffré (avant : 13 à 15 s, l'alerte attendait l'arrêt du fautif).
 
@@ -150,13 +161,17 @@ Côté pare-feu, le surveillant décide :
 
 | Situation | Décision |
 |---|---|
-| Poste « compromis » avec un incident non acquitté | `C.isoler(ip, …, force="forte")` |
+| Poste « compromis », appât touché, incident non acquitté (reçu après que « Isoler un poste attaqué » a été coché) | `C.isoler(ip, …, force="forte")` : jusqu'à « Libérer » |
+| Renommages en série seuls | **alerte seule** ; bouton « Incident vu » |
+| Renommages en série + appât touché dans la fenêtre, case « isoler aussi » cochée | `C.isoler(ip, …, force="faible")` : **4 h au plus**, ou « Libérer » |
 | Poste muet au-delà du délai (défaut 5 min), **vu sain auparavant**, sans arrêt propre annoncé **et toujours branché** (réponse ARP fraîche, deux contrôles de suite) | `C.isoler(…, force="forte")` |
 | Poste muet mais absent du réseau (portable parti, PC éteint) | rien, une ligne « absent » au journal |
 | Portable en VPN (10.98.0.0/24) | jamais isolé pour silence (présence non vérifiable) |
 | ≥ 3 postes muets d'un coup (et ≥ 30 % des postes) | **disjoncteur** : panne réseau ou pare-feu supposée, alerte, aucun isolement |
 | Pare-feu qui redémarre | délai de grâce : le délai repart du démarrage du surveillant |
-| Libération par le bouton existant (`liberer`) | les incidents en cours sont **acquittés** ; le pare-feu renvoie `acquitte` et l'agent repasse sain. Après une libération pour silence, le poste doit redevenir sain avant d'être de nouveau surveillé |
+| Libération par le bouton existant (`liberer`) ou échéance d'un isolement limité | les incidents en cours sont **acquittés** ; le pare-feu renvoie `acquitte` et l'agent repasse sain. Après une libération pour silence, le poste doit redevenir sain avant d'être de nouveau surveillé |
+
+**Règle SMB locale.** Pendant un isolement décidé par le pare-feu pour un incident que le poste connaît, l'agent bloque aussi en sortie SMB (TCP 139/445) sur le poste. Il la retire dès que le pare-feu ne confirme plus l'isolement, **et au plus tard 1 h après la dernière réponse valide du pare-feu** : un poste qui ne joint plus son pare-feu ne reste pas coupé indéfiniment.
 
 Les garde-fous existants de `ianpf_commun.isoler` s'appliquent aussi :
 - Pare-feu, passerelle, DNS et liste blanche jamais isolés ;
@@ -195,7 +210,7 @@ Pendant l'apprentissage, **rien n'est bloqué**. L'agent observe :
 - **les outils de prise en main vus** et leurs heures ;
 - **les audits Defender** (ASR et accès contrôlé aux dossiers).
 
-Le pare-feu en fait des **propositions avec un bouton « Autoriser »** : exception d'adresse pour ce poste, ou exclusion Defender. Dans le pare-feu, on peut aussi **terminer** l'apprentissage ou le **prolonger de 7 jours**.
+Le pare-feu en fait des **propositions avec un bouton « Autoriser »** pour les exceptions d'adresse de ce poste. Les audits Defender sont affichés pour information, sans bouton (voir § 3.1). Dans le pare-feu, on peut aussi **terminer** l'apprentissage ou le **prolonger de 7 jours**.
 
 ---
 
@@ -226,11 +241,11 @@ Tout reste **sur le réseau local**, chiffré, et vers le pare-feu seulement. Ri
 | `etat` | `sain` ou `compromis` |
 | `agent`, `systeme` | version de l'agent, version de Windows (ex. `10.0.22631`) |
 | `defender` | `temps_reel`, `cloud`, `cfa`, `asr {bloque, audit, arret}` (nombres), `falsification`, `mode`, `signatures_jours`, `strategie` |
-| `pare_feu` | `regles` (apprentissage, appliquees, erreur), `profils_actifs`, `doublon_script` |
+| `pare_feu` | `regles` (apprentissage, appliquees, erreur, serveur), `profils_actifs`, `doublon_script` |
 | `appats` | `poses`, `surveilles` (nombres) |
-| `incidents` | `id`, `type`, `lieu` (documents, bureau, amovible), **`processus` = nom de l'exécutable fautif**, `arret` (`en_cours` au 1er envoi, puis `fait`, `echec`, `systeme`, `liste_blanche`, `inconnu`, `non_tente`), `heure` |
+| `incidents` | `id`, `type` (`appat_modifie`, `appat_renomme`, `appat_supprime`, `renommages_masse`), `lieu` (documents, bureau, amovible), **`processus` = nom de l'exécutable fautif** (vide pour `renommages_masse`), `arret` (`en_cours` au 1er envoi, puis `fait`, `echec`, `systeme`, `inconnu`, `non_tente`), `heure` |
 | `prises_en_main` | `outil` (identifiant du catalogue fixe), `evt` (premiere_fois, hors_heures, hors_liste), `heure` |
-| `apprentissage` | `entrants` [adresse **locale** du PC qui se connecte, service, nombre], `asr_audit` [règle, **nom de l'exécutable**, empreinte de son chemin], `outils_vus` [catalogue] |
+| `apprentissage` | `entrants` [adresse **locale** du PC qui se connecte, service, nombre], `asr_audit` [règle, **nom de l'exécutable**], `outils_vus` [catalogue] |
 | `blocages` | adresse locale, service, nombre |
 
 **Jamais envoyés :**
@@ -238,10 +253,10 @@ Tout reste **sur le réseau local**, chiffré, et vers le pare-feu seulement. Ri
 - nom d'utilisateur, nom de la machine ;
 - historique, contenu.
 
-Les seules exceptions sont le **nom du processus fautif** (incident, ou blocage « audit » de Defender, pour pouvoir l'autoriser) et l'**adresse locale** d'un PC qui se connecte (pour proposer de l'autoriser).
+Les seules exceptions sont le **nom du processus fautif** (incident d'appât, ou audit Defender, pour information) et l'**adresse locale** d'un PC qui se connecte (pour proposer de l'autoriser). L'**empreinte de chemin** qu'envoyaient les agents 0.4.0 et 0.4.1 dans `asr_audit` n'est plus envoyée par l'agent 0.4.2 et n'est plus gardée par le pare-feu : elle ne servait qu'aux exclusions Defender, retirées.
 
 Le pare-feu garde :
-- les 20 derniers incidents par poste ;
+- les 20 derniers incidents par poste, **90 jours au plus** (purge horaire, y compris pour un poste qui ne bat plus ; un incident purgé n'est jamais repris d'un battement ultérieur). Le poste applique la même durée à ses propres incidents ;
 - 100 propositions et 50 blocages au plus ;
 - les **50 derniers messages reçus**, sans jeton ni code, visibles sur la page « Postes Windows » > « Ce qui est envoyé par les postes ».
 
@@ -249,7 +264,7 @@ Le récepteur ne tient **aucun journal d'accès**. Les événements vont au jour
 
 ### Réponse du pare-feu (réglages seulement, revalidés par l'agent)
 
-`apprentissage_fin`, `outils_autorises` (catalogue), `admins`, `serveurs`, `exceptions` (IPv4 **privées** seulement), `box`, `heures`, `jours`, `asr_autorises` (empreintes correspondant à une proposition locale), `acquitte`, `intervalle` (30 à 600 s).
+`apprentissage_fin`, `outils_autorises` (catalogue), `admins`, `serveurs`, `exceptions` (IPv4 **privées** seulement), `box`, `heures`, `jours`, `asr_autorises` (**toujours vide**, gardé pour les anciens agents), `rafale` (`seuil` 4 à 64, `fenetre_s` 2 à 60), `incident_isole` (incident pour lequel le pare-feu a isolé le poste, sinon 0), `acquitte`, `intervalle` (30 à 600 s).
 
 **Aucune commande, aucun code, aucun chemin.** Un champ inattendu est ignoré.
 
@@ -259,7 +274,7 @@ Le récepteur ne tient **aucun journal d'accès**. Les événements vont au jour
   - **Finalité** : protection contre les rançongiciels.
   - **Base légale** : intérêt légitime (sécurité, art. 32).
   - **Données** : celles du tableau ci-dessus.
-  - **Durées** : journal du pare-feu 30 jours ; état des postes tant que le poste est appairé (effacé par « Retirer ce poste »).
+  - **Durées** : journal du pare-feu 30 jours ; incidents 90 jours au plus (pare-feu et poste) ; isolement venu d'un appât touché jusqu'à « Libérer », isolement venu des renommages en série 4 h au plus ; règle SMB locale 1 h au plus sans réponse du pare-feu ; état des postes tant que le poste est appairé (effacé par « Retirer ce poste »).
   - **Destinataire** : l'administrateur du pare-feu seulement.
 - **Pas de sous-traitant** : rien ne quitte le pare-feu.
 - **Protection cloud de Defender (MAPS)** : elle envoie des métadonnées à Microsoft. Elle est active par défaut dans Windows ; l'agent la rallume si elle a été coupée. C'est un transfert vers Microsoft (Data Boundary UE disponible) à mentionner dans l'information des salariés. Si le client le refuse, il peut piloter Defender par GPO : l'agent passe alors en lecture seule.
@@ -532,72 +547,41 @@ Le **nom exact du champ** produit par le parseur `crowdsecurity/suricata-logs` e
 
 ### Construire
 
-- **Exécutable** : `postes\agent-windows\construire.cmd`. Il produit `sortie\IA-N-Agent.exe` et `sortie\langues\`. Il ne demande **aucun SDK** : `csc.exe` est livré avec .NET Framework 4.8, présent sur Windows 10/11 et Server 2016+.
-- **MSI** : `installateur\construire-msi.cmd` (WiX Toolset **v3.14.1**, binaires officiels `wix314-binaries.zip`, signatures de nom fort vérifiées ; licence MS-RL, outil de construction seulement, rien de WiX n'est livré dans le MSI à part la petite DLL d'actions `WixCA` incluse par WiX). Construire d'abord l'exe, puis :
-  ```
-  set WIX=<dossier de WiX>\
-  postes\agent-windows\installateur\construire-msi.cmd
-  ```
-  `set VERSION_MSI=0.4.1` avant l'appel donne un autre numéro de version (essai de mise à jour). Avertissement attendu : `ICE61` (une version **égale** est remplacée, voulu : voir plus bas).
-  Le paquet (**prouvé en VM le 07/12/2026**, `PREUVES-POSTES-WINDOWS.md` § 6) :
-  - nom « IA-N Agent », éditeur « ElectroniSafe », par ordinateur (`ALLUSERS=1`), x64, exige .NET Framework 4.8 et les droits administrateur ;
-  - installe `Program Files\IA-N\Agent` (exe, `LICENCE.txt`, `langues\*.txt` : 26 fichiers) ;
-  - crée le service `IANAgent` (Système local, démarrage automatique, relance après 5 s sur les 3 premiers échecs, compteur remis à zéro chaque jour) et le démarre ;
-  - appaire le poste si `BOX` et `CODE` sont fournis **et que le poste n'est pas déjà appairé** (jeton présent dans `C:\ProgramData\IA-N\Agent`) ; un échec d'appairage (code faux, pare-feu injoignable) **annule toute l'installation** (code 1603, rien ne reste) ;
-  - `CODE` est une propriété cachée : `**********` dans le journal `msiexec /l*v`, et la ligne de commande de l'appairage est masquée ;
-  - mise à jour : une version **supérieure ou égale** remplace l'ancienne (un seul programme installé), l'appairage est gardé ;
-  - désinstallation (`/x`) : service arrêté et supprimé, fichiers et dossier du programme supprimés, règles « IA-N Agent » retirées, **appâts retirés**, l'agent retiré des applications autorisées de l'accès contrôlé ; les réglages Defender (bons réglages) et le dossier de données restent, sauf `PURGER=1`.
-- **Sans MSI** : `installateur\installer-agent.ps1` fait la même chose. `desinstaller-agent.ps1` désinstalle.
+- **Paquet** : `postes\agent-windows\construire.cmd`. Il ne demande **aucun SDK** : `csc.exe` est livré avec .NET Framework 4.8, présent sur Windows 10/11 et Server 2016+. Il produit dans `sortie\` le paquet complet :
+  `IA-N-Agent.exe`, `installer-agent.ps1`, `desinstaller-agent.ps1`, `langues\*.txt` (24 langues), `LICENCE.txt`, `COPYING.txt`,
+  et la **liste du paquet** `paquet.sha256` : le SHA-256 de **chaque** fichier, une ligne par fichier, triée, ASCII, fins de ligne LF.
+- La même liste est écrite dans `etc/agent-windows-paquet.sha256`. Elle part dans l'archive de la version du pare-feu, **couverte par la signature Ed25519 des versions** (`etc/cle-versions.pem`). La construction d'une version (`outils/construire-version.sh`) refuse une liste qui ne correspond pas exactement au paquet (`outils/paquet-agent-windows.py verifier`, `banc/essai-agent-windows-integrite.py`).
+- L'exécutable de `sortie\` est toujours celui des sources de la même version (GPL) : `construire.cmd` est relancé après toute modification des sources, puis la liste est recalculée.
+- **Plus de MSI** dans cette version : l'ancien paquet MSI passait le code d'appairage en ligne de commande (visible dans les processus et les scripts de démarrage). Il est retiré du paquet et des sources.
 
-**Propriétés du MSI** (ligne de commande `msiexec`, ou transformation `.mst` pour l'installation logicielle par GPO) :
+### Installer un poste (sans certificat payant)
 
-| Propriété | Exemple | Rôle |
-|---|---|---|
-| `BOX` | `192.168.1.2` | adresse IPv4 privée du pare-feu |
-| `CODE` | `K7QF-ABCD-EFGH-JKLM` | code d'appairage (page « Postes Windows ») ; propriété cachée |
-| `EMPREINTE` | 64 caractères hexadécimaux | empreinte SHA-256 du certificat du pare-feu, recommandée (sinon : défi) |
-| `NOM` | `Compta-PC2` | nom affiché dans le pare-feu (sinon identifiant tiré au hasard) |
-| `PORT` | `8444` | port du récepteur (défaut 8444) |
-| `LANGUE` | `fr` | langue des messages de l'agent |
-| `REAPPAIRER` | `1` | force un nouvel appairage d'un poste déjà appairé (retirer d'abord l'ancien poste dans le pare-feu) |
-| `PURGER` | `1` | à la désinstallation : efface aussi `C:\ProgramData\IA-N\Agent` (jeton, état, journal) |
+La page « Postes Windows » du pare-feu affiche, à la création d'un code, **une seule commande** à coller dans PowerShell **ouvert en administrateur**, depuis le dossier du paquet (les fichiers de la version, rien d'ajouté). La commande :
+1. copie `installer-agent.ps1` dans `Program Files` (écriture réservée aux administrateurs), sous un nom tiré au hasard ;
+2. vérifie le **SHA-256 de cette copie** contre la valeur tirée de la liste signée du pare-feu ; refus sinon ;
+3. la lance avec `powershell.exe -NoProfile -ExecutionPolicy Bypass -File …` : la dérogation ne vaut que pour **ce seul processus**. La stratégie d'exécution de la machine n'est **jamais** modifiée ;
+4. passe `-Sha256Liste` (SHA-256 de la liste), l'adresse, le port et l'empreinte TLS du pare-feu. **Le code d'appairage n'est jamais sur la ligne de commande** : le script le demande masqué (ou accepte un `SecureString` venu d'un coffre).
 
-Sans `BOX` ni `CODE` : programme et service installés, poste **non appairé** (l'appairer ensuite par `IA-N-Agent.exe --appairer <box> <code> --empreinte <sha256>` en administrateur).
+Le script :
+- lit `paquet.sha256` une seule fois, vérifie son SHA-256 contre `-Sha256Liste`, puis vérifie son propre SHA-256 contre la ligne `installer-agent.ps1` ;
+- **refuse tout fichier en trop** dans le dossier du paquet (ou tout autre dossier que `langues`, tout lien) ;
+- copie chaque fichier dans un dossier de préparation sous `Program Files\IA-N` et **vérifie le SHA-256 de chaque copie** : un fichier modifié est refusé, rien n'est installé ;
+- installe dans `Program Files\IA-N\Agent` (exe, désinstalleur, langues, licences, `paquet.sha256`), crée le service `IANAgent` (Système local, démarrage automatique, relance après échec), appaire le poste s'il ne l'est pas encore, et démarre le service. Une erreur remet l'installation précédente en place.
 
-**MSI non signé** (certificat de signature = décision en attente, voir plus bas) : `Get-AuthenticodeSignature` renvoie `NotSigned`. Ouvert à la main depuis un téléchargement ou une pièce jointe (marque « Internet »), Windows affiche SmartScreen ou « Éditeur : inconnu » au contrôle de compte d'utilisateur. **Attendu** ; sans effet sur `msiexec /qn` lancé par GPO, Intune ou un script (aucune fenêtre). Les politiques AppLocker/WDAC d'un client peuvent exiger une signature.
+**Authenticode est facultatif.** Si l'exécutable porte une signature valide, le script le signale ; avec `-Sha256Editeur <sha256 du certificat>`, la signature devient obligatoire (pour un client qui l'exige). Sans signature, l'intégrité repose sur la liste signée par la version du pare-feu.
 
-### Déployer
-
-**Un PC** (invite de commandes **en administrateur**) :
-
+**« Éditeur inconnu » / SmartScreen.** Le paquet n'est pas signé par un certificat de signature de code (achat non fait). Si les fichiers ont été téléchargés, Windows peut afficher « éditeur non reconnu », un avertissement SmartScreen ou bloquer l'ouverture par double-clic : c'est attendu, Windows ne connaît pas encore l'éditeur. La commande de la console n'ouvre rien par double-clic et ne change aucun réglage de Windows. **Vérifier l'empreinte** à la main si besoin :
 ```
-msiexec /i IA-N-Agent.msi BOX=192.168.1.2 CODE=K7QF-ABCD-EFGH-JKLM EMPREINTE=<sha256> NOM=Compta-PC2 /qn /l*v C:\Windows\Temp\ia-n-agent.log
+Get-FileHash .\paquet.sha256 -Algorithm SHA256      (doit être égal à -Sha256Liste de la commande)
+Get-FileHash .\IA-N-Agent.exe -Algorithm SHA256     (doit être égal à la ligne IA-N-Agent.exe de paquet.sha256)
 ```
+Les politiques AppLocker ou WDAC d'un client peuvent exiger une signature : dans ce cas, autoriser le paquet par son empreinte (règle de hachage) ou attendre un paquet signé.
 
-ou sans MSI : `powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box 192.168.1.2 -Code K7QF-ABCD-EFGH-JKLM -Empreinte <sha256>`.
-Codes de retour vus en VM : `0` installé, mis à jour ou déjà à jour ; `1603` échec (code faux ou épuisé, pare-feu injoignable) : rien n'est laissé, relancer.
+**Mettre à jour** : même commande avec le paquet de la nouvelle version. Un poste déjà appairé garde son appairage (`-Reappairer` force un nouvel appairage). Un retour à une version antérieure est refusé.
 
-Pour l'un ou l'autre, utiliser un code « un poste », ou un code « déploiement » s'il y a plusieurs PC.
+**Plusieurs postes** (GPO, Intune, RMM) : pousser le dossier du paquet et lancer la même commande en SYSTEM avec `-Code` fourni par un `SecureString` (coffre de l'outil de déploiement), et un code « déploiement ».
 
-**Mettre à jour** : même commande avec le nouveau MSI. `BOX`/`CODE` peuvent rester sur la ligne : ils sont ignorés sur un poste déjà appairé (pas de doublon dans le pare-feu). Le service est arrêté quelques secondes : le pare-feu reçoit « arrêt du service », puis le battement reprend.
-
-**GPO (domaine)** :
-1. Créer un code « **déploiement** » : nombre de postes ≥ parc, valable ≤ 72 h.
-2. Copier le MSI sur un partage en lecture seule pour « Ordinateurs du domaine » (ex. `\\serveur\ian$\IA-N-Agent.msi`).
-3. Activer **Configuration ordinateur > Stratégies > Modèles d'administration > Système > Ouverture de session > « Toujours attendre le réseau lors du démarrage de l'ordinateur et de l'ouverture de session »** : sans réseau ni pare-feu joignable, l'appairage échoue et l'installation est annulée (elle sera retentée au démarrage suivant ; vu en VM).
-4. Choisir l'une des deux méthodes :
-   - **script de démarrage ordinateur** (Configuration ordinateur > Stratégies > Paramètres Windows > Scripts > Démarrage), un fichier `ian-agent.cmd` :
-     ```
-     msiexec /i \\serveur\ian$\IA-N-Agent.msi BOX=192.168.1.2 CODE=K7QF-ABCD-EFGH-JKLM EMPREINTE=<sha256> /qn /l*v %SystemRoot%\Temp\ia-n-agent.log
-     ```
-     Il tourne en **SYSTEM** à chaque démarrage : déjà installé = rien ; nouveau MSI sur le partage = mise à jour, appairage gardé (prouvé en VM). **Attention** : un script de démarrage est lisible par tous les utilisateurs du domaine (SYSVOL) : le code y est visible ;
-   - **installation logicielle GPO** (Configuration ordinateur > Stratégies > Paramètres du logiciel > Installation de logiciel > Nouveau > Package, « Avancé », onglet Modifications : ajouter la transformation). Elle ne passe pas de propriétés : il faut une transformation `.mst` qui fixe `BOX`, `CODE`, `EMPREINTE` (Orca, ou la bibliothèque `Microsoft.Deployment.WindowsInstaller.dll` de WiX : prouvé en VM). Pour une version suivante : nouveau package « mise à niveau » du précédent.
-5. Après le déploiement, **annuler le code** dans le pare-feu (bouton de la page « Postes Windows ») : le code reste lisible dans le script ou le `.mst` du partage.
-
-**Code de déploiement : ce qu'un utilisateur du domaine peut en faire **. Un code lu dans SYSVOL, dans un
-`.mst` ou sur le partage permet d'appairer de **faux postes** tant qu'il est valable. Ce qui borne ce risque :
-- **Préférer** l'installation logicielle GPO avec transformation `.mst` sur un partage lisible par les seuls « Ordinateurs du
-  domaine », ou Intune ; **éviter** le script de démarrage (SYSVOL est lisible par tout le domaine).
+**Code de déploiement : ce qu'un utilisateur du domaine peut en faire**. Un code lu sur un partage ou dans un script permet d'appairer de **faux postes** tant qu'il est valable. Ce qui borne ce risque :
 - **Codes courts** : nombre de postes = parc exact, durée de quelques heures, puis **annulés**. Au-delà de 20 appairages en
   une heure par le même code, le pare-feu prévient l'administrateur (« appairages nombreux »).
 - Un poste appairé par un code de déploiement est **« à approuver »** : tant qu'il n'est pas approuvé (page « Postes
@@ -606,46 +590,25 @@ Pour l'un ou l'autre, utiliser un code « un poste », ou un code « déploiemen
   10 min) : un lot de faux postes ne peut ni faire isoler des machines en série ni épuiser le plafond commun des isolements.
   Les postes appairés par un code « un poste » sont approuvés d'office.
 
-**Dossier de données**. L'installation (MSI ou `installer-agent.ps1`) crée `C:\ProgramData\IA-N\Agent`
+**Dossier de données**. L'installation crée `C:\ProgramData\IA-N\Agent`
 **fermé** : propriétaire Administrateurs, héritage coupé, SYSTEM et Administrateurs seuls. S'il existe déjà, il est
 **contrôlé** (propriétaire, liste d'accès du dossier, de `IA-N` et de chaque fichier, ni lien ni jonction, aucun sous-dossier) ;
-un dossier douteux **annule l'installation** (code 1603, journal : « Dossier de données refusé ») au lieu d'être « réparé »
-en silence. Le service refait le même contrôle à chaque démarrage et refuse de démarrer (événement 20 du journal
-Application). Remède : un administrateur supprime le dossier et relance l'installation (le poste est à appairer de nouveau).
-Contrôle à la main : `IA-N-Agent.exe --verifier-dossier` (code 0 = sûr, 3 = refusé). **Mise à jour depuis la 0.4.0** :
-l'installation reprend d'elle-même un dossier laissé par l'ancienne version (dossier `IA-N` ouvert, fichiers au compte
-personnel de l'administrateur qui avait lancé `installer-agent.ps1`) si, et seulement si, `Agent` est déjà fermé et appartient
-à un membre du groupe Administrateurs ; tout autre cas est refusé.
+un dossier douteux **annule l'installation** au lieu d'être « réparé » en silence. Le service refait le même contrôle à chaque
+démarrage et refuse de démarrer (événement 20 du journal Application). Remède : un administrateur supprime le dossier et relance
+l'installation (le poste est à appairer de nouveau). Contrôle à la main : `IA-N-Agent.exe --verifier-dossier` (code 0 = sûr, 3 = refusé).
 
-**Intune** (non essayé : pas de locataire Intune) :
-- Application **métier (MSI)** : fichier `IA-N-Agent.msi`, arguments de ligne de commande `BOX=… CODE=… EMPREINTE=…` ; détection par le code produit automatique ; ou
-- application **Win32** (`IntuneWinAppUtil.exe` sur un dossier contenant le MSI) : installation `msiexec /i IA-N-Agent.msi BOX=… CODE=… EMPREINTE=… /qn`, désinstallation `msiexec /x IA-N-Agent.msi /qn`, détection : service `IANAgent` présent ou fichier `%ProgramFiles%\IA-N\Agent\IA-N-Agent.exe`.
-- Sans MSI : installation `powershell -ExecutionPolicy Bypass -File installer-agent.ps1 -Box … -Code … -Empreinte …`, désinstallation `powershell -ExecutionPolicy Bypass -File desinstaller-agent.ps1 -PosteRetireDeLaBox`.
-- Mêmes règles de code « déploiement » que pour la GPO.
-
-**RMM et script** : même ligne `msiexec` ou PowerShell, poussée par l'outil RMM du client.
-
-**Désinstaller** : d'abord **« Retirer ce poste »** dans le pare-feu. Sinon le pare-feu voit l'agent s'arrêter alors que le poste est branché, et l'isole. C'est voulu : un rançongiciel qui couperait l'agent serait traité de la même façon. Puis, en administrateur :
+**Désinstaller** : d'abord **« Retirer ce poste »** dans le pare-feu. Sinon le pare-feu voit l'agent s'arrêter alors que le poste est branché, et l'isole. C'est voulu : un rançongiciel qui couperait l'agent serait traité de la même façon. Puis, en administrateur, la copie installée :
 
 ```
-msiexec /x IA-N-Agent.msi /qn                 (garde C:\ProgramData\IA-N\Agent)
-msiexec /x IA-N-Agent.msi PURGER=1 /qn        (efface aussi jeton, état, journal)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox            (garde C:\ProgramData\IA-N\Agent)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox -Purger    (efface aussi jeton, état, journal)
 ```
 
-(ou `msiexec /x {code produit} /qn` ; « Applications installées » de Windows fait la même chose que `/x` sans `PURGER`). Par GPO « installation logicielle » : « Supprimer immédiatement ». Les réglages Defender posés par l'agent (temps réel, cloud, règles anti-rançon, dossiers protégés) **restent** : ce sont de bons réglages ; à remettre à la main si le client le souhaite.
+Le désinstalleur vérifie l'exécutable contre la liste installée avec lui, retire le service, les règles « IA-N Agent », les appâts et l'agent des applications autorisées de l'accès contrôlé aux dossiers. Il efface **toujours** les copies de documents qu'une version d'essai de l'agent aurait pu laisser (`copie-locale.bin`, ses fichiers temporaires, et les dossiers de restauration reconnus à leur forme exacte sous `C:\ProgramData\IA-N`). Les réglages Defender posés par l'agent (temps réel, cloud, règles anti-rançon, dossiers protégés) **restent** : ce sont de bons réglages ; à remettre à la main si le client le souhaite. Un agent 0.4.0 ou 0.4.1 installé par MSI se désinstalle par `msiexec /x {code produit} /qn` ou « Applications installées ».
 
 ### Signature de code
 
-Sans signature, Windows SmartScreen et certaines politiques (AppLocker, WDAC, ASR `01443614`) se méfient d'un exécutable ou d'un MSI non signé. Il faut un **certificat de signature de code** au nom d'ElectroniSafe :
-- **OV** (≈ 200–400 € par an) ;
-- ou **EV** (≈ 300–600 € par an), avec clé sur jeton matériel ou HSM. C'est obligatoire depuis 2023 pour la plupart des autorités de certification ; la réputation SmartScreen est immédiate avec un EV.
-
-**Achat** : pas encore fait (choix ElectroniSafe).
-
-Une fois le certificat obtenu :
-- `construire-msi.cmd` signe l'exe puis le MSI si `SIGNER_PFX` est défini (adapter à `signtool /sha1` pour un jeton matériel) ;
-- `installer-agent.ps1` refuse déjà une signature **invalide**, et ne fait qu'avertir si le fichier n'est **pas signé** ;
-- signer aussi les `.ps1` avec `Set-AuthenticodeSignature` (ils sont en UTF-8 avec BOM, prêts pour la signature).
+Facultative. Un certificat **OV** (≈ 200–400 € par an) ou **EV** (≈ 300–600 € par an, clé sur jeton matériel) donnerait une réputation SmartScreen à l'éditeur. **Achat non fait.** Si un certificat est acheté : signer `IA-N-Agent.exe` et les deux scripts **avant** de recalculer la liste (`construire.cmd --liste`), puis livrer l'empreinte du certificat aux clients qui veulent l'exiger (`-Sha256Editeur`).
 
 ---
 
@@ -680,7 +643,7 @@ Une fois le certificat obtenu :
 | Essai local du récepteur et du surveillant avec le faux agent du banc, nftables remplacé par des doublures (`essai_local.py`, hors dépôt) | ✅ **25/25** : défi, code faux, code unique réutilisé, jeton faux, empreinte, 20 Ko → 413, chemin → 404, GET → 405, compromis → isolé, libération → acquitté, même incident → pas de ré-isolement, nouvel incident → isolé, arrêt propre → rien, muet présent → isolé, libéré muet → rien, absent → rien, revenu muet → isolé, `sc stop` → isolé, disjoncteur, transparence sans secret, vue interface sans secret, rafale → 429, IP publique refusée |
 | Page `/postes` rendue par l'aperçu de l'interface (fr, de, ga) | ✅ aucune clé de traduction manquante |
 | 24 langues : mêmes clés et mêmes paramètres `{…}` que le français, JSON valide, sans BOM | ✅ 45 fichiers contrôlés |
-| Scripts PowerShell (analyseur PowerShell) et `.wxs` (XML) | ✅ syntaxe valide ; MSI construit par WiX 3.14.1 et prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) |
+| Scripts PowerShell (analyseur PowerShell) | ✅ syntaxe valide ; liste du paquet, fichier en trop ou modifié : `banc/essai-installation-agent.ps1` (hors ligne, sans élévation). Le MSI des versions 0.4.0 et 0.4.1 avait été prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) ; il est retiré de la 0.4.2 |
 
 ### 10.2 Sur le banc Linux : `sudo banc/preuve-postes.sh`
 
@@ -708,7 +671,7 @@ Le port 8444 étant fermé tant que le § 6.3 n'est pas appliqué, le script ajo
 - 3 VM Windows 11 Pro et 1 VM Windows Server 2022 (serveur de fichiers) derrière le pare-feu du banc, ou sur le port PC d'un pare-feu de démonstration ;
 - les VM doivent être jetables : instantané avant chaque essai.
 
-Installer l'agent par `installer-agent.ps1` sur 2 PC et par MSI (si WiX est disponible) sur le 3e. Noter `IA-N-Agent.exe --etat` avant et après chaque étape.
+Installer l'agent par la commande de la console sur les 3 PC. Noter `IA-N-Agent.exe --etat` avant et après chaque étape.
 
 | # | Essai | Mode opératoire | Attendu |
 |---|---|---|---|
@@ -724,7 +687,7 @@ Installer l'agent par `installer-agent.ps1` sur 2 PC et par MSI (si WiX est disp
 | W10 | Arrêt propre, veille | `shutdown /s /t 0` ; mise en veille (portable) ; débrancher le câble d'un PC allumé | **aucun isolement** ; câble débranché = « absent » |
 | W11 | Antivirus tiers ou stratégie | installer un antivirus d'essai, ou une GPO Defender | agent en lecture seule ; le pare-feu l'affiche |
 | W12 | Falsification | protection contre la falsification désactivée à la main | signalée ; non modifiable par l'agent |
-| W13 | Désinstallation | « Retirer ce poste », puis `msiexec /x IA-N-Agent.msi /qn` ou `desinstaller-agent.ps1 -PosteRetireDeLaBox` | règles et appâts retirés, service supprimé, pas d'isolement (MSI : ✅ VM 07/12/2026) |
+| W13 | Désinstallation | « Retirer ce poste », puis `desinstaller-agent.ps1 -PosteRetireDeLaBox` (copie installée) | règles et appâts retirés, service supprimé, pas d'isolement ; copie de documents d'une version d'essai effacée si présente |
 | W14 | Consommation | `Get-Process IA-N-Agent` toutes les 10 min pendant 24 h, avec Performance Monitor | mémoire de travail < 30 Mo au repos, processeur ≈ 0 |
 | W15 | Windows Server 2016 | installation et état | « indisponible » pour les dossiers protégés et l'ASR ; le reste fonctionne |
 | W16 | Pare-feu : prise en main avec Suricata et CrowdSec actifs | 1 h de sessions AnyDesk et TeamViewer à travers le pare-feu ; `cscli decisions list` ; journal du pare-feu | **aucun bannissement** d'un relais d'éditeur (sinon : appliquer le § 7) |
@@ -735,12 +698,12 @@ Installer l'agent par `installer-agent.ps1` sur 2 PC et par MSI (si WiX est disp
 
 1. **Essais sur VM Windows Server 2022 faits le 07/12/2026** (`PREUVES-POSTES-WINDOWS.md`), **MSI compris** (§ 6 de ce fichier de preuves). Restent : clé USB réelle (lecteur amovible), `WTSSendMessage` observé, annonce « extinction » (échec TLS pendant l'arrêt de Windows), veille, Windows 10/11, Server 2016, vraie GPO de domaine (simulée par une tâche SYSTEM au démarrage), Intune, 24 h de consommation.
 2. **`banc/preuve-postes.sh` pas encore exécuté** sur le serveur de test ; la présence ARP (`REACHABLE`) n'est pas éprouvée sur de vrais commutateurs.
-3. ✅ **MSI construit (WiX 3.14.1) et prouvé en VM le 07/12/2026** ; 4 défauts corrigés (doublon d'appairage à la mise à jour, version égale installée en double, appâts et autorisation de l'agent laissés à la désinstallation). **Non signé** : SmartScreen / « éditeur inconnu » attendus tant que le certificat n'est pas acheté (point 8).
+3. **MSI retiré en 0.4.2** (il passait le code d'appairage en ligne de commande). Installation par la commande de la console et la liste signée du paquet ; **à prouver en VM** (`PREUVES-POSTES-WINDOWS.md`, section « À mesurer »). Paquet non signé : SmartScreen / « éditeur inconnu » attendus (point 8).
 4. Lignes de **`install.sh`, `ianpf_action.py` et `ianpf-pare-feu`** : décrites (§ 6), **non appliquées**. Corrections « prise en main » dans `ianpf_agent.py`, `ianpf-listes` et CrowdSec : décrites (§ 7), non appliquées. Le champ CrowdSec est à vérifier.
 5. **Catalogue des outils de prise en main** (noms d'exécutables) à confirmer sur VM, en particulier N-able, ManageEngine, Datto, Kaseya et Splashtop.
 6. **Mémoire** : 32 à 33 Mo mesurés en ponctuel, cible de 30 Mo non démontrée en service.
 7. Un rançongiciel qui chiffre **sans toucher aux appâts** ni aux partages n'est vu que par Defender. Un rançongiciel qui tourne en **noyau** ou sous un **compte Système** pourrait arrêter l'agent : c'est alors le silence qui le trahit, à condition que le poste reste branché.
-8. **Certificat de signature de code** : à acheter.
+8. **Certificat de signature de code** : facultatif (§ 8), non acheté.
 9. **Documents de conformité** à mettre à jour : registre des traitements et AIPD (nouveau traitement, § 4), information des salariés.
 10. **Portables en VPN** : les battements passent par le tunnel vers la seule adresse du pare-feu, port 8444,
     débit borné (la configuration WireGuard générée inclut l'adresse de la box même en tunnel partiel). Un portable VPN isolé
@@ -759,4 +722,5 @@ Installer l'agent par `installer-agent.ps1` sur 2 PC et par MSI (si WiX est disp
     sur l'adresse IP, il le complète par l'adresse matérielle quand c'est sûr (un seul port, aucune adresse protégée) ;
     sinon il prévient (« isolement PARTIEL ») et conseille de couper le port du switch. Le correctif de fond (isolement par
     adresse matérielle et par port dans `ianpf_commun.py` et les règles nft) reste à faire.
+14. **Renommages en série et arrêt par la mesure des écritures (0.4.2)** : non mesurés en VM. Taux de fausses alertes inconnu tant que les essais OneDrive, Office, git, zip, sauvegarde, renommage en lot et export daté ne sont pas faits (`PREUVES-POSTES-WINDOWS.md`, section « À mesurer »).
 

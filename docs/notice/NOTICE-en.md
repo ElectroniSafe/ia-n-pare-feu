@@ -454,27 +454,29 @@ The page also shows the box's **certificate fingerprint** and ready-to-copy comm
 
 ### 8.2 Manual install (one PC)
 
-The agent files are in the `postes/agent-windows` folder of the sources (`sortie\IA-N-Agent.exe` and `installateur\installer-agent.ps1`).
+The agent package is the `postes/agent-windows/sortie` folder of the sources of **the same version** as the box: `IA-N-Agent.exe`, `installer-agent.ps1`, `desinstaller-agent.ps1`, `langues`, `LICENCE.txt`, `COPYING.txt` and `paquet.sha256` (the list of SHA-256 fingerprints of every file).
 
-1. Copy this folder to the PC.
-2. Open **PowerShell as administrator** in the `installateur` folder.
-3. Run the command shown by the box: `powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box 192.168.10.1 -Code XXXX-XXXX-XXXX-XXXX -Empreinte <fingerprint>`
+1. Copy this folder to the PC, **without adding anything**: an extra or modified file makes the installation refuse.
+2. Open **PowerShell as administrator** in this folder.
+3. Paste the command shown by the box, then type the code when prompted (it never appears on the command line). The command checks the script's fingerprint, then runs it with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File …` for this run only: **the Windows execution policy is not changed**. The script then checks every file against the list shipped with the box.
 4. The PC appears in the box with the status "Healthy".
+
+> **"Unknown publisher" / SmartScreen.** The package is not signed with a paid code-signing certificate. After a download, Windows may show "unknown publisher", a SmartScreen warning, or refuse to open files by double-click: this is expected, Windows does not know the publisher. Do not open anything by double-click; use the box's command. Integrity does not rely on a certificate but on the `paquet.sha256` list, signed with the box version. To check by hand: `Get-FileHash .\paquet.sha256` must match the `-Sha256Liste` value of the command, and `Get-FileHash .\IA-N-Agent.exe` the `IA-N-Agent.exe` line of `paquet.sha256`.
 
 ### 8.3 Install by Group Policy (GPO)
 
 1. Create a **Deployment** code: number of workstations at least equal to the fleet, valid 72 hours at most.
 2. Copy the agent files to a **read-only** share.
-3. Create a **computer startup script** that runs the install command with `-Box`, `-Code` and `-Empreinte`.
+3. Have the box's install command run as SYSTEM from this share, with the code passed through `-Code` as a `SecureString` (vault of your deployment tool).
 4. After deployment, click **Cancel** on the code in the box: a code left on a share must no longer work.
 
-The MSI package (`msiexec /i IA-N-Agent.msi BOX=… CODE=… EMPREINTE=… /qn`) is planned but **not built yet**: use the PowerShell script.
+There is no MSI package any more: it put the pairing code in clear on the command line.
 
 ### 8.4 Install with Intune
 
-1. Create a **Win32 app** with `IntuneWinAppUtil.exe` (`sortie` folder + `installer-agent.ps1`).
-2. Install command: `powershell -ExecutionPolicy Bypass -File installer-agent.ps1 -Box … -Code … -Empreinte …`
-3. Uninstall command: `powershell -ExecutionPolicy Bypass -File desinstaller-agent.ps1 -PosteRetireDeLaBox`
+1. Create a **Win32 app** with `IntuneWinAppUtil.exe` (whole `sortie` folder, nothing added).
+2. Install command: the box's command (script fingerprint check, then `powershell.exe -NoProfile -ExecutionPolicy Bypass -File …`), with the code as a `SecureString`.
+3. Uninstall command: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ProgramFiles%\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox`
 4. Detection: the `IANAgent` service exists.
 5. Same "Deployment" code rules as for GPO.
 
@@ -486,7 +488,9 @@ During the **first 7 days** (adjustable from 0 to 60), **nothing is blocked**. T
 - the remote access tools in use;
 - what Defender would have blocked.
 
-The box turns these into **proposals** with an **Authorise** button. You can also **End learning** or **Extend by 7 days**.
+The box offers to **authorise** connections between PCs; what Defender would have blocked is shown for information only (Defender exceptions are set in your Defender policy, the box creates none). You can also **End learning** or **Extend by 7 days**.
+
+**Series of file renames** (the same suffix added to several documents) are reported in the box, **without isolating the PC** by default and without any message on the workstation. Click **Incident seen** once checked. You can choose to isolate in this case too, only if a decoy file is touched in the same window: isolation then lasts **4 hours at most** (or until **Release**).
 
 After learning, every refused connection is **explained** in the box, with an **Authorise** button.
 
@@ -501,7 +505,7 @@ TeamViewer, AnyDesk, RustDesk, Splashtop, ScreenConnect, LogMeIn, Chrome Remote 
 
 ### 8.7 Uninstalling the agent
 
-First **Remove this workstation** in the box, then on the PC: `desinstaller-agent.ps1 -PosteRetireDeLaBox`.
+First **Remove this workstation** in the box, then on the PC, as administrator: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ProgramFiles%\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox` (add `-Purger` to also erase the agent's data).
 
 > **Warning.** If you uninstall the agent without removing the workstation in the box, the box sees the agent stop while the PC is still plugged in, and **isolates the PC**. This is intended: ransomware that switched off the agent would be handled the same way.
 

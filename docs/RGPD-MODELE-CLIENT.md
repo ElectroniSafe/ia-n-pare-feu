@@ -101,12 +101,13 @@ En-tête commun à toutes les fiches :
 
 | Rubrique | Contenu |
 |---|---|
-| Finalité | Protéger les postes contre les rançongiciels : état de l'antivirus Microsoft Defender, isolement des postes entre eux, fichiers pièges, isolement d'un poste attaqué |
+| Finalité | Protéger les postes contre les rançongiciels : état de l'antivirus Microsoft Defender, isolement des postes entre eux, fichiers pièges, alerte sur des renommages de fichiers en série, isolement d'un poste attaqué |
 | Base légale | Intérêt légitime (sécurité, art. 32) |
 | Personnes | Utilisateurs des postes équipés (salariés) |
-| Données | Identifiant tiré au hasard du poste (pas son nom), version de Windows, état de Defender et du pare-feu Windows, incidents avec le **nom de l'exécutable fautif**, outils de prise en main à distance vus et leurs heures, adresses locales des PC qui se connectent (pendant l'apprentissage). **Jamais** : nom d'utilisateur, liste de fichiers ou de processus, chemins, historique, contenu |
+| Données | Identifiant tiré au hasard du poste (pas son nom), version de Windows, état de Defender et du pare-feu Windows, incidents (type, lieu : Documents, Bureau ou clé USB, heure) avec le **nom de l'exécutable fautif** quand un fichier piège est touché, incidents « renommages en série » (type, lieu et heure seulement, sans nom de fichier ni de programme), règles Defender en audit avec le nom de l'exécutable, outils de prise en main à distance vus et leurs heures, adresses locales des PC qui se connectent (pendant l'apprentissage). **Jamais** : nom d'utilisateur, liste de fichiers ou de processus, chemins ou empreintes de chemins, historique, contenu ; aucune copie de documents |
 | Destinataires | Administrateurs du pare-feu ; rien ne sort du réseau local. Microsoft (protection cloud de Defender, active par défaut dans Windows) : métadonnées de fichiers suspects |
-| Durée | Journal : 30 jours ; état du poste tant qu'il est appairé (effacé par « Retirer ce poste ») ; 20 derniers incidents par poste |
+| Durée | Journal : 30 jours ; état du poste tant qu'il est appairé (effacé par « Retirer ce poste ») ; incidents : 20 derniers par poste et **90 jours au plus**, sur le pare-feu comme sur le poste |
+| Isolement | Fichier piège touché : poste isolé jusqu'à la levée par un administrateur (bouton « Libérer »), si « Isoler un poste attaqué » est coché. Renommages en série : **alerte seule** par défaut ; isolement seulement si l'administrateur l'a coché **et** qu'un fichier piège est aussi touché dans la fenêtre, **4 heures au plus**, levée possible à tout moment. Sur le poste, le blocage SMB local suit la décision du pare-feu et tombe **au plus tard 1 heure** après la dernière réponse du pare-feu. Décision prise par le pare-feu, jamais par une IA ni par le poste seul |
 
 ### 2.4 Nettoyeur de boîtes mail (si activé)
 
@@ -216,7 +217,7 @@ filtrage web, ou si vous déployez l'autodéfense IA ou le nettoyeur mail sur de
 | Risque | Mesures du logiciel | Vos mesures | Vraisemblance | Gravité |
 |---|---|---|---|---|
 | Surveillance détournée des salariés (heures d'usage, sites visités) | Champs limités ; identifiant aléatoire des postes ; journal web nominatif désactivé par défaut et activable seulement avec code et case « base légale et personnes informées » | Charte interdisant l'usage disciplinaire ; accès réservé `[fonctions]` | `[Limitée]` | `[Importante]` |
-| Isolement à tort d'un poste par l'IA ou l'agent | 2 h au plus, plafonds, postes protégés, annulation, suspension | Liste des postes administrateur et serveurs critiques renseignée ; procédure de recours | `[Limitée]` | `[Limitée]` |
+| Isolement à tort d'un poste par l'IA ou l'agent | IA : 2 h au plus ; agent : fichier piège touché = jusqu'à « Libérer », renommages en série = alerte seule par défaut, isolement facultatif 4 h au plus et seulement avec un fichier piège touché ; plafonds, postes protégés, annulation, suspension | Liste des postes administrateur et serveurs critiques renseignée ; procédure de recours ; bouton « Incident vu » pour les alertes | `[Limitée]` | `[Limitée]` |
 | Lecture de correspondances | Analyse automatique en mémoire, aucun contenu journalisé, aucune suppression | Information des salariés ; pas de lecture humaine | `[Négligeable]` | `[Importante]` |
 | Accès illégitime aux journaux | Double authentification, administration locale seulement, verrouillage | Comptes nominatifs, revue des accès `[fréquence]` | `[Limitée]` | `[Limitée]` |
 | Alertes et journaux envoyés hors du pare-feu (courriel, ntfy, syslog distant) — ajout 09/12/2026 | Alertes minimales par défaut (niveau seulement) ; détail sur choix explicite ; journaux distants pseudonymisés (HMAC, clé locale renouvelée chaque jour, aucun texte libre), en clair seulement sur choix tracé | Choisir un serveur ntfy / syslog dans l'UE ou le vôtre ; contrat art. 28 si prestataire | `[Négligeable]` | `[Limitée]` |
@@ -279,10 +280,13 @@ activés.
 
 > Votre ordinateur est équipé d'un agent de sécurité qui vérifie que l'antivirus Microsoft Defender fonctionne,
 > empêche les autres postes de s'y connecter et surveille des fichiers pièges. En cas d'attaque, votre poste peut être
-> **coupé du réseau** le temps d'intervenir. L'agent transmet au pare-feu de l'organisation l'état de la protection, le
-> nom d'un programme jugé dangereux et l'apparition d'outils de prise en main à distance (avec l'heure). Il ne transmet
-> **ni votre nom, ni vos fichiers, ni votre historique**. Microsoft Defender peut envoyer à Microsoft des informations
-> sur un fichier suspect. Ces informations sont gardées 30 jours et ne servent qu'à la sécurité.
+> **coupé du réseau** le temps d'intervenir, jusqu'à ce qu'un administrateur le libère (4 heures au plus quand la seule
+> cause est une série de renommages de fichiers). L'agent transmet au pare-feu de l'organisation l'état de la protection,
+> le nom d'un programme jugé dangereux, le signalement de renommages de fichiers en série (sans nom de fichier) et
+> l'apparition d'outils de prise en main à distance (avec l'heure). Il ne transmet **ni votre nom, ni vos fichiers, ni
+> votre historique**, et ne copie aucun document. Microsoft Defender peut envoyer à Microsoft des informations sur un
+> fichier suspect. Le journal est gardé 30 jours, les incidents 90 jours au plus ; ces informations ne servent qu'à la
+> sécurité.
 
 ### 4.3 Paragraphe « réaction automatique » (autodéfense IA)
 

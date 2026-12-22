@@ -452,27 +452,29 @@ La page affiche aussi l'**empreinte du certificat** de la box et les commandes p
 
 ### 8.2 Installer l'agent à la main (un PC)
 
-Les fichiers de l'agent sont dans le dossier `postes/agent-windows` des sources (`sortie\IA-N-Agent.exe` et `installateur\installer-agent.ps1`).
+Le paquet de l'agent est le dossier `postes/agent-windows/sortie` des sources de **la même version** que la box : `IA-N-Agent.exe`, `installer-agent.ps1`, `desinstaller-agent.ps1`, `langues`, `LICENCE.txt`, `COPYING.txt` et `paquet.sha256` (la liste des empreintes SHA-256 de chaque fichier).
 
-1. Copiez ce dossier sur le PC.
-2. Ouvrez **PowerShell en administrateur** dans le dossier `installateur`.
-3. Lancez la commande affichée par la box : `powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box 192.168.10.1 -Code XXXX-XXXX-XXXX-XXXX -Empreinte <empreinte>`
+1. Copiez ce dossier sur le PC, **sans rien y ajouter** : un fichier en trop ou modifié fait refuser l'installation.
+2. Ouvrez **PowerShell en administrateur** dans ce dossier.
+3. Collez la commande affichée par la box, puis saisissez le code à l'invite (il n'apparaît jamais sur la ligne de commande). La commande vérifie l'empreinte du script, puis le lance par `powershell.exe -NoProfile -ExecutionPolicy Bypass -File …` pour ce seul lancement : **la stratégie d'exécution de Windows n'est pas modifiée**. Le script vérifie ensuite chaque fichier contre la liste livrée avec la box.
 4. Le PC apparaît dans la box, à l'état « Sain ».
+
+> **« Éditeur non reconnu » / SmartScreen.** Le paquet n'est pas signé par un certificat de signature de code payant. Après un téléchargement, Windows peut afficher « éditeur non reconnu », un avertissement SmartScreen, ou refuser l'ouverture par double-clic : c'est normal, Windows ne connaît pas l'éditeur. N'ouvrez rien par double-clic ; utilisez la commande de la box. L'intégrité ne repose pas sur un certificat mais sur la liste `paquet.sha256`, signée avec la version de la box. Pour vérifier à la main : `Get-FileHash .\paquet.sha256` doit donner la valeur `-Sha256Liste` de la commande, et `Get-FileHash .\IA-N-Agent.exe` la ligne `IA-N-Agent.exe` de `paquet.sha256`.
 
 ### 8.3 Installer par stratégie de groupe (GPO)
 
 1. Créez un code **Déploiement** : nombre de postes au moins égal au parc, durée 72 h au plus.
 2. Copiez les fichiers de l'agent sur un partage en **lecture seule**.
-3. Créez un **script de démarrage ordinateur** qui lance la commande d'installation avec `-Box`, `-Code` et `-Empreinte`.
+3. Faites lancer la commande d'installation de la box en SYSTEM depuis ce partage, avec le code fourni par `-Code` sous forme de `SecureString` (coffre de votre outil de déploiement).
 4. Après le déploiement, cliquez **Annuler** sur le code dans la box : un code qui traîne sur un partage ne doit plus servir.
 
-Le paquet MSI (`msiexec /i IA-N-Agent.msi BOX=… CODE=… EMPREINTE=… /qn`) est prévu mais **pas encore construit** : utilisez le script PowerShell.
+Il n'y a plus de paquet MSI : il passait le code d'appairage en clair sur la ligne de commande.
 
 ### 8.4 Installer par Intune
 
-1. Créez une **application Win32** avec `IntuneWinAppUtil.exe` (dossier `sortie` + `installer-agent.ps1`).
-2. Installation : `powershell -ExecutionPolicy Bypass -File installer-agent.ps1 -Box … -Code … -Empreinte …`
-3. Désinstallation : `powershell -ExecutionPolicy Bypass -File desinstaller-agent.ps1 -PosteRetireDeLaBox`
+1. Créez une **application Win32** avec `IntuneWinAppUtil.exe` (dossier `sortie` complet, sans rien ajouter).
+2. Installation : la commande de la box (vérification de l'empreinte du script, puis `powershell.exe -NoProfile -ExecutionPolicy Bypass -File …`), avec le code en `SecureString`.
+3. Désinstallation : `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ProgramFiles%\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox`
 4. Détection : le service `IANAgent` existe.
 5. Mêmes règles de code « Déploiement » que pour la GPO.
 
@@ -484,7 +486,9 @@ Pendant les **7 premiers jours** (réglable de 0 à 60), **rien n'est bloqué**.
 - les logiciels de prise en main à distance utilisés ;
 - ce que Defender aurait bloqué.
 
-La box en fait des **propositions** avec un bouton **Autoriser**. Vous pouvez aussi **Terminer l'apprentissage** ou le **Prolonger de 7 jours**.
+La box propose d'**autoriser** les connexions entre PC ; ce que Defender aurait bloqué est affiché pour information (les exceptions Defender se règlent dans votre politique Defender, la box n'en pose aucune). Vous pouvez aussi **Terminer l'apprentissage** ou le **Prolonger de 7 jours**.
+
+Des **renommages de fichiers en série** (un même suffixe ajouté à plusieurs documents) sont signalés dans la box, **sans isoler le PC** par défaut ni afficher de message sur le poste. Cliquez **Incident vu** une fois vérifié. Vous pouvez choisir d'isoler aussi dans ce cas, seulement si un fichier piège est touché dans la même fenêtre : l'isolement dure alors **4 heures au plus** (ou jusqu'à **Libérer**).
 
 Après l'apprentissage, chaque connexion refusée est **expliquée** dans la box, avec un bouton **Autoriser**.
 
@@ -499,7 +503,7 @@ TeamViewer, AnyDesk, RustDesk, Splashtop, ScreenConnect, LogMeIn, Chrome Remote 
 
 ### 8.7 Désinstaller l'agent
 
-D'abord **Retirer ce poste** dans la box, puis sur le PC : `desinstaller-agent.ps1 -PosteRetireDeLaBox`.
+D'abord **Retirer ce poste** dans la box, puis sur le PC, en administrateur : `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ProgramFiles%\IA-N\Agent\desinstaller-agent.ps1" -PosteRetireDeLaBox` (ajoutez `-Purger` pour effacer aussi les données de l'agent).
 
 > **Attention.** Si vous désinstallez l'agent sans retirer le poste dans la box, la box voit l'agent s'arrêter alors que le PC est branché, et **isole le PC**. C'est voulu : un rançongiciel qui couperait l'agent serait traité de la même façon.
 

@@ -192,3 +192,25 @@ relance après 5 s aux 3 premiers échecs ; propriétés publiques `BOX`, `CODE`
 4. Rejouer les essais des tableaux ci-dessus avec les simulateurs (rançongiciel non destructif, faux outils de prise
    en main) ; ne jamais utiliser un vrai poste de production.
 5. La partie pare-feu (quarantaine réelle du pont) se prouve sur le banc Linux par `banc/preuve-postes.sh`.
+
+## 9. À mesurer pour la 0.4.2 (rien de mesuré ici)
+
+Les mesures des sections 1 à 8 portent sur les versions 0.4.0 et 0.4.1 ; elles ne sont **pas** reprises pour la 0.4.2.
+Aucun chiffre de la 0.4.2 n'est donné tant que ces essais ne sont pas faits sur VM Windows (instantané avant chaque essai,
+jamais un poste de production). Essais prévus :
+
+| # | Essai | Mode opératoire | Attendu |
+|---|---|---|---|
+| A1 | Rançongiciel simulé, 0.4.2 contre la proposition externe | même simulateur non destructif (XOR puis renommage `*.locked`, `.exe` non signé) sur l'agent 0.4.1, la proposition externe et la 0.4.2, audit Windows **éteint** (réglage par défaut) | 0.4.2 : programme désigné par la mesure des écritures et arrêté comme en 0.4.1 ; délai appât → isolé, nombre de fichiers touchés, comparés aux deux autres |
+| A2 | Même essai, audit 4663 activé par l'administrateur | `"arret_audit": true` + audit des objets et liste d'audit sur les appâts | preuve d'audit lue si présente, sinon mesure ; jamais moins bien que A1 |
+| A3 | Consommation sur un petit poste | Celeron, 4 Go, disque dur, OneDrive et Outlook actifs, 24 h, Performance Monitor | processeur moyen et pointe, mémoire privée, nombre d'événements 105 (renommages en série) |
+| A4 | Faux positifs : OneDrive | synchronisation d'un dossier de 1 000 fichiers mixtes, conflits de version | nombre d'alertes « renommages en série », aucun isolement |
+| A5 | Faux positifs : Office | enregistrements répétés Word / Excel / PowerPoint, récupération automatique | idem |
+| A6 | Faux positifs : git | `git clone`, `git checkout` d'une autre branche, `git gc` dans Documents | idem |
+| A7 | Faux positifs : zip | extraction d'une archive de 500 documents, compression d'un dossier | idem |
+| A8 | Faux positifs : sauvegarde | logiciel de sauvegarde qui renomme ou versionne (`.1`, date) | idem |
+| A9 | Faux positifs : renommage en lot | renommage par l'Explorateur et par un outil de renommage en lot (préfixe, suffixe, numérotation) | idem |
+| A10 | Faux positifs : export daté | export de 8 fichiers ou plus de types différents suffixés par la date (`.csv.20261222`, `.xlsx.20261222`) | alerte attendue (limite connue), **aucun isolement** par défaut ; avec « isoler aussi » coché : aucun isolement sans appât touché |
+| A11 | Isolement sur convergence | « isoler aussi » coché, rafale puis appât touché dans la fenêtre | isolement « faible », levé à 4 h ou par « Libérer » ; règle SMB du poste retirée au plus tard 1 h après la dernière réponse du pare-feu (pare-feu débranché) |
+| A12 | Installation sans certificat | paquet téléchargé (marque Internet), commande de la console ; puis un fichier modifié, un fichier ajouté | installé sans changer la stratégie d'exécution (`Get-ExecutionPolicy -List` inchangé) ; refus sur fichier modifié ou en trop ; SmartScreen / « éditeur inconnu » noté |
+| A13 | Désinstallation après une version d'essai | poste où une version d'essai avait laissé `copie-locale.bin` et un dossier restauré | copies effacées, autres dossiers de `C:\ProgramData\IA-N` intacts |
