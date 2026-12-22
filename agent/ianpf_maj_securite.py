@@ -122,15 +122,16 @@ def _utc(t=None):
 def declencheur():
     """Qui a lancé ce contrôle : minuteur (systemd ≥ 250 pose TRIGGER_UNIT et l'heure réelle du départ) ou main."""
     u = os.environ.get("TRIGGER_UNIT", "")
-    mono = os.environ.get("TRIGGER_TIMER_MONOTONIC_USEC", "")
-    rt = os.environ.get("TRIGGER_TIMER_REALTIME_USEC", "")
+    # 22/12/2026 : TRIGGER_TIMER_REALTIME_USEC et TRIGGER_TIMER_MONOTONIC_USEC gardent le 1er départ après
+    # l'activation du minuteur (mesuré sur systemd 259) : l'heure réelle du départ est celle du démarrage de ce
+    # processus, lancé par le minuteur (/proc/self/stat, champ 22, + heure de démarrage de la machine)
     depart = None
-    # 22/12/2026 : minuteur monotone (OnActiveSec / OnUnitActiveSec) : TRIGGER_TIMER_REALTIME_USEC garde l'heure du 1er
-    # départ ; l'heure réelle se déduit de l'horloge monotone (même horloge que systemd)
-    if mono.isdigit() and int(mono) > 0:
-        depart = time.time() - (time.clock_gettime(time.CLOCK_MONOTONIC) - int(mono) / 1e6)
-    elif rt.isdigit() and int(rt) > 0:
-        depart = int(rt) / 1e6
+    try:
+        champs = open("/proc/self/stat").read().rsplit(")", 1)[1].split()
+        btime = next(int(l.split()[1]) for l in open("/proc/stat") if l.startswith("btime "))
+        depart = btime + int(champs[19]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration):
+        depart = time.time()
     return {"minuteur": u if re.fullmatch(r"[\w@.-]{1,80}", u) else None,
             "depart_utc": _utc(depart) if depart else None, "manuel": not u}
 

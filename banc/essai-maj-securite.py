@@ -174,12 +174,14 @@ e = tour()
 v("S5 journal : version publiée plus récente (0.4.9) non marquée sécurité -> « ignoree »",
   dernier_cycle().get("decision") == "ignoree", dernier_cycle())
 # minuteur monotone : systemd laisse dans TRIGGER_TIMER_REALTIME_USEC l'heure du 1er départ (ici : 1 h plus tôt) ;
-# l'heure réelle vient de TRIGGER_TIMER_MONOTONIC_USEC (départ 7 s avant l'appel)
+# TRIGGER_TIMER_MONOTONIC_USEC aussi figé (mesuré sur systemd 259) : l'heure réelle est le démarrage du processus
 os.environ.update(TRIGGER_UNIT="ianpf-maj-securite.timer", TRIGGER_TIMER_REALTIME_USEC=str(int((time.time() - 3600) * 1e6)),
                   TRIGGER_TIMER_MONOTONIC_USEC=str(int((time.clock_gettime(time.CLOCK_MONOTONIC) - 7) * 1e6)))
 tour()
 d = dernier_cycle()["declencheur"]
-attendu = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 7))
+_ch = open("/proc/self/stat").read().rsplit(")", 1)[1].split()
+_bt = next(int(l.split()[1]) for l in open("/proc/stat") if l.startswith("btime "))
+attendu = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(_bt + int(_ch[19]) / os.sysconf("SC_CLK_TCK")))   # départ = démarrage du processus
 v("S5 journal : départ par le minuteur noté (nom, heure RÉELLE du départ, pas celle du 1er départ, manuel=false)",
   d["minuteur"] == "ianpf-maj-securite.timer" and d["manuel"] is False and d["depart_utc"]
   and abs(time.mktime(time.strptime(d["depart_utc"], "%Y-%m-%dT%H:%M:%SZ")) - time.mktime(time.strptime(attendu, "%Y-%m-%dT%H:%M:%SZ"))) <= 5, (d, attendu))
