@@ -470,7 +470,7 @@ The agent package is the `postes/agent-windows/sortie` folder of the sources of 
 3. Have the box's install command run as SYSTEM from this share, with the code passed through `-Code` as a `SecureString` (vault of your deployment tool).
 4. After deployment, click **Cancel** on the code in the box: a code left on a share must no longer work.
 
-There is no MSI package any more: it put the pairing code in clear on the command line.
+There is no MSI package any more: it put the pairing code in clear on the command line. A PC whose agent was installed with the MSI of an earlier version is refused by the new command (French message "Agent installé par le MSI d'une version précédente"): first uninstall the old agent (**Settings > Apps**, "IA-N Agent", or `msiexec /x` from your deployment tool), then install with the box's command and a new code.
 
 ### 8.4 Install with Intune
 

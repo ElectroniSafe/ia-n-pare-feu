@@ -468,7 +468,7 @@ Le paquet de l'agent est le dossier `postes/agent-windows/sortie` des sources de
 3. Faites lancer la commande d'installation de la box en SYSTEM depuis ce partage, avec le code fourni par `-Code` sous forme de `SecureString` (coffre de votre outil de déploiement).
 4. Après le déploiement, cliquez **Annuler** sur le code dans la box : un code qui traîne sur un partage ne doit plus servir.
 
-Il n'y a plus de paquet MSI : il passait le code d'appairage en clair sur la ligne de commande.
+Il n'y a plus de paquet MSI : il passait le code d'appairage en clair sur la ligne de commande. Un PC dont l'agent avait été installé par le MSI d'une version précédente est refusé par la nouvelle commande (« Agent installé par le MSI d'une version précédente ») : désinstallez d'abord l'ancien agent (**Paramètres > Applications**, « IA-N Agent », ou `msiexec /x` par votre outil de déploiement), puis installez avec la commande de la box et un nouveau code.
 
 ### 8.4 Installer par Intune
 
