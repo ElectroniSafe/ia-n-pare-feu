@@ -16,3 +16,6 @@
 *.pdf  binary
 *.tgz  binary
 *.gz   binary
+# Paquet de l'agent Windows : octets exacts (la liste paquet.sha256 porte sur eux), liste en LF
+postes/agent-windows/sortie/** -text
+etc/agent-windows-paquet.sha256 text eol=lf

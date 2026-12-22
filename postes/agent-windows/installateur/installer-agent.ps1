@@ -1,13 +1,18 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  IA-N Agent, installation ou mise à jour du paquet signé. Licence GPL-3.0-or-later.
+  IA-N Agent, installation ou mise à jour du paquet vérifié. Licence GPL-3.0-or-later.
 .DESCRIPTION
   La page Postes Windows du pare-feu donne la ligne à coller dans PowerShell
-  administrateur depuis le dossier du paquet. Elle vérifie une copie du script
-  AVANT de l'exécuter. Ne jamais lancer un script provenant d'un partage inconnu.
-  -Sha256Editeur désigne le SHA-256 du certificat de signature (DER).
-  -Sha256Agent désigne l'exécutable signé, -Empreinte le certificat TLS du pare-feu.
+  administrateur depuis le dossier du paquet. Elle vérifie le SHA-256 d'une copie
+  du script AVANT de la lancer par powershell.exe -NoProfile -ExecutionPolicy Bypass
+  -File (ce seul processus : la stratégie d'exécution de la machine n'est pas changée).
+  -Sha256Liste est le SHA-256 de paquet.sha256, la liste des SHA-256 de CHAQUE fichier
+  du paquet, livrée avec la version signée du pare-feu (etc/agent-windows-paquet.sha256).
+  Chaque fichier est vérifié contre cette liste ; un fichier modifié ou en trop est refusé.
+  Aucun certificat n'est exigé. Une signature Authenticode valide est signalée si elle
+  existe ; -Sha256Editeur (SHA-256 du certificat, DER) la rend obligatoire.
+  -Empreinte désigne le certificat TLS du pare-feu.
   L'appairage demande le code masqué ou accepte un SecureString fourni par un coffre.
   La mise à jour garde l'appairage sauf demande explicite (-Reappairer).
   Pour retirer l'agent, retirer le poste du pare-feu puis exécuter la copie installée
@@ -15,8 +20,8 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Agent,
-    [Parameter(Mandatory)][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Editeur,
+    [Parameter(Mandatory)][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Liste,
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Editeur,
     [ValidatePattern('\A[0-9]{1,3}(\.[0-9]{1,3}){3}\z')][string]$Box,
     [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Empreinte,
     [SecureString]$Code,
@@ -28,6 +33,51 @@ param(
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
+
+# Noms permis dans le paquet (mêmes règles que outils/paquet-agent-windows.py).
+$NOMS = '\A(IA-N-Agent\.exe|installer-agent\.ps1|desinstaller-agent\.ps1|LICENCE\.txt|COPYING\.txt|langues/[a-z]{2}\.txt)\z'
+
+function Hash-Octets([byte[]]$octets) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($octets)).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Lire-Liste([string]$origine) {
+    # Lue UNE fois en mémoire : le contrôle et l'analyse portent sur les mêmes octets.
+    $chemin = Join-Path $origine 'paquet.sha256'
+    if ([IO.File]::GetAttributes($chemin) -band [IO.FileAttributes]::ReparsePoint) { throw 'Lien inattendu dans le paquet.' }
+    $octets = [IO.File]::ReadAllBytes($chemin)
+    if ($octets.Length -gt 65536 -or (Hash-Octets $octets) -ne $Sha256Liste.ToUpperInvariant()) {
+        throw 'Liste du paquet différente de celle de la version du pare-feu (paquet.sha256).'
+    }
+    $texte = [Text.Encoding]::ASCII.GetString($octets)
+    if (-not $texte.EndsWith("`n") -or $texte.Contains("`r")) { throw 'Liste du paquet mal formée.' }
+    $liste = [ordered]@{}
+    foreach ($ligne in $texte.Substring(0, $texte.Length - 1).Split("`n")) {
+        if ($ligne -cnotmatch '\A([0-9a-f]{64})  (\S+)\z') { throw 'Liste du paquet mal formée.' }
+        $hash, $nom = $Matches[1].ToUpperInvariant(), $Matches[2]
+        if ($nom -cnotmatch $NOMS -or $liste.Contains($nom)) { throw 'Liste du paquet mal formée.' }
+        $liste[$nom] = $hash
+    }
+    foreach ($nom in 'IA-N-Agent.exe','installer-agent.ps1','desinstaller-agent.ps1','LICENCE.txt','COPYING.txt') {
+        if (-not $liste.Contains($nom)) { throw "Fichier manquant dans la liste du paquet ($nom)." }
+    }
+    return @{ Octets = $octets; Fichiers = $liste }
+}
+
+function Verifier-Source([string]$origine, $fichiers) {
+    # Rien d'autre que les fichiers listés (et la liste elle-même), aucun lien, aucun autre dossier.
+    foreach ($item in Get-ChildItem -LiteralPath $origine -Force -Recurse) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Lien refusé dans le paquet ($($item.Name))." }
+        $rel = $item.FullName.Substring($origine.TrimEnd('\').Length + 1).Replace('\', '/')
+        if ($item.PSIsContainer) {
+            if ($rel -cne 'langues') { throw "Dossier en trop dans le paquet ($rel)." }
+        } elseif ($rel -cne 'paquet.sha256' -and -not $fichiers.Contains($rel)) {
+            throw "Fichier en trop dans le paquet ($rel)."
+        }
+    }
+}
 
 function Verifier-Signature([string]$chemin, [string]$editeur) {
     $preuve = Get-AuthenticodeSignature -LiteralPath $chemin
@@ -89,30 +139,31 @@ function Verifier-DossierProgramme([string]$dossier) {
                 if ($langueInstallee.Attributes -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Directory) -or
                     $langueInstallee.Name -notmatch '\A[a-z]{2}\.txt\z') { throw 'Ressource de langue inattendue.' }
             }
-        } elseif ($item.PSIsContainer -or $item.Name -notin 'IA-N-Agent.exe','desinstaller-agent.ps1','LICENCE.txt','COPYING.txt') {
+        } elseif ($item.PSIsContainer -or $item.Name -notin 'IA-N-Agent.exe','desinstaller-agent.ps1','LICENCE.txt','COPYING.txt','paquet.sha256') {
             throw 'Fichier étranger dans le dossier du programme.'
         }
     }
 }
 
-function Copier-Paquet([string]$origine, [string]$cible) {
+function Copier-Paquet([string]$origine, [string]$cible, $paquet) {
     [void][IO.Directory]::CreateDirectory((Join-Path $cible 'langues'))
-    $exe = Join-Path $cible 'IA-N-Agent.exe'
-    [IO.File]::Copy((Join-Path $origine 'IA-N-Agent.exe'), $exe)
-    Verifier-Empreinte $exe $Sha256Agent
-    Verifier-Signature $exe $Sha256Editeur
-    # Carte des fichiers construite AVANT la signature du script. N'énumérer ni
-    # les chemins ni les empreintes fournis par un partage de déploiement.
-    $ressources = ConvertFrom-Json -InputObject '@RESSOURCES@'
-    foreach ($fichier in $ressources.PSObject.Properties) {
-        if ($fichier.Name -cnotmatch '\A(langues\\[a-z]{2}\.txt|LICENCE\.txt|COPYING\.txt|desinstaller-agent\.ps1)\z') {
-            throw 'Nom de ressource interdit.'
-        }
-        $copie = Join-Path $cible $fichier.Name
-        [IO.File]::Copy((Join-Path $origine $fichier.Name), $copie)
-        Verifier-Empreinte $copie $fichier.Value
+    # Chaque fichier est copié dans le dossier réservé aux administrateurs, puis vérifié SUR LA COPIE.
+    foreach ($nom in @($paquet.Fichiers.Keys)) {
+        if ($nom -ceq 'installer-agent.ps1') { continue }   # vérifié à part : c'est ce script même
+        $copie = Join-Path $cible $nom.Replace('/', '\')
+        [IO.File]::Copy((Join-Path $origine $nom.Replace('/', '\')), $copie)
+        Verifier-Empreinte $copie $paquet.Fichiers[$nom]
     }
-    Verifier-Signature (Join-Path $cible 'desinstaller-agent.ps1') $Sha256Editeur
+    [IO.File]::WriteAllBytes((Join-Path $cible 'paquet.sha256'), $paquet.Octets)
+    $exe = Join-Path $cible 'IA-N-Agent.exe'
+    if ($Sha256Editeur) {
+        Verifier-Signature $exe $Sha256Editeur.ToUpperInvariant()
+        Verifier-Signature (Join-Path $cible 'desinstaller-agent.ps1') $Sha256Editeur.ToUpperInvariant()
+    } elseif ((Get-AuthenticodeSignature -LiteralPath $exe).Status -eq 'Valid') {
+        Write-Host 'Signature Authenticode de l''agent valide (en plus de la liste du paquet).'
+    } else {
+        Write-Host 'Agent sans signature Authenticode : intégrité vérifiée par la liste du paquet livrée avec le pare-feu.'
+    }
 }
 
 function Appairer-Poste([string]$agent, [SecureString]$secret) {
@@ -202,7 +253,11 @@ function Deployer-Service([string]$preparation, [bool]$appairage) {
     Write-Host 'IA-N Agent installé et démarré. Vérifier le premier signe de vie dans le pare-feu.'
 }
 
-Verifier-Signature $PSCommandPath $Sha256Editeur
+$Source = (Resolve-Path -LiteralPath $Source).ProviderPath
+$paquet = Lire-Liste $Source
+# Ce script même doit être celui de la liste (la console a déjà vérifié la copie lancée).
+Verifier-Empreinte $PSCommandPath $paquet.Fichiers['installer-agent.ps1']
+Verifier-Source $Source $paquet.Fichiers
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not [Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Ouvrir PowerShell en tant qu''administrateur.'
@@ -229,7 +284,7 @@ if (-not (Test-Path -LiteralPath $parent)) {
 Verifier-DroitsProgramme $parent
 if (Test-Path -LiteralPath $destination) { Verifier-DroitsProgramme $destination }
 try {
-    Copier-Paquet $Source $prep
+    Copier-Paquet $Source $prep $paquet
     Proteger-Copie $prep
     foreach ($item in Get-ChildItem -LiteralPath $prep -Force -Recurse) { Proteger-Copie $item.FullName }
     # Le programme ne s'exécute que depuis la copie vérifiée dans Program Files.

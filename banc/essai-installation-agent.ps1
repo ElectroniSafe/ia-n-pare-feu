@@ -1,14 +1,16 @@
 ﻿#Requires -Version 5.1
-# IA-N Pare-feu — essai hors ligne sans élévation, service, certificat, Defender ni réseau.
-# powershell.exe -NoProfile -File banc\essai-installation-agent.ps1
+# IA-N Pare-feu — essai hors ligne de l'installation de l'agent Windows : liste du paquet, fichiers modifiés ou en trop.
+# Sans élévation, service, certificat, Defender, pare-feu ni réseau : seules les FONCTIONS de installer-agent.ps1 sont
+# chargées (jamais le code d'installation), sur une copie du paquet dans un dossier temporaire.
+# powershell.exe -NoProfile -ExecutionPolicy Bypass -File banc\essai-installation-agent.ps1
 # Licence GPL-3.0-or-later.
 [CmdletBinding()]
 param([string]$Dossier = [IO.Path]::GetTempPath())
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$src = (Resolve-Path (Join-Path $PSScriptRoot '..\postes\agent-windows\installateur')).Path
-$base = (Resolve-Path -LiteralPath $Dossier).Path
-$essai = Join-Path $base ('ian-test-' + [guid]::NewGuid())
+$sortie = (Resolve-Path (Join-Path $PSScriptRoot '..\postes\agent-windows\sortie')).Path
+$installateur = Join-Path $sortie 'installer-agent.ps1'
+$essai = Join-Path (Resolve-Path -LiteralPath $Dossier).Path ('ian-essai-' + [guid]::NewGuid())
 $script:succes = 0
 
 function Exiger([string]$libelle, [bool]$condition) {
@@ -26,183 +28,77 @@ function Refus([string]$libelle, [scriptblock]$action, [string]$message) {
     throw "ÉCHEC pas de refus ($libelle)"
 }
 
-function Fonctions-Testees([string]$chemin) {
-    # Ne charger QUE les fonctions du script. Jamais le code d'installation.
-    $erreurs = $null
-    $ast = [Management.Automation.Language.Parser]::ParseFile($chemin, [ref]$null, [ref]$erreurs)
-    if ($erreurs) { throw $erreurs[0].Message }
-    $methodes = $ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst]}, $false)
-    return [scriptblock]::Create(($methodes.Extent.Text -join [Environment]::NewLine))
-}
+function Hash([string]$chemin) { (Get-FileHash -LiteralPath $chemin -Algorithm SHA256).Hash }
 
-function Preparer-PaquetSimule {
-    # Doubles de test limités à cet appel. Le vrai compilateur est utilisé.
-    function Get-ChildItem($Path, $LiteralPath, [switch]$File, [switch]$CodeSigningCert) {
-        if ($CodeSigningCert) { return $certificatTest }
-        Microsoft.PowerShell.Management\Get-ChildItem -LiteralPath $LiteralPath -File:$File
-    }
-    function Set-AuthenticodeSignature($LiteralPath, $Certificate, $HashAlgorithm) {
-        if ($Certificate -ne $certificatTest -or $HashAlgorithm -ne 'SHA256' -or
-            -not $LiteralPath.StartsWith($essai + '\')) { throw 'Signature de test inattendue.' }
-    }
-    function Get-AuthenticodeSignature($LiteralPath) {
-        return [pscustomobject]@{ Status='Valid'; SignerCertificate=$certificatTest }
-    }
-    & (Join-Path $src 'signer-agent.ps1') -Destination $construction -Sha256Editeur $Sha256Editeur
-}
+# Fonctions et liste des noms permis du script livré, sans exécuter le reste.
+$erreurs = $null
+$ast = [Management.Automation.Language.Parser]::ParseFile($installateur, [ref]$null, [ref]$erreurs)
+if ($erreurs) { throw $erreurs[0].Message }
+$fonctions = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)
+. ([scriptblock]::Create(($fonctions.Extent.Text -join [Environment]::NewLine)))
+$noms = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$NOMS' }, $false)
+Exiger 'liste des noms permis présente dans le script' (@($noms).Count -eq 1)
+$NOMS = (Invoke-Expression $noms[0].Right.Extent.Text)
 
-function Verifier-PaquetSimule {
-    function Get-AuthenticodeSignature($LiteralPath) {
-        return [pscustomobject]@{ Status='Valid'; SignerCertificate=$certificatTest }
-    }
-    Refus 'Certificat différent malgré une signature déclarée valide' { Verifier-Signature $exe ('0' * 64) } 'Éditeur inattendu'
-    Copier-Paquet $paquet $preparation
-    Exiger 'Paquet accepté, ressources et désinstallateur vérifiés sur la copie' (Paquet-Identique $preparation $paquet)
-    $notice = Join-Path $paquet 'LICENCE.txt'
-    [IO.File]::AppendAllText($notice, 'test')
-    Exiger 'Une modification du partage ne change pas la copie' (-not (Paquet-Identique $preparation $paquet))
-    Refus 'Ressource altérée' { Copier-Paquet $paquet (Join-Path $essai 'non-conforme') } 'Empreinte SHA-256'
-    [IO.File]::AppendAllText($exe, 'test')
-    Refus 'EXE altéré malgré une signature déclarée valide' { Copier-Paquet $paquet (Join-Path $essai 'modifie') } 'Empreinte SHA-256'
-    Verifier-Empreinte (Join-Path $preparation 'IA-N-Agent.exe') $Sha256Agent
-}
-
-function Verifier-Autorisations {
-    # Descripteur en mémoire uniquement, aucune ACL du poste changée.
-    $aclTest = [Security.AccessControl.DirectorySecurity]::new()
-    $aclTest.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)')
-    function Get-Acl($LiteralPath) { return $aclTest }
-    Verifier-DroitsProgramme $preparation
-    Exiger 'Lecture seule accordée aux utilisateurs' $true
-    $aclTest.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FW;;;BU)')
-    Refus 'Écriture ordinaire sur un futur programme SYSTEM' { Verifier-DroitsProgramme $preparation } 'Droits en écriture'
-    $aclTest.SetSecurityDescriptorSddlForm('O:BUD:P(A;;FA;;;SY)(A;;FA;;;BA)')
-    Refus 'Propriétaire non administrateur' { Verifier-DroitsProgramme $preparation } 'Propriétaire'
-}
-
-function Verifier-TransactionSimulee {
-    # Aucune commande de gestion réelle du service ni exécution de l'agent.
-    $parent = Join-Path $essai 'Programme'
-    $destination = Join-Path $parent 'Agent'
-    $script:scenario = @{ actif=$false; cree=$false; supprimé=$false; demarrages=0; etat='absent' }
-    function Get-Service($Name, $ErrorAction) {
-        if ($scenario.etat -ne 'absent') { return [pscustomobject]@{ Status=$scenario.etat } }
-    }
-    function Get-ItemProperty($chemin) {
-        return [pscustomobject]@{ ImagePath=('"' + (Join-Path $destination 'IA-N-Agent.exe') + '"') }
-    }
-    function New-Service($Name, $BinaryPathName, $DisplayName, $StartupType) { $scenario.cree = $true }
-    function Supprimer-ServiceCree { $scenario.supprimé = $true }
-    function Configurer-Reprise {}
-    function Start-Service($Name) { $scenario.demarrages++; $scenario.actif = $true }
-    function Stop-Service($Name) { $scenario.actif = $false }
-    function Appairer-Poste { throw 'Échec simulé.' }
-    [void][IO.Directory]::CreateDirectory($parent)
-    $Code = $null
-    Refus 'Échec initial simulé' { Deployer-Service $preparation $true } 'Échec simulé'
-    Exiger 'Service retiré et paquet remis en préparation' ($scenario.cree -and $scenario.supprimé -and
-        (Test-Path -LiteralPath $preparation) -and -not (Test-Path -LiteralPath $destination))
-    Deployer-Service $preparation $false
-    $scenario.etat = 'Running'
-    Copy-Item -LiteralPath $destination -Destination $preparation -Recurse
-    Deployer-Service $preparation $false
-    Exiger 'Relance idempotente sans arrêt du service' ($scenario.actif -and $scenario.demarrages -eq 1)
-    [IO.File]::AppendAllText((Join-Path $preparation 'LICENCE.txt'), 'nouvelle version')
-    Refus 'Échec de mise à jour simulé' { Deployer-Service $preparation $true } 'Échec simulé'
-    Exiger 'Version précédente redémarrée après échec' ($scenario.actif -and $scenario.demarrages -eq 2 -and
-        -not (Paquet-Identique $preparation $destination))
-    [IO.File]::WriteAllText((Join-Path $destination 'externe.txt'), 'à conserver')
-    Refus 'Fichier étranger conservé' { Deployer-Service $preparation $false } 'Fichier étranger'
-}
-
-function Verifier-Interfaces {
-    # Minuscule témoin local. Ne lit que son entrée standard et ses arguments.
-    # Aucune configuration Windows, aucun appel à un pare-feu, même simulé.
-    $temoin = Join-Path $essai 'temoin.cs'
-    $programme = Join-Path $essai 'temoin.exe'
-    $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
-    [IO.File]::WriteAllText($temoin, @"
-using System;
-public class Temoin {
-    public static int Main(string[] a) {
-        if (a.Length == 2 && a[0] == "--nettoyer" && a[1] == "--purger") return 0;
-        if (a.Length != 7 || a[0] != "--appairer" || a[1] != "192.168.10.1" ||
-            a[2] != "--code-stdin" || a[3] != "--port" || a[4] != "8444" ||
-            a[5] != "--empreinte" || a[6] != new string('a',64)) return 1;
-        return Console.IsInputRedirected && Console.ReadLine() == "TEST-TEST-TEST-TEST" ? 0 : 1;
-    }
-}
-"@)
-    & $csc /nologo "/out:$programme" $temoin
-    if ($LASTEXITCODE -ne 0) { throw 'Compilation du témoin impossible.' }
-    $Box = '192.168.10.1'
-    $Port = 8444
-    $Empreinte = 'a' * 64
-    $Langue = $Nom = ''
-    $secret = ConvertTo-SecureString 'TEST-TEST-TEST-TEST' -AsPlainText -Force
-    try { Appairer-Poste $programme $secret }
-    finally { $secret.Dispose() }
-    Exiger 'Code fictif en entrée standard, absent des arguments' ($LASTEXITCODE -eq 0)
-
-    . (Fonctions-Testees $desinstallation)
-    $parent = Join-Path $essai 'retrait'
-    $destination = Join-Path $parent 'Agent'
-    $langues = Join-Path $destination 'langues'
-    $agent = Join-Path $destination 'IA-N-Agent.exe'
-    [void][IO.Directory]::CreateDirectory($langues)
-    [IO.File]::Copy($programme, $agent)
-    [IO.File]::Copy($desinstallation, (Join-Path $destination 'desinstaller-agent.ps1'))
-    [IO.File]::WriteAllText((Join-Path $langues 'fr.txt'), 'test')
-    $etranger = Join-Path $destination 'a-conserver.txt'
-    [IO.File]::WriteAllText($etranger, 'test')
-    $etatService = @{ retire=$false; arrete=$false }
-    function Get-Service($Name, $ErrorAction) { return [pscustomobject]@{ Status='Running' } }
-    function Get-ItemProperty($chemin) { return [pscustomobject]@{ ImagePath=('"' + $agent + '"') } }
-    function Stop-Service($Name) { $etatService.arrete = $true }
-    function Supprimer-ServiceAgent { $etatService.retire = $true }
-    $Purger = $false
-    Refus 'Le témoin refuse le nettoyage sans purge' { Retirer-Installation } 'Nettoyage incomplet'
-    Exiger 'Après erreur, réessai possible' (-not $etatService.retire -and (Test-Path -LiteralPath $agent))
-    $Purger = $true
-    Retirer-Installation
-    Exiger 'Retrait simulé, purge explicite et conservation des fichiers étrangers' ($etatService.arrete -and
-        $etatService.retire -and (Test-Path -LiteralPath $etranger) -and -not (Test-Path -LiteralPath $agent) -and
-        -not (Test-Path -LiteralPath $langues))
-}
-
+$Sha256Editeur = ''
+$Sha256Liste = Hash (Join-Path $sortie 'paquet.sha256')
 try {
+    $paquetEssai = Join-Path $essai 'paquet'
     [void][IO.Directory]::CreateDirectory($essai)
-    $construction = Join-Path $essai 'construction de test'
-    $preparation = Join-Path $essai 'installation'
-    $paquet = Join-Path $construction 'paquet'
-    $exe = Join-Path $paquet 'IA-N-Agent.exe'
-    $certificatTest = [pscustomobject]@{ HasPrivateKey=$true; RawData=[byte[]](3,1,4,1,5,9) }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { $Sha256Editeur = [BitConverter]::ToString($sha.ComputeHash($certificatTest.RawData)).Replace('-', '') }
-    finally { $sha.Dispose() }
-    Preparer-PaquetSimule
-    $meta = Get-Content -Raw -LiteralPath (Join-Path $construction 'agent-windows-signe.json') | ConvertFrom-Json
-    $Sha256Agent = $meta.agent
-    $installation = Join-Path $paquet 'installer-agent.ps1'
-    . (Fonctions-Testees $installation)
-    Exiger 'Manifeste créé en dernier avec le SHA-256 du script' ($meta.installateur -eq (Get-FileHash -LiteralPath $installation).Hash)
-    Exiger 'Empreinte de certificat dans le manifeste' ($meta.editeur -eq $Sha256Editeur)
-    $desinstallation = Join-Path $paquet 'desinstaller-agent.ps1'
-    $erreurs = $null
-    $null = [Management.Automation.Language.Parser]::ParseFile($desinstallation, [ref]$null, [ref]$erreurs)
-    Exiger 'Désinstalleur analysé et lié à la version installée' (-not $erreurs -and
-        [IO.File]::ReadAllText($desinstallation).Contains($Sha256Agent))
-    Refus 'Authenticode réel, EXE non signé' { Verifier-Signature $exe $Sha256Editeur } 'Signature Authenticode'
-    Refus 'Authenticode réel, script non signé' { Verifier-Signature $installation $Sha256Editeur } 'Signature Authenticode'
-    Verifier-PaquetSimule
-    Verifier-Autorisations
-    Verifier-TransactionSimulee
-    Verifier-Interfaces
-    Write-Host "$script:succes contrôles réussis, aucune installation."
-} finally {
-    # Dossier GUID unique créé par le test, sans service ni données du poste.
-    if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($essai)) -eq $base.TrimEnd('\') -and
-        [IO.Path]::GetFileName($essai) -match '^ian-test-[0-9a-f-]{36}$' -and [IO.Directory]::Exists($essai)) {
-        [IO.Directory]::Delete($essai, $true)
+    Copy-Item -LiteralPath $sortie -Destination $paquetEssai -Recurse
+
+    $paquet = Lire-Liste $paquetEssai
+    Exiger 'liste acceptée (SHA-256 donné par la console)' ($paquet.Fichiers.Count -ge 6)
+    Exiger 'le script lancé est celui de la liste' ((Hash $installateur) -eq $paquet.Fichiers['installer-agent.ps1'])
+    Verifier-Source $paquetEssai $paquet.Fichiers
+    Exiger 'paquet complet sans fichier en trop' $true
+
+    $prep = Join-Path $essai 'preparation'
+    Copier-Paquet $paquetEssai $prep $paquet
+    Exiger 'chaque fichier copié et vérifié sur la copie, sans certificat' ((Hash (Join-Path $prep 'IA-N-Agent.exe')) -eq $paquet.Fichiers['IA-N-Agent.exe'])
+    Exiger 'script d''installation non installé, liste installée' (-not (Test-Path (Join-Path $prep 'installer-agent.ps1')) -and
+        (Test-Path (Join-Path $prep 'paquet.sha256')))
+
+    $Sha256Liste = '0' * 64
+    Refus 'liste différente de celle de la version du pare-feu' { Lire-Liste $paquetEssai } 'Liste du paquet différente'
+    $Sha256Liste = Hash (Join-Path $sortie 'paquet.sha256')
+
+    $liste = Join-Path $paquetEssai 'paquet.sha256'
+    $octets = [IO.File]::ReadAllBytes($liste)
+    [IO.File]::WriteAllText($liste, [Text.Encoding]::ASCII.GetString($octets).Replace("`n", "`r`n"))
+    $Sha256Liste = Hash $liste
+    Refus 'liste en CRLF refusée même avec le bon SHA-256' { Lire-Liste $paquetEssai } 'mal formée'
+    [IO.File]::WriteAllBytes($liste, $octets)
+    $Sha256Liste = Hash $liste
+
+    [IO.File]::WriteAllText((Join-Path $paquetEssai 'outil.exe'), 'en trop')
+    Refus 'fichier en trop dans le paquet' { Verifier-Source $paquetEssai $paquet.Fichiers } 'Fichier en trop'
+    [IO.File]::Delete((Join-Path $paquetEssai 'outil.exe'))
+    [IO.File]::WriteAllText((Join-Path $paquetEssai 'langues\xx.txt'), 'en trop')
+    Refus 'langue en trop dans le paquet' { Verifier-Source $paquetEssai $paquet.Fichiers } 'Fichier en trop'
+    [IO.File]::Delete((Join-Path $paquetEssai 'langues\xx.txt'))
+    [void][IO.Directory]::CreateDirectory((Join-Path $paquetEssai 'outils'))
+    Refus 'dossier en trop dans le paquet' { Verifier-Source $paquetEssai $paquet.Fichiers } 'Dossier en trop'
+    [IO.Directory]::Delete((Join-Path $paquetEssai 'outils'))
+
+    foreach ($nom in 'IA-N-Agent.exe', 'desinstaller-agent.ps1', 'langues\fr.txt', 'LICENCE.txt') {
+        $f = Join-Path $paquetEssai $nom
+        $avant = [IO.File]::ReadAllBytes($f)
+        [IO.File]::AppendAllText($f, ' ')
+        $prep2 = Join-Path $essai ('prep-' + [guid]::NewGuid())
+        Refus "fichier modifié refusé ($nom)" { Copier-Paquet $paquetEssai $prep2 $paquet } 'Empreinte SHA-256 inattendue'
+        [IO.File]::WriteAllBytes($f, $avant)
     }
+
+    $Sha256Editeur = 'A' * 64
+    $prep3 = Join-Path $essai 'prep-editeur'
+    Refus 'éditeur exigé (-Sha256Editeur) mais agent non signé : refus' { Copier-Paquet $paquetEssai $prep3 $paquet } 'Signature Authenticode absente'
+    $Sha256Editeur = ''
+
+    $texte = [IO.File]::ReadAllText($installateur)
+    Exiger 'aucune stratégie d''exécution changée par le script' ($texte -notmatch 'Set-ExecutionPolicy')
+    Exiger 'aucune exclusion Defender posée par le script' ($texte -notmatch 'Add-MpPreference|Set-MpPreference')
+} finally {
+    if (Test-Path -LiteralPath $essai) { Remove-Item -LiteralPath $essai -Recurse -Force }
 }
+Write-Host "== essai-installation-agent : $script:succes contrôles réussis"

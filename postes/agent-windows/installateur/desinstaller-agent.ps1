@@ -6,8 +6,10 @@
   Retirer le poste dans le pare-feu avant de confirmer -PosteRetireDeLaBox.
   Lancer la copie installée dans Program Files\IA-N\Agent, en administrateur.
   Les protections Defender restent en place. Sans -Purger, les données locales
-  (dont le jeton, l'état, le journal et les copies locales éventuelles) restent.
-  -Purger efface aussi les copies de secours. Restaurer les fichiers utiles avant.
+  (jeton, état, journal) restent ; -Purger les efface. Dans les deux cas, toute copie
+  de documents laissée par une version d'essai de l'agent est effacée.
+  Aucun certificat n'est exigé : l'exécutable est contrôlé contre la liste du paquet
+  installée avec lui (paquet.sha256, dossier réservé aux administrateurs).
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][switch]$PosteRetireDeLaBox, [switch]$Purger)
@@ -26,20 +28,21 @@ $destination = Join-Path $parent 'Agent'
 $agent = Join-Path $destination 'IA-N-Agent.exe'
 $langues = Join-Path $destination 'langues'
 if ($PSCommandPath -ne (Join-Path $destination 'desinstaller-agent.ps1')) { throw 'Utiliser la copie installée.' }
-foreach ($d in $parent, $destination, $langues, $agent) {
+$liste = Join-Path $destination 'paquet.sha256'
+foreach ($d in $parent, $destination, $langues, $agent, $liste) {
     if ((Test-Path -LiteralPath $d) -and ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint)) {
         throw 'Lien inattendu dans le programme.'
     }
 }
-# Contrôler AVANT tout arrêt du service. L'empreinte est inscrite dans le
-# désinstalleur signé au moment de la construction, jamais lue dans un partage.
-if ((Get-FileHash -LiteralPath $agent -Algorithm SHA256).Hash -ne '@AGENT@') { throw 'Exécutable modifié.' }
-$preuve = Get-AuthenticodeSignature -LiteralPath $agent
-if ($preuve.Status -ne 'Valid') { throw 'Signature de l''agent refusée.' }
-$sha = [Security.Cryptography.SHA256]::Create()
-try { $editeur = [BitConverter]::ToString($sha.ComputeHash($preuve.SignerCertificate.RawData)).Replace('-', '') }
-finally { $sha.Dispose() }
-if ($editeur -ne '@EDITEUR@') { throw 'Éditeur inattendu.' }
+# Contrôler AVANT tout arrêt du service : exécutable et ce script tels que listés à l'installation.
+$attendus = @{}
+foreach ($ligne in [IO.File]::ReadAllLines($liste)) {
+    if ($ligne -cmatch '\A([0-9a-f]{64})  (IA-N-Agent\.exe|desinstaller-agent\.ps1)\z') { $attendus[$Matches[2]] = $Matches[1] }
+}
+if ($attendus.Count -ne 2 -or (Get-FileHash -LiteralPath $agent -Algorithm SHA256).Hash -ne $attendus['IA-N-Agent.exe'] -or
+    (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash -ne $attendus['desinstaller-agent.ps1']) {
+    throw 'Exécutable ou script modifié depuis l''installation.'
+}
 
 function Supprimer-ServiceAgent {
     & (Join-Path ([Environment]::SystemDirectory) 'sc.exe') delete IANAgent | Out-Null
@@ -66,7 +69,7 @@ function Retirer-Installation {
         }
         if (-not [IO.Directory]::GetFileSystemEntries($langues).Length) { [IO.Directory]::Delete($langues) }
     }
-    foreach ($nom in 'LICENCE.txt','COPYING.txt','IA-N-Agent.exe','desinstaller-agent.ps1') {
+    foreach ($nom in 'LICENCE.txt','COPYING.txt','IA-N-Agent.exe','paquet.sha256','desinstaller-agent.ps1') {
         [IO.File]::Delete((Join-Path $destination $nom))
     }
     foreach ($d in $destination, $parent) {

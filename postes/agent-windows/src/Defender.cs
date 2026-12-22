@@ -101,7 +101,7 @@ namespace IAN.Agent
                     if (st == null) { s.Mode = "indisponible"; s.Cfa = "indisponible"; return s; }
                     string mode = Convert.ToString(st["AMRunningMode"]) ?? "";
                     // « Not running » au démarrage de Windows (Defender pas encore prêt) n'est PAS un antivirus tiers
-                    // (essai VM : « Un autre antivirus est actif » après chaque redémarrage, Defender non réglé 1 h)
+                    // (sinon : « Un autre antivirus est actif » après chaque redémarrage, Defender non réglé pendant 1 h)
                     s.Mode = mode == "" ? "inconnu" : mode.Equals("Normal", StringComparison.OrdinalIgnoreCase) ? "normal"
                            : mode.IndexOf("Passive", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
                            : mode.IndexOf("EDR", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
@@ -220,11 +220,13 @@ namespace IAN.Agent
             if (ids.Count > 0 && Appeler("Add", new Dictionary<string, object> {
                     { "AttackSurfaceReductionRules_Ids", ids.ToArray() }, { "AttackSurfaceReductionRules_Actions", acts.ToArray() } }))
                 faits.Add("asr:" + ids.Count);
-            // Un audit, un nom de RMM ou un chemin transmis par le boîtier ne doit jamais créer
-            // d'exclusion ASR ou CFA. Seul l'agent installé et signé doit entretenir les appâts.
+            // Un audit, un nom de RMM ou un chemin transmis par le boîtier ne crée jamais d'exclusion ASR ou CFA.
+            // Seul l'agent lui-même, installé dans Program Files (écriture réservée aux administrateurs, sans lien),
+            // est ajouté aux applications autorisées de l'accès contrôlé aux dossiers, comme en 0.4.1 : il doit pouvoir
+            // reposer ses appâts dans Documents. Aucune signature exigée (l'intégrité du paquet est vérifiée à l'installation).
             string installe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"IA-N\Agent\IA-N-Agent.exe");
             if (s.CfaValeur >= 0 && string.Equals(agent, installe, StringComparison.OrdinalIgnoreCase) &&
-                Outils.SansLien(Path.GetDirectoryName(agent)) && !Outils.EstLien(agent) && Processus.Authentique(agent) &&
+                Outils.SansLien(Path.GetDirectoryName(agent)) && !Outils.EstLien(agent) &&
                 Appeler("Add", new Dictionary<string, object> { { "ControlledFolderAccessAllowedApplications", new[] { agent } } }))
                 faits.Add("cfa_agent");
             if (s.Falsification == false) Journal.Ecrire(Langues.T("defender.falsification_off"));
@@ -232,7 +234,7 @@ namespace IAN.Agent
         }
 
         /// <summary>Bloque = Defender a réellement bloqué (1121, 1123) ; Detection = logiciel malveillant détecté (1116, 1117) :
-        /// jamais une proposition « Autoriser » (essai VM 07/12/2026 : le rançongiciel bloqué en 1123 était proposé).</summary>
+        /// jamais une proposition « Autoriser » (un rançongiciel bloqué en 1123 ne doit jamais être proposé).</summary>
         public class Audit { public string Regle, Chemin; public bool Bloque, Detection; }
 
         /// <summary>Événements Defender « aurait bloqué » / « a bloqué » (ASR 1121/1122, dossiers 1123/1124) et détections
