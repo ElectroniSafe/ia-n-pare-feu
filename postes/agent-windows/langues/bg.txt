@@ -18,7 +18,6 @@ incident.non_identifie=неразпозната
 incident.arret_fait=Програмата е спряна.
 incident.arret_echec=Програмата не можа да бъде спряна.
 incident.arret_systeme=Това е системна програма: не е спряна.
-incident.arret_liste_blanche=Това е програма за отдалечен достъп: не е спряна.
 incident.arret_inconnu=Програмата не можа да бъде разпозната.
 incident.arret_non_tente=Не е правен опит за спиране на програмата.
 incident.acquitte=Инцидентът е обработен от администратора: компютърът отново се счита за здрав.

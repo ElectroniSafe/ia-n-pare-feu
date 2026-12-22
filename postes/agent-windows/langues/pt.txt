@@ -18,7 +18,6 @@ incident.non_identifie=não identificado
 incident.arret_fait=O programa foi parado.
 incident.arret_echec=Não foi possível parar o programa.
 incident.arret_systeme=É um programa do sistema: não foi parado.
-incident.arret_liste_blanche=É um programa de controlo remoto: não foi parado.
 incident.arret_inconnu=Não foi possível identificar o programa.
 incident.arret_non_tente=O agente não tentou parar o programa.
 incident.acquitte=Incidente tratado pelo administrador: o posto volta a ser considerado saudável.

@@ -18,7 +18,6 @@ incident.non_identifie=nicht erkannt
 incident.arret_fait=Das Programm wurde beendet.
 incident.arret_echec=Das Programm konnte nicht beendet werden.
 incident.arret_systeme=Es ist ein Systemprogramm: Es wurde nicht beendet.
-incident.arret_liste_blanche=Es ist eine Fernwartungssoftware: Sie wurde nicht beendet.
 incident.arret_inconnu=Das Programm konnte nicht erkannt werden.
 incident.arret_non_tente=Der Agent hat nicht versucht, das Programm zu beenden.
 incident.acquitte=Vorfall vom Administrator bearbeitet: Der Arbeitsplatz gilt wieder als in Ordnung.

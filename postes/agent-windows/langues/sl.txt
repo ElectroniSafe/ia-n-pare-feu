@@ -18,7 +18,6 @@ incident.non_identifie=ni prepoznan
 incident.arret_fait=Program je bil ustavljen.
 incident.arret_echec=Programa ni bilo mogoče ustaviti.
 incident.arret_systeme=To je sistemski program: ni bil ustavljen.
-incident.arret_liste_blanche=To je program za oddaljeni dostop: ni bil ustavljen.
 incident.arret_inconnu=Programa ni bilo mogoče prepoznati.
 incident.arret_non_tente=Agent ni poskušal ustaviti programa.
 incident.acquitte=Incident je obravnaval skrbnik: računalnik znova velja za varnega.

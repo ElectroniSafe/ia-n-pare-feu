@@ -18,7 +18,6 @@ incident.non_identifie=neidentificat
 incident.arret_fait=Programul a fost oprit.
 incident.arret_echec=Programul nu a putut fi oprit.
 incident.arret_systeme=Este un program de sistem: nu a fost oprit.
-incident.arret_liste_blanche=Este un program de control de la distanță: nu a fost oprit.
 incident.arret_inconnu=Programul nu a putut fi identificat.
 incident.arret_non_tente=Agentul nu a încercat să oprească programul.
 incident.acquitte=Incident tratat de administrator: calculatorul este din nou considerat sănătos.

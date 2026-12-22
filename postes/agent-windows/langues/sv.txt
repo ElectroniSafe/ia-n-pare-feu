@@ -18,7 +18,6 @@ incident.non_identifie=inte identifierat
 incident.arret_fait=Programmet stoppades.
 incident.arret_echec=Programmet kunde inte stoppas.
 incident.arret_systeme=Det är ett systemprogram: det stoppades inte.
-incident.arret_liste_blanche=Det är ett program för fjärrsupport: det stoppades inte.
 incident.arret_inconnu=Programmet kunde inte identifieras.
 incident.arret_non_tente=Agenten försökte inte stoppa programmet.
 incident.acquitte=Incidenten har hanterats av administratören: datorn anses åter vara frisk.

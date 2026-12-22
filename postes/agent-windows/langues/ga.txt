@@ -18,7 +18,6 @@ incident.non_identifie=gan aithint
 incident.arret_fait=Stopadh an ríomhchlár.
 incident.arret_echec=Níorbh fhéidir an ríomhchlár a stopadh.
 incident.arret_systeme=Is ríomhchlár córais é: níor stopadh é.
-incident.arret_liste_blanche=Is bogearraí cianrochtana iad: níor stopadh iad.
 incident.arret_inconnu=Níorbh fhéidir an ríomhchlár a aithint.
 incident.arret_non_tente=Ní dhearna an gníomhaire iarracht an ríomhchlár a stopadh.
 incident.acquitte=Láimhseáil an riarthóir an teagmhas: meastar go bhfuil an ríomhaire slán arís.

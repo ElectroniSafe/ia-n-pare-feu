@@ -18,7 +18,6 @@ incident.non_identifie=tunnistamaton
 incident.arret_fait=Ohjelma pysäytettiin.
 incident.arret_echec=Ohjelmaa ei voitu pysäyttää.
 incident.arret_systeme=Kyseessä on järjestelmän ohjelma: sitä ei pysäytetty.
-incident.arret_liste_blanche=Kyseessä on etätukiohjelma: sitä ei pysäytetty.
 incident.arret_inconnu=Ohjelmaa ei voitu tunnistaa.
 incident.arret_non_tente=Agentti ei yrittänyt pysäyttää ohjelmaa.
 incident.acquitte=Ylläpitäjä on käsitellyt tapahtuman: tietokonetta pidetään taas kunnossa olevana.

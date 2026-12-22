@@ -18,7 +18,6 @@ incident.non_identifie=neatpažinta
 incident.arret_fait=Programa sustabdyta.
 incident.arret_echec=Programos nepavyko sustabdyti.
 incident.arret_systeme=Tai sistemos programa: ji nebuvo sustabdyta.
-incident.arret_liste_blanche=Tai nuotolinės prieigos programa: ji nebuvo sustabdyta.
 incident.arret_inconnu=Programos nepavyko atpažinti.
 incident.arret_non_tente=Agentas nebandė sustabdyti programos.
 incident.acquitte=Incidentą sutvarkė administratorius: kompiuteris vėl laikomas sveiku.

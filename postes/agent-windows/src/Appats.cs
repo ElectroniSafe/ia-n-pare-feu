@@ -184,13 +184,21 @@ namespace IAN.Agent
                         var rafale = new Rafale();
                         w = new FileSystemWatcher(dossier) { IncludeSubdirectories = lieu != "amovible", InternalBufferSize = 16384,
                             NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
-                        w.Changed += (s, e) => { if (EstAppat(e.Name)) Evenement(w, "appat_modifie", dossier, e.Name); };
+                        // Fichier ordinaire écrit ou renommé : chemin noté en mémoire pour l'identification du fautif.
+                        w.Changed += (s, e) => {
+                            if (EstAppat(e.Name)) Evenement(w, "appat_modifie", dossier, e.Name);
+                            else Processus.NoterEcriture(e.FullPath);
+                        };
                         w.Deleted += (s, e) => { if (EstAppat(e.Name)) Evenement(w, "appat_supprime", dossier, e.Name); };
                         w.Renamed += (s, e) => {
                             if (EstAppat(e.OldName)) Evenement(w, "appat_renomme", dossier, e.OldName);
                             else if (EstAppat(e.Name)) Evenement(w, "appat_renomme", dossier, e.Name);
-                            else if (rafale.Renommage(e.OldName, e.Name, horloge.ElapsedMilliseconds))
-                                Evenement(w, Rafale.Type, dossier, "");
+                            else
+                            {
+                                Processus.NoterEcriture(e.FullPath);
+                                if (rafale.Renommage(e.OldName, e.Name, horloge.ElapsedMilliseconds))
+                                    Evenement(w, Rafale.Type, dossier, "");
+                            }
                         };
                         w.Error += (s, e) => Perte(dossier, w);
                         veilleurs[dossier] = w;

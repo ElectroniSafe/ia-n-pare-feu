@@ -18,7 +18,6 @@ incident.non_identifie=non identifié
 incident.arret_fait=Le programme a été arrêté.
 incident.arret_echec=Le programme n'a pas pu être arrêté.
 incident.arret_systeme=C'est un programme du système : il n'a pas été arrêté.
-incident.arret_liste_blanche=C'est un logiciel de prise en main à distance : il n'a pas été arrêté.
 incident.arret_inconnu=Le programme n'a pas pu être identifié.
 incident.arret_non_tente=L’agent n’a pas tenté d’arrêter le programme.
 incident.acquitte=Incident traité par l'administrateur : le poste est de nouveau considéré comme sain.

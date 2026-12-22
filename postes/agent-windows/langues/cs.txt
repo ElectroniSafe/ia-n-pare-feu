@@ -18,7 +18,6 @@ incident.non_identifie=nerozpoznán
 incident.arret_fait=Program byl zastaven.
 incident.arret_echec=Program se nepodařilo zastavit.
 incident.arret_systeme=Je to systémový program: nebyl zastaven.
-incident.arret_liste_blanche=Je to program pro vzdálenou správu: nebyl zastaven.
 incident.arret_inconnu=Program se nepodařilo rozpoznat.
 incident.arret_non_tente=Agent se nepokusil program zastavit.
 incident.acquitte=Incident vyřešen správcem: počítač je znovu považován za bezpečný.

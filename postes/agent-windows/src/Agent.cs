@@ -28,7 +28,7 @@ namespace IAN.Agent
         PareFeu.Lecture pareFeu;
         string box = "", poste = "", empreinte = "", jeton = "";
         int port = 8444;
-        bool pfOk;
+        bool pfOk, auditArret;
         long posRefus = -1;
         readonly Dictionary<string, int> refus = new Dictionary<string, int>();
         public bool Appaire { get { return poste.Length > 0 && jeton.Length > 0; } }
@@ -51,6 +51,9 @@ namespace IAN.Agent
             }
             else empreinte = Reseau.Normaliser(empreinte);
             Langues.Charger(Json.Texte(c, "langue", ""));
+            // Complément facultatif à la mesure des écritures : preuve lue dans l'audit Windows (4663). Éteint par défaut ;
+            // l'administrateur l'active ici après avoir lui-même réglé l'audit. L'agent ne touche jamais à l'audit.
+            auditArret = Json.Booleen(c, "arret_audit", false);
             jeton = Reseau.LireJeton();
             etat = EtatAgent.Charger();
             lock (etat.Verrou) etat.D.Remove("asr_map");   // plus de correspondance empreinte → chemin en clair
@@ -225,7 +228,7 @@ namespace IAN.Agent
             {
                 try
                 {
-                    var preuve = Processus.Identifier(chemin, maintenant);
+                    var preuve = Processus.Identifier(chemin, maintenant, auditArret);
                     if (lectureSeule) resultat = "non_tente";
                     else if (preuve != null)
                     {

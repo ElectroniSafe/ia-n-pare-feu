@@ -18,7 +18,6 @@ incident.non_identifie=tuvastamata
 incident.arret_fait=Programm peatati.
 incident.arret_echec=Programmi ei õnnestunud peatada.
 incident.arret_systeme=See on süsteemi programm: seda ei peatatud.
-incident.arret_liste_blanche=See on kaugtoe programm: seda ei peatatud.
 incident.arret_inconnu=Programmi ei õnnestunud tuvastada.
 incident.arret_non_tente=Agent ei proovinud programmi peatada.
 incident.acquitte=Administraator on intsidendi lahendanud: arvutit peetakse taas korras olevaks.

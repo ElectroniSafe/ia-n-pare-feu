@@ -18,7 +18,6 @@ incident.non_identifie=azonosítatlan
 incident.arret_fait=A program leállítva.
 incident.arret_echec=A programot nem sikerült leállítani.
 incident.arret_systeme=Ez egy rendszerprogram: nem lett leállítva.
-incident.arret_liste_blanche=Ez egy távsegítő program: nem lett leállítva.
 incident.arret_inconnu=A programot nem sikerült azonosítani.
 incident.arret_non_tente=Az ügynök nem kísérelte meg a program leállítását.
 incident.acquitte=Az incidenst a rendszergazda kezelte: a gép ismét rendben lévőnek számít.

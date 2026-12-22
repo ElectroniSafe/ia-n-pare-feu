@@ -18,7 +18,6 @@ incident.non_identifie=mhux identifikat
 incident.arret_fait=Il-programm twaqqaf.
 incident.arret_echec=Il-programm ma setax jitwaqqaf.
 incident.arret_systeme=Huwa programm tas-sistema: ma twaqqafx.
-incident.arret_liste_blanche=Huwa softwer għall-aċċess mill-bogħod: ma twaqqafx.
 incident.arret_inconnu=Il-programm ma setax jiġi identifikat.
 incident.arret_non_tente=L-aġent ma ppruvax iwaqqaf il-programm.
 incident.acquitte=Inċident ittrattat mill-amministratur: il-kompjuter jerġa' jitqies f'saħħtu.

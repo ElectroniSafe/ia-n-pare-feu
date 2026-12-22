@@ -1,6 +1,6 @@
 // IA-N Pare-feu — banc non privilégié de l'agent Windows. GPL-3.0-or-later.
 // Uniquement des fichiers synthétiques dans un dossier temporaire créé par cet essai.
-// Aucun réseau, processus arrêté, service, changement de règle Windows ou de stratégie d'audit.
+// Aucun réseau, service, changement de règle Windows ou de stratégie d'audit. Seul processus arrêté : le programme d'essai lancé par ce banc.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -164,6 +164,48 @@ namespace IAN.Agent
             Exiger(!Processus.Correspond(e, 100, t, image, 0, false), "session service");
             Exiger(!Processus.Correspond(e, 100, t, image, 1, true), "processus critique");
             Exiger(!Processus.Correspond(e, 100, t, image + ".autre", 1, false), "image différente");
+            // Plafond de lecture du journal : la preuve trouvée est rendue, même après plus de 256 événements.
+            var serie = new List<Processus.Ecriture>();
+            for (int i = 0; i < 300; i++) serie.Add(i % 3 == 0 ? e : null);
+            Exiger(Processus.Choisir(serie) == e, "preuve rendue au-delà de 256 événements");
+            serie.Add(new Processus.Ecriture { Pid = 101, Image = image, Instant = t });
+            Exiger(Processus.Choisir(serie) == null, "deux programmes : aucune attribution");
+            var mesure = new Processus.Ecriture { Pid = 100, Image = image, Instant = t, Mesure = true };
+            Exiger(Processus.Correspond(mesure, 100, t.AddSeconds(-1), image, 0, false), "mesure : session de service admise (0.4.1)");
+            Exiger(!Processus.Correspond(mesure, 100, t, image, 0, true), "mesure : processus critique exclu");
+        }
+
+        // Mesure des écritures, sans audit Windows : un programme d'essai (copie de ce banc, non signée, hors de Windows)
+        // tient et écrit un fichier ; il doit être désigné puis arrêté. Seul ce programme d'essai est arrêté.
+        static void Mesure(string chemin)
+        {
+            string fichier = Path.Combine(chemin, "appat-mesure.pdf");
+            File.WriteAllBytes(fichier, new byte[4096]);
+            var depart = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--ecrire \"" + fichier + "\"")
+                { UseShellExecute = false, CreateNoWindow = true };
+            using (var ecrivain = Process.Start(depart))
+            {
+                try
+                {
+                    var chrono = Stopwatch.StartNew();
+                    int pid = 0;
+                    while (pid != ecrivain.Id && chrono.ElapsedMilliseconds < 10000) { Thread.Sleep(200); pid = Processus.Mesurer(fichier); }
+                    Exiger(pid == ecrivain.Id, "mesure : programme qui tient l'appât désigné sans audit");
+                    var e = Processus.Identifier(fichier, DateTime.UtcNow, false);
+                    Exiger(e != null && e.Mesure && e.Pid == ecrivain.Id, "identification par défaut = mesure");
+                    string nom;
+                    Exiger(Processus.Arreter(e, out nom) == "fait" && ecrivain.WaitForExit(8000), "programme d'essai arrêté");
+                    Console.WriteLine("Mesure : désigné puis arrêté en {0} ms", chrono.ElapsedMilliseconds);
+                }
+                finally { if (!ecrivain.HasExited) ecrivain.Kill(); }
+            }
+        }
+
+        static int Ecrire(string fichier)
+        {
+            using (var f = new FileStream(fichier, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                for (int i = 0; i < 600; i++) { f.Position = 0; f.Write(new byte[4096], 0, 4096); f.Flush(true); Thread.Sleep(50); }
+            return 0;
         }
 
         static void Politiques()
@@ -231,8 +273,9 @@ namespace IAN.Agent
             Console.WriteLine("Lot synthétique : {0} -> {1} octets, {2} incidents", brut, taille, incidents.Count);
         }
 
-        public static int Main()
+        public static int Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "--ecrire") return Ecrire(args[1]);
             string dossier = Path.Combine(Path.GetTempPath(), "IAN-essai-" + Guid.NewGuid().ToString("N"));
             Environment.SetEnvironmentVariable("IANPF_AGENT_DOSSIER", dossier);
             Directory.CreateDirectory(dossier);
@@ -241,6 +284,7 @@ namespace IAN.Agent
                 Fenetres();
                 Notifications(dossier);
                 Attribution();
+                Mesure(dossier);
                 Politiques();
                 Charge();
                 RestesCopie(dossier);

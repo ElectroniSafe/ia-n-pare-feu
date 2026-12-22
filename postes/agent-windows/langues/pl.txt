@@ -18,7 +18,6 @@ incident.non_identifie=nierozpoznany
 incident.arret_fait=Program został zatrzymany.
 incident.arret_echec=Nie udało się zatrzymać programu.
 incident.arret_systeme=To program systemowy: nie został zatrzymany.
-incident.arret_liste_blanche=To program do zdalnego dostępu: nie został zatrzymany.
 incident.arret_inconnu=Nie udało się rozpoznać programu.
 incident.arret_non_tente=Agent nie próbował zatrzymać programu.
 incident.acquitte=Incydent obsłużony przez administratora: komputer znów jest uznawany za bezpieczny.

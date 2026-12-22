@@ -18,7 +18,6 @@ incident.non_identifie=nav identificēta
 incident.arret_fait=Programma ir apturēta.
 incident.arret_echec=Programmu neizdevās apturēt.
 incident.arret_systeme=Tā ir sistēmas programma: tā netika apturēta.
-incident.arret_liste_blanche=Tā ir attālās piekļuves programma: tā netika apturēta.
 incident.arret_inconnu=Programmu neizdevās identificēt.
 incident.arret_non_tente=Aģents nemēģināja apturēt programmu.
 incident.acquitte=Incidentu ir apstrādājis administrators: dators atkal tiek uzskatīts par veselu.
