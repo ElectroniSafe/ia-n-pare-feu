@@ -21,5 +21,6 @@ incident.arret_systeme=To je sistemski program: ni bil ustavljen.
 incident.arret_inconnu=Programa ni bilo mogoče prepoznati.
 incident.arret_non_tente=Agent ni poskušal ustaviti programa.
 incident.acquitte=Incident je obravnaval skrbnik: računalnik znova velja za varnega.
+rafale.journal=V nadzorovanih mapah so bila zaznana zaporedna preimenovanja: opozorilo poslano požarnemu zidu IA-N, na tem računalniku ni bilo ukrepov.
 dossier.refuse=Mapa s podatki zavrnjena: {0} ({1}). Agent se ne zažene. Skrbnik mora mapo izbrisati in agenta znova namestiti.
 config.refusee=Konfiguracija agenta zavrnjena (neveljaven naslov, vrata ali prstni odtis požarnega zidu): računalnik je treba znova seznaniti.

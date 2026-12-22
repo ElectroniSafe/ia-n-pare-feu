@@ -21,5 +21,6 @@ incident.arret_systeme=Ez egy rendszerprogram: nem lett leállítva.
 incident.arret_inconnu=A programot nem sikerült azonosítani.
 incident.arret_non_tente=Az ügynök nem kísérelte meg a program leállítását.
 incident.acquitte=Az incidenst a rendszergazda kezelte: a gép ismét rendben lévőnek számít.
+rafale.journal=Sorozatos átnevezések a figyelt mappákban: riasztás elküldve az IA-N tűzfalnak, ezen a számítógépen nem történt beavatkozás.
 dossier.refuse=Az adatmappa elutasítva: {0} ({1}). Az ügynök nem indul el. Egy rendszergazdának törölnie kell a mappát, majd újra kell telepítenie az ügynököt.
 config.refusee=Az ügynök beállítása elutasítva (az IA-N tűzfal címe, portja vagy ujjlenyomata érvénytelen): a számítógépet újra párosítani kell.

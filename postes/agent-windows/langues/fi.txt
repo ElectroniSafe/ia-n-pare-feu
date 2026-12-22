@@ -21,5 +21,6 @@ incident.arret_systeme=Kyseessä on järjestelmän ohjelma: sitä ei pysäytetty
 incident.arret_inconnu=Ohjelmaa ei voitu tunnistaa.
 incident.arret_non_tente=Agentti ei yrittänyt pysäyttää ohjelmaa.
 incident.acquitte=Ylläpitäjä on käsitellyt tapahtuman: tietokonetta pidetään taas kunnossa olevana.
+rafale.journal=Valvotuissa kansioissa havaittiin sarja uudelleennimeämisiä: hälytys lähetetty IA-N-palomuurille, tällä tietokoneella ei tehty mitään.
 dossier.refuse=Tietokansio hylätty: {0} ({1}). Agentti ei käynnisty. Järjestelmänvalvojan on poistettava kansio ja asennettava agentti uudelleen.
 config.refusee=Agentin asetukset hylätty (IA-N-palomuurin osoite, portti tai sormenjälki virheellinen): tietokone on yhdistettävä uudelleen.

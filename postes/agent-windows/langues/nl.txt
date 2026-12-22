@@ -21,5 +21,6 @@ incident.arret_systeme=Het is een systeemprogramma: het is niet gestopt.
 incident.arret_inconnu=Het programma kon niet worden herkend.
 incident.arret_non_tente=De agent heeft niet geprobeerd het programma te stoppen.
 incident.acquitte=Incident afgehandeld door de beheerder: de werkplek wordt weer als gezond beschouwd.
+rafale.journal=Reeks hernoemingen gedetecteerd in de bewaakte mappen: waarschuwing naar de IA-N-firewall gestuurd, geen actie op deze computer.
 dossier.refuse=Gegevensmap geweigerd: {0} ({1}). De agent start niet. Een beheerder moet deze map verwijderen en de agent opnieuw installeren.
 config.refusee=Agentconfiguratie geweigerd (ongeldig adres, poort of vingerafdruk van de firewall): de computer moet opnieuw gekoppeld worden.

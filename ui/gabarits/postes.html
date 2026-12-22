@@ -78,6 +78,13 @@
         <form method="post" action="/postes/liberer" class="ligne">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ip" value="{{ p.ip }}">
           <button class="bouton principal">{{ _('postes.bouton.liberer') }}</button>
+          {% if p.isole_jusqu %}<small class="doux">{{ _('postes.isole_jusqu', quand=p.isole_jusqu) }}</small>{% endif %}
+        </form>
+        {% elif p.incident_ouvert %}
+        <form method="post" action="/postes/poste" class="ligne">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
+          <input type="hidden" name="quoi" value="acquitter"><input type="hidden" name="incident" value="{{ p.incident_ouvert }}">
+          <button class="bouton principal">{{ _('postes.incident_vu') }}</button>
         </form>
         {% endif %}
         {% if p.approuve == false %}
@@ -123,12 +130,7 @@
             <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form></li>
       {% endfor %}
       {% for e in p.asr_audit %}
-        <li>{{ _('postes.prop.asr', exe=e.exe) }} <small class="doux"><code>{{ e.regle }}</code></small>
-          {% if p.exclusions_anciennes %}
-          <form method="post" action="/postes/poste" class="ligne">
-            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
-            <input type="hidden" name="quoi" value="autoriser_asr"><input type="hidden" name="h" value="{{ e.h }}">
-            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form>{% endif %}</li>
+        <li>{{ _('postes.prop.asr', exe=e.exe) }} <small class="doux"><code>{{ e.regle }}</code></small></li>
       {% endfor %}
       </ul>
       {% endif %}
@@ -228,6 +230,13 @@
     <label>{{ _('postes.reg.apprentissage') }}<input type="number" name="apprentissage" min="0" max="60" value="{{ reglages.apprentissage_jours if reglages.apprentissage_jours is defined else 7 }}"></label>
     <label class="option"><input type="checkbox" name="isoler_compromis" value="1" {% if reglages.isoler_compromis != false %}checked{% endif %}><span>{{ _('postes.reg.isoler_compromis') }}</span></label>
     <label class="option"><input type="checkbox" name="isoler_muet" value="1" {% if reglages.isoler_muet != false %}checked{% endif %}><span>{{ _('postes.reg.isoler_muet') }}</span></label>
+    <label>{{ _('postes.rafale_reglages') }}
+      <input type="number" name="rafale_seuil" min="4" max="64" value="{{ reglages.rafale_seuil or 8 }}">
+      <input type="number" name="rafale_fenetre_s" min="2" max="60" value="{{ reglages.rafale_fenetre_s or 5 }}"></label>
+    <label class="option"><input type="checkbox" name="isoler_rafale" value="1" {% if reglages.isoler_rafale %}checked{% endif %}><span>{{ _('postes.isoler_rafale') }}</span></label>
+    <label>{{ _('postes.rafale_convergence') }}
+      <input type="number" name="rafale_signaux" min="2" max="10" value="{{ reglages.rafale_signaux or 2 }}">
+      <input type="number" name="rafale_convergence_min" min="1" max="120" value="{{ reglages.rafale_convergence_min or 10 }}"></label>
   </section>
   <div class="form-actions"><button class="bouton principal">{{ _('postes.bouton.enregistrer') }}</button></div>
 </form>

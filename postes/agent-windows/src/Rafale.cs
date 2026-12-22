@@ -9,9 +9,19 @@ namespace IAN.Agent
     /// Signal spécifique : ajout d'un même suffixe à plusieurs types de documents distincts.</summary>
     internal sealed class Rafale
     {
-        internal const int Seuil = 8, Maximum = 128;
-        internal const long FenetreMs = 5000;
+        internal const int Maximum = 128;
         internal const string Type = "renommages_masse";
+        // Réglables depuis la box (« rafale » : seuil, fenetre_s), mêmes bornes que la box ; hors bornes : défaut.
+        internal const int SeuilDefaut = 8, SeuilMin = 4, SeuilMax = 64, FenetreDefautS = 5, FenetreMinS = 2, FenetreMaxS = 60;
+        static volatile int seuil = SeuilDefaut, fenetreMs = FenetreDefautS * 1000;
+        internal static int Seuil { get { return seuil; } }
+        internal static long FenetreMs { get { return fenetreMs; } }
+
+        internal static void Regler(long nombre, long secondes)
+        {
+            seuil = nombre >= SeuilMin && nombre <= SeuilMax ? (int)nombre : SeuilDefaut;
+            fenetreMs = (secondes >= FenetreMinS && secondes <= FenetreMaxS ? (int)secondes : FenetreDefautS) * 1000;
+        }
         static readonly HashSet<string> Documents = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             ".doc", ".docx", ".docm", ".xls", ".xlsx", ".xlsm", ".ppt", ".pptx", ".pdf", ".odt", ".ods",
             ".odp", ".rtf", ".csv", ".txt", ".jpg", ".jpeg", ".png", ".dwg", ".dxf", ".mdb", ".accdb" };
@@ -39,9 +49,10 @@ namespace IAN.Agent
             if (Usuels.Contains(suffixe) || Documents.Contains(suffixe)) return false;
             string ext = Path.GetExtension(avant);
             if (!Documents.Contains(ext) || Path.GetFileName(avant).StartsWith("~$", StringComparison.Ordinal)) return false;
+            long fenetre = FenetreMs;
             lock (traces)
             {
-                while (traces.Count > 0 && (ms - traces.Peek().Temps > FenetreMs || ms < traces.Peek().Temps))
+                while (traces.Count > 0 && (ms - traces.Peek().Temps > fenetre || ms < traces.Peek().Temps))
                     traces.Dequeue();
                 int n = 1;
                 bool mixte = false;

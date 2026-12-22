@@ -21,5 +21,6 @@ incident.arret_systeme=Det är ett systemprogram: det stoppades inte.
 incident.arret_inconnu=Programmet kunde inte identifieras.
 incident.arret_non_tente=Agenten försökte inte stoppa programmet.
 incident.acquitte=Incidenten har hanterats av administratören: datorn anses åter vara frisk.
+rafale.journal=Serievisa namnbyten upptäcktes i de övervakade mapparna: varning skickad till IA-N-brandväggen, ingen åtgärd på den här datorn.
 dossier.refuse=Datamappen avvisades: {0} ({1}). Agenten startar inte. En administratör måste ta bort mappen och installera om agenten.
 config.refusee=Agentens konfiguration avvisades (ogiltig adress, port eller fingeravtryck för brandväggen): datorn måste parkopplas igen.

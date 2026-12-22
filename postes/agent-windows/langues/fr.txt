@@ -21,5 +21,6 @@ incident.arret_systeme=C'est un programme du système : il n'a pas été arrêt�
 incident.arret_inconnu=Le programme n'a pas pu être identifié.
 incident.arret_non_tente=L’agent n’a pas tenté d’arrêter le programme.
 incident.acquitte=Incident traité par l'administrateur : le poste est de nouveau considéré comme sain.
+rafale.journal=Renommages en série détectés dans les dossiers surveillés : alerte envoyée au pare-feu IA-N, aucune action sur ce poste.
 dossier.refuse=Dossier de données refusé : {0} ({1}). L'agent ne démarre pas. Un administrateur doit supprimer ce dossier puis réinstaller l'agent.
 config.refusee=Configuration de l'agent refusée (adresse, port ou empreinte du pare-feu IA-N invalide) : poste à appairer de nouveau.

@@ -21,5 +21,6 @@ incident.arret_systeme=To je program sustava: nije zaustavljen.
 incident.arret_inconnu=Program nije bilo moguće prepoznati.
 incident.arret_non_tente=Agent nije pokušao zaustaviti program.
 incident.acquitte=Incident je riješio administrator: računalo se ponovno smatra ispravnim.
+rafale.journal=U nadziranim mapama otkrivena su serijska preimenovanja: upozorenje je poslano vatrozidu IA-N, na ovom računalu ništa nije poduzeto.
 dossier.refuse=Mapa s podacima odbijena: {0} ({1}). Agent se ne pokreće. Administrator mora izbrisati mapu i ponovno instalirati agenta.
 config.refusee=Konfiguracija agenta odbijena (neispravna adresa, priključak ili otisak vatrozida): računalo treba ponovno upariti.

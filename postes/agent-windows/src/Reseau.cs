@@ -175,7 +175,10 @@ namespace IAN.Agent
         public string Box = "";
         public int[] Heures = { 7, 20 }, Jours = { 1, 2, 3, 4, 5 };
         public long Acquitte, Isolement;
+        /// <summary>Heure (poste) de la dernière réponse valide de la box : la règle SMB d'isolement en dépend.</summary>
+        public long Reponse;
         public int Intervalle = 60;
+        public long RafaleSeuil = Rafale.SeuilDefaut, RafaleFenetreS = Rafale.FenetreDefautS;
 
         public static Reglages Depuis(Dictionary<string, object> d, Reglages ancien)
         {
@@ -206,6 +209,10 @@ namespace IAN.Agent
             }
             r.Acquitte = Math.Max(0, Json.Entier(d, "acquitte", 0));
             r.Isolement = Json.Entier(d, "incident_isole", 0);
+            var rf = Json.Objet(d, "rafale");
+            long rs = Json.Entier(rf, "seuil", Rafale.SeuilDefaut), rw = Json.Entier(rf, "fenetre_s", Rafale.FenetreDefautS);
+            r.RafaleSeuil = rs >= Rafale.SeuilMin && rs <= Rafale.SeuilMax ? rs : Rafale.SeuilDefaut;
+            r.RafaleFenetreS = rw >= Rafale.FenetreMinS && rw <= Rafale.FenetreMaxS ? rw : Rafale.FenetreDefautS;
             long iv = Json.Entier(d, "intervalle", 60);
             r.Intervalle = iv >= 30 && iv <= 600 ? (int)iv : 60;
             return r;

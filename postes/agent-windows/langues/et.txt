@@ -21,5 +21,6 @@ incident.arret_systeme=See on süsteemi programm: seda ei peatatud.
 incident.arret_inconnu=Programmi ei õnnestunud tuvastada.
 incident.arret_non_tente=Agent ei proovinud programmi peatada.
 incident.acquitte=Administraator on intsidendi lahendanud: arvutit peetakse taas korras olevaks.
+rafale.journal=Jälgitavates kaustades tuvastati järjestikused ümbernimetamised: hoiatus saadeti IA-N tulemüürile, selles arvutis midagi ei tehtud.
 dossier.refuse=Andmekaust tagasi lükatud: {0} ({1}). Agent ei käivitu. Administraator peab kausta kustutama ja agendi uuesti installima.
 config.refusee=Agendi seadistus tagasi lükatud (IA-N tulemüüri aadress, port või sõrmejälg vigane): arvuti tuleb uuesti siduda.

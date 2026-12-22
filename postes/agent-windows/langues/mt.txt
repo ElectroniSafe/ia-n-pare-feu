@@ -21,5 +21,6 @@ incident.arret_systeme=Huwa programm tas-sistema: ma twaqqafx.
 incident.arret_inconnu=Il-programm ma setax jiġi identifikat.
 incident.arret_non_tente=L-aġent ma ppruvax iwaqqaf il-programm.
 incident.acquitte=Inċident ittrattat mill-amministratur: il-kompjuter jerġa' jitqies f'saħħtu.
+rafale.journal=Instabu bdil ta' ismijiet f'serje fil-folders sorveljati: twissija mibgħuta lill-firewall IA-N, l-ebda azzjoni fuq dan il-kompjuter.
 dossier.refuse=Il-folder tad-data ġie rifjutat: {0} ({1}). L-aġent ma jibdiex. Amministratur irid iħassar dan il-folder u jerġa' jinstalla l-aġent.
 config.refusee=Il-konfigurazzjoni tal-aġent ġiet rifjutata (indirizz, port jew marka tal-firewall mhux validi): il-kompjuter irid jerġa' jitqabbad.

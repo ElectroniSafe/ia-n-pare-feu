@@ -21,5 +21,6 @@ incident.arret_systeme=To program systemowy: nie został zatrzymany.
 incident.arret_inconnu=Nie udało się rozpoznać programu.
 incident.arret_non_tente=Agent nie próbował zatrzymać programu.
 incident.acquitte=Incydent obsłużony przez administratora: komputer znów jest uznawany za bezpieczny.
+rafale.journal=W monitorowanych folderach wykryto seryjne zmiany nazw: alert wysłany do zapory IA-N, na tym komputerze nie podjęto żadnych działań.
 dossier.refuse=Folder danych odrzucony: {0} ({1}). Agent nie uruchamia się. Administrator musi usunąć ten folder i ponownie zainstalować agenta.
 config.refusee=Konfiguracja agenta odrzucona (nieprawidłowy adres, port lub odcisk zapory): komputer trzeba sparować ponownie.

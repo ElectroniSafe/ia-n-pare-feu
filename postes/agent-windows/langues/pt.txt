@@ -21,5 +21,6 @@ incident.arret_systeme=É um programa do sistema: não foi parado.
 incident.arret_inconnu=Não foi possível identificar o programa.
 incident.arret_non_tente=O agente não tentou parar o programa.
 incident.acquitte=Incidente tratado pelo administrador: o posto volta a ser considerado saudável.
+rafale.journal=Mudanças de nome em série detetadas nas pastas vigiadas: alerta enviado à firewall IA-N, nenhuma ação neste computador.
 dossier.refuse=Pasta de dados recusada: {0} ({1}). O agente não arranca. Um administrador deve eliminar esta pasta e reinstalar o agente.
 config.refusee=Configuração do agente recusada (endereço, porta ou impressão digital da firewall inválidos): o computador tem de ser emparelhado de novo.

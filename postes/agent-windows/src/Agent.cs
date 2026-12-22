@@ -58,6 +58,8 @@ namespace IAN.Agent
             etat = EtatAgent.Charger();
             lock (etat.Verrou) etat.D.Remove("asr_map");   // plus de correspondance empreinte → chemin en clair
             reg = Reglages.Depuis(Json.Objet(etat.D, "reglages"), null);
+            reg.Reponse = etat.Entier("reglages_recus", 0);
+            Rafale.Regler(reg.RafaleSeuil, reg.RafaleFenetreS);
             if (IncidentsOuverts().Count > 0) relances = 6;
             obs = new Observation(etat);
             string pref = Json.Texte(etat.D, "prefixe_appats", "");
@@ -106,6 +108,8 @@ namespace IAN.Agent
         /// <summary>Toutes les 10 min : appâts, Defender, pare-feu, journaux « audit » et refus.</summary>
         void Entretien()
         {
+            lock (etat.Verrou)
+                if (PurgerIncidents(etat.ListeObj("incidents"), Outils.Maintenant())) etat.Sauver();
             appats.Entretenir();
             bool app = Apprentissage;
             // Defender
@@ -117,7 +121,7 @@ namespace IAN.Agent
                 // l'agent lui-même n'est jamais proposé comme exception (une exclusion ASR vaut pour TOUTES les règles)
                 if (string.Equals(a.Chemin, moi, StringComparison.OrdinalIgnoreCase)) continue;
                 // détecté par Defender, ou réellement BLOQUÉ par Defender (1121/1123 : c'est Defender qui a eu raison) :
-                // jamais proposé à l'autorisation (essai VM 07/12/2026 : rançongiciel bloqué proposé avec « Autoriser »)
+                // jamais proposé à l'autorisation (un rançongiciel bloqué ne doit jamais apparaître comme programme à autoriser)
                 if (a.Detection || a.Bloque) { NoterSuspect(a.Chemin); continue; }
                 string h = Outils.Sha256Hex(a.Chemin.ToLowerInvariant()).Substring(0, 16);
                 lock (etat.Verrou)
@@ -188,11 +192,23 @@ namespace IAN.Agent
             {
                 var configuration = reg;
                 var locaux = IncidentsOuverts().ConvertAll(i => Json.Entier(i, "id", 0));
-                bool voulu = PareFeu.Confirme(posteClient, lectureSeule, configuration.Isolement, configuration.Acquitte, locaux);
+                bool voulu = PareFeu.Confirme(posteClient, lectureSeule, configuration.Isolement, configuration.Acquitte, locaux,
+                                              configuration.Reponse, Outils.Maintenant());
                 if (smbActif == voulu) return;
                 if (PareFeu.IsolerSmb(voulu)) smbActif = voulu;
                 else Journal.Evenement("IA-N SMB : échec du changement de règle.", EventLogEntryType.Warning, 104);
             }
+        }
+
+        internal const long INCIDENTS_JOURS = 90;
+
+        /// <summary>Durée de conservation des incidents sur le poste : 90 jours, comme sur la box. Vrai si retrait.</summary>
+        internal static bool PurgerIncidents(List<object> l, long maintenant)
+        {
+            return l.RemoveAll(o => {
+                var d = o as Dictionary<string, object>;
+                return d == null || maintenant - Json.Entier(d, "heure", 0) > INCIDENTS_JOURS * 86400;
+            }) > 0;
         }
 
         internal static void AjouterIncident(List<object> l, Dictionary<string, object> inc, long isole)
@@ -239,10 +255,19 @@ namespace IAN.Agent
                 catch (Exception e) { Journal.Ecrire("attribution : " + e.GetType().Name); }
                 lock (etat.Verrou) { inc["processus"] = nom; inc["arret"] = resultat; etat.Sauver(); }
             }
-            string texte = Langues.T("incident.texte", nom.Length > 0 ? nom : Langues.T("incident.non_identifie"),
-                                     Langues.T("incident.arret_" + resultat));
-            Journal.Evenement(type + " : " + texte, EventLogEntryType.Error, 100);
-            Prevenir(Langues.T("incident.titre"), texte);
+            if (rafale)
+            {
+                // Renommages en série : simple alerte envoyée à la box. Aucune fenêtre, aucun message « rançongiciel »
+                // à l'utilisateur, aucune action locale ; la box seule peut décider d'isoler (signaux convergents).
+                Journal.Evenement(Langues.T("rafale.journal"), EventLogEntryType.Warning, 105);
+            }
+            else
+            {
+                string texte = Langues.T("incident.texte", nom.Length > 0 ? nom : Langues.T("incident.non_identifie"),
+                                         Langues.T("incident.arret_" + resultat));
+                Journal.Evenement(type + " : " + texte, EventLogEntryType.Error, 100);
+                Prevenir(Langues.T("incident.titre"), texte);
+            }
             // Deuxième battement : résultat local et confirmation éventuelle de l'isolement par le surveillant.
             if (!arret.WaitOne(1500)) Battre();
         }
@@ -332,7 +357,14 @@ namespace IAN.Agent
             lock (refus) Deduire(refus, (List<Dictionary<string, object>>)corps["blocages"]);
             obs.Confirmer((List<Dictionary<string, object>>)a["entrants"], (List<Dictionary<string, object>>)corps["prises_en_main"]);
             lock (etat.Verrou)
-                foreach (object o in (List<object>)a["asr_audit"]) etat.ListeObj("asr_props").Remove(o);
+                foreach (object o in (List<object>)a["asr_audit"])
+                {
+                    var e = (Dictionary<string, object>)o;
+                    etat.ListeObj("asr_props").RemoveAll(x => {
+                        var d = x as Dictionary<string, object>;
+                        return d != null && Json.Texte(d, "regle", "") == (string)e["regle"] && Json.Texte(d, "exe", "") == (string)e["exe"];
+                    });
+                }
         }
 
         public Dictionary<string, object> Corps()
@@ -345,8 +377,15 @@ namespace IAN.Agent
             {
                 foreach (var kv in refus) { if (blocs.Count == 50) break; string[] p = kv.Key.Split('|'); blocs.Add(new Dictionary<string, object> { { "ip", p[0] }, { "service", p[1] }, { "n", kv.Value } }); }
             }
-            List<object> asr;
-            lock (etat.Verrou) asr = new List<object>(etat.ListeObj("asr_props"));
+            // Règles ASR en audit : règle et nom du programme seulement. L'empreinte de chemin (« h ») reste sur le poste
+            // (dédoublonnage local, programmes suspects) : la box n'en a aucun usage et ne la reçoit plus.
+            var asr = new List<object>();
+            lock (etat.Verrou)
+                foreach (object o in etat.ListeObj("asr_props"))
+                {
+                    var p = o as Dictionary<string, object>;
+                    if (p != null) asr.Add(new Dictionary<string, object> { { "regle", Json.Texte(p, "regle", "") }, { "exe", Json.Texte(p, "exe", "") } });
+                }
             return new Dictionary<string, object> {
                 { "v", 1 }, { "poste", poste }, { "seq", etat.Suivant("seq") },
                 { "etat", inc.Count > 0 ? "compromis" : "sain" }, { "agent", Programme.VERSION },
@@ -387,6 +426,9 @@ namespace IAN.Agent
                     bool avant = Apprentissage;
                     string permisesAvant = string.Join(",", reg.Permises());
                     reg = Reglages.Depuis(rep, reg);
+                    reg.Reponse = Outils.Maintenant();
+                    etat.Mettre("reglages_recus", reg.Reponse);
+                    Rafale.Regler(reg.RafaleSeuil, reg.RafaleFenetreS);
                     // fin d'apprentissage ou liste d'adresses changée dans la box : appliqué dans la seconde,
                     // pas au prochain entretien (jusqu'à 10 min ; essai VM : « appliquées » annoncé sans aucune règle)
                     if (avant != Apprentissage || permisesAvant != string.Join(",", reg.Permises())) entretienDemande = true;

@@ -48,6 +48,25 @@ namespace IAN.Agent
             }
             Exiger(f.Nombre == Rafale.Maximum, "mémoire bornée pour un lot homogène");
             Exiger(!f.Renommage(null, "test", 0) && !f.Renommage("test", null, 0), "événement incomplet");
+            // Activité légitime : export daté d'un même type et rotation numérotée de journaux, 8 fichiers chacun.
+            f = new Rafale();
+            for (int i = 0; i < 8; i++)
+            {
+                string csv = "export-" + i + ".csv";
+                if (f.Renommage(csv, csv + ".20261222", i * 10) || f.Renommage("trace-" + i + ".log", "trace-" + i + ".log.1", i * 10 + 1))
+                    throw new Exception("export daté ou rotation classés comme rafale");
+            }
+            // Réglages de la box : bornés, hors bornes = défaut.
+            Rafale.Regler(4, 2);
+            Exiger(Rafale.Seuil == 4 && Rafale.FenetreMs == 2000, "seuil et fenêtre réglés depuis la box");
+            f = new Rafale();
+            for (int i = 0; i < 3; i++) Exiger(!f.Renommage(Nom(i), Nom(i) + ".simule", i), "seuil réglé : pas avant");
+            Exiger(f.Renommage(Nom(3), Nom(3) + ".simule", 3), "seuil réglé atteint");
+            Rafale.Regler(1, 3600);
+            Exiger(Rafale.Seuil == Rafale.SeuilDefaut && Rafale.FenetreMs == Rafale.FenetreDefautS * 1000, "hors bornes : défaut");
+            Rafale.Regler(Rafale.SeuilDefaut, Rafale.FenetreDefautS);
+            var reg = Reglages.Depuis(new Objet { { "rafale", new Objet { { "seuil", 65 }, { "fenetre_s", 60 } } } }, null);
+            Exiger(reg.RafaleSeuil == Rafale.SeuilDefaut && reg.RafaleFenetreS == 60, "bornes côté agent");
         }
 
         static void Notifications(string chemin)
@@ -226,12 +245,18 @@ namespace IAN.Agent
             Observation.Compter(compteurs, "lot-0", int.MaxValue);
             Exiger(compteurs.Count == 512 && compteurs["lot-0"] == 100000, "compteurs hors ligne bornés");
             long[] locaux = { 7, 9 };
-            Exiger(PareFeu.Confirme(true, false, 9, 7, locaux), "isolement du même incident");
-            Exiger(!PareFeu.Confirme(false, false, 9, 7, locaux), "pas de blocage sur serveur");
-            Exiger(!PareFeu.Confirme(true, false, 9, 9, locaux), "acquittement");
-            Exiger(!PareFeu.Confirme(true, false, 8, 7, locaux), "aucune preuve locale correspondante");
-            Exiger(!PareFeu.Confirme(true, true, 9, 7, locaux), "lecture seule");
-            Exiger(!PareFeu.Confirme(true, false, 0, 0, locaux), "aucune décision");
+            const long T = 1800000000, R = T - 60;
+            Exiger(PareFeu.Confirme(true, false, 9, 7, locaux, R, T), "isolement du même incident");
+            Exiger(!PareFeu.Confirme(false, false, 9, 7, locaux, R, T), "pas de blocage sur serveur");
+            Exiger(!PareFeu.Confirme(true, false, 9, 9, locaux, R, T), "acquittement");
+            Exiger(!PareFeu.Confirme(true, false, 8, 7, locaux, R, T), "aucune preuve locale correspondante");
+            Exiger(!PareFeu.Confirme(true, true, 9, 7, locaux, R, T), "lecture seule");
+            Exiger(!PareFeu.Confirme(true, false, 0, 0, locaux, R, T), "aucune décision");
+            Exiger(PareFeu.Confirme(true, false, 9, 7, locaux, T - PareFeu.SMB_SANS_BOX_S, T) &&
+                !PareFeu.Confirme(true, false, 9, 7, locaux, T - PareFeu.SMB_SANS_BOX_S - 1, T) &&
+                !PareFeu.Confirme(true, false, 9, 7, locaux, 0, T), "règle SMB retirée si la box ne répond plus depuis 1 h");
+            var vieux = new List<object> { new Objet { { "id", 1 }, { "heure", T - 91 * 86400 } }, new Objet { { "id", 2 }, { "heure", T - 89 * 86400 } } };
+            Exiger(Moteur.PurgerIncidents(vieux, T) && vieux.Count == 1 && !Moteur.PurgerIncidents(vieux, T), "incidents purgés après 90 jours");
             Exiger(PareFeu.RegleActive("IANagent-SMB-Bloquer", true, 1, 0, 6, int.MaxValue, "139,445"), "règle active");
             Exiger(!PareFeu.RegleActive("IANagent-SMB-Bloquer", false, 1, 0, 6, int.MaxValue, "139,445"), "règle désactivée");
             Exiger(!PareFeu.RegleActive("IANagent-SMB-Bloquer", true, 1, 1, 6, int.MaxValue, "139,445"), "autorisation ignorée");

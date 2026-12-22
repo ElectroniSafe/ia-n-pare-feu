@@ -21,5 +21,6 @@ incident.arret_systeme=Is ríomhchlár córais é: níor stopadh é.
 incident.arret_inconnu=Níorbh fhéidir an ríomhchlár a aithint.
 incident.arret_non_tente=Ní dhearna an gníomhaire iarracht an ríomhchlár a stopadh.
 incident.acquitte=Láimhseáil an riarthóir an teagmhas: meastar go bhfuil an ríomhaire slán arís.
+rafale.journal=Braitheadh athainmniú sraithe sna fillteáin faoi fhaire: foláireamh seolta chuig balla dóiteáin IA-N, gan aon ghníomh ar an ríomhaire seo.
 dossier.refuse=Diúltaíodh don fhillteán sonraí: {0} ({1}). Ní thosaíonn an gníomhaire. Ní mór do riarthóir an fillteán a scriosadh agus an gníomhaire a athshuiteáil.
 config.refusee=Diúltaíodh do chumraíocht an ghníomhaire (seoladh, port nó méarlorg neamhbhailí an bhalla dóiteáin IA-N): ní mór an ríomhaire a phéireáil arís.

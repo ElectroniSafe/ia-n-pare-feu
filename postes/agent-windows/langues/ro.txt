@@ -21,5 +21,6 @@ incident.arret_systeme=Este un program de sistem: nu a fost oprit.
 incident.arret_inconnu=Programul nu a putut fi identificat.
 incident.arret_non_tente=Agentul nu a încercat să oprească programul.
 incident.acquitte=Incident tratat de administrator: calculatorul este din nou considerat sănătos.
+rafale.journal=Redenumiri în serie detectate în folderele supravegheate: alertă trimisă către firewall-ul IA-N, nicio acțiune pe acest computer.
 dossier.refuse=Dosarul de date a fost refuzat: {0} ({1}). Agentul nu pornește. Un administrator trebuie să șteargă dosarul și să reinstaleze agentul.
 config.refusee=Configurația agentului a fost refuzată (adresă, port sau amprentă nevalide ale firewallului): computerul trebuie asociat din nou.

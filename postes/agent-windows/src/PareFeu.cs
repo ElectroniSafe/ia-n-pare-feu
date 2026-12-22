@@ -82,9 +82,15 @@ namespace IAN.Agent
         }
 
         // L'agent vérifie l'identifiant local avant d'agir. Aucun port, chemin ou programme reçu du réseau.
-        internal static bool Confirme(bool poste, bool lectureSeule, long incident, long acquitte, IEnumerable<long> locaux)
+        /// <summary>Durée maximale de la règle SMB locale sans nouvelle de la box : passé ce délai, la règle est retirée
+        /// (la box seule décide de l'isolement ; un isolement qu'elle ne confirme plus ne dure pas indéfiniment).</summary>
+        internal const long SMB_SANS_BOX_S = 3600;
+
+        internal static bool Confirme(bool poste, bool lectureSeule, long incident, long acquitte, IEnumerable<long> locaux,
+                                      long reponse, long maintenant)
         {
             if (!poste || lectureSeule || incident <= 0 || incident <= acquitte) return false;
+            if (reponse <= 0 || maintenant - reponse > SMB_SANS_BOX_S || reponse - maintenant > 300) return false;
             foreach (long id in locaux) if (id == incident) return true;
             return false;
         }

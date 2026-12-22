@@ -21,5 +21,6 @@ incident.arret_systeme=Je to systémový program: nebyl zastaven.
 incident.arret_inconnu=Program se nepodařilo rozpoznat.
 incident.arret_non_tente=Agent se nepokusil program zastavit.
 incident.acquitte=Incident vyřešen správcem: počítač je znovu považován za bezpečný.
+rafale.journal=Ve sledovaných složkách bylo zjištěno hromadné přejmenování: upozornění odesláno do brány firewall IA-N, na tomto počítači se nic neprovádí.
 dossier.refuse=Datová složka odmítnuta: {0} ({1}). Agent se nespustí. Správce musí tuto složku smazat a agenta přeinstalovat.
 config.refusee=Konfigurace agenta odmítnuta (neplatná adresa, port nebo otisk počítače s bránou firewall): počítač je nutné znovu spárovat.

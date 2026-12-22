@@ -21,5 +21,6 @@ incident.arret_systeme=Tai sistemos programa: ji nebuvo sustabdyta.
 incident.arret_inconnu=Programos nepavyko atpažinti.
 incident.arret_non_tente=Agentas nebandė sustabdyti programos.
 incident.acquitte=Incidentą sutvarkė administratorius: kompiuteris vėl laikomas sveiku.
+rafale.journal=Stebimuose aplankuose aptikti serijiniai pervadinimai: įspėjimas išsiųstas IA-N užkardai, šiame kompiuteryje veiksmų nesiimta.
 dossier.refuse=Duomenų aplankas atmestas: {0} ({1}). Agentas nepasileidžia. Administratorius turi ištrinti aplanką ir iš naujo įdiegti agentą.
 config.refusee=Agento konfigūracija atmesta (neteisingas IA-N ugniasienės adresas, prievadas ar kontrolinis kodas): kompiuterį reikia susieti iš naujo.

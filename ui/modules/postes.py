@@ -12,7 +12,6 @@ MENU = [("/postes", "postes.menu")]
 OPS_OK = ("code", "enregistre", "libere", "retire")
 ERREURS = ("adresse", "confirmer", "echec")
 RE_POSTE = re.compile(r"p[0-9a-f]{10}")
-RE_H = re.compile(r"[0-9a-f]{16}")
 RE_ID = re.compile(r"[A-HJ-NP-Z2-9]{4}")
 RE_NOM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}")
 SERVICES = ("smb", "netbios", "rdp", "winrm", "rpc", "vnc", "autre")
@@ -21,11 +20,12 @@ CHAMPS_ENVOYES = [
     ("seq", "compteur de messages"), ("etat", "sain | compromis"), ("agent", "version de l'agent"),
     ("systeme", "version de Windows (ex. 10.0.22631)"),
     ("defender", "temps_reel, cloud, cfa, asr {bloque, audit, arret}, falsification, mode, signatures_jours, strategie"),
-    ("pare_feu", "regles (apprentissage | appliquees | erreur), profils_actifs, doublon_script"),
+    ("pare_feu", "regles (apprentissage | appliquees | erreur | serveur), profils_actifs, doublon_script"),
     ("appats", "poses, surveilles (nombres)"),
-    ("incidents", "id, type, lieu (documents | bureau | amovible), processus (nom du programme fautif), arret, heure"),
+    ("incidents", "id, type (appat_modifie | appat_renomme | appat_supprime | renommages_masse), lieu (documents | bureau | amovible), "
+                  "processus (nom du programme fautif), arret, heure"),
     ("prises_en_main", "outil (catalogue fixe), evt (premiere_fois | hors_heures | hors_liste), heure"),
-    ("apprentissage", "entrants [ip locale, service, n], asr_audit [regle, exe, h], outils_vus [catalogue]"),
+    ("apprentissage", "entrants [ip locale, service, n], asr_audit [regle, exe], outils_vus [catalogue]"),
     ("blocages", "ip locale, service, n"),
 ]
 
@@ -105,8 +105,16 @@ def brancher(app, o):
                            delai_min=5)
         q = req.query_params
         isolees = o.charger_etat().get("isolees", {})
+        t = time.time()
         for p in r.get("postes", []):
-            p["isolee"] = p.get("ip", "") in isolees
+            iso = isolees.get(p.get("ip", ""))
+            fin = iso.get("jusqu", 0) if isinstance(iso, dict) else 0
+            # isolement limité dans le temps (renommages en série) : échéance affichée, rien après échéance
+            p["isolee"] = isinstance(iso, dict) and (not fin or fin > t)
+            p["isole_jusqu"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(fin)) if p["isolee"] and fin else ""
+            ids = [i.get("id") for i in p.get("incidents", []) if isinstance(i.get("id"), int)]
+            p["incident_ouvert"] = max(ids) if ids and max(ids) > max(p.get("vu_admin", 0) or 0, 0) and not p["isolee"] \
+                and p.get("etat") == "compromis" else 0
             for i in p.get("incidents", []):
                 h = i.get("heure", 0)
                 i["quand"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(h)) if isinstance(h, int) and h > 0 else "?"
@@ -185,6 +193,12 @@ def brancher(app, o):
         reg["apprentissage_jours"] = entier(f, "apprentissage", 0, 60, 7)
         reg["isoler_compromis"] = f.get("isoler_compromis") == "1"
         reg["isoler_muet"] = f.get("isoler_muet") == "1"
+        reg["isoler_rafale"] = f.get("isoler_rafale") == "1"
+        # mêmes bornes que la box (agent/ianpf_postes.py) ; hors bornes : valeur par défaut
+        reg["rafale_seuil"] = entier(f, "rafale_seuil", 4, 64, 8)
+        reg["rafale_fenetre_s"] = entier(f, "rafale_fenetre_s", 2, 60, 5)
+        reg["rafale_signaux"] = entier(f, "rafale_signaux", 2, 10, 2)
+        reg["rafale_convergence_min"] = entier(f, "rafale_convergence_min", 1, 120, 10)
         r = await o.action_sensible(req, s, f, "postes", {"op": "reglages", "reglages": reg}, delai=20)
         if r.get("ok"):
             await asyncio.to_thread(o.evenement, "info", "admin", o.ip_client(req), "msg.config", "administrateur",
@@ -209,16 +223,18 @@ def brancher(app, o):
             if not ip_lan(f.get("ip", "")):
                 return o.RedirectResponse("/postes?e=adresse", 303)
             p["ip"] = f["ip"]
-        elif quoi == "autoriser_asr":
-            if not RE_H.fullmatch(f.get("h", "")):
+        elif quoi == "acquitter":
+            # « Incident vu » : alerte seule acquittée (numéro revalidé par la box)
+            n = entier(f, "incident", 1, 2 ** 31 - 1, 0)
+            if not n:
                 return o.RedirectResponse("/postes?e=echec", 303)
-            p["h"] = f["h"]
+            p["incident"] = n
         elif quoi == "prolonger_apprentissage":
             p["jours"] = 7
         elif quoi == "retirer":
             if f.get("confirmer") != "oui":
                 return o.RedirectResponse("/postes?e=confirmer", 303)
-        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par code de déploiement (D-VPN-2)
+        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par un code de déploiement
             return o.RedirectResponse("/postes?e=echec", 303)
         r = await o.action_sensible(req, s, f, "postes", p, delai=20)
         ok = "retire" if quoi == "retirer" else "enregistre"

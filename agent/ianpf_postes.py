@@ -72,13 +72,18 @@ VERIF_ISOLEMENTS_S = 60
 IPS_PAR_MAC_MAX = 4               # adresses IPv4 apprises par adresse matérielle ET par port (src_lien, 10 min)
 IPS_PAR_MAC_RAPPEL = 6 * 3600     # même machine signalée de nouveau au plus toutes les 6 h (ou si elle prend encore plus)
 INCIDENTS_MAX = 20
+INCIDENTS_JOURS = 90        # incidents gardés 90 jours au plus (ici et sur le poste), même non acquittés
+# Renommages en série : alerte seule par défaut. Bornes des réglages (mêmes bornes côté agent, Rafale.cs / Reseau.cs).
+RAFALE_SEUIL = (4, 64, 8)              # fichiers renommés avec le même suffixe…
+RAFALE_FENETRE_S = (2, 60, 5)          # … en ce nombre de secondes, sur le poste
+RAFALE_SIGNAUX = (2, 10, 2)            # isolement facultatif : signaux convergents exigés (rafales et appâts touchés)…
+RAFALE_CONVERGENCE_MIN = (1, 120, 10)  # … dans cette fenêtre (minutes)
 PROPOSITIONS_MAX = 100
 BLOCAGES_MAX = 50
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 RE_POSTE = re.compile(r"p[0-9a-f]{10}")
 RE_NOM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}")
 RE_EXE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,63}\.(exe|com|scr|dll|ps1|bat|cmd|js|vbs|msi)", re.I)
-RE_H = re.compile(r"[0-9a-f]{16}")
 RE_GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 RE_VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 RE_SYSTEME = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4,6}")
@@ -133,7 +138,26 @@ REGLAGES_DEFAUT = {
     "jours": [1, 2, 3, 4, 5],        # 1 = lundi
     "isoler_compromis": True,
     "isoler_muet": True,
+    # renommages en série : alerte seule par défaut ; isolement seulement si l'administrateur le coche ET si
+    # plusieurs signaux convergent dans la fenêtre ; isolement alors limité (force « faible » : 4 h au plus)
+    "isoler_rafale": False,
+    "rafale_seuil": RAFALE_SEUIL[2],
+    "rafale_fenetre_s": RAFALE_FENETRE_S[2],
+    "rafale_signaux": RAFALE_SIGNAUX[2],
+    "rafale_convergence_min": RAFALE_CONVERGENCE_MIN[2],
+    # moment où l'isolement a été (re)coché : les incidents reçus avant n'isolent jamais
+    "isoler_compromis_depuis": 0,
+    "isoler_rafale_depuis": 0,
 }
+
+BORNES_RAFALE = {"rafale_seuil": RAFALE_SEUIL, "rafale_fenetre_s": RAFALE_FENETRE_S,
+                 "rafale_signaux": RAFALE_SIGNAUX, "rafale_convergence_min": RAFALE_CONVERGENCE_MIN}
+
+
+def entier_borne(v, bornes):
+    """Valeur entière dans ses bornes, sinon la valeur par défaut."""
+    mini, maxi, defaut = bornes
+    return v if isinstance(v, int) and not isinstance(v, bool) and mini <= v <= maxi else defaut
 
 
 # ------------------------------------------------------------------ fichiers
@@ -264,6 +288,12 @@ def reglages():
     r["jours"] = sorted({x for x in jo if isinstance(x, int) and 1 <= x <= 7}) if isinstance(jo, list) else [1, 2, 3, 4, 5]
     for k in ("isoler_compromis", "isoler_muet"):
         r[k] = brut.get(k, True) is not False
+    r["isoler_rafale"] = brut.get("isoler_rafale") is True
+    for k, bornes in BORNES_RAFALE.items():
+        r[k] = entier_borne(brut.get(k), bornes)
+    for k in ("isoler_compromis_depuis", "isoler_rafale_depuis"):
+        v = brut.get(k, 0)
+        r[k] = int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 2 ** 40 else 0
     return r
 
 
@@ -357,8 +387,9 @@ def valider_battement(b):
     asr_a = []
     for e in (a.get("asr_audit") if isinstance(a.get("asr_audit"), list) else [])[:50]:
         if isinstance(e, dict) and isinstance(e.get("regle"), str) and RE_GUID.fullmatch(e["regle"]) \
-                and isinstance(e.get("exe"), str) and RE_EXE.fullmatch(e["exe"]) and isinstance(e.get("h"), str) and RE_H.fullmatch(e["h"]):
-            asr_a.append({"regle": e["regle"], "exe": e["exe"], "h": e["h"]})
+                and isinstance(e.get("exe"), str) and RE_EXE.fullmatch(e["exe"]):
+            # l'empreinte de chemin « h » des agents 0.4.0/0.4.1 n'est plus gardée : aucun usage depuis la 0.4.2
+            asr_a.append({"regle": e["regle"], "exe": e["exe"]})
         else:
             ign += 1
     vus = [o for o in (a.get("outils_vus") if isinstance(a.get("outils_vus"), list) else [])[:40] if o in OUTILS]
@@ -571,6 +602,13 @@ def appliquer_decisions():
         ETAT.p.pop(pid)
         ETAT.sale = True
         journaliser("info", "msg.poste_retire", pid, poste=pid)
+    # durée de conservation : postes qui ne battent plus compris, au plus une passe par heure
+    t = maintenant()
+    if t - _PURGE[0] > 3600:
+        _PURGE[0] = t
+        for x in ETAT.p.values():
+            if isinstance(x, dict) and purger_incidents(x, t):
+                ETAT.sale = True
 
 
 def reponse_reglages(pid, p):
@@ -582,12 +620,13 @@ def reponse_reglages(pid, p):
         fin = p.get("cree", maintenant()) + r["apprentissage_jours"] * 86400
     surv = CACHE_SURV.get()
     acq = surv.get("acquitte", {}).get(pid, 0) if isinstance(surv.get("acquitte"), dict) else 0
+    acq = max(acq if isinstance(acq, int) else 0, incident_vu(d))
     # La règle SMB du poste ne peut suivre qu'un isolement déjà décidé par le surveillant
     # pour CET incident et CETTE adresse. Pas de nouvelle instruction ni de port fourni par le serveur.
     isoles = surv.get("isoles")
     iso = isoles.get(pid) if isinstance(isoles, dict) else None
     numero = 0
-    if isinstance(iso, dict) and iso.get("motif") == "compromis" and iso.get("ip") == p.get("ip"):
+    if isinstance(iso, dict) and iso.get("motif") in ("compromis", "rafale") and iso.get("ip") == p.get("ip"):
         numero = _entier(iso.get("incident"), 1, 2 ** 31) or 0
     box_ip = conf().get("BOX_IP", "")
     # un poste appairé par un code de déploiement (lisible dans un script GPO), pas encore approuvé
@@ -597,9 +636,38 @@ def reponse_reglages(pid, p):
             "outils_autorises": r["outils"], "admins": [] if cache else r["admins"], "serveurs": [] if cache else r["serveurs"],
             "exceptions": [] if cache else sorted(set(r["exceptions"]) | set(liste_ip(d.get("exceptions", []))))[:256],
             "box": box_ip if ip_lan(box_ip) else "", "heures": r["heures"], "jours": r["jours"],
-            "asr_autorises": [h for h in d.get("asr", []) if isinstance(h, str) and RE_H.fullmatch(h)][:100]
-            if exclusions_anciennes(p) and isinstance(d.get("asr", []), list) else [],
-            "incident_isole": numero, "acquitte": acq if isinstance(acq, int) else 0}
+            # plus aucune exclusion Defender poussée, même aux agents 0.4.0 et 0.4.1 (liste toujours vide)
+            "asr_autorises": [],
+            "rafale": {"seuil": r["rafale_seuil"], "fenetre_s": r["rafale_fenetre_s"]},
+            "incident_isole": numero, "acquitte": acq}
+
+
+def incident_vu(d):
+    """Dernier incident marqué « vu » par l'administrateur (alerte seule, sans isolement)."""
+    v = d.get("vu") if isinstance(d, dict) else None
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2 ** 31 else 0
+
+
+def recu(i):
+    """Heure de RÉCEPTION d'un incident par la box (horloge de la box) ; à défaut, heure annoncée par le poste."""
+    for k in ("recu", "heure"):
+        v = i.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            return v
+    return 0
+
+
+def purger_incidents(p, t):
+    """Durée de conservation des incidents (INCIDENTS_JOURS), acquittés ou non. Vrai si quelque chose a été retiré."""
+    l = p.get("incidents") if isinstance(p.get("incidents"), list) else []
+    garde = [i for i in l if isinstance(i, dict) and recu(i) > t - INCIDENTS_JOURS * 86400]
+    if len(garde) != len(l):
+        p["incidents"] = garde
+        return True
+    return False
+
+
+_PURGE = [0.0]
 
 
 def fusionner(liste_ancienne, nouveaux, cles, maxi):
@@ -719,24 +787,30 @@ def traiter(chemin, ip, corps, autorisation):
             if b["etat"] == "sain":
                 p["vu_sain"] = int(maintenant())
             anciens = {i.get("id"): i for i in p.get("incidents", []) if isinstance(i, dict)}
+            # un incident déjà purgé (durée de conservation) ou plus ancien que le dernier connu n'est jamais repris
+            plus_haut = p.get("incident_max") if isinstance(p.get("incident_max"), int) else max(
+                [k for k in anciens if isinstance(k, int)] or [0])
+            nouveaux = [i for i in b["incidents"] if i["id"] not in anciens and i["id"] > plus_haut]
+            p["incident_max"] = max([plus_haut] + [i["id"] for i in nouveaux])
             for i in b["incidents"]:
-                if i["id"] not in anciens and i["type"] == "renommages_masse":
+                if i in nouveaux and i["type"] == "renommages_masse":
                     journaliser("critique", "msg.poste_rafale", ip, poste=p.get("nom", pid), lieu=i["lieu"])
-                elif i["id"] not in anciens:
+                elif i in nouveaux:
                     journaliser("critique", "msg.poste_incident", ip, poste=p.get("nom", pid), processus=i["processus"] or "?",
                                 lieu=i["lieu"], arret=i["arret"])
-                elif anciens[i["id"]].get("arret") == "en_cours" and i["arret"] != "en_cours":
+                elif i["id"] in anciens and anciens[i["id"]].get("arret") == "en_cours" and i["arret"] != "en_cours":
                     # incident déjà connu, complété par l'agent (programme identifié, arrêt fait ou non)
                     anciens[i["id"]].update(processus=i["processus"], arret=i["arret"])
                     journaliser("critique", "msg.poste_incident", ip, poste=p.get("nom", pid), processus=i["processus"] or "?",
                                 lieu=i["lieu"], arret=i["arret"])
-            p["incidents"] = (p.get("incidents", []) + [i for i in b["incidents"] if i["id"] not in anciens])[-INCIDENTS_MAX:]
+            p["incidents"] = (p.get("incidents", []) + [dict(i, recu=int(maintenant())) for i in nouveaux])[-INCIDENTS_MAX:]
+            purger_incidents(p, maintenant())
             for e in b["prises_en_main"]:
                 journaliser("important", "msg.poste_pem_" + e["evt"], ip, poste=p.get("nom", pid),
                             outil=OUTILS[e["outil"]][0], heure=e["heure"])
             a = b["apprentissage"]
             p["propositions"] = fusionner(p.get("propositions", []), a["entrants"], ("ip", "service"), PROPOSITIONS_MAX)
-            p["asr_audit"] = fusionner(p.get("asr_audit", []), [dict(e, n=1) for e in a["asr_audit"]], ("h", "regle"), PROPOSITIONS_MAX)
+            p["asr_audit"] = fusionner(p.get("asr_audit", []), [dict(e, n=1) for e in a["asr_audit"]], ("exe", "regle"), PROPOSITIONS_MAX)
             p["outils_vus"] = sorted(set(p.get("outils_vus", [])) | set(a["outils_vus"]))[:40]
             p["blocages"] = fusionner(p.get("blocages", []), b["blocages"], ("ip", "service"), BLOCAGES_MAX)
             if ign:
@@ -1255,7 +1329,7 @@ def postes_lus():
                     "vu_sain": p.get("vu_sain") if isinstance(p.get("vu_sain"), (int, float)) else 0,
                     "arret": p.get("arret") if p.get("arret") in ARRETS else "",
                     "arret_ts": p.get("arret_ts") if isinstance(p.get("arret_ts"), (int, float)) else 0,
-                    "incidents": inc}
+                    "incidents": inc, "vu_admin": incident_vu(dec.get(pid))}
     return out
 
 
@@ -1291,6 +1365,27 @@ def relayer_journal():
         C.evenement(e["gravite"], "poste", machine if C.ipv4(machine) else "box", e["cle"], auteur="box", **params)
 
 
+def decider(ouverts, r, t):
+    """Décision d'isolement sur les incidents non acquittés d'un poste. Renvoie (motif, incident) ou None (alerte seule).
+    - appât touché : isolement fort si « Isoler un poste attaqué » est coché (et l'incident reçu après l'avoir coché) ;
+    - renommages en série : jamais seuls, même répétés (un long renommage en lot légitime produit une rafale toutes les
+      30 s). Isolement seulement si « isoler_rafale » est coché et qu'au moins rafale_signaux signaux convergent dans
+      les rafale_convergence_min dernières minutes, dont au moins une rafale ET au moins un appât touché. Tous reçus
+      après que la case a été cochée."""
+    appats = [i for i in ouverts if i.get("type") != "renommages_masse"]
+    if r["isoler_compromis"]:
+        recents = [i for i in appats if recu(i) >= r["isoler_compromis_depuis"]]
+        if recents:
+            return "compromis", recents[-1]
+    if r["isoler_rafale"]:
+        depuis = max(t - r["rafale_convergence_min"] * 60, r["isoler_rafale_depuis"])
+        signaux = [i for i in ouverts if recu(i) >= depuis]
+        rafales = [i for i in signaux if i.get("type") == "renommages_masse"]
+        if rafales and len(rafales) < len(signaux) and len(signaux) >= r["rafale_signaux"]:
+            return "rafale", rafales[-1]
+    return None
+
+
 def surveillant(une_fois=False, depart=None):
     depart = maintenant() if depart is None else depart   # délai de grâce au démarrage (box redémarrée)
     s = lire_json(SURV, {})
@@ -1312,11 +1407,13 @@ def surveillant(une_fois=False, depart=None):
         # 1. libérations faites par l'administrateur (bouton « libérer » existant) -> incidents acquittés
         for pid in list(s["isoles"]):
             v = s["isoles"][pid]
-            if pid not in postes or v.get("ip") not in isolees:
+            iso = isolees.get(v.get("ip"))
+            # isolement limité dans le temps (renommages en série) arrivé à échéance = libéré, comme par le bouton
+            if pid not in postes or not isinstance(iso, dict) or (iso.get("jusqu") and iso["jusqu"] <= t):
                 if pid in postes:
                     # TOUS les incidents connus à la libération sont acquittés, y compris ceux arrivés pendant
-                    # l'isolement (essai VM 07/12/2026 : isolé pour silence, incident pendant l'isolement,
-                    # « Libérer » -> ré-isolé 5 s plus tard ; il fallait libérer deux fois)
+                    # l'isolement (sinon : isolé pour silence, incident pendant l'isolement, « Libérer »,
+                    # ré-isolé aussitôt ; il fallait libérer deux fois)
                     connus = max([i["id"] for i in postes[pid]["incidents"]] or [0])
                     s["acquitte"][pid] = max(int(s["acquitte"].get(pid, 0)), int(v.get("incident", 0)), connus)
                     s["liberes"][pid] = int(t)   # même granularité que « vu_sain » (secondes entières)
@@ -1338,61 +1435,78 @@ def surveillant(une_fois=False, depart=None):
                     elif ancien.get("avant") and ancien.get("ip") == p["ip"] and t - ancien.get("t", 0) < 3600:
                         s["macs"][pid]["avant"] = ancien["avant"]
                     change = True
+        # « Incident vu » (alerte seule) : acquitté sans isolement
+        for pid, p in postes.items():
+            if p["vu_admin"] > int(s["acquitte"].get(pid, 0)):
+                s["acquitte"][pid] = p["vu_admin"]
+                change = True
         for k in ("acquitte", "signales", "muet_signale", "liberes", "absents", "presence", "macs", "arrets_faux"):
             for pid in [x for x in s[k] if x not in postes]:
                 s[k].pop(pid)
                 change = True
-        # 2. poste compromis -> isolement fort
+        # 2. poste compromis -> isolement fort sur appât touché ; renommages en série -> alerte seule, sauf réglage
+        #    explicite ET signaux convergents (isolement « faible », limité dans le temps). Un incident reçu avant que
+        #    l'isolement ait été coché n'isole jamais.
         for pid, p in postes.items():
-            if pid in s["isoles"] or not r["isoler_compromis"]:
+            if pid in s["isoles"]:
                 continue
-            dernier = max([i["id"] for i in p["incidents"]] or [0])
-            if p["etat"] == "compromis" and dernier > max(int(s["acquitte"].get(pid, 0)), int(s["signales"].get(pid, 0))):
-                i = p["incidents"][-1]
-                vpn = ipaddress.IPv4Address(p["ip"]) in C.RESEAU_VPN
-                # l'adresse visée doit être celle du POSTE (adresse matérielle relevée quand il battait),
-                # pas celle d'une machine quelconque d'où vient un battement signé d'un jeton volé
-                connue = s["macs"].get(pid) or {}
-                ref = connue.get("avant") or (connue.get("mac") if connue.get("ip") == p["ip"] else "")
-                vue = mac_presente(p["ip"]) if ref and not vpn else ""
-                if ref and vue and vue != ref:
-                    C.evenement("critique", "poste", p["ip"], "msg.poste_autre_machine", auteur="box", poste=p["nom"])
-                    C.prevenir(f"Poste {p['nom']} : alerte venue d'une autre machine",
-                               f"Le poste {p['nom']} se déclare attaqué depuis l'adresse {p['ip']}, mais c'est une autre "
-                               "machine (adresse matérielle différente) qui y répond. Aucun isolement automatique : vérifiez "
-                               "ce poste et cette adresse, puis isolez à la main si besoin.")
+            acquitte = int(s["acquitte"].get(pid, 0))
+            ouverts = [i for i in p["incidents"] if i["id"] > acquitte]
+            dernier = max([i["id"] for i in ouverts] or [0])
+            if p["etat"] != "compromis" or dernier <= int(s["signales"].get(pid, 0)):
+                continue
+            decision = decider(ouverts, r, t)
+            if not decision:
+                s["signales"][pid] = dernier   # alerte seule : examinée une fois, jamais isolée plus tard pour elle seule
+                change = True
+                continue
+            i = decision[1]
+            vpn = ipaddress.IPv4Address(p["ip"]) in C.RESEAU_VPN
+            # l'adresse visée doit être celle du POSTE (adresse matérielle relevée quand il battait),
+            # pas celle d'une machine quelconque d'où vient un battement signé d'un jeton volé
+            connue = s["macs"].get(pid) or {}
+            ref = connue.get("avant") or (connue.get("mac") if connue.get("ip") == p["ip"] else "")
+            vue = mac_presente(p["ip"]) if ref and not vpn else ""
+            if ref and vue and vue != ref:
+                C.evenement("critique", "poste", p["ip"], "msg.poste_autre_machine", auteur="box", poste=p["nom"])
+                C.prevenir(f"Poste {p['nom']} : alerte venue d'une autre machine",
+                           f"Le poste {p['nom']} se déclare attaqué depuis l'adresse {p['ip']}, mais c'est une autre "
+                           "machine (adresse matérielle différente) qui y répond. Aucun isolement automatique : vérifiez "
+                           "ce poste et cette adresse, puis isolez à la main si besoin.")
+                s["signales"][pid] = dernier
+                change = True
+                continue
+            # poste appairé par un code de déploiement et pas encore approuvé -> plafond PROPRE
+            if not p["approuve"]:
+                recents = [x for x in s["iso_non_approuves"].values() if isinstance(x, (int, float))
+                           and t - x < PLAFOND_NON_APPROUVES[1]]
+                if len(recents) >= PLAFOND_NON_APPROUVES[0]:
+                    C.evenement("critique", "poste", p["ip"], "msg.poste_non_approuve_plafond", auteur="box",
+                                poste=p["nom"], processus=i.get("processus") or "?")
+                    C.prevenir(f"Poste {p['nom']} (non approuvé) se déclare attaqué",
+                               f"Le poste {p['nom']} ({p['ip']}), appairé par un code de déploiement et pas encore "
+                               "approuvé, se déclare attaqué. Plusieurs postes non approuvés viennent déjà d'être "
+                               "isolés : celui-ci ne l'est pas automatiquement (protection contre de faux postes). "
+                               "Vérifiez-le et isolez-le à la main si besoin ; approuvez vos postes dans « Postes Windows ».")
                     s["signales"][pid] = dernier
                     change = True
                     continue
-                # poste appairé par un code de déploiement et pas encore approuvé -> plafond PROPRE
+            rafale = decision[0] == "rafale"
+            motif = "motif.poste_rafale" if rafale else "motif.poste_compromis"
+            params = {} if rafale else {"processus": i.get("processus") or "?"}
+            if C.isoler(p["ip"], motif, "poste", auteur="box", force="faible" if rafale else "forte",
+                        approuve=p["approuve"], poste=p["nom"], **params):
+                s["isoles"][pid] = {"ip": p["ip"], "ts": t, "motif": decision[0], "incident": dernier}
                 if not p["approuve"]:
-                    recents = [x for x in s["iso_non_approuves"].values() if isinstance(x, (int, float))
-                               and t - x < PLAFOND_NON_APPROUVES[1]]
-                    if len(recents) >= PLAFOND_NON_APPROUVES[0]:
-                        C.evenement("critique", "poste", p["ip"], "msg.poste_non_approuve_plafond", auteur="box",
-                                    poste=p["nom"], processus=i.get("processus") or "?")
-                        C.prevenir(f"Poste {p['nom']} (non approuvé) se déclare attaqué",
-                                   f"Le poste {p['nom']} ({p['ip']}), appairé par un code de déploiement et pas encore "
-                                   "approuvé, se déclare attaqué. Plusieurs postes non approuvés viennent déjà d'être "
-                                   "isolés : celui-ci ne l'est pas automatiquement (protection contre de faux postes). "
-                                   "Vérifiez-le et isolez-le à la main si besoin ; approuvez vos postes dans « Postes Windows ».")
-                        s["signales"][pid] = dernier
-                        change = True
-                        continue
-                motif = "motif.poste_rafale" if i.get("type") == "renommages_masse" else "motif.poste_compromis"
-                params = {} if motif == "motif.poste_rafale" else {"processus": i.get("processus") or "?"}
-                if C.isoler(p["ip"], motif, "poste", auteur="box", force="forte", approuve=p["approuve"], poste=p["nom"], **params):
-                    s["isoles"][pid] = {"ip": p["ip"], "ts": t, "motif": "compromis", "incident": dernier}
-                    if not p["approuve"]:
-                        s["iso_non_approuves"][pid] = t
-                    if vpn:
-                        # poste en VPN isolé -> quarantaine_vpn (tout le tunnel sauf ping et battements) ;
-                        # connexions déjà ouvertes VERS lui purgées aussi (C.isoler purge celles qu'il a ouvertes)
-                        C._sortie(["conntrack", "-D", "-d", p["ip"]])
-                else:
-                    # « me prévenir seulement », adresse protégée ou plafond : alerte UNE fois par incident
-                    s["signales"][pid] = dernier
-                change = True
+                    s["iso_non_approuves"][pid] = t
+                if vpn:
+                    # poste en VPN isolé -> quarantaine_vpn (tout le tunnel sauf ping et battements) ;
+                    # connexions déjà ouvertes VERS lui purgées aussi (C.isoler purge celles qu'il a ouvertes)
+                    C._sortie(["conntrack", "-D", "-d", p["ip"]])
+            else:
+                # « me prévenir seulement », adresse protégée ou plafond : alerte UNE fois par incident
+                s["signales"][pid] = dernier
+            change = True
         # 3. poste muet (agent tué de force ?) -> isolement, seulement s'il est toujours branché
         if r["isoler_muet"]:
             delai = r["delai_muet_s"]
@@ -1514,7 +1628,7 @@ def _mtime(chemin):
 def attendre_message(maxi):
     """Réveil du surveillant dès qu'un message est rangé par le récepteur (postes.json réécrit : tout de suite pour
     un poste qui passe « compromis »), au plus tard après `maxi` secondes (délais « poste muet »).
-    Essai VM 07/12/2026 : avec un simple sommeil de 5 s, jusqu'à 5 s perdues avant l'isolement d'un poste attaqué.
+    Avec un simple sommeil de 5 s, jusqu'à 5 s perdues avant l'isolement d'un poste attaqué.
     Un stat() tous les 0,2 s : aucun canal nouveau du récepteur (sans droits) vers le surveillant (root)."""
     avant = _mtime(POSTES)
     fin = time.monotonic() + maxi
@@ -1616,11 +1730,20 @@ def action(p):
             if not isinstance(brut["jours"], list) or any(not isinstance(x, int) or not 1 <= x <= 7 for x in brut["jours"]):
                 raise Refus("parametre")
             r["jours"] = sorted(set(brut["jours"]))
-        for k in ("isoler_compromis", "isoler_muet"):
+        for k in ("isoler_compromis", "isoler_muet", "isoler_rafale"):
             if k in brut:
                 if not isinstance(brut[k], bool):
                     raise Refus("parametre")
+                # (re)coché : seuls les incidents reçus à partir de maintenant pourront isoler
+                if k != "isoler_muet" and brut[k] and not r[k]:
+                    r[k + "_depuis"] = int(maintenant())
                 r[k] = brut[k]
+        for k, (mini, maxi, _d) in BORNES_RAFALE.items():
+            if k in brut:
+                v = brut[k]
+                if not isinstance(v, int) or isinstance(v, bool) or not mini <= v <= maxi:
+                    raise Refus("parametre")
+                r[k] = v
         _ecrire_etc(REGLAGES, r)
         return {"changes": sorted(brut)}
     if op == "poste":
@@ -1653,14 +1776,14 @@ def action(p):
         elif quoi == "retirer_ip":
             ip = p.get("ip")
             d["exceptions"] = [x for x in liste_ip(d.get("exceptions", [])) if x != ip]
-        elif quoi == "autoriser_asr":
-            h = p.get("h")
-            if not isinstance(h, str) or not RE_H.fullmatch(h):
-                raise Refus("parametre")
+        elif quoi == "acquitter":
+            # « Incident vu » : alerte seule acquittée, sans isolement ; numéro d'incident connu de ce poste seulement
+            n = p.get("incident")
             poste = lire_json(POSTES, {}).get(pid, {})
-            if not exclusions_anciennes(poste) or not asr_autorisable(poste, h):
-                raise Refus("parametre")   # programme fautif d'un incident ou bloqué par Defender : jamais autorisé
-            d["asr"] = sorted(set([x for x in d.get("asr", []) if isinstance(x, str) and RE_H.fullmatch(x)] + [h]))[:100]
+            ids = [i.get("id") for i in poste.get("incidents", []) if isinstance(i, dict)] if isinstance(poste, dict) else []
+            if not isinstance(n, int) or isinstance(n, bool) or n not in ids:
+                raise Refus("parametre")
+            d["vu"] = max(incident_vu(d), n)
         else:
             raise Refus("parametre")
         dec["postes"] = {k: v for k, v in dec["postes"].items() if RE_POSTE.fullmatch(k) and isinstance(v, dict)}
@@ -1669,22 +1792,10 @@ def action(p):
     raise Refus("parametre")
 
 
-def exclusions_anciennes(p):
-    """Les agents 0.4.2 et suivants réservent les exceptions à la politique locale de Defender."""
-    return isinstance(p, dict) and p.get("agent") in ("0.4.0", "0.4.1")
-
-
-def asr_autorisable(p, h):
-    """Une proposition « autoriser » (exclusion Defender) n'est JAMAIS faite pour un programme bloqué par Defender ni
-    pour le programme fautif d'un incident (rançongiciel) de ce poste (essai VM 07/12/2026 : le rançongiciel bloqué
-    par l'accès contrôlé aux dossiers apparaissait avec un bouton « Autoriser »)."""
-    if not isinstance(p, dict):
-        return False
-    fautifs = {str(i.get("processus", "")).lower() for i in p.get("incidents", []) if isinstance(i, dict) and i.get("processus")}
-    for e in p.get("asr_audit", []):
-        if isinstance(e, dict) and e.get("h") == h:
-            return not e.get("bloque") and str(e.get("exe", "")).lower() not in fautifs
-    return False
+def jusqu(iso):
+    """Échéance d'un isolement (0 = jusqu'à « Libérer »)."""
+    v = iso.get("jusqu") if isinstance(iso, dict) else 0
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else 0
 
 
 def etat_pour_interface():
@@ -1707,7 +1818,7 @@ def etat_pour_interface():
         ip = p.get("ip", "") if C.ipv4(p.get("ip", "")) else ""
         vu = p.get("vu", 0) if isinstance(p.get("vu"), (int, float)) else 0
         etat = p.get("etat") if p.get("etat") in ETATS else "nouveau"
-        if ip and ip in isolees:
+        if ip and ip in isolees and (not jusqu(isolees[ip]) or jusqu(isolees[ip]) > t):
             affiche = "isole"
         elif etat == "compromis":
             affiche = "compromis"
@@ -1723,7 +1834,6 @@ def etat_pour_interface():
         props = [e for e in p.get("propositions", []) if isinstance(e, dict) and ip_lan(e.get("ip"))
                  and e.get("ip") not in exc and e.get("ip") not in r["admins"] + r["serveurs"] + r["exceptions"]]
         blocs = [e for e in p.get("blocages", []) if isinstance(e, dict) and ip_lan(e.get("ip")) and e.get("ip") not in exc]
-        asr_ok = set(d.get("asr", [])) if isinstance(d.get("asr", []), list) else set()
         postes.append({
             "id": pid, "nom": str(d.get("nom") or p.get("nom") or pid)[:40], "ip": ip, "etat": affiche,
             "vu": time.strftime("%Y-%m-%d %H:%M", time.localtime(vu)) if vu else "—",
@@ -1734,9 +1844,9 @@ def etat_pour_interface():
             "appats": p.get("appats", {}) if isinstance(p.get("appats"), dict) else {},
             "incidents": [i for i in p.get("incidents", []) if isinstance(i, dict)][-5:],
             "propositions": props[:30], "blocages": blocs[:30],
-            "exclusions_anciennes": exclusions_anciennes(p),
-            "asr_audit": [e for e in p.get("asr_audit", []) if isinstance(e, dict) and e.get("h") not in asr_ok
-                          and asr_autorisable(p, e.get("h"))][:30],
+            "asr_audit": [{"regle": e.get("regle"), "exe": e.get("exe"), "n": e.get("n", 1)}
+                          for e in p.get("asr_audit", []) if isinstance(e, dict)][:30],
+            "vu_admin": incident_vu(d), "isolement_jusqu": jusqu(isolees.get(ip)) if ip else 0,
             "outils_vus": [OUTILS[o][0] for o in p.get("outils_vus", []) if o in OUTILS],
             "exceptions": exc, "isole_par_poste": pid in surv.get("isoles", {}),
             "approuve": approuve(p, d), "type_code": "deploiement" if p.get("type_code") == "deploiement" else "unique",

@@ -469,7 +469,7 @@ POSTES_MODULE = {
                propositions=[{"ip": "192.168.30.5", "service": "smb", "n": 42},
                              {"ip": "192.168.10.18", "service": "rdp", "n": 3}],
                asr_audit=[{"regle": "d4f940ab-401b-4efc-aadc-ad5f3c50688a",
-                           "exe": "C:\\Program Files\\GestCompta\\gc_sync.exe", "h": _h("asr-gc")}]),
+                           "exe": "gc_sync.exe", "n": 1}]),
     ],
     "codes": [{"id": "K7QM", "type": "deploiement", "max": 10, "utilises": 3,
                "expire": time.strftime("%Y-%m-%d %H:%M", time.localtime(MAINTENANT + 30 * 3600))}],
@@ -538,8 +538,8 @@ def postes_action(p):
         elif quoi == "autoriser_ip":
             x["propositions"] = [e for e in x["propositions"] if e["ip"] != p.get("ip")]
             x["blocages"] = [e for e in x["blocages"] if e["ip"] != p.get("ip")]
-        elif quoi == "autoriser_asr":
-            x["asr_audit"] = [e for e in x["asr_audit"] if e["h"] != p.get("h")]
+        elif quoi == "acquitter":
+            x["vu_admin"] = p.get("incident", 0)
         return {"ok": True}
     return {"ok": False, "erreur": "parametre"}
 

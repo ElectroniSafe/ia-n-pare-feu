@@ -21,5 +21,6 @@ incident.arret_systeme=Det er et systemprogram: det blev ikke stoppet.
 incident.arret_inconnu=Programmet kunne ikke identificeres.
 incident.arret_non_tente=Agenten forsøgte ikke at stoppe programmet.
 incident.acquitte=Hændelsen er håndteret af administratoren: computeren betragtes igen som sund.
+rafale.journal=Serieomdøbninger registreret i de overvågede mapper: advarsel sendt til IA-N-firewallen, ingen handling på denne computer.
 dossier.refuse=Datamappe afvist: {0} ({1}). Agenten starter ikke. En administrator skal slette mappen og geninstallere agenten.
 config.refusee=Agentens konfiguration afvist (ugyldig adresse, port eller fingeraftryk for firewallen): computeren skal parres igen.
