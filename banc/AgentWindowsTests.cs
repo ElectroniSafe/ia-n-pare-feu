@@ -116,7 +116,35 @@ namespace IAN.Agent
             File.SetAttributes(temoin, FileAttributes.Hidden);
             Exiger(Appats.RetirerDans(d, "../") == 0, "préfixe invalide ignoré");
             Exiger(Appats.RetirerDans(d, prefixe) == 2 && File.Exists(temoin), "désinstallation limitée au préfixe du poste");
-            Exiger(Programme.DonneeAgent("copie-locale.bin") && !Programme.DonneeAgent("archive-privee.bin"), "purge ciblée");
+            Exiger(Programme.DonneeAgent("etat.json") && !Programme.DonneeAgent("copie-locale.bin") &&
+                !Programme.DonneeAgent("archive-privee.bin"), "purge ciblée");
+        }
+
+        // Copies de documents d'une version d'essai : effacées à la désinstallation, rien d'autre.
+        static void RestesCopie(string chemin)
+        {
+            string iaN = Directory.CreateDirectory(Path.Combine(chemin, "restes", "IA-N")).FullName;
+            string agent = Directory.CreateDirectory(Path.Combine(iaN, "Agent")).FullName;
+            string guid = Guid.NewGuid().ToString("N");
+            foreach (string f in new[] { "copie-locale.bin", "copie-locale.bin." + guid + ".tmp", "etat.json", "copie-locale.bin.old" })
+                File.WriteAllText(Path.Combine(agent, f), "synthétique");
+            string rendu = Directory.CreateDirectory(Path.Combine(iaN, "Rendu")).FullName;
+            File.WriteAllText(Path.Combine(rendu, "a.docx"), "synthétique");
+            File.WriteAllText(Path.Combine(rendu, "b.pdf"), "synthétique");
+            string reprise = Directory.CreateDirectory(Path.Combine(iaN, "reprise-" + guid)).FullName;
+            File.WriteAllText(Path.Combine(reprise, "c.txt"), "synthétique");
+            string tiers = Directory.CreateDirectory(Path.Combine(iaN, "Tiers")).FullName;
+            File.WriteAllText(Path.Combine(tiers, "outil.exe"), "synthétique");
+            string imbrique = Directory.CreateDirectory(Path.Combine(iaN, "Imbrique", "sous")).FullName;
+            File.WriteAllText(Path.Combine(imbrique, "d.txt"), "synthétique");
+            Exiger(Restes.Effacer(agent) == 4, "copie, temporaire et deux dossiers rendus effacés");
+            Exiger(!File.Exists(Path.Combine(agent, "copie-locale.bin")) && File.Exists(Path.Combine(agent, "etat.json")) &&
+                File.Exists(Path.Combine(agent, "copie-locale.bin.old")) && !Directory.Exists(rendu) && !Directory.Exists(reprise) &&
+                Directory.Exists(tiers) && Directory.Exists(imbrique), "dossiers et fichiers tiers conservés");
+            string ailleurs = Directory.CreateDirectory(Path.Combine(chemin, "ailleurs", "Donnees")).FullName;
+            string voisin = Directory.CreateDirectory(Path.Combine(chemin, "ailleurs", "Voisin")).FullName;
+            File.WriteAllText(Path.Combine(voisin, "e.txt"), "synthétique");
+            Exiger(Restes.Effacer(ailleurs) == 0 && File.Exists(Path.Combine(voisin, "e.txt")), "hors de IA-N\\Agent : aucun dossier voisin touché");
         }
 
         static void Attribution()
@@ -215,8 +243,8 @@ namespace IAN.Agent
                 Attribution();
                 Politiques();
                 Charge();
-                int copies = CopieLocaleTests.Executer(dossier);
-                Console.WriteLine("{0} contrôles agent et {1} contrôles copie locale réussis.", ok, copies);
+                RestesCopie(dossier);
+                Console.WriteLine("{0} contrôles agent réussis.", ok);
                 return 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }

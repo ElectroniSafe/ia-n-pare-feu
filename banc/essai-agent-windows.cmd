@@ -10,7 +10,7 @@ mkdir "%T%" || exit /b 2
   /main:IAN.Agent.AgentWindowsTests /out:"%T%\tests.exe" ^
   /r:System.dll /r:System.Core.dll /r:System.ServiceProcess.dll /r:System.Management.dll ^
   /r:System.Security.dll /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:System.Xml.dll ^
-  "%~dp0..\postes\agent-windows\src\*.cs" "%~dp0AgentWindowsTests.cs" "%~dp0CopieLocaleTests.cs"
+  "%~dp0..\postes\agent-windows\src\*.cs" "%~dp0AgentWindowsTests.cs"
 if errorlevel 1 (rmdir "%T%" & exit /b 1)
 "%T%\tests.exe"
 set "RC=%ERRORLEVEL%"

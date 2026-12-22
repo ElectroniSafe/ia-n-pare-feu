@@ -1,8 +1,7 @@
 // IA-N Agent pour postes Windows — point d'entrée.
 //   IA-N-Agent.exe                         (lancé par le Gestionnaire de services : service « IANAgent »)
 //   IA-N-Agent.exe --version
-//   IA-N-Agent.exe --copier-documents <dossier> | --restaurer-copie <nouveau-dossier> | --supprimer-copie
-//   IA-N-Agent.exe --appairer <box> --code-stdin --empreinte <sha256> (script signé)
+//   IA-N-Agent.exe --appairer <box> --code-stdin --empreinte <sha256> (script d'installation)
 //   IA-N-Agent.exe --appairer <box> <code> [--empreinte <sha256>] [--nom <nom>] [--port 8444] [--langue fr]
 //   IA-N-Agent.exe --etat                  état en LECTURE SEULE (Defender, pare-feu, appairage) ; ne change rien
 //   IA-N-Agent.exe --essai-reseau          un battement avec l'état lu (lecture seule) ; ne change rien au poste
@@ -36,7 +35,7 @@ namespace IAN.Agent
             switch (nom)
             {
                 case "config.json": case "config.json.tmp": case "etat.json": case "etat.json.tmp":
-                case "jeton.bin": case "agent.log": case "agent.log.1": case "copie-locale.bin": return true;
+                case "jeton.bin": case "agent.log": case "agent.log.1": return true;
                 default: return false;
             }
         }
@@ -67,18 +66,6 @@ namespace IAN.Agent
                     }
                     case "--version":
                         Console.WriteLine("IA-N Agent " + VERSION + " (GPL-3.0-or-later)");
-                        return 0;
-                    case "--copier-documents":
-                        if (args.Length != 2) return 2;
-                        Console.WriteLine(CopieLocale.Creer(args[1]) + " document(s) copié(s) sur ce poste.");
-                        return 0;
-                    case "--restaurer-copie":
-                        if (args.Length != 2) return 2;
-                        Console.WriteLine(CopieLocale.Restaurer(args[1]) + " document(s) restauré(s) hors place.");
-                        return 0;
-                    case "--supprimer-copie":
-                        if (args.Length != 1) return 2;
-                        CopieLocale.Supprimer();
                         return 0;
                     case "--appairer":
                         if (args.Length < 3) { Console.Error.WriteLine("usage : --appairer <box> <code> [--empreinte X] [--nom N] [--port P] [--langue L]"); return 2; }
@@ -130,6 +117,8 @@ namespace IAN.Agent
                             string refus = ControleDossier.Verifier(Dossiers.Racine);
                             if (refus.Length > 0) throw new DossierNonSur(Dossiers.Racine, refus);
                             prefixe = Json.Texte(Json.LireFichier(Dossiers.Etat), "prefixe_appats", "");
+                            // Copies de documents laissées par une version d'essai : effacées, purge demandée ou non.
+                            Console.WriteLine(Restes.Effacer(Dossiers.Racine) + " copie(s) de documents d'une version d'essai effacée(s).");
                             if (purge)
                                 foreach (string f in System.IO.Directory.GetFiles(Dossiers.Racine))
                                     if (!DonneeAgent(System.IO.Path.GetFileName(f)))
@@ -147,7 +136,7 @@ namespace IAN.Agent
                             foreach (string f in System.IO.Directory.GetFiles(Dossiers.Racine))
                                 if (DonneeAgent(System.IO.Path.GetFileName(f))) System.IO.File.Delete(f);
                             System.IO.Directory.Delete(Dossiers.Racine, false);
-                            Console.WriteLine("Données, y compris la copie locale éventuelle, effacées.");
+                            Console.WriteLine("Données de l'agent effacées.");
                         }
                         return 0;
                     }
