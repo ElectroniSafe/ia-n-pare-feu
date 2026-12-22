@@ -84,8 +84,9 @@ l'installation, pendant le premier chargement des listes.
   - 4 retours arrière sur 8 essais (dont 2 avec 3 Go de mémoire, sous le minimum), tous quand la box était chargée ;
   - succès en 94 à 116 s, les 4 fois où la box était au repos.
 
-À partir de 0.4.3, le contrôle attend un service qui démarre encore, jusqu'à 5 minutes. Un service en panne ou qui
-plante provoque toujours un retour immédiat.
+À partir de 0.4.3, le contrôle attend un service qui démarre encore, jusqu'à 5 minutes. Pour Suricata, cela dure
+jusqu'à ce qu'il lise vraiment le trafic, règles chargées. Un service en panne ou qui plante provoque toujours un retour
+immédiat.
 
 ## Règlement européen sur la cyberrésilience (CRA)
 
@@ -192,8 +193,9 @@ lists load for the first time.
   - 4 rollbacks out of 8 attempts (2 of them with 3 GB of memory, below the minimum), all while the box was busy;
   - success in 94 to 116 s, all 4 times the box was idle.
 
-From 0.4.3 on, the check waits for a service that is still starting, for up to 5 minutes. A failed or crashing service
-still triggers an immediate rollback.
+From 0.4.3 on, the check waits for a service that is still starting, for up to 5 minutes. For Suricata, this lasts
+until it actually reads the traffic, with its rules loaded. A failed or crashing service still triggers an immediate
+rollback.
 
 ## EU Cyber Resilience Act (CRA)
 

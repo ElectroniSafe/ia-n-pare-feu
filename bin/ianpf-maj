@@ -715,6 +715,18 @@ controle_unique() {   # n'affiche rien si tout va bien, sinon la raison
   done
   local netns; netns=$(reglage NETNS)
   [ -n "$netns" ] && ns=(ip netns exec "$netns")
+  # 23/12/2026 : ianpf-suricata est « active » dès le lancement (Type=simple), ~40 s AVANT que le moteur, règles
+  # chargées, lise ses files NFQUEUE : contrôle « sain » alors que rien n'était inspecté, et une version qui fait
+  # tomber Suricata au chargement de ses règles passait. Chaque file doit avoir son lecteur ; sinon « en démarrage »
+  # (activating : le budget attend jusqu'à DELAI_SANTE_MAX, puis retour arrière)
+  case " $UNITES " in *" ianpf-suricata.service "*|*" ianpf-suricata "*)
+    if systemctl is-active -q ianpf-suricata.service; then
+      local nq lus
+      nq=$("${IANPF_SURICATA_FILES:-/opt/ianpf/bin/ianpf-suricata-files}" 2>/dev/null); [[ $nq =~ ^[0-9]{1,2}$ ]] || nq=1
+      lus=$("${ns[@]}" awk -v n="$nq" '$1 < n && $2 != 0 {c++} END {print c + 0}' "${IANPF_NFQUEUE:-/proc/net/netfilter/nfnetlink_queue}" 2>/dev/null)
+      [ "${lus:-0}" -ge "$nq" ] || { echo "service ianpf-suricata.service non actif (ActiveState=activating : moteur à l'écoute de ${lus:-0} file(s) NFQUEUE sur $nq)"; return; }
+    fi ;;
+  esac
   "${ns[@]}" nft list table bridge ianpf >/dev/null 2>&1 || { echo "table nftables « bridge ianpf » absente"; return; }
   # 09/12/2026 : jeu de la NOUVELLE version refusé par nftables -> la table de l'ANCIENNE reste en place et la
   # présence de la table ne prouve rien ; repère écrit par ianpf-pare-feu à chaque chargement

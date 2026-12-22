@@ -137,6 +137,28 @@ r=$(DELAI_ESSAI=3 MAX_ESSAI=30 lancer_sante 0); set -- $r
 v "A3 service en ÉCHEC (failed) : aucune prolongation, retour arrière au budget normal (3 s)" $? "$r"
 raz
 
+# S1-S4 (23/12/2026) : VRAI controle_unique : Suricata « active » (Type=simple) mais moteur pas encore à l'écoute de
+# toutes ses files NFQUEUE = « en démarrage » (activating), jamais « sain »
+tr -d '\r' < "$MAJ" | awk '/^controle_unique\(\) \{/ {f=1} f {print} f && /^}$/ {exit}' > "$T/cu.sh"
+mkdir -p "$T/bin2" "$T/etat"
+printf '#!/bin/sh\necho 200\n' > "$T/bin2/curl"; printf '#!/bin/sh\nexit 0\n' > "$T/bin2/nft"; printf '#!/bin/sh\necho 2\n' > "$T/bin2/files"
+chmod 755 "$T/bin2/curl" "$T/bin2/nft" "$T/bin2/files"
+cu() {   # <unités> -> sortie du vrai controle_unique
+  ( PATH="$T/bin2:$PATH"; UNITES=$1; IANPF_NFQUEUE=$T/q IANPF_SURICATA_FILES=$T/bin2/files IANPF_ETAT_DIR=$T/etat
+    reglage() { :; }; . "$T/cu.sh"; controle_unique )
+}
+printf 'ActiveState=active\nConditionResult=yes\n' > "$T/f/show"
+printf '    0   2814     0 2 65531     0     0       18  1\n    1 3264455203     0 2 65531     0     0       16  1\n' > "$T/q"
+r=$(cu "ianpf-suricata.service"); [ -s "$T/cu.sh" ] && [ -z "$r" ]
+v "S1 Suricata à l'écoute de ses 2 files NFQUEUE : contrôle sain" $? "$r"
+: > "$T/q"; r=$(cu "ianpf-suricata.service")
+[[ $r == *activating*"0 file(s) NFQUEUE sur 2"* ]]; v "S2 Suricata « active » mais aucune file lue (règles en chargement) : « en démarrage », pas sain" $? "$r"
+printf '    0   2814     0 2 65531     0     0       18  1\n' > "$T/q"; r=$(cu "ianpf-suricata.service")
+[[ $r == *activating*"1 file(s) NFQUEUE sur 2"* ]]; v "S3 une seule file sur 2 lue : « en démarrage »" $? "$r"
+: > "$T/q"; r=$(cu "ianpf-agent.service")
+[ -z "$r" ]; v "S4 Suricata hors des unités contrôlées (détection non installée) : files non exigées" $? "$r"
+rm -f "$T/f/show" "$T/q"; raz
+
 # P1-P5 (QUATRE POINTS, 10/12/2026) : le compteur ne masque rien ; seul le redémarrage demandé ET marqué est exclu
 raz; echo "2 auto" > "$T/f/crochet"
 r=$(lancer_sante 1); set -- $r
