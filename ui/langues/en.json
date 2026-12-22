@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Known malicious address blocked towards {dst}",
   "msg.zone_bloquee": "Forbidden traffic between zones blocked ({src} → {dst})",
   "msg.dns_bloque": "Access to a malicious domain blocked: {nom}",
+  "msg.dns_autotest": "DNS blocking self-test: the box checked that {nom} is blocked",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Decoy file modified on a share ({fichier}) — single clue, no isolation for now",
   "msg.indice_note_rancon": "Ransom note dropped on a share — single clue, no isolation for now",

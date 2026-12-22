@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Seoladh mailíseach aitheanta bactha i dtreo {dst}",
   "msg.zone_bloquee": "Trasnú toirmiscthe idir chriosanna bactha ({src} → {dst})",
   "msg.dns_bloque": "Rochtain ar fhearann mailíseach bactha: {nom}",
+  "msg.dns_autotest": "Féintástáil ar bhac DNS: dheimhnigh an gléas go bhfuil {nom} faoi bhac",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Athraíodh comhad baoite ar chomhroinnt ({fichier}) — leid aonair, gan leithlisiú go fóill",
   "msg.indice_note_rancon": "Nóta fuascailte fágtha ar chomhroinn — leid aonair, gan leithlisiú go fóill",

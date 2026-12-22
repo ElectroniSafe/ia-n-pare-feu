@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Indirizzo dannoso noto bloccato verso {dst}",
   "msg.zone_bloquee": "Passaggio vietato tra zone bloccato ({src} → {dst})",
   "msg.dns_bloque": "Accesso a un dominio dannoso bloccato: {nom}",
+  "msg.dns_autotest": "Autotest del blocco DNS: il dispositivo ha verificato che {nom} è bloccato",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "File esca modificato su una condivisione ({fichier}) — indizio singolo, nessun isolamento per ora",
   "msg.indice_note_rancon": "Richiesta di riscatto depositata su una cartella condivisa — indizio singolo, nessun isolamento per ora",

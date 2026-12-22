@@ -162,6 +162,25 @@ except OSError:
 cles = {e.get("cle") for e in evs}
 for c in ("msg.demarrage", "msg.isolements_non_appliques", "msg.agent_arrete"):
     verifier(f"évènement {c} journalisé", c in cles, sorted(x for x in cles if x))
+# autotest DNS de la box (nom d'essai demandé par 127.0.0.1) : « info » msg.dns_autotest, jamais « important » ni compté ;
+# le même nom demandé par une machine du réseau reste « important » (machine neuve du 22/12/2026 : « Attention » au 1er écran)
+def _evs():
+    try:
+        return [json.loads(l) for l in open(C.EVTS, encoding="utf-8") if l.strip()]
+    except OSError:
+        return []
+n0 = len(_evs())
+A.traiter_unbound("[1700000000] unbound[1:0] info: rpz: applied [menaces] essai-maj.c2-test.banc-ianpf.example. "
+                  "rpz-nxdomain 127.0.0.1@41234 essai-maj.c2-test.banc-ianpf.example. A IN")
+nouv = _evs()[n0:]
+verifier("autotest DNS de la box : un évènement « info » msg.dns_autotest, aucun « important »",
+         [(e.get("gravite"), e.get("cle")) for e in nouv] == [("info", "msg.dns_autotest")], nouv)
+n0 = len(_evs())
+A.traiter_unbound("[1700000000] unbound[1:0] info: rpz: applied [menaces] essai-maj.c2-test.banc-ianpf.example. "
+                  "rpz-nxdomain 10.99.0.30@41234 essai-maj.c2-test.banc-ianpf.example. A IN")
+nouv = _evs()[n0:]
+verifier("même nom demandé par une machine du réseau : évènement « important » msg.dns_bloque",
+         ("important", "msg.dns_bloque") in [(e.get("gravite"), e.get("cle")) for e in nouv], nouv)
 # toutes les clés msg.* de l'agent existent en français
 fr = json.load(open(os.path.join(RACINE, "ui", "langues", "fr.json"), encoding="utf-8"))
 src = open(os.path.join(RACINE, "agent", "ianpf_agent.py"), encoding="utf-8").read()

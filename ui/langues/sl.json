@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Blokiran znani zlonamerni naslov proti {dst}",
   "msg.zone_bloquee": "Blokiran nedovoljen prehod med območji ({src} → {dst})",
   "msg.dns_bloque": "Blokiran dostop do zlonamerne domene: {nom}",
+  "msg.dns_autotest": "Samopreizkus blokiranja DNS: naprava je preverila, da je {nom} blokiran",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Spremenjena vaba-datoteka v skupni rabi ({fichier}) — posamezen znak, zaenkrat brez izolacije",
   "msg.indice_note_rancon": "V skupni rabi se je pojavilo sporočilo z zahtevo po odkupnini — posamezen znak, zaenkrat brez izolacije",

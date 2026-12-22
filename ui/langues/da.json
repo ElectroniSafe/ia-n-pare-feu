@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Kendt ondsindet adresse blokeret mod {dst}",
   "msg.zone_bloquee": "Forbudt trafik mellem zoner blokeret ({src} → {dst})",
   "msg.dns_bloque": "Adgang til et ondsindet domæne blokeret: {nom}",
+  "msg.dns_autotest": "Selvtest af DNS-blokering: boksen har kontrolleret, at {nom} er blokeret",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Lokkefil ændret på et delt drev ({fichier}) — enkelt indicium, ingen isolering foreløbig",
   "msg.indice_note_rancon": "Løsesumsbesked lagt på et delt drev — enkelt indicium, ingen isolering foreløbig",

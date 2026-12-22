@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Känd skadlig adress blockerad mot {dst}",
   "msg.zone_bloquee": "Otillåten trafik mellan zoner blockerad ({src} → {dst})",
   "msg.dns_bloque": "Åtkomst till en skadlig domän blockerad: {nom}",
+  "msg.dns_autotest": "Självtest av DNS-blockering: enheten har kontrollerat att {nom} är blockerad",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Lockfil ändrad på en delad mapp ({fichier}) — enstaka indikation, ingen isolering tills vidare",
   "msg.indice_note_rancon": "Lösensummemeddelande placerat på en delad mapp — enstaka indikation, ingen isolering tills vidare",

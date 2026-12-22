@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Teadaolev pahatahtlik aadress blokeeritud, sihtkoht: {dst}",
   "msg.zone_bloquee": "Keelatud tsoonidevaheline liiklus blokeeritud ({src} → {dst})",
   "msg.dns_bloque": "Juurdepääs pahatahtlikule domeenile blokeeritud: {nom}",
+  "msg.dns_autotest": "DNS-blokeeringu enesetest: seade kontrollis, et {nom} on blokeeritud",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Peibutusfaili muudeti ühiskaustas ({fichier}) — üksik vihje, praegu isoleerimist ei toimu",
   "msg.indice_note_rancon": "Ühiskausta on jäetud lunarahanõue — üksik vihje, praegu isoleerimist ei toimu",

@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Dirección maliciosa conocida bloqueada hacia {dst}",
   "msg.zone_bloquee": "Paso prohibido entre zonas bloqueado ({src} → {dst})",
   "msg.dns_bloque": "Acceso a un dominio malicioso bloqueado: {nom}",
+  "msg.dns_autotest": "Autoprueba del bloqueo DNS: el equipo ha comprobado que {nom} está bloqueado",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Archivo señuelo modificado en un recurso compartido ({fichier}) — indicio único, sin aislamiento por ahora",
   "msg.indice_note_rancon": "Nota de rescate depositada en una carpeta compartida — indicio único, sin aislamiento por ahora",

@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Zināma ļaunprātīga adrese bloķēta, galamērķis: {dst}",
   "msg.zone_bloquee": "Aizliegta pāreja starp zonām bloķēta ({src} → {dst})",
   "msg.dns_bloque": "Piekļuve ļaunprātīgam domēnam bloķēta: {nom}",
+  "msg.dns_autotest": "DNS bloķēšanas pašpārbaude: ierīce pārbaudīja, ka {nom} ir bloķēts",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Koplietotajā mapē mainīts ēsmas fails ({fichier}) — atsevišķa pazīme, pagaidām bez izolēšanas",
   "msg.indice_note_rancon": "Koplietojamā mapē atstāta izpirkuma prasība — atsevišķa pazīme, pagaidām bez izolēšanas",

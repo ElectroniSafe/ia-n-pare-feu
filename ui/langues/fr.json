@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Adresse malveillante connue bloquée vers {dst}",
   "msg.zone_bloquee": "Passage interdit entre zones bloqué ({src} → {dst})",
   "msg.dns_bloque": "Accès à un domaine malveillant bloqué : {nom}",
+  "msg.dns_autotest": "Autotest du blocage DNS : la box a vérifié que {nom} est bien bloqué",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Fichier appât modifié sur un partage ({fichier}) — indice seul, pas d'isolement pour l'instant",
   "msg.indice_note_rancon": "Note de rançon déposée sur un partage — indice seul, pas d'isolement pour l'instant",

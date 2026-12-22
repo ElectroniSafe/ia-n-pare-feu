@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Tunnettu haitallinen osoite estetty, kohde: {dst}",
   "msg.zone_bloquee": "Kielletty vyöhykkeiden välinen liikenne estetty ({src} → {dst})",
   "msg.dns_bloque": "Pääsy haitalliseen verkkotunnukseen estetty: {nom}",
+  "msg.dns_autotest": "DNS-eston itsetesti: laite tarkisti, että {nom} on estetty",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Syöttitiedostoa muutettu jaetussa kansiossa ({fichier}) — yksittäinen viite, ei eristystä toistaiseksi",
   "msg.indice_note_rancon": "Jaettuun kansioon on jätetty lunnasviesti — yksittäinen viite, ei eristystä toistaiseksi",

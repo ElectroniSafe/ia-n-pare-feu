@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Adresă rău intenționată cunoscută blocată către {dst}",
   "msg.zone_bloquee": "Trecere interzisă între zone blocată ({src} → {dst})",
   "msg.dns_bloque": "Acces la un domeniu rău intenționat blocat: {nom}",
+  "msg.dns_autotest": "Autotest al blocării DNS: echipamentul a verificat că {nom} este blocat",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Fișier-momeală modificat pe o partajare ({fichier}) — indiciu unic, deocamdată fără izolare",
   "msg.indice_note_rancon": "Notă de răscumpărare depusă pe un folder partajat — indiciu unic, deocamdată fără izolare",

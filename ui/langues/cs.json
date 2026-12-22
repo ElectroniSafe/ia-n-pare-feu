@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Zablokována známá škodlivá adresa směrem na {dst}",
   "msg.zone_bloquee": "Zablokován nepovolený přechod mezi zónami ({src} → {dst})",
   "msg.dns_bloque": "Zablokován přístup ke škodlivé doméně: {nom}",
+  "msg.dns_autotest": "Autotest blokování DNS: zařízení ověřilo, že {nom} je blokováno",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Návnadový soubor změněn ve sdílené složce ({fichier}) — ojedinělá stopa, zatím bez izolace",
   "msg.indice_note_rancon": "Ve sdílené složce se objevila výkupní zpráva — ojedinělá stopa, zatím bez izolace",

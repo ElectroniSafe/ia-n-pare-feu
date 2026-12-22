@@ -373,11 +373,20 @@ def _ipv4_de_ipv6(ip6):
     return ""
 
 
+NOM_ESSAI_DNS = "c2-test.banc-ianpf.example"   # nom d'essai posé dans la zone (bin/ianpf-listes, install.sh)
+
+
 def traiter_unbound(ligne):
     m = RE_RPZ.search(ligne)
     if not m:
         return
     ip, nom = m.group("ip"), m.group("nom").rstrip(".")
+    # Autotest de la box (preuve que la zone de blocage DNS répond, nom d'essai de la zone) : information seulement,
+    # jamais compté comme menace ; le même nom demandé par une machine du réseau reste un événement « important ».
+    if ip in ("127.0.0.1", "::1") and (nom == NOM_ESSAI_DNS or nom.endswith("." + NOM_ESSAI_DNS)):
+        if une_fois(("dns-autotest", nom), 3600):
+            evenement("info", "dns", ip, "msg.dns_autotest", nom=nom[-120:])
+        return
     if ":" in ip:   # IPv6 : rattachée à la machine par son adresse matérielle (isolement par IPv4 / adresse matérielle)
         ip = ipv4_de_ipv6(ip) or ip
     n = dns_menaces.ajouter(ip, nom)

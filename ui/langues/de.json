@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Bekannte schädliche Adresse blockiert, Ziel {dst}",
   "msg.zone_bloquee": "Unzulässiger Verkehr zwischen Zonen blockiert ({src} → {dst})",
   "msg.dns_bloque": "Zugriff auf eine schädliche Domain blockiert: {nom}",
+  "msg.dns_autotest": "DNS-Sperre Selbsttest: Die Box hat geprüft, dass {nom} gesperrt ist",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Köderdatei auf einer Freigabe geändert ({fichier}) — einzelnes Indiz, vorerst keine Isolierung",
   "msg.indice_note_rancon": "Lösegeldforderung auf einer Freigabe abgelegt — einzelnes Indiz, vorerst keine Isolierung",

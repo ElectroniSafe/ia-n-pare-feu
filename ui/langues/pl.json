@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Zablokowano znany złośliwy adres w kierunku {dst}",
   "msg.zone_bloquee": "Zablokowano niedozwolone przejście między strefami ({src} → {dst})",
   "msg.dns_bloque": "Zablokowano dostęp do złośliwej domeny: {nom}",
+  "msg.dns_autotest": "Autotest blokady DNS: urządzenie sprawdziło, że {nom} jest zablokowane",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Zmieniono plik-przynętę w udziale ({fichier}) — pojedyncza poszlaka, na razie bez izolacji",
   "msg.indice_note_rancon": "W udziale sieciowym pojawiła się notatka z żądaniem okupu — pojedyncza poszlaka, na razie bez izolacji",

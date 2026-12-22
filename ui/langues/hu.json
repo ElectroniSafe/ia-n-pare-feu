@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Ismert rosszindulatú cím blokkolva, cél: {dst}",
   "msg.zone_bloquee": "Tiltott zónák közötti átjárás blokkolva ({src} → {dst})",
   "msg.dns_bloque": "Rosszindulatú tartomány elérése blokkolva: {nom}",
+  "msg.dns_autotest": "DNS-tiltás öntesztje: az eszköz ellenőrizte, hogy a(z) {nom} tiltva van",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Csalifájl módosult egy megosztáson ({fichier}) — egyetlen jel, egyelőre nincs elkülönítés",
   "msg.indice_note_rancon": "Váltságdíjat követelő üzenet került egy megosztásra — egyetlen jel, egyelőre nincs elkülönítés",

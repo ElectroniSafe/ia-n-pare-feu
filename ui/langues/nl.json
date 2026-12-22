@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Bekend kwaadaardig adres geblokkeerd richting {dst}",
   "msg.zone_bloquee": "Verboden verkeer tussen zones geblokkeerd ({src} → {dst})",
   "msg.dns_bloque": "Toegang tot een kwaadaardig domein geblokkeerd: {nom}",
+  "msg.dns_autotest": "Zelftest DNS-blokkering: de box heeft gecontroleerd dat {nom} geblokkeerd is",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Lokbestand gewijzigd op een share ({fichier}) — enkele aanwijzing, voorlopig geen isolatie",
   "msg.indice_note_rancon": "Losgeldbrief geplaatst op een gedeelde map — enkele aanwijzing, voorlopig geen isolatie",

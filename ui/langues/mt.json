@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Indirizz malizzjuż magħruf imblukkat lejn {dst}",
   "msg.zone_bloquee": "Passaġġ projbit bejn żoni imblukkat ({src} → {dst})",
   "msg.dns_bloque": "Aċċess għal dominju malizzjuż imblukkat: {nom}",
+  "msg.dns_autotest": "Awtotest tal-imblokkar DNS: l-apparat ivverifika li {nom} huwa mblukkat",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Fajl lixka ġie mibdul fuq qsim ({fichier}) — indikazzjoni waħda, l-ebda iżolament għalissa",
   "msg.indice_note_rancon": "Nota ta' fidwa mħollija fuq sehem kondiviż — indikazzjoni waħda, l-ebda iżolament għalissa",

@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Užblokuotas žinomas kenkėjiškas adresas, paskirtis: {dst}",
   "msg.zone_bloquee": "Užblokuotas draudžiamas perėjimas tarp zonų ({src} → {dst})",
   "msg.dns_bloque": "Užblokuota prieiga prie kenkėjiško domeno: {nom}",
+  "msg.dns_autotest": "DNS blokavimo savitikra: įrenginys patikrino, kad {nom} yra užblokuotas",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Bendrinamame aplanke pakeistas masalo failas ({fichier}) — pavienis požymis, kol kas be izoliavimo",
   "msg.indice_note_rancon": "Bendrinamame aplanke paliktas išpirkos reikalavimas — pavienis požymis, kol kas be izoliavimo",

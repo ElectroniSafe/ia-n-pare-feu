@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Blokirana poznata zlonamjerna adresa prema {dst}",
   "msg.zone_bloquee": "Blokiran nedopušten prijelaz između zona ({src} → {dst})",
   "msg.dns_bloque": "Blokiran pristup zlonamjernoj domeni: {nom}",
+  "msg.dns_autotest": "Samotest blokiranja DNS-a: uređaj je provjerio da je {nom} blokiran",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Izmijenjena datoteka-mamac na dijeljenoj mapi ({fichier}) — pojedinačni pokazatelj, zasad bez izolacije",
   "msg.indice_note_rancon": "Na dijeljenoj mapi ostavljena poruka s ucjenom — pojedinačni pokazatelj, zasad bez izolacije",

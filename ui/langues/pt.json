@@ -78,6 +78,7 @@
   "msg.menace_bloquee": "Endereço malicioso conhecido bloqueado para {dst}",
   "msg.zone_bloquee": "Passagem proibida entre zonas bloqueada ({src} → {dst})",
   "msg.dns_bloque": "Acesso a um domínio malicioso bloqueado: {nom}",
+  "msg.dns_autotest": "Autoteste do bloqueio DNS: o equipamento verificou que {nom} está bloqueado",
   "msg.alerte": "{sig}",
   "msg.indice_appat": "Ficheiro isco modificado numa partilha ({fichier}) — indício único, sem isolamento por agora",
   "msg.indice_note_rancon": "Nota de resgate colocada numa pasta partilhada — indício único, sem isolamento por agora",
