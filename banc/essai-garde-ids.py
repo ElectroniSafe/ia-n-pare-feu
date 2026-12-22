@@ -94,7 +94,9 @@ env = dict(os.environ, IANPF_CONF=conf, IANPF_LANGUES=os.path.join(RACINE, "ui",
            IANPF_SURICATA_STATS=stats, IANPF_REGLES_MAISON=regles,
            # FIN-14BIS : jeu de référence embarqué tel qu'installé (son absence a sa cause propre, essai-integrite-regles)
            IANPF_REGLES_REFERENCE_FICHIER=os.path.join(RACINE, "regles", "reference-et-open.rules"),
-           IANPF_INSPECTION_FILES=os.path.join(LIB, "inspection-files.json"), PYTHONIOENCODING="utf-8")
+           IANPF_INSPECTION_FILES=os.path.join(LIB, "inspection-files.json"),
+           # état de la détection écrit par la garde : dans le dossier de l'essai, jamais dans /var/lib/ianpf
+           IANPF_DETECTION_ETAT=os.path.join(LIB, "detection-etat.json"), PYTHONIOENCODING="utf-8")
 
 
 def passe():
