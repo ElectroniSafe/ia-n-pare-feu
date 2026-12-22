@@ -2,7 +2,7 @@
  "abo.menu": "Abonnement",
  "abo.titre": "Abonnement au service facultatif",
  "abo.intro": "Choisissez, payez et gérez ici le service facultatif d'ElectroniSafe, sans compte ni espace client. Le paiement se fait sur la page sécurisée de Stripe, dans un nouvel onglet ; la licence arrive ensuite toute seule sur le pare-feu.",
- "abo.gratuit": "Sans abonnement, IA-N Pare-feu protège exactement de la même façon : pare-feu, filtrage, détection et mises à jour de sécurité restent gratuits. L'abonnement n'ajoute que le confort du portail (console, mises à jour automatiques, sauvegarde et alertes quand elles seront ouvertes).",
+ "abo.gratuit": "Sans abonnement, IA-N Pare-feu protège exactement de la même façon : pare-feu, filtrage, détection et mises à jour de sécurité restent gratuits. L'abonnement n'ajoute que le confort du portail (console, mises à jour automatiques des nouveautés, sauvegarde et alertes quand elles seront ouvertes).",
  "abo.m_lancee": "Demande envoyée au portail. La page se met à jour toute seule.",
  "abo.m_ok": "Demande traitée par le portail : le résultat est affiché ci-dessous.",
  "abo.m_erreur": "Demande refusée par le pare-feu (formulaire incomplet ou expiré). Réessayez.",

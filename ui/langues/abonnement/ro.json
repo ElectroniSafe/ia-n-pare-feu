@@ -2,7 +2,7 @@
  "abo.menu": "Abonament",
  "abo.titre": "Abonament la serviciul opțional",
  "abo.intro": "Alegeți, plătiți și gestionați aici serviciul opțional ElectroniSafe, fără cont și fără spațiu de client. Plata se face pe pagina securizată Stripe, într-o filă nouă; licența ajunge apoi automat pe firewall.",
- "abo.gratuit": "Fără abonament, IA-N Pare-feu protejează exact la fel: firewallul, filtrarea, detectarea și actualizările de securitate rămân gratuite. Abonamentul adaugă doar confortul portalului (consolă, actualizări automate, copie de rezervă și alerte, atunci când vor fi disponibile).",
+ "abo.gratuit": "Fără abonament, IA-N Pare-feu protejează exact la fel: firewallul, filtrarea, detectarea și actualizările de securitate rămân gratuite. Abonamentul adaugă doar confortul portalului (consolă, actualizări automate ale funcțiilor noi, copie de rezervă și alerte, atunci când vor fi disponibile).",
  "abo.m_lancee": "Cerere trimisă către portal. Pagina se actualizează automat.",
  "abo.m_ok": "Cerere procesată de portal: rezultatul este afișat mai jos.",
  "abo.m_erreur": "Cerere refuzată de firewall (formular incomplet sau expirat). Reîncercați.",

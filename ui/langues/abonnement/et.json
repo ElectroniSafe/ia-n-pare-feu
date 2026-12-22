@@ -2,7 +2,7 @@
  "abo.menu": "Tellimus",
  "abo.titre": "Valikulise teenuse tellimus",
  "abo.intro": "Siin saate ElectroniSafe'i valikulise teenuse valida, selle eest maksta ja seda hallata, ilma konto ja kliendialata. Makse tehakse Stripe'i turvalisel lehel uuel vahekaardil; seejärel jõuab litsents tulemüürile iseenesest.",
- "abo.gratuit": "Ka ilma tellimuseta kaitseb IA-N Pare-feu täpselt samamoodi: tulemüür, filtreerimine, tuvastamine ja turvauuendused jäävad tasuta. Tellimus lisab vaid portaali mugavused (konsool, automaatsed uuendused, varundus ja hoiatused, kui need avatakse).",
+ "abo.gratuit": "Ka ilma tellimuseta kaitseb IA-N Pare-feu täpselt samamoodi: tulemüür, filtreerimine, tuvastamine ja turvauuendused jäävad tasuta. Tellimus lisab vaid portaali mugavused (konsool, uute funktsioonide automaatsed uuendused, varundus ja hoiatused, kui need avatakse).",
  "abo.m_lancee": "Päring saadeti portaalile. Leht uueneb iseenesest.",
  "abo.m_ok": "Portaal töötles päringu: tulemus on näha allpool.",
  "abo.m_erreur": "Tulemüür lükkas päringu tagasi (vorm on puudulik või aegunud). Proovige uuesti.",

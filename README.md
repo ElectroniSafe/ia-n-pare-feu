@@ -100,7 +100,8 @@ Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes
 | | Gratuit | Abonnement (facultatif) |
 |---|:---:|:---:|
 | Toutes les protections (pare-feu, intrusions, filtrage web, CrowdSec, VPN, courrier, anti-rançon, sauvegardes, agent Windows, assistant IA) | ✅ | ✅ |
-| Mises à jour de sécurité signées | ✅ à la main (un bouton ou une commande) | ✅ automatiques |
+| Correctifs de sécurité signés | ✅ automatiques (désactivables, à reporter) | ✅ automatiques |
+| Versions de nouveautés | ✅ à la main (un bouton ou une commande) | ✅ automatiques |
 | Licence signée par l'éditeur | — | ✅ |
 | Console multi-sites (espace client) | — | ✅ |
 | Sauvegarde chiffrée de la configuration par le portail (illisible pour lui) | — | ✅ |
@@ -110,7 +111,7 @@ Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes
 | Aide | communauté | communauté |
 | Assistance à distance (à l'acte) | bientôt | bientôt |
 
-**Aucune fonction de sécurité ne dépend de l'abonnement.** Il ajoute les mises à jour automatiques, la sauvegarde par le portail, les alertes du portail et la console multi-sites. Les prix sont sur la page **[Tarifs](https://parefeu.electronisafe.cloud/)**.
+**Aucune fonction de sécurité ne dépend de l'abonnement.** Il ajoute les mises à jour automatiques des versions de nouveautés, la sauvegarde par le portail, les alertes du portail et la console multi-sites. Les prix sont sur la page **[Tarifs](https://parefeu.electronisafe.cloud/)**.
 
 ### ⚡ Installation en une commande
 
@@ -160,7 +161,7 @@ Si vous avez besoin de plusieurs accès Internet, de deux pare-feu en secours ou
 
 <a id="faq"></a>
 
-**C'est vraiment gratuit ?** Oui. Tout le logiciel est sous GPL-3.0, mises à jour de sécurité comprises. L'abonnement facultatif n'ajoute que du confort (mises à jour automatiques, sauvegarde par le portail, alertes du portail, console multi-sites). Aucune protection n'est réservée aux abonnés.
+**C'est vraiment gratuit ?** Oui. Tout le logiciel est sous GPL-3.0, mises à jour de sécurité comprises. L'abonnement facultatif n'ajoute que du confort (mises à jour automatiques des versions de nouveautés, sauvegarde par le portail, alertes du portail, console multi-sites). Aucune protection n'est réservée aux abonnés.
 
 **Quel matériel faut-il ?** Un PC sous Ubuntu 26.04 avec au moins 2 ports réseau et 4 Go de mémoire (8 Go avec le nettoyeur de courrier). Aucune carte graphique. Détails : [Matériel](#matériel).
 
@@ -200,7 +201,7 @@ Si vous avez besoin de plusieurs accès Internet, de deux pare-feu en secours ou
 - **Inventaire du réseau** : liste des appareils, nouvel appareil signalé, zone « objets » en un clic, vérification à la demande des mots de passe d'usine.
 - **Assistant IA au choix** (IA locale recommandée, Mistral, Claude, ChatGPT ou autre), avec garde-fous codés dans le pare-feu : l'IA ne peut ni couper une protection, ni ouvrir un port, ni changer un réglage.
 - **Interface simple en 24 langues** de l'UE : feu tricolore, page « Que s'est-il passé ? », page « Ce qui est envoyé ».
-- **Mises à jour signées** (Ed25519), bascule A/B avec retour automatique, SBOM CycloneDX. Si la clé principale est perdue ou compromise, elle peut être révoquée et remplacée sur ordre signé par une **clé de secours** gardée hors ligne.
+- **Mises à jour signées** (Ed25519), bascule A/B avec retour automatique, SBOM CycloneDX. **Correctifs de sécurité automatiques** sans abonnement (actifs par défaut, désactivables, à reporter de 24 h à 7 jours ; alerte si la vérification est impossible depuis 3 jours) : [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md). Si la clé principale est perdue ou compromise, elle peut être révoquée et remplacée sur ordre signé par une **clé de secours** gardée hors ligne.
 
 Le détail, face à Sophos XGS et Fortinet FortiGate : [docs/COMPARATIF.md](docs/COMPARATIF.md). **Notice pas à pas** (installation, VPN, agent Windows, sauvegardes, dépannage), avec captures : [docs/notice/NOTICE-fr.md](docs/notice/NOTICE-fr.md) ou en PDF : [docs/notice/NOTICE-fr.pdf](docs/notice/NOTICE-fr.pdf). En anglais : [docs/notice/NOTICE-en.md](docs/notice/NOTICE-en.md).
 
@@ -336,10 +337,10 @@ Première réponse sous 5 jours ouvrés. Divulgation coordonnée ; aucune poursu
 
 ## Gratuit, et un abonnement facultatif
 
-Le logiciel complet **et ses mises à jour de sécurité** sont gratuits pour tous, avec les alertes locales (courriel, ntfy) et les sauvegardes locales. En version gratuite, on met à jour à la main, avec une commande ou un bouton.
+Le logiciel complet **et ses mises à jour de sécurité** sont gratuits pour tous, avec les alertes locales (courriel, ntfy) et les sauvegardes locales. Depuis la 0.4.3, les **correctifs de sécurité s'installent seuls**, sans abonnement (désactivables et à reporter : [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)) ; les versions de nouveautés s'installent à la main, avec une commande ou un bouton.
 
 ElectroniSafe vend un **abonnement facultatif** (mensuel, 1 an ou 2 ans), payé par Stripe depuis la page Abonnement du pare-feu (tarifs affichés dans cette page) :
-- mises à jour automatiques ;
+- mises à jour automatiques des versions de nouveautés ;
 - sauvegarde chiffrée de la configuration par le portail, qui ne peut pas la lire (AES-GCM, clé tirée du code de récupération montré une fois à la liaison ; datée et authentifiée : une sauvegarde plus ancienne que la dernière envoyée est refusée ; 7 sauvegardes gardées au plus, effacées après 30 jours et à la déliaison ; elle ne contient ni le compte administrateur, ni les clés des versions, ni les accès VPN, à recréer après une restauration) ;
 - alertes du portail sur le téléphone : notification dans l'application gratuite ntfy, reliée au serveur ntfy d'ElectroniSafe hébergé dans l'UE (rien à régler sur le pare-feu), et courriel de secours facultatif ; événements critiques seulement, 20 par heure au plus, gardés 30 jours ;
 - console multi-sites dans l'espace client : état de chaque pare-feu relié, nom du site, dernier rapport.

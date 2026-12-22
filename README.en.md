@@ -102,7 +102,8 @@ French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation 
 | | Free | Subscription (optional) |
 |---|:---:|:---:|
 | All protections (firewall, intrusions, web filtering, CrowdSec, VPN, email, anti-ransomware, backups, Windows agent, AI assistant) | ✅ | ✅ |
-| Signed security updates | ✅ by hand (a button or a command) | ✅ automatic |
+| Signed security fixes | ✅ automatic (can be turned off or postponed) | ✅ automatic |
+| Feature releases | ✅ by hand (a button or a command) | ✅ automatic |
 | Licence signed by the publisher | — | ✅ |
 | Multi-site console (customer area) | — | ✅ |
 | Encrypted configuration backup by the portal (unreadable by it) | — | ✅ |
@@ -112,7 +113,7 @@ French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation 
 | Help | community | community |
 | Remote support (pay per use) | coming soon | coming soon |
 
-**No security feature depends on the subscription.** It adds automatic updates, the portal backup, portal alerts and the multi-site console. Prices are on the **[Pricing](https://parefeu.electronisafe.cloud/en/#tarifs)** page.
+**No security feature depends on the subscription.** It adds automatic updates of feature releases, the portal backup, portal alerts and the multi-site console. Prices are on the **[Pricing](https://parefeu.electronisafe.cloud/en/#tarifs)** page.
 
 ### ⚡ One-command install
 
@@ -162,7 +163,7 @@ If you need several Internet links, two firewalls in failover or a complex corpo
 
 <a id="faq"></a>
 
-**Is it really free?** Yes. All the software is GPL-3.0, security updates included. The optional subscription only adds convenience (automatic updates, portal backup, portal alerts, multi-site console). No protection is reserved for subscribers.
+**Is it really free?** Yes. All the software is GPL-3.0, security updates included. The optional subscription only adds convenience (automatic updates of feature releases, portal backup, portal alerts, multi-site console). No protection is reserved for subscribers.
 
 **What hardware do I need?** A PC running Ubuntu 26.04 with at least 2 network ports and 4 GB of memory (8 GB with the mail cleaner). No graphics card. Details: [Hardware](#hardware).
 
@@ -202,7 +203,7 @@ If you need several Internet links, two firewalls in failover or a complex corpo
 - **Network inventory**: list of devices, new device flagged, an "objects" zone in one click, on-demand check of factory passwords.
 - **AI assistant of your choice** (local AI recommended, Mistral, Claude, ChatGPT or other), with guardrails coded into the firewall: the AI can neither turn off a protection, nor open a port, nor change a setting.
 - **Simple interface in 24 EU languages**: traffic light, the "What happened?" page, the "What is sent outside the firewall" page.
-- **Signed updates** (Ed25519), A/B switch with automatic rollback, CycloneDX SBOM. If the main key is lost or compromised, it can be revoked and replaced on a signed order from a **backup key** kept offline.
+- **Signed updates** (Ed25519), A/B switch with automatic rollback, CycloneDX SBOM. **Automatic security fixes** with no subscription (on by default, can be turned off, postponed from 24 h to 7 days; alert if checking has been impossible for 3 days): [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md). If the main key is lost or compromised, it can be revoked and replaced on a signed order from a **backup key** kept offline.
 
 The detail, against Sophos XGS and Fortinet FortiGate: [docs/COMPARATIF.md](docs/COMPARATIF.md). **Step-by-step guide** (installation, VPN, Windows agent, backups, troubleshooting), with screenshots: [docs/notice/NOTICE-en.md](docs/notice/NOTICE-en.md) or as a PDF: [docs/notice/NOTICE-en.pdf](docs/notice/NOTICE-en.pdf). In French: [docs/notice/NOTICE-fr.md](docs/notice/NOTICE-fr.md).
 
@@ -339,10 +340,10 @@ First reply within 5 working days. Coordinated disclosure; no legal action again
 
 ## Free, with an optional subscription
 
-The complete software **and its security updates** are free for everyone, with local alerts (e-mail, ntfy) and local backups. In the free version, you update by hand, with a command or a button.
+The complete software **and its security updates** are free for everyone, with local alerts (e-mail, ntfy) and local backups. Since 0.4.3, **security fixes install by themselves**, with no subscription (can be turned off or postponed: [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)); feature releases are installed by hand, with a command or a button.
 
 ElectroniSafe sells an **optional subscription** (monthly, 1 year or 2 years), paid through Stripe from the firewall's Subscription page (prices shown on that page):
-- automatic updates;
+- automatic updates of feature releases;
 - encrypted backup of the configuration by the portal, which cannot read it (AES-GCM, key derived from the recovery code shown once when linking; dated and authenticated: a backup older than the last one sent is refused; 7 backups kept at most, deleted after 30 days and on unlinking; it contains neither the administrator account, nor the release keys, nor the VPN accesses, which must be recreated after a restore);
 - portal alerts on the phone: notification in the free ntfy app, connected to ElectroniSafe's own ntfy server hosted in the EU (nothing to set up on the firewall), and an optional fallback e-mail; critical events only, 20 per hour at most, kept 30 days;
 - multi-site console in the customer area: status of each linked firewall, site name, last report.

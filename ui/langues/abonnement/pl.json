@@ -2,7 +2,7 @@
  "abo.menu": "Subskrypcja",
  "abo.titre": "Subskrypcja usługi opcjonalnej",
  "abo.intro": "Tutaj wybierzesz, opłacisz i zarządzisz opcjonalną usługą ElectroniSafe, bez konta i bez strefy klienta. Płatność odbywa się na bezpiecznej stronie Stripe, w nowej karcie; licencja trafia następnie sama na zaporę.",
- "abo.gratuit": "Bez subskrypcji IA-N Pare-feu chroni dokładnie tak samo: zapora, filtrowanie, wykrywanie i aktualizacje bezpieczeństwa pozostają bezpłatne. Subskrypcja dodaje jedynie wygodę portalu (konsola, aktualizacje automatyczne, kopia zapasowa i alerty, gdy zostaną udostępnione).",
+ "abo.gratuit": "Bez subskrypcji IA-N Pare-feu chroni dokładnie tak samo: zapora, filtrowanie, wykrywanie i aktualizacje bezpieczeństwa pozostają bezpłatne. Subskrypcja dodaje jedynie wygodę portalu (konsola, automatyczne aktualizacje nowych funkcji, kopia zapasowa i alerty, gdy zostaną udostępnione).",
  "abo.m_lancee": "Żądanie wysłane do portalu. Strona zaktualizuje się sama.",
  "abo.m_ok": "Portal przetworzył żądanie: wynik jest widoczny poniżej.",
  "abo.m_erreur": "Zapora odrzuciła żądanie (niekompletny lub wygasły formularz). Spróbuj ponownie.",

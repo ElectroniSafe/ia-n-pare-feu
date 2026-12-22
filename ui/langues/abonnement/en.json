@@ -2,7 +2,7 @@
  "abo.menu": "Subscription",
  "abo.titre": "Optional service subscription",
  "abo.intro": "Choose, pay for and manage ElectroniSafe's optional service here, with no account and no customer area. Payment happens on Stripe's secure page, in a new tab; the licence then arrives on the firewall by itself.",
- "abo.gratuit": "Without a subscription, the firewall protects exactly the same way: firewall, filtering, detection and security updates stay free. The subscription only adds the convenience of the portal (console, automatic updates, backup and alerts once they open).",
+ "abo.gratuit": "Without a subscription, the firewall protects exactly the same way: firewall, filtering, detection and security updates stay free. The subscription only adds the convenience of the portal (console, automatic feature updates, backup and alerts once they open).",
  "abo.m_lancee": "Request sent to the portal. The page refreshes by itself.",
  "abo.m_ok": "Request processed by the portal: the result is shown below.",
  "abo.m_erreur": "Request refused by the firewall (incomplete or expired form). Try again.",

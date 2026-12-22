@@ -2,7 +2,7 @@
  "abo.menu": "Abbonament",
  "abo.titre": "Abbonament għas-servizz fakultattiv",
  "abo.intro": "Agħżel, ħallas u mmaniġġja hawn is-servizz fakultattiv ta' ElectroniSafe, mingħajr kont u mingħajr żona tal-klijent. Il-ħlas isir fuq il-paġna sigura ta' Stripe, f'tab ġdida; imbagħad il-liċenzja tasal waħedha fuq il-firewall.",
- "abo.gratuit": "Mingħajr abbonament, IA-N Pare-feu jipproteġi eżattament bl-istess mod: il-firewall, il-filtrazzjoni, l-iskoperta u l-aġġornamenti tas-sigurtà jibqgħu b'xejn. L-abbonament iżid biss il-kumdità tal-portal (konsola, aġġornamenti awtomatiċi, kopja ta' riżerva u twissijiet meta jkunu disponibbli).",
+ "abo.gratuit": "Mingħajr abbonament, IA-N Pare-feu jipproteġi eżattament bl-istess mod: il-firewall, il-filtrazzjoni, l-iskoperta u l-aġġornamenti tas-sigurtà jibqgħu b'xejn. L-abbonament iżid biss il-kumdità tal-portal (konsola, aġġornamenti awtomatiċi tal-funzjonijiet ġodda, kopja ta' riżerva u twissijiet meta jkunu disponibbli).",
  "abo.m_lancee": "Talba mibgħuta lill-portal. Il-paġna taġġorna ruħha waħedha.",
  "abo.m_ok": "Talba pproċessata mill-portal: ir-riżultat jidher hawn taħt.",
  "abo.m_erreur": "Talba miċħuda mill-firewall (formola mhux kompluta jew skaduta). Erġa' pprova.",

@@ -2,7 +2,7 @@
  "abo.menu": "Abonnement",
  "abo.titre": "Abonnement på den valgfrie tjeneste",
  "abo.intro": "Vælg, betal og administrer her den valgfrie tjeneste fra ElectroniSafe, uden konto og uden kundeområde. Betalingen foregår på Stripes sikre side i en ny fane; licensen kommer derefter selv frem til firewallen.",
- "abo.gratuit": "Uden abonnement beskytter IA-N Pare-feu på nøjagtig samme måde: firewall, filtrering, detektion og sikkerhedsopdateringer forbliver gratis. Abonnementet tilføjer kun portalens komfort (konsol, automatiske opdateringer, sikkerhedskopi og advarsler, når de bliver tilgængelige).",
+ "abo.gratuit": "Uden abonnement beskytter IA-N Pare-feu på nøjagtig samme måde: firewall, filtrering, detektion og sikkerhedsopdateringer forbliver gratis. Abonnementet tilføjer kun portalens komfort (konsol, automatiske opdateringer af nye funktioner, sikkerhedskopi og advarsler, når de bliver tilgængelige).",
  "abo.m_lancee": "Anmodning sendt til portalen. Siden opdaterer sig selv.",
  "abo.m_ok": "Anmodning behandlet af portalen: resultatet vises nedenfor.",
  "abo.m_erreur": "Anmodning afvist af firewallen (formular ufuldstændig eller udløbet). Prøv igen.",

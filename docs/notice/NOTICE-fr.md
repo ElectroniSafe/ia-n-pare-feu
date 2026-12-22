@@ -594,9 +594,17 @@ Page **Système › Mises à jour** (Mode avancé).
 - Les listes de menaces et les règles de détection se mettent à jour **chaque nuit**, seules.
 - En ligne de commande : `sudo /opt/ianpf/bin/ianpf-maj telecharger` puis `sudo /opt/ianpf/bin/ianpf-maj installer <archive> <signature>`.
 
-Version gratuite : mise à jour **à la main**. L'abonnement facultatif ajoute les mises à jour automatiques.
+**Correctifs de sécurité automatiques (depuis la 0.4.3, sans abonnement).** Toutes les 6 heures, la box lit un petit fichier signé qui désigne la dernière version de sécurité. Si sa version est plus ancienne, elle installe seule cette version, avec les mêmes contrôles et le même retour automatique. Vous recevez un évènement, une alerte et une ligne au tableau de bord.
 
-> **Si les serveurs d'ElectroniSafe sont en panne.** La box protège exactement de la même façon. Les mises à jour viennent de GitHub et de Codeberg, les listes de menaces viennent directement de leurs sources. Seules les options de l'abonnement (mises à jour automatiques, sauvegarde par le portail, alertes du portail, console multi-sites) attendent ; les alertes locales (courriel, ntfy) continuent.
+- Carte **« Correctifs de sécurité automatiques »** de la page Mises à jour : **Installer automatiquement** (par défaut), **Prévenir seulement** ou **Désactivé**. **Reporter** l'installation de 24 heures, 3 jours ou 7 jours ; **Annuler le report**. Code à 6 chiffres pour changer le réglage ou reporter.
+- Si la box **ne peut plus vérifier** depuis 3 jours (réseau, fichier introuvable, signature invalide), elle envoie une alerte.
+- Ce qui sort : aucune donnée. Le site qui sert le fichier (GitHub, Codeberg ou votre miroir) voit l'adresse IP de la box.
+- **Box en 0.4.0, 0.4.1 ou 0.4.2** : passez à la 0.4.3 **une fois à la main** (étapes 1 à 3 ci-dessus). Le canal est actif ensuite.
+- Détails et preuves : `docs/MISES-A-JOUR-SECURITE.md`.
+
+Les **versions de nouveautés** s'installent **à la main** en version gratuite. L'abonnement facultatif les installe automatiquement.
+
+> **Si les serveurs d'ElectroniSafe sont en panne.** La box protège exactement de la même façon. Les mises à jour viennent de GitHub et de Codeberg, les listes de menaces viennent directement de leurs sources. Seules les options de l'abonnement (mises à jour automatiques des nouveautés, sauvegarde par le portail, alertes du portail, console multi-sites) attendent ; les alertes locales (courriel, ntfy) continuent.
 
 ### Abonnement facultatif (page Abonnement)
 
@@ -644,6 +652,7 @@ Pour toutes les sources : une requête HTTPS, sans cookie, sans identifiant de b
 | Hub CrowdSec (scénarios, parseurs) | CrowdSec SAS (France), CDN du hub | chaque jour (`crowdsec-hubupdate.timer`), et une fois à l'installation (script du paquet CrowdSec : index du hub, mise à niveau des seuls éléments retenus, sans données) | IP du site + User-Agent de `cscli` (version de CrowdSec) | `sudo systemctl disable --now crowdsec-hubupdate.timer` ; le partage CrowdSec (CAPI) est une option à part, coupée par défaut |
 
 **Résolveurs DNS amont.** Le DNS filtrant du pare-feu (Unbound) pose les questions DNS de votre réseau, celles qu'il ne bloque pas lui-même, à des résolveurs publics européens. Il le fait par adresse, avec vérification DNSSEC. Ces résolveurs voient les **noms demandés** et l'**adresse publique du site**, jamais l'adresse d'un poste. Ce sont DNS4EU, avec son filtrage « protection » (86.54.11.1, consortium européen, Union européenne), puis DNS.SB (185.222.222.222 et 45.11.45.11, xTom GmbH, Allemagne). Les noms en `.cloud`, dont le portail d'ElectroniSafe, passent par DNS4EU **sans filtrage** (86.54.11.100 et 86.54.11.200), puis par DNS.SB. Raison : le filtrage « protection » de DNS4EU bloquait à tort le portail (constat du 19/12/2026). Ces noms restent filtrés par la liste des menaces du pare-feu. Quad9 n'est plus utilisé : il refuse les requêtes venues de France. **Base légale** : intérêt légitime, sécurité du réseau (RGPD art. 6.1.f).
+| Correctifs de sécurité (fichiers `SECURITE`, `SECURITE.sig` et archive désignée) | votre miroir (`MAJ_URL`), sinon GitHub Inc. (États-Unis), puis Codeberg e.V. (Allemagne) | toutes les 6 heures (`ianpf-maj-securite.timer`) | IP du site + User-Agent `IA-N-Pare-feu-securite/1` (archive : `IA-N-Pare-feu-maj/1`) | page Mises à jour, **Désactivé** (§ 11) |
 | Paquets du système (Ubuntu, OISF, CrowdSec) | Canonical (Royaume-Uni), Launchpad, packagecloud (États-Unis) | mises à jour automatiques | IP du site + User-Agent d'apt (version d'apt, distribution) | voir `docs/SOURCES-PAQUETS.md` |
 
 **Communauté CrowdSec (CAPI) : coupée par défaut.** Le paquet CrowdSec ne s'inscrit jamais seul : l'installation lui répond « non » à l'avance (réglage debconf `crowdsec/capi`). Si vous cochez « Partager les adresses des attaquants avec la communauté CrowdSec » (page **Réglages**, code demandé), le pare-feu s'inscrit auprès de **CrowdSec SAS (France)**, `api.crowdsec.net`, puis envoie pour chaque attaque bloquée : l'**adresse IP de l'attaquant**, l'**heure**, le **scénario** détecté et l'**identifiant de machine** créé à l'inscription. Rien sur vos machines ni sur vos utilisateurs. En échange, il reçoit la liste de blocage de la communauté. **Base légale** : intérêt légitime, sécurité du réseau et des communications (RGPD art. 6.1.f, considérant 49). **Couper** : décocher la case (code demandé) ; l'inscription reste sur le disque, plus rien ne part. La page « Ce qui est envoyé » le rappelle.

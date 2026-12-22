@@ -2,7 +2,7 @@
  "abo.menu": "Abonements",
  "abo.titre": "Neobligātā pakalpojuma abonements",
  "abo.intro": "Šeit varat izvēlēties, apmaksāt un pārvaldīt ElectroniSafe neobligāto pakalpojumu bez konta un bez klienta zonas. Maksājums notiek Stripe drošajā lapā jaunā cilnē; pēc tam licence pati nonāk ugunsmūrī.",
- "abo.gratuit": "Bez abonementa IA-N Pare-feu aizsargā tieši tāpat: ugunsmūris, filtrēšana, noteikšana un drošības atjauninājumi paliek bez maksas. Abonements pievieno tikai portāla ērtības (konsole, automātiski atjauninājumi, rezerves kopēšana un brīdinājumi, kad tie būs pieejami).",
+ "abo.gratuit": "Bez abonementa IA-N Pare-feu aizsargā tieši tāpat: ugunsmūris, filtrēšana, noteikšana un drošības atjauninājumi paliek bez maksas. Abonements pievieno tikai portāla ērtības (konsole, automātiski jauno funkciju atjauninājumi, rezerves kopēšana un brīdinājumi, kad tie būs pieejami).",
  "abo.m_lancee": "Pieprasījums nosūtīts portālam. Lapa atjaunināsies pati.",
  "abo.m_ok": "Portāls ir apstrādājis pieprasījumu: rezultāts ir redzams zemāk.",
  "abo.m_erreur": "Ugunsmūris noraidīja pieprasījumu (veidlapa nepilnīga vai novecojusi). Mēģiniet vēlreiz.",

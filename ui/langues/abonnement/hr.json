@@ -2,7 +2,7 @@
  "abo.menu": "Pretplata",
  "abo.titre": "Pretplata na neobaveznu uslugu",
  "abo.intro": "Ovdje odabirete, plaćate i upravljate neobaveznom uslugom tvrtke ElectroniSafe, bez korisničkog računa i bez korisničkog područja. Plaćanje se obavlja na sigurnoj stranici Stripe, u novoj kartici; licenca zatim sama stiže na vatrozid.",
- "abo.gratuit": "Bez pretplate IA-N Pare-feu štiti potpuno jednako: vatrozid, filtriranje, otkrivanje i sigurnosna ažuriranja ostaju besplatni. Pretplata dodaje samo udobnost portala (konzola, automatska ažuriranja, sigurnosna kopija i upozorenja kada budu dostupni).",
+ "abo.gratuit": "Bez pretplate IA-N Pare-feu štiti potpuno jednako: vatrozid, filtriranje, otkrivanje i sigurnosna ažuriranja ostaju besplatni. Pretplata dodaje samo udobnost portala (konzola, automatska ažuriranja novih funkcija, sigurnosna kopija i upozorenja kada budu dostupni).",
  "abo.m_lancee": "Zahtjev je poslan portalu. Stranica se ažurira sama.",
  "abo.m_ok": "Portal je obradio zahtjev: rezultat je prikazan u nastavku.",
  "abo.m_erreur": "Vatrozid je odbio zahtjev (obrazac je nepotpun ili je istekao). Pokušajte ponovno.",

@@ -2,7 +2,7 @@
  "abo.menu": "Předplatné",
  "abo.titre": "Předplatné volitelné služby",
  "abo.intro": "Zde si vyberete, zaplatíte a spravujete volitelnou službu ElectroniSafe, bez účtu a bez zákaznické zóny. Platba probíhá na zabezpečené stránce Stripe v nové kartě; licence pak na firewall dorazí sama.",
- "abo.gratuit": "Bez předplatného chrání IA-N Pare-feu úplně stejně: firewall, filtrování, detekce a bezpečnostní aktualizace zůstávají zdarma. Předplatné přidává jen pohodlí portálu (konzole, automatické aktualizace, zálohování a upozornění, jakmile budou spuštěny).",
+ "abo.gratuit": "Bez předplatného chrání IA-N Pare-feu úplně stejně: firewall, filtrování, detekce a bezpečnostní aktualizace zůstávají zdarma. Předplatné přidává jen pohodlí portálu (konzole, automatické aktualizace nových funkcí, zálohování a upozornění, jakmile budou spuštěny).",
  "abo.m_lancee": "Požadavek byl odeslán na portál. Stránka se aktualizuje sama.",
  "abo.m_ok": "Portál požadavek zpracoval: výsledek je zobrazen níže.",
  "abo.m_erreur": "Firewall požadavek odmítl (neúplný formulář nebo formulář s prošlou platností). Zkuste to znovu.",

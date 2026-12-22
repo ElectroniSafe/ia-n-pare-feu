@@ -2,7 +2,7 @@
  "abo.menu": "Abonnement",
  "abo.titre": "Abonnement op de optionele dienst",
  "abo.intro": "Kies, betaal en beheer hier de optionele dienst van ElectroniSafe, zonder account of klantenomgeving. De betaling gebeurt op de beveiligde pagina van Stripe, in een nieuw tabblad; de licentie komt daarna vanzelf aan op de firewall.",
- "abo.gratuit": "Zonder abonnement beschermt IA-N Pare-feu precies even goed: firewall, filtering, detectie en beveiligingsupdates blijven gratis. Het abonnement voegt alleen het gemak van het portaal toe (console, automatische updates, back-up en meldingen zodra die beschikbaar zijn).",
+ "abo.gratuit": "Zonder abonnement beschermt IA-N Pare-feu precies even goed: firewall, filtering, detectie en beveiligingsupdates blijven gratis. Het abonnement voegt alleen het gemak van het portaal toe (console, automatische updates van nieuwe functies, back-up en meldingen zodra die beschikbaar zijn).",
  "abo.m_lancee": "Aanvraag naar het portaal verzonden. De pagina wordt vanzelf bijgewerkt.",
  "abo.m_ok": "Aanvraag verwerkt door het portaal: het resultaat staat hieronder.",
  "abo.m_erreur": "Aanvraag geweigerd door de firewall (formulier onvolledig of verlopen). Probeer het opnieuw.",

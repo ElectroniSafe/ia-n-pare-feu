@@ -414,6 +414,7 @@ Le videur (`crowdsec-firewall-bouncer-nftables`) n'a besoin d'aucun élément du
 | Postfix (passerelle mail, si elle est vendue) | serveurs MX des correspondants | acheminement du courrier : c'est la fonction | le courrier lui-même, vers ses destinataires |
 | Rspamd : SPF, DKIM, DMARC, ARC | DNS du domaine de l'expéditeur | contrôles de l'expéditeur (§ 2.7) | nom de domaine de l'expéditeur |
 | Mises à jour du produit | GitHub Releases / Codeberg / miroirs (MAJ_URL) | correctifs du produit, signés Ed25519 | IP, numéro de version |
+| Correctifs de sécurité automatiques (`ianpf-maj-securite.timer`, 0.4.3) : fichiers `SECURITE` et `SECURITE.sig`, toutes les 6 heures ; archive désignée seulement si la box est en retard | miroirs (MAJ_URL, MAJ_MIROIRS), sinon GitHub Releases puis Codeberg | correctifs de sécurité du produit installés sans délai (actif par défaut, désactivable et à reporter : `MAJ_SECURITE`, page Mises à jour ; `docs/MISES-A-JOUR-SECURITE.md`) | IP, User-Agent `IA-N-Pare-feu-securite/1` ; aucun identifiant |
 | Listes (`ianpf-listes`), catégories, pays | sources listées dans `ianpf_listes` / `ianpf_categories` / `ianpf_pays` | blocage des domaines malveillants, filtrage web et blocage par pays choisis par le client | IP |
 
 ### 6.3 Cartes de Rspamd : copie locale ou carte vide

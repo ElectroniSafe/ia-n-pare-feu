@@ -2,7 +2,7 @@
  "abo.menu": "Tilaus",
  "abo.titre": "Valinnaisen palvelun tilaus",
  "abo.intro": "Valitse, maksa ja hallinnoi täällä ElectroniSafen valinnaista palvelua ilman tiliä tai asiakasaluetta. Maksu tehdään Stripen suojatulla sivulla uudessa välilehdessä; lisenssi saapuu sen jälkeen palomuuriin itsestään.",
- "abo.gratuit": "Ilman tilausta IA-N Pare-feu suojaa täsmälleen samalla tavalla: palomuuri, suodatus, havaitseminen ja tietoturvapäivitykset pysyvät maksuttomina. Tilaus tuo vain portaalin mukavuudet (konsoli, automaattiset päivitykset, varmuuskopiointi ja hälytykset, kun ne avataan).",
+ "abo.gratuit": "Ilman tilausta IA-N Pare-feu suojaa täsmälleen samalla tavalla: palomuuri, suodatus, havaitseminen ja tietoturvapäivitykset pysyvät maksuttomina. Tilaus tuo vain portaalin mukavuudet (konsoli, uusien ominaisuuksien automaattiset päivitykset, varmuuskopiointi ja hälytykset, kun ne avataan).",
  "abo.m_lancee": "Pyyntö lähetetty portaaliin. Sivu päivittyy itsestään.",
  "abo.m_ok": "Portaali käsitteli pyynnön: tulos näkyy alla.",
  "abo.m_erreur": "Palomuuri hylkäsi pyynnön (lomake puutteellinen tai vanhentunut). Yritä uudelleen.",

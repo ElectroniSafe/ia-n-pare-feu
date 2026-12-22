@@ -2,7 +2,7 @@
  "abo.menu": "Előfizetés",
  "abo.titre": "Előfizetés a nem kötelező szolgáltatásra",
  "abo.intro": "Itt választhatja ki, fizetheti ki és kezelheti az ElectroniSafe nem kötelező szolgáltatását, fiók és ügyfélfelület nélkül. A fizetés a Stripe biztonságos oldalán történik, új lapon; a licenc ezután magától megérkezik a tűzfalra.",
- "abo.gratuit": "Előfizetés nélkül az IA-N Pare-feu pontosan ugyanúgy véd: a tűzfal, a szűrés, az észlelés és a biztonsági frissítések ingyenesek maradnak. Az előfizetés csak a portál kényelmét adja hozzá (konzol, automatikus frissítések, mentés és riasztások, amint elérhetővé válnak).",
+ "abo.gratuit": "Előfizetés nélkül az IA-N Pare-feu pontosan ugyanúgy véd: a tűzfal, a szűrés, az észlelés és a biztonsági frissítések ingyenesek maradnak. Az előfizetés csak a portál kényelmét adja hozzá (konzol, automatikus funkciófrissítések, mentés és riasztások, amint elérhetővé válnak).",
  "abo.m_lancee": "A kérés elküldve a portálnak. Az oldal magától frissül.",
  "abo.m_ok": "A portál feldolgozta a kérést: az eredmény lent látható.",
  "abo.m_erreur": "A tűzfal elutasította a kérést (hiányos vagy lejárt űrlap). Próbálja újra.",

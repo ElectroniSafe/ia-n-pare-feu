@@ -2,7 +2,7 @@
  "abo.menu": "Naročnina",
  "abo.titre": "Naročnina na neobvezno storitev",
  "abo.intro": "Tukaj izberete, plačate in upravljate neobvezno storitev ElectroniSafe, brez računa in brez območja za stranke. Plačilo poteka na varni strani Stripe v novem zavihku; licenca nato sama prispe na požarni zid.",
- "abo.gratuit": "Brez naročnine IA-N Pare-feu ščiti povsem enako: požarni zid, filtriranje, zaznavanje in varnostne posodobitve ostanejo brezplačni. Naročnina doda le udobje portala (konzola, samodejne posodobitve, varnostno kopiranje in opozorila, ko bodo na voljo).",
+ "abo.gratuit": "Brez naročnine IA-N Pare-feu ščiti povsem enako: požarni zid, filtriranje, zaznavanje in varnostne posodobitve ostanejo brezplačni. Naročnina doda le udobje portala (konzola, samodejne posodobitve novih funkcij, varnostno kopiranje in opozorila, ko bodo na voljo).",
  "abo.m_lancee": "Zahteva je poslana portalu. Stran se posodobi sama.",
  "abo.m_ok": "Portal je obdelal zahtevo: rezultat je prikazan spodaj.",
  "abo.m_erreur": "Požarni zid je zavrnil zahtevo (obrazec je nepopoln ali je potekel). Poskusite znova.",

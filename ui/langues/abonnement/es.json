@@ -2,7 +2,7 @@
  "abo.menu": "Suscripción",
  "abo.titre": "Suscripción al servicio opcional",
  "abo.intro": "Elija, pague y gestione aquí el servicio opcional de ElectroniSafe, sin cuenta ni área de cliente. El pago se realiza en la página segura de Stripe, en una pestaña nueva; después, la licencia llega sola al cortafuegos.",
- "abo.gratuit": "Sin suscripción, IA-N Pare-feu protege exactamente igual: el cortafuegos, el filtrado, la detección y las actualizaciones de seguridad siguen siendo gratuitos. La suscripción solo añade la comodidad del portal (consola, actualizaciones automáticas, copia de seguridad y alertas cuando estén disponibles).",
+ "abo.gratuit": "Sin suscripción, IA-N Pare-feu protege exactamente igual: el cortafuegos, el filtrado, la detección y las actualizaciones de seguridad siguen siendo gratuitos. La suscripción solo añade la comodidad del portal (consola, actualizaciones automáticas de nuevas funciones, copia de seguridad y alertas cuando estén disponibles).",
  "abo.m_lancee": "Solicitud enviada al portal. La página se actualiza sola.",
  "abo.m_ok": "Solicitud procesada por el portal: el resultado se muestra a continuación.",
  "abo.m_erreur": "Solicitud rechazada por el cortafuegos (formulario incompleto o caducado). Vuelva a intentarlo.",

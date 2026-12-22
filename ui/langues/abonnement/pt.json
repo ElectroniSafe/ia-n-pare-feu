@@ -2,7 +2,7 @@
  "abo.menu": "Subscrição",
  "abo.titre": "Subscrição do serviço opcional",
  "abo.intro": "Escolha, pague e faça aqui a gestão do serviço opcional da ElectroniSafe, sem conta nem área de cliente. O pagamento é feito na página segura da Stripe, num novo separador; a licença chega depois sozinha à firewall.",
- "abo.gratuit": "Sem subscrição, o IA-N Pare-feu protege exatamente da mesma forma: firewall, filtragem, deteção e atualizações de segurança continuam gratuitas. A subscrição apenas acrescenta a comodidade do portal (consola, atualizações automáticas, cópia de segurança e alertas quando estiverem disponíveis).",
+ "abo.gratuit": "Sem subscrição, o IA-N Pare-feu protege exatamente da mesma forma: firewall, filtragem, deteção e atualizações de segurança continuam gratuitas. A subscrição apenas acrescenta a comodidade do portal (consola, atualizações automáticas de novas funcionalidades, cópia de segurança e alertas quando estiverem disponíveis).",
  "abo.m_lancee": "Pedido enviado ao portal. A página atualiza-se sozinha.",
  "abo.m_ok": "Pedido tratado pelo portal: o resultado é apresentado abaixo.",
  "abo.m_erreur": "Pedido recusado pela firewall (formulário incompleto ou expirado). Tente novamente.",

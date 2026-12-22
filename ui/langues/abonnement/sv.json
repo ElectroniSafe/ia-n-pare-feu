@@ -2,7 +2,7 @@
  "abo.menu": "Abonnemang",
  "abo.titre": "Abonnemang på den valfria tjänsten",
  "abo.intro": "Välj, betala och hantera här den valfria tjänsten från ElectroniSafe, utan konto och utan kundsida. Betalningen sker på Stripes säkra sida, i en ny flik; licensen kommer sedan automatiskt till brandväggen.",
- "abo.gratuit": "Utan abonnemang skyddar IA-N Pare-feu på exakt samma sätt: brandvägg, filtrering, detektering och säkerhetsuppdateringar förblir kostnadsfria. Abonnemanget ger bara portalens bekvämlighet (konsol, automatiska uppdateringar, säkerhetskopiering och larm när de blir tillgängliga).",
+ "abo.gratuit": "Utan abonnemang skyddar IA-N Pare-feu på exakt samma sätt: brandvägg, filtrering, detektering och säkerhetsuppdateringar förblir kostnadsfria. Abonnemanget ger bara portalens bekvämlighet (konsol, automatiska uppdateringar av nya funktioner, säkerhetskopiering och larm när de blir tillgängliga).",
  "abo.m_lancee": "Begäran skickad till portalen. Sidan uppdateras automatiskt.",
  "abo.m_ok": "Begäran behandlad av portalen: resultatet visas nedan.",
  "abo.m_erreur": "Begäran avvisad av brandväggen (formuläret ofullständigt eller utgånget). Försök igen.",

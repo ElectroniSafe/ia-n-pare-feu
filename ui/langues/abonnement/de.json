@@ -2,7 +2,7 @@
  "abo.menu": "Abonnement",
  "abo.titre": "Abonnement für den optionalen Dienst",
  "abo.intro": "Wählen, bezahlen und verwalten Sie hier den optionalen Dienst von ElectroniSafe, ohne Konto und ohne Kundenbereich. Die Zahlung erfolgt auf der sicheren Seite von Stripe in einem neuen Tab; die Lizenz kommt danach von selbst auf der Firewall an.",
- "abo.gratuit": "Ohne Abonnement schützt IA-N Pare-feu genau gleich: Firewall, Filterung, Erkennung und Sicherheitsupdates bleiben kostenlos. Das Abonnement bietet nur den Komfort des Portals (Konsole, automatische Updates, Sicherung und Warnungen, sobald diese verfügbar sind).",
+ "abo.gratuit": "Ohne Abonnement schützt IA-N Pare-feu genau gleich: Firewall, Filterung, Erkennung und Sicherheitsupdates bleiben kostenlos. Das Abonnement bietet nur den Komfort des Portals (Konsole, automatische Updates neuer Funktionen, Sicherung und Warnungen, sobald diese verfügbar sind).",
  "abo.m_lancee": "Anfrage an das Portal gesendet. Die Seite aktualisiert sich von selbst.",
  "abo.m_ok": "Anfrage vom Portal bearbeitet: Das Ergebnis wird unten angezeigt.",
  "abo.m_erreur": "Anfrage von der Firewall abgelehnt (Formular unvollständig oder abgelaufen). Versuchen Sie es erneut.",

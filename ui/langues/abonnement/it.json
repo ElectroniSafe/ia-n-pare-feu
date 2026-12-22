@@ -2,7 +2,7 @@
  "abo.menu": "Abbonamento",
  "abo.titre": "Abbonamento al servizio facoltativo",
  "abo.intro": "Scegli, paga e gestisci qui il servizio facoltativo di ElectroniSafe, senza account né area clienti. Il pagamento avviene sulla pagina sicura di Stripe, in una nuova scheda; la licenza arriva poi da sola sul firewall.",
- "abo.gratuit": "Senza abbonamento, IA-N Pare-feu protegge esattamente allo stesso modo: firewall, filtraggio, rilevamento e aggiornamenti di sicurezza restano gratuiti. L'abbonamento aggiunge solo la comodità del portale (console, aggiornamenti automatici, backup e avvisi quando saranno disponibili).",
+ "abo.gratuit": "Senza abbonamento, IA-N Pare-feu protegge esattamente allo stesso modo: firewall, filtraggio, rilevamento e aggiornamenti di sicurezza restano gratuiti. L'abbonamento aggiunge solo la comodità del portale (console, aggiornamenti automatici delle novità, backup e avvisi quando saranno disponibili).",
  "abo.m_lancee": "Richiesta inviata al portale. La pagina si aggiorna da sola.",
  "abo.m_ok": "Richiesta elaborata dal portale: il risultato è riportato qui sotto.",
  "abo.m_erreur": "Richiesta rifiutata dal firewall (modulo incompleto o scaduto). Riprova.",

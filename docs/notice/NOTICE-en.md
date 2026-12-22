@@ -596,9 +596,17 @@ Page **System › Updates** (Advanced mode).
 - Threat lists and detection rules update **every night**, by themselves.
 - From the command line: `sudo /opt/ianpf/bin/ianpf-maj telecharger` then `sudo /opt/ianpf/bin/ianpf-maj installer <archive> <signature>`.
 
-Free version: updates are **manual**. The optional subscription adds automatic updates.
+**Automatic security fixes (since 0.4.3, no subscription).** Every 6 hours the box reads a small signed file that names the latest security version. If its version is older, it installs that version by itself, with the same checks and the same automatic rollback. You get an event, an alert and a line on the dashboard.
 
-> **If ElectroniSafe's servers are down.** The box protects in exactly the same way. Updates come from GitHub and Codeberg, threat lists come straight from their sources. Only the subscription options (automatic updates, portal backup, portal alerts, multi-site console) wait; local alerts (e-mail, ntfy) carry on.
+- **"Automatic security fixes"** card on the Updates page: **Install automatically** (default), **Notify only** or **Off**. **Postpone** installation by 24 hours, 3 days or 7 days; **Cancel postponement**. 6-digit code to change the setting or postpone.
+- If the box **can no longer check** for 3 days (network, file not found, invalid signature), it sends an alert.
+- What leaves the box: no data. The site serving the file (GitHub, Codeberg or your mirror) sees the box's IP address.
+- **Box on 0.4.0, 0.4.1 or 0.4.2**: move to 0.4.3 **once by hand** (steps 1 to 3 above). The channel runs after that.
+- Details and proofs: `docs/MISES-A-JOUR-SECURITE.md`.
+
+**Feature releases** are installed **by hand** in the free version. The optional subscription installs them automatically.
+
+> **If ElectroniSafe's servers are down.** The box protects in exactly the same way. Updates come from GitHub and Codeberg, threat lists come straight from their sources. Only the subscription options (automatic feature updates, portal backup, portal alerts, multi-site console) wait; local alerts (e-mail, ntfy) carry on.
 
 ### Optional subscription (Subscription page)
 
@@ -646,6 +654,7 @@ For every source: one HTTPS request, no cookie, no box or customer identifier. T
 | CrowdSec hub (scenarios, parsers) | CrowdSec SAS (France), hub CDN | daily (`crowdsec-hubupdate.timer`), and once at installation (CrowdSec package script: hub index, upgrade of the retained items only, no data) | site IP + `cscli` User-Agent (CrowdSec version) | `sudo systemctl disable --now crowdsec-hubupdate.timer`; CrowdSec sharing (CAPI) is a separate option, off by default |
 
 **Upstream DNS resolvers.** The firewall's filtering DNS (Unbound) sends your network's DNS questions, the ones it does not block itself, to European public resolvers. It reaches them by address and checks DNSSEC. These resolvers see the **names asked** and the **site's public address**, never the address of a computer. They are DNS4EU, with its "protective" filtering (86.54.11.1, European consortium, European Union), then DNS.SB (185.222.222.222 and 45.11.45.11, xTom GmbH, Germany). Names under `.cloud`, including the ElectroniSafe portal, go to DNS4EU **unfiltered** (86.54.11.100 and 86.54.11.200), then to DNS.SB. Reason: DNS4EU's "protective" filtering wrongly blocked the portal (seen on 19/12/2026). These names are still filtered by the firewall's threat list. Quad9 is no longer used: it refuses requests coming from France. **Legal basis**: legitimate interest, network security (GDPR Art. 6(1)(f)).
+| Security fixes (`SECURITE`, `SECURITE.sig` files and the named archive) | your mirror (`MAJ_URL`), otherwise GitHub Inc. (United States), then Codeberg e.V. (Germany) | every 6 hours (`ianpf-maj-securite.timer`) | site IP + User-Agent `IA-N-Pare-feu-securite/1` (archive: `IA-N-Pare-feu-maj/1`) | Updates page, **Off** (§ 11) |
 | System packages (Ubuntu, OISF, CrowdSec) | Canonical (United Kingdom), Launchpad, packagecloud (United States) | automatic updates | site IP + apt User-Agent (apt version, distribution) | see `docs/SOURCES-PAQUETS.md` |
 
 **CrowdSec community (CAPI): off by default.** The CrowdSec package never registers on its own: the installation answers “no” in advance (debconf setting `crowdsec/capi`). If you tick “Share attackers' addresses with the CrowdSec community” (**Settings** page, code required), the firewall registers with **CrowdSec SAS (France)**, `api.crowdsec.net`, then sends for each blocked attack: the **attacker's IP address**, the **time**, the detected **scenario** and the **machine identifier** created at registration. Nothing about your machines or your users. In return, it receives the community blocklist. **Legal basis**: legitimate interest, network and information security (GDPR Art. 6(1)(f), recital 49). **Turn off**: untick the box (code required); the registration stays on disk, nothing more is sent. The “What is sent” page repeats this.
