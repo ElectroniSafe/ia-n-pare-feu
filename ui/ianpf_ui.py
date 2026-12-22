@@ -1426,6 +1426,27 @@ def evt_lisible(e, _):
     return _(e["cle"], **p) if e.get("cle") else e.get("texte", "")
 
 
+def ligne_correctifs(_):
+    """Ligne « correctifs de sécurité » du tableau de bord (22/12/2026) : (texte, vert?)."""
+    e = A.lire_json("maj-securite", {}) or {}
+    e = e if isinstance(e, dict) else {}
+    mode = str(C.lire_conf().get("MAJ_SECURITE", "auto") or "auto").strip().lower()
+    mode = mode if mode in ("auto", "avertir", "non") else "auto"
+    if mode == "non":
+        return _("tab.secu_non"), False
+    if e.get("en_alerte"):
+        return _("tab.secu_echec", date=date_locale(_.lang, e.get("dernier_succes") or e.get("cree") or "")), False
+    att = str(e.get("attente", "") or "")
+    jusqu = float(e.get("report_jusqu", 0) or 0)
+    if mode == "avertir":
+        return (_("tab.secu_attente", version=att), False) if att else (_("tab.secu_avertir"), True)
+    if jusqu > time.time():
+        return _("tab.secu_report", date=date_locale(_.lang, jusqu)), False
+    if not e.get("dernier_succes"):
+        return _("tab.secu_auto_jamais"), True
+    return _("tab.secu_auto", date=date_locale(_.lang, e.get("dernier_succes"))), True
+
+
 @app.get("/", response_class=HTMLResponse)
 def tableau(req: Request):
     s, redir = exiger(req)
@@ -1452,8 +1473,9 @@ def tableau(req: Request):
                 "gravite_txt": _("gravite." + e["gravite"])}
                for e in evts_tab[-8:][::-1]]
     semaine = [e for e in evts if e.get("ts", 0) > time.time() - 7 * 86400 and e.get("type") not in TYPES_HORS_COMPTE]
+    secu_texte, secu_ok = ligne_correctifs(_)
     return rendu(req, "tableau.html", s, isolees=isolees, services=services, tout_ok=not panne, panne=panne,
-                 nb_actives=nb_actives,
+                 nb_actives=nb_actives, secu_texte=secu_texte, secu_ok=secu_ok,
                  nb_jour=len(jour), nb_rouges=len(rouges), nb_oranges=len(oranges) + len(panne),
                  nb_verts=len(jour) - len(rouges) - len(oranges), couleur=couleur,
                  paquets=compteur("@menaces"), maj=maj, recents=recents,

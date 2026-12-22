@@ -1729,6 +1729,10 @@ fi
 # AB-B2 / AC-M1 (vérifications de c7475cb et a68fa54) : contrôle QUOTIDIEN des droits (minuteur ; dérive = évènement)
 install -m 644 /opt/ianpf/etc-modeles/ianpf-verif-droits.service $UNITS/ianpf-verif-droits.service
 install -m 644 /opt/ianpf/etc-modeles/ianpf-verif-droits.timer $UNITS/ianpf-verif-droits.timer
+# correctifs de sécurité (22/12/2026) : lecture du fichier signé SECURITE, installation automatique d'une version de
+# sécurité (MAJ_SECURITE=auto par défaut | avertir | non) ; mêmes fichiers posés par ianpf-adapter sur une box mise à jour
+install -m 644 /opt/ianpf/etc-modeles/ianpf-maj-securite.service $UNITS/ianpf-maj-securite.service
+install -m 644 /opt/ianpf/etc-modeles/ianpf-maj-securite.timer $UNITS/ianpf-maj-securite.timer
 cat > $UNITS/ianpf-stats.service <<EOF
 [Unit]
 Description=IA-N Pare-feu - statistiques anonymes (si acceptees)
@@ -2797,6 +2801,7 @@ LISTE="$LISTE ianpf-categories ianpf-blocage ianpf-categories-horaires.timer ian
 # d'activé ici (fonctions coupées par défaut ; ianpf-systeme-appliquer est lancé plus bas si un réglage existe).
 LISTE="$LISTE ianpf-pays ianpf-pays-maj.timer ianpf-courrier ianpf-inspection-garde.timer ianpf-inspection-gel.timer ianpf-antivirus-garde.timer"
 LISTE="$LISTE ianpf-verif-droits.timer"   # AC-M1 (vérification de a68fa54) : contrôle quotidien des droits
+LISTE="$LISTE ianpf-maj-securite.timer"   # correctifs de sécurité automatiques (22/12/2026)
 [ -n "${NETNS:-}" ] && LISTE="ianpf-banc ianpf-banc-machines $LISTE"
 ecran() {   # écran de la box : adresse, empreinte et code de mise en service (tant que la box n'est pas mise en service)
   EMPREINTE=$(openssl x509 -in /etc/ianpf/tls/cert.pem -noout -fingerprint -sha256 | cut -d= -f2)
@@ -2832,7 +2837,7 @@ minuterie_sans_rattrapage() {   # <unité .timer>
 }
 # MINUTERIES-BANC (10/12/2026) : au banc, les minuteries qui TÉLÉCHARGENT ne sont jamais activées ni démarrées (la fin
 # de batterie les « reprenait » : ianpf-listes a téléchargé pour de vrai le 08/12 et le 09/12, hors de toute garde)
-TELECHARGE_MINUTERIES="ianpf-listes.timer ianpf-categories-maj.timer ianpf-pays-maj.timer"
+TELECHARGE_MINUTERIES="ianpf-listes.timer ianpf-categories-maj.timer ianpf-pays-maj.timer ianpf-maj-securite.timer"
 case "$MODE" in banc)
   for s in $TELECHARGE_MINUTERIES; do
     LISTE=$(echo " $LISTE " | sed "s/ $s / /; s/^ *//; s/ *\$//")

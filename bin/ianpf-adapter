@@ -73,9 +73,11 @@ ianpf-sauvegardes-smb.service.d/ianpf-durcissement.conf ianpf-agent.service.d/ia
 ianpf-adapter-coherence.service ianpf-adapter-coherence.timer
 ianpf-switch-garde.service.d/ianpf-rafale.conf ianpf-switch-garde.path.d/ianpf-rafale.conf
 ianpf-maj-auto.service.d/ianpf-rafale.conf ianpf-maj-auto.path.d/ianpf-rafale.conf ianpf-ecran.service.d/ianpf-rafale.conf
-ianpf-stats.service.d/ianpf-stats-dossier.conf ianpf-verif-droits.service ianpf-verif-droits.timer"
+ianpf-stats.service.d/ianpf-stats-dossier.conf ianpf-verif-droits.service ianpf-verif-droits.timer
+ianpf-maj-securite.service ianpf-maj-securite.timer"
 LIEN_TIMER_REL=timers.target.wants/ianpf-adapter-coherence.timer
 LIEN_DROITS_REL=timers.target.wants/ianpf-verif-droits.timer
+LIEN_SECU_REL=timers.target.wants/ianpf-maj-securite.timer   # correctifs de sécurité (22/12/2026)
 SOUS_ROOT=non; [ "$(id -u 2>/dev/null)" = 0 ] && SOUS_ROOT=oui
 chemin_gere() {   # <chemin> : vrai seulement pour un fichier de la LISTE FERMÉE posée par ianpf-adapter
   local p=$1 x
@@ -142,6 +144,7 @@ C.evenement(sys.argv[2], "systeme", "box", sys.argv[3], auteur="box",
 DEFAITS=""        # X-B2 : unités dont un fichier d'ajout a été retiré ou remis (relancées par la cohérence)
 TIMER_RETIRE=non
 DROITS_TOUCHE=non   # minuteur des droits défait (arrêté s'il n'est plus sur le disque)
+SECU_TOUCHE=non     # minuteur des correctifs de sécurité défait (idem)
 EMPREINTES_ACTIVES=""   # empreintes posées par la version EN SERVICE (jamais défaites)
 empreintes_actives() {
   local a L
@@ -171,7 +174,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
         [ -f "$p" ] && [ ! -L "$p" ] && [ ! -e "$h" ] && [ ! -L "$h" ] && { mv -T -- "$p" "$h" || ko_d=1; } ;;
       lien)
         cible=$h
-        { [ "$p" = "$SD/$LIEN_TIMER_REL" ] || [ "$p" = "$SD/$LIEN_DROITS_REL" ]; } && [ -L "$p" ] && [ "$(readlink -- "$p")" = "$cible" ] && rm -f -- "$p" ;;
+        { [ "$p" = "$SD/$LIEN_TIMER_REL" ] || [ "$p" = "$SD/$LIEN_DROITS_REL" ] || [ "$p" = "$SD/$LIEN_SECU_REL" ]; } && [ -L "$p" ] && [ "$(readlink -- "$p")" = "$cible" ] && rm -f -- "$p" ;;
       pose)
         chemin_gere "$p" || { echo "ianpf-adapter defaire : hors de la liste fermée, gardé ($p)" >&2; continue; }
         [ ! -L "$(dirname "$p")" ] || { echo "ianpf-adapter defaire : lien refusé ($(dirname "$p"))" >&2; continue; }
@@ -199,6 +202,7 @@ defaire_version() {   # <version> : remet l'état d'avant ; 0 = manifeste trait�
           "$SD"/*.d/*) u=${p#"$SD"/}; DEFAITS="$DEFAITS ${u%%.d/*}" ;;
           "$SD/ianpf-adapter-coherence.timer") TIMER_RETIRE=oui ;;
           "$SD/ianpf-verif-droits.timer") DROITS_TOUCHE=oui ;;
+          "$SD/ianpf-maj-securite.timer") SECU_TOUCHE=oui ;;
         esac ;;
     esac
   done < <(tac -- "$L" 2>/dev/null || cat -- "$L")
@@ -256,6 +260,10 @@ except (OSError, ValueError):
     if [ $DROITS_TOUCHE = oui ] && [ ! -e "$SD/ianpf-verif-droits.timer" ]; then
       systemctl stop --no-block ianpf-verif-droits.timer >/dev/null 2>&1
       systemctl reset-failed ianpf-verif-droits.timer ianpf-verif-droits.service >/dev/null 2>&1 || true
+    fi
+    if [ $SECU_TOUCHE = oui ] && [ ! -e "$SD/ianpf-maj-securite.timer" ]; then
+      systemctl stop --no-block ianpf-maj-securite.timer >/dev/null 2>&1
+      systemctl reset-failed ianpf-maj-securite.timer ianpf-maj-securite.service >/dev/null 2>&1 || true
     fi
     if [ "$V" = coherence ]; then
       # les services dont un fichier d'ajout a été défait sont relancés (sinon ils
@@ -448,6 +456,11 @@ for x in service timer; do
   [ -f "$R/etc-modeles/ianpf-verif-droits.$x" ] && [ ! -L "$R/etc-modeles/ianpf-verif-droits.$x" ] \
     && poser "$SD/ianpf-verif-droits.$x" "$(cat "$R/etc-modeles/ianpf-verif-droits.$x")"
 done
+# correctifs de sécurité (22/12/2026) : unité + minuteur, mêmes fichiers qu'install.sh ; minuteur activé plus bas
+for x in service timer; do
+  [ -f "$R/etc-modeles/ianpf-maj-securite.$x" ] && [ ! -L "$R/etc-modeles/ianpf-maj-securite.$x" ] \
+    && poser "$SD/ianpf-maj-securite.$x" "$(cat "$R/etc-modeles/ianpf-maj-securite.$x")"
+done
 # 17/12/2026 : LISTE D'AUTORISATION, comme install.sh. Les listes de l'unité sont d'abord
 # REMISES À ZÉRO (« ReadWritePaths= » vide) : l'ancien « ReadWritePaths=/var/lib/ianpf » d'une unité installée par une
 # version précédente ne s'additionne plus ; tout /var/lib/ianpf en lecture seule, sauf portail/.
@@ -568,10 +581,19 @@ WantedBy=timers.target"
       echo "lien $SD/ianpf-verif-droits.timer - $lt" >> "$MANIF_DIR/$V.manifeste"; change=oui
     else rm -f -- "$lt" 2>/dev/null; fi
   fi
+  # minuteur des correctifs de sécurité activé (même règle)
+  lt="$SD/$LIEN_SECU_REL"
+  if [ -f "$SD/ianpf-maj-securite.timer" ] && [ ! -e "$lt" ] && [ ! -L "$lt" ] && [ ! -L "$SD/timers.target.wants" ]; then
+    [ -d "$SD/timers.target.wants" ] || { mkdir -p "$SD/timers.target.wants" 2>/dev/null && echo "dossier - - $SD/timers.target.wants" >> "$MANIF_DIR/$V.manifeste"; }
+    if ln -s "$SD/ianpf-maj-securite.timer" "$lt" 2>/dev/null && [ -L "$lt" ]; then
+      echo "lien $SD/ianpf-maj-securite.timer - $lt" >> "$MANIF_DIR/$V.manifeste"; change=oui
+    else rm -f -- "$lt" 2>/dev/null; fi
+  fi
   chmod 600 "$MANIF_DIR/$V.manifeste" 2>/dev/null
 fi
 # minuteur des droits posé mais NON activé (manifeste inutilisable, lien impossible) : dit, jamais muet
 [ -f "$SD/ianpf-verif-droits.timer" ] && [ ! -L "$SD/$LIEN_DROITS_REL" ] && echecs="$echecs ianpf-verif-droits.timer(non activé)"
+[ -f "$SD/ianpf-maj-securite.timer" ] && [ ! -L "$SD/$LIEN_SECU_REL" ] && echecs="$echecs ianpf-maj-securite.timer(non activé)"
 # 17/12/2026 : box MISE À JOUR (install.sh non rejoué) : chaque unité confinée reçoit
 # un fichier d'ajout ianpf-verrous.conf qui lui masque les verrous de la box qu'elle ne peut pas écrire (calculé sur
 # l'unité et ses compléments par bin/ianpf-masquer-verrous ; règle et liste : agent/ianpf_verrous.py). Verrous créés
@@ -613,6 +635,11 @@ if [ -L "$SD/$LIEN_DROITS_REL" ] && [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] &
    && ! systemctl is-active -q ianpf-verif-droits.timer 2>/dev/null; then
   systemctl daemon-reload >/dev/null 2>&1
   systemctl start --no-block ianpf-verif-droits.timer >/dev/null 2>&1 || echecs="$echecs ianpf-verif-droits.timer(démarrage)"
+fi
+if [ -L "$SD/$LIEN_SECU_REL" ] && [ -z "${IANPF_ADAPTER_SANS_SYSTEMCTL:-}" ] && command -v systemctl >/dev/null 2>&1 \
+   && ! systemctl is-active -q ianpf-maj-securite.timer 2>/dev/null; then
+  systemctl daemon-reload >/dev/null 2>&1
+  systemctl start --no-block ianpf-maj-securite.timer >/dev/null 2>&1 || echecs="$echecs ianpf-maj-securite.timer(démarrage)"
 fi
 [ -n "${IANPF_ADAPTER_CHANGES:-}" ] && echo "$changes" > "$IANPF_ADAPTER_CHANGES"
 # un échec de pose n'est plus muet : ligne IMPORTANTE au journal des évènements (vue dans l'interface)

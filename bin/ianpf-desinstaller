@@ -65,6 +65,9 @@ rm -f /etc/systemd/system/ianpf-portail.service.d/ianpf-restauration.conf /etc/s
 # minuteur du contrôle quotidien des droits (et son lien posé par ianpf-adapter)
 systemctl disable --now ianpf-verif-droits.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/timers.target.wants/ianpf-verif-droits.timer
+# minuteur des correctifs de sécurité (22/12/2026 ; lien posé par install.sh ou ianpf-adapter)
+systemctl disable --now ianpf-maj-securite.timer >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/timers.target.wants/ianpf-maj-securite.timer /var/lib/ianpf/maj/securite.json
 # borne des descripteurs de l'agent, minuteur de cohérence, manifestes
 systemctl disable --now ianpf-adapter-coherence.timer >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/ianpf-agent.service.d/ianpf-descripteurs.conf /etc/systemd/system/ianpf-adapter-coherence.service \

@@ -58,7 +58,7 @@
 <section class="carte">
   <h2>{{ _('tr.autres_titre') }}</h2>
   <p class="doux">{{ _('tr.autres_intro') }}</p>
-  {% for cle, lien in (('sys', '/systeme#envoye'), ('courrier', '/courrier/envoye'), ('pays', '/pays'), ('web', '/web'), ('listes', '/systeme'), ('antivirus', '/courrier#courrier-antivirus-maj'), ('capi', '/reglages#crowdsec-capi'), ('console', '/systeme/securite#console-crowdsec')) %}
+  {% for cle, lien in (('maj_secu', '/mises-a-jour#correctifs-securite'), ('sys', '/systeme#envoye'), ('courrier', '/courrier/envoye'), ('pays', '/pays'), ('web', '/web'), ('listes', '/systeme'), ('antivirus', '/courrier#courrier-antivirus-maj'), ('capi', '/reglages#crowdsec-capi'), ('console', '/systeme/securite#console-crowdsec')) %}
   <h3>{{ _('tr.' + cle + '_titre') }}</h3>
   <p>{{ _('tr.' + cle + '_texte') }} <a href="{{ lien }}">{{ _('tr.voir_detail') }}</a></p>
   {% endfor %}

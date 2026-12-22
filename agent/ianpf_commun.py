@@ -2081,7 +2081,8 @@ def texte_langue(cle, params=None, langue=None):
 # de l'inspection partait en « Une alerte de niveau critique » (mode minimal), sans rien dire de la panne. Une panne
 # de la box (clés msg.inspection_* : compteurs seulement, aucune machine, adresse, nom ni fichier) part désormais avec
 # son objet et son texte dans la langue du site ; toute autre alerte en mode minimal, traduite elle aussi.
-CLES_PANNE_BOX = re.compile(r"msg\.inspection_[a-z_]{1,30}")
+# 22/12/2026 : alertes du canal des correctifs de sécurité (msg.maj_secu_*) traduites comme les pannes de la box
+CLES_PANNE_BOX = re.compile(r"msg\.(?:inspection|maj_secu)_[a-z_]{1,30}")
 
 
 def alerte_panne_box(cle, params, langue=None):

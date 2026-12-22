@@ -137,6 +137,7 @@
     <ul class="services services-compactes">
     {% for nom, ok in services %}<li class="{% if not ok %}ko{% endif %}"><span class="pt {% if ok %}pt-vert{% else %}pt-rouge{% endif %}" aria-hidden="true"></span><span>{{ nom }}</span>{% if not ok %}<span class="etat-service ko">{{ _('tab.arretee') }}</span>{% else %}<span class="invisible">{{ _('tab.active') }}</span>{% endif %}</li>{% endfor %}
     </ul>
+    {% if secu_texte %}<p class="protections-correctifs"><span class="pt {% if secu_ok %}pt-vert{% else %}pt-orange{% endif %}" aria-hidden="true"></span><a href="/mises-a-jour#correctifs-securite">{{ secu_texte }}</a></p>{% endif %}
   </section>
 </div>
 

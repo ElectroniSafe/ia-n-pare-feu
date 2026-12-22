@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+# IA-N Pare-feu — essai LOCAL du canal des correctifs de sécurité (22/12/2026), compte SANS droits, Linux ou WSL.
+#   python3 -I banc/essai-maj-securite.py
+# Faux miroir HTTPS local (certificat jetable, CURL_CA_BUNDLE), clé de versions JETABLE (IANPF_MAJ_CLE : jamais la
+# vraie clé), vrai bin/ianpf-maj (sources, verifier-signature), vrai agent/ianpf_maj_securite.py. Le lancement de
+# l'installation (systemd-run) et les évènements sont remplacés par des enregistreurs : l'installation réelle
+# (téléchargement, contrôle de santé, retour automatique) est prouvée sur une box (docs/PREUVES-MISES-A-JOUR-SECURITE.md).
+# Contrôle :
+#   S1  fichier signé, version plus récente, mode auto        -> installation lancée pour CETTE version
+#   S2  même version, box déjà à jour                         -> rien
+#   S3  fichier signé par une autre clé                       -> rien lancé, alerte « signature » (une fois par jour)
+#   S4  fichier modifié après signature                       -> idem
+#   S5  version plus ANCIENNE que la box                      -> rien
+#   S6  mode avertir                                          -> alerte « disponible », rien lancé
+#   S7  mode non                                              -> aucune connexion au miroir
+#   S8  report 24 h                                           -> rien lancé, évènement « reportée » ; report annulé -> lancé
+#   S9  source muette depuis plus de 3 jours                  -> alerte « injoignable » une fois, puis « rétablie »
+#   S10 version revenue en arrière il y a moins de 24 h       -> pas de nouvel essai
+#   S11 fichier SECURITE mal formé mais signé                 -> refusé (traité comme non fiable)
+# Licence : GPL-3.0-or-later
+import http.server, json, os, shutil, socketserver, ssl, subprocess, sys, tempfile, threading, time
+
+RACINE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+if os.geteuid() == 0:
+    sys.exit("à lancer avec un compte SANS droits")
+T = tempfile.mkdtemp(prefix="essai-secu-")
+ok = ko = 0
+
+
+def v(nom, cond, detail=""):
+    global ok, ko
+    if cond:
+        ok += 1
+        print("OK    " + nom)
+    else:
+        ko += 1
+        print("ECHEC " + nom + (("\n      " + str(detail)[:600]) if detail else ""))
+
+
+def sh(*a, **k):
+    return subprocess.run(list(a), capture_output=True, text=True, **k)
+
+
+# ------------------------------------------------------------------ clés, certificat, arbre de la box simulée
+for n in ("bonne", "autre"):
+    sh("openssl", "genpkey", "-algorithm", "ed25519", "-out", f"{T}/{n}.key")
+    sh("openssl", "pkey", "-in", f"{T}/{n}.key", "-pubout", "-out", f"{T}/{n}.pem")
+sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+   "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", f"{T}/tls.key", "-out", f"{T}/tls.crt")
+os.makedirs(f"{T}/miroir")
+os.makedirs(f"{T}/versions/0.4.3")
+os.symlink(f"{T}/versions/0.4.3", f"{T}/lien")
+BIN = f"{T}/ianpf-maj"
+shutil.copy(os.path.join(RACINE, "bin", "ianpf-maj"), BIN)
+with open(BIN, "rb") as f:
+    b = f.read().replace(b"\r\n", b"\n")
+with open(BIN, "wb") as f:
+    f.write(b)
+os.chmod(BIN, 0o755)
+
+
+def publier(version, cle="bonne", texte=None, alterer=False, numero="0.4.9"):
+    t = texte if texte is not None else f"IA-N Pare-feu securite 1\nversion {version}\n"
+    with open(f"{T}/miroir/SECURITE", "w") as f:
+        f.write(t)
+    sh("openssl", "pkeyutl", "-sign", "-inkey", f"{T}/{cle}.key", "-rawin", "-in", f"{T}/miroir/SECURITE",
+       "-out", f"{T}/miroir/SECURITE.sig")
+    if alterer:
+        with open(f"{T}/miroir/SECURITE", "a") as f:
+            f.write("# ajout\n")
+    with open(f"{T}/miroir/DERNIERE", "w") as f:
+        f.write(numero + "\n")
+
+
+# ------------------------------------------------------------------ faux miroir HTTPS
+REQUETES = []
+
+
+class H(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=f"{T}/miroir", **k)
+
+    def log_message(self, *a):
+        REQUETES.append(self.path)
+
+
+srv = socketserver.TCPServer(("127.0.0.1", 0), H)
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.load_cert_chain(f"{T}/tls.crt", f"{T}/tls.key")
+srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+PORT = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+COUPE = {"oui": False}
+
+
+def conf(mode="auto"):
+    with open(f"{T}/ianpf.conf", "w") as f:
+        f.write(f"MODE=production\nMAJ_URL=https://127.0.0.1:{'1' if COUPE['oui'] else PORT}\nMAJ_SOURCES_PUBLIQUES=non\n"
+                f"MAJ_SECURITE={mode}\nMAJ_SECURITE_ALERTE_J=3\n")
+
+
+os.environ.update(IANPF_CONF=f"{T}/ianpf.conf", IANPF_MAJ_CLE=f"{T}/bonne.pem", IANPF_MAJ_CLE_SECOURS=f"{T}/absente.pem",
+                  IANPF_MAJ_REVOQUEES=f"{T}/revoquees.txt", CURL_CA_BUNDLE=f"{T}/tls.crt", IANPF_MAJ_SECU_ESSAI="1",
+                  IANPF_MAJ_LIEN=f"{T}/lien", IANPF_MAJ_BIN=BIN, IANPF_MAJ_SECU_ETAT=f"{T}/securite.json",
+                  IANPF_MAJ_DEPOT=f"{T}/depot")
+conf()
+sys.path.insert(0, os.path.join(RACINE, "agent"))
+import ianpf_maj_securite as S  # noqa: E402
+
+EVTS, LANCES = [], []
+S.C.evenement = lambda g, t, m, cle, auteur="", **p: EVTS.append((g, cle, p))
+S.C.prevenir = lambda *a, **k: EVTS.append(("alerte", k.get("cle"), k.get("params")))
+S.operation_en_cours = lambda: False
+_run = subprocess.run
+
+
+def faux_run(cmd, *a, **k):
+    if cmd and cmd[0] == "systemd-run":
+        LANCES.append(cmd[-1])
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    return _run(cmd, *a, **k)
+
+
+S.subprocess.run = faux_run
+
+
+def tour():
+    EVTS.clear()
+    LANCES.clear()
+    REQUETES.clear()
+    S.controler()
+    return S.lire_etat()
+
+
+def cles():
+    return [c for _g, c, _p in EVTS]
+
+
+# S1
+publier("0.4.4")
+e = tour()
+v("S1 fichier signé 0.4.4 > 0.4.3, mode auto -> installation de 0.4.4 lancée", LANCES == ["0.4.4"] and e.get("resultat") == "ok",
+  f"lances={LANCES} etat={e}")
+v("S1 requêtes : DERNIERE puis SECURITE et SECURITE.sig", {"/DERNIERE", "/SECURITE", "/SECURITE.sig"} <= set(REQUETES), REQUETES)
+# S2
+os.remove(f"{T}/lien")
+os.makedirs(f"{T}/versions/0.4.4", exist_ok=True)
+os.symlink(f"{T}/versions/0.4.4", f"{T}/lien")
+e = tour()
+v("S2 box déjà en 0.4.4 -> rien lancé, attente vide", LANCES == [] and e.get("attente") == "", f"{LANCES} {e.get('attente')}")
+# S3
+publier("0.4.5", cle="autre")
+e = tour()
+v("S3 signé par une autre clé -> rien lancé, alerte « signature »", LANCES == [] and "msg.maj_secu_signature" in cles()
+  and ("alerte", "msg.maj_secu_signature", {"source": "MAJ_URL"}) in EVTS, EVTS)
+e = tour()
+v("S3 alerte « signature » au plus une fois par jour", "msg.maj_secu_signature" not in cles(), EVTS)
+# S4
+st = S.lire_etat(); st.pop("alerte_signature", None); S.ecrire_etat(st)
+publier("0.4.5", alterer=True)
+e = tour()
+v("S4 fichier modifié après signature -> rien lancé, alerte « signature »", LANCES == [] and "msg.maj_secu_signature" in cles(), EVTS)
+# S5
+publier("0.4.2")
+e = tour()
+v("S5 version sûre plus ancienne que la box -> rien", LANCES == [] and e.get("resultat") == "ok" and e.get("attente") == "", e)
+# S6
+publier("0.4.6")
+conf("avertir")
+e = tour()
+v("S6 mode avertir -> alerte « disponible », rien lancé", LANCES == [] and ("alerte", "msg.maj_secu_disponible", {"version": "0.4.6", "courante": "0.4.4"}) in EVTS, EVTS)
+e = tour()
+v("S6 « disponible » annoncé une seule fois pour une même version", "msg.maj_secu_disponible" not in cles(), EVTS)
+# S7
+conf("non")
+e = tour()
+v("S7 mode non -> aucune requête, état « desactive »", REQUETES == [] and LANCES == [] and e.get("resultat") == "desactive", REQUETES)
+# S8
+conf("auto")
+S.reporter(24)
+e = tour()
+v("S8 report 24 h -> rien lancé, évènement « reportée »", LANCES == [] and "msg.maj_secu_reportee" in cles(), EVTS)
+S.reporter(0)
+e = tour()
+v("S8 report annulé -> installation lancée", LANCES == ["0.4.6"], LANCES)
+try:
+    S.reporter(5)
+    v("S8 report hors liste refusé", False)
+except ValueError:
+    v("S8 report hors liste refusé", True)
+# S9
+st = S.lire_etat(); st["dernier_succes"] = time.time() - 4 * 86400; S.ecrire_etat(st)
+COUPE["oui"] = True
+conf("auto")
+e = tour()
+v("S9 aucune source depuis 4 jours -> alerte « injoignable » (réseau)", ("alerte", "msg.maj_secu_injoignable_reseau", {"jours": "4"}) in EVTS
+  and e.get("en_alerte"), EVTS)
+e = tour()
+v("S9 alerte « injoignable » au plus une fois par jour", "msg.maj_secu_injoignable_reseau" not in cles(), EVTS)
+COUPE["oui"] = False
+conf("auto")
+e = tour()
+v("S9 source revenue -> « rétablie »", "msg.maj_secu_retablie" in cles() and not e.get("en_alerte"), EVTS)
+# S10
+st = S.lire_etat(); st.update(echec_version="0.4.6", echec_t=time.time()); S.ecrire_etat(st)
+e = tour()
+v("S10 version revenue en arrière il y a moins de 24 h -> pas de nouvel essai", LANCES == [], LANCES)
+st = S.lire_etat(); st["echec_t"] = time.time() - 2 * 86400; S.ecrire_etat(st)
+e = tour()
+v("S10 au-delà de 24 h -> nouvel essai", LANCES == ["0.4.6"], LANCES)
+# S11
+st = S.lire_etat(); st.pop("alerte_signature", None); S.ecrire_etat(st)
+publier("", texte="IA-N Pare-feu securite 1\nversion 0.4.7; rm -rf /\n")
+e = tour()
+v("S11 fichier signé mais mal formé -> refusé, rien lancé", LANCES == [] and "msg.maj_secu_signature" in cles(), EVTS)
+# état lisible et sans secret
+st = json.load(open(f"{T}/securite.json"))
+v("état : JSON lisible, aucune clé privée ni chemin de clé", "PRIVATE" not in json.dumps(st) and "bonne.key" not in json.dumps(st))
+srv.shutdown()
+shutil.rmtree(T, ignore_errors=True)
+print(f"\nBilan : {ok} réussis, {ko} échoués.")
+sys.exit(1 if ko else 0)

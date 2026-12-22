@@ -1,0 +1,11 @@
+# IA-N Pare-feu — correctifs de sécurité : 20 min après chaque activation (démarrage, installation) puis toutes les
+# 6 h, délai tiré au hasard (les box ne contactent pas les sources toutes à la même minute) ; sans rattrapage.
+# Posé et activé par install.sh et par ianpf-adapter. MAJ_SECURITE=non : le service ne se connecte plus à rien.
+[Unit]
+Description=IA-N Pare-feu - correctifs de securite (toutes les 6 h)
+[Timer]
+OnActiveSec=20min
+OnUnitActiveSec=6h
+RandomizedDelaySec=30min
+[Install]
+WantedBy=timers.target

@@ -31,6 +31,45 @@
   {% endif %}
 </section>
 
+<section class="carte" id="correctifs-securite">
+  <h2>{{ _('maj.secu.titre') }}</h2>
+  <p class="doux">{{ _('maj.secu.aide') }}</p>
+  <div class="grille">
+    <div class="chiffre"><span>{{ _('maj.secu.mode') }}</span><b class="petit">{{ _('maj.secu.mode_' + secu.mode) }}</b></div>
+    <div class="chiffre"><span>{{ _('maj.secu.dernier_controle') }}</span><b class="petit">{{ (secu.essai|date) or _('maj.secu.jamais') }}</b></div>
+    <div class="chiffre"><span>{{ _('maj.secu.resultat') }}</span><b class="petit">{% if secu.mode == 'non' %}{{ _('maj.secu.res_desactive') }}{% elif secu.resultat == 'ok' %}{{ _('maj.secu.res_ok', version=secu.version_sure) }}{% elif secu.resultat == 'echec' %}{{ _('maj.secu.res_echec_' + (secu.cause if secu.cause in ('reseau', 'introuvable', 'signature') else 'reseau')) }}{% else %}—{% endif %}</b></div>
+    <div class="chiffre"><span>{{ _('maj.secu.report') }}</span><b class="petit">{{ (secu.report|date) or _('maj.secu.aucun') }}</b></div>
+  </div>
+  {% if secu.attente %}<p class="message attention">{{ _('maj.secu.en_attente', version=secu.attente) }}</p>{% endif %}
+  {% if secu.en_alerte %}<p class="message attention">{{ _('maj.secu.alerte', date=(secu.succes|date) or _('maj.secu.jamais')) }}</p>{% endif %}
+  {% if secu.install_resultat %}<p>{{ _('maj.secu.derniere_op') }} : <span class="etiquette {% if secu.install_resultat == 'retour_automatique' %}g-critique{% elif secu.install_resultat != 'installee' %}g-important{% endif %}">{{ _('maj.secu.op_' + (secu.install_resultat if secu.install_resultat in ('installee', 'retour_automatique', 'refusee', 'telechargement') else 'refusee')) }}</span>{% if secu.installee and secu.install_resultat == 'installee' %} {{ _('maj.secu.versions', version=secu.installee, precedente=secu.installee_avant or '—') }}{% endif %} <small class="doux">{{ secu.install_quand|date }}</small></p>{% endif %}
+  <form method="post" action="/mises-a-jour/securite/mode" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('maj.secu.choisir') }}
+      <select name="mode">
+        {% for m in ('auto', 'avertir', 'non') %}<option value="{{ m }}" {% if m == secu.mode %}selected{% endif %}>{{ _('maj.secu.mode_' + m) }}</option>{% endfor %}
+      </select></label>
+    <button class="bouton">{{ _('maj.secu.enregistrer') }}</button>
+  </form>
+  {% if secu.mode == 'auto' %}
+  <form method="post" action="/mises-a-jour/securite/reporter" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ _('maj.secu.reporter') }}
+      <select name="heures">
+        <option value="24">{{ _('maj.secu.h24') }}</option><option value="72">{{ _('maj.secu.h72') }}</option><option value="168">{{ _('maj.secu.h168') }}</option>
+      </select></label>
+    <button class="bouton">{{ _('maj.secu.reporter_bouton') }}</button>
+  </form>
+  {% if secu.report %}
+  <form method="post" action="/mises-a-jour/securite/reporter" class="ligne">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="heures" value="0">
+    <button class="bouton discret">{{ _('maj.secu.annuler_report') }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+  <p class="doux petit-texte">{{ _('maj.secu.vie_privee') }}{% if secu.sources %} {{ _('maj.secu.sources', sources=secu.sources) }}{% endif %}</p>
+</section>
+
 <section class="carte">
   <h2>{{ _('maj.depot_titre') }}</h2>
   {% if fichiers %}

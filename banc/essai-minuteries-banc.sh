@@ -144,7 +144,7 @@ jouer() {   # <MODE> -> « LISTE|appels »
 ' ',' < "$T/inst.log")" )
 }
 rb=$(jouer banc); rp=$(jouer production)
-v "C1 install.sh --banc : ianpf-listes, -categories-maj, -pays-maj retirées de la liste AVANT la boucle « enable » et désactivées ; client : inchangé"   "$([ -n "$nb" ] && [ -n "$nf" ] && [ "$nb" -lt "$nf" ]      && [ "${rb%%|*}" = "ianpf-agent ianpf-regles.timer ianpf-courrier" ]      && [ "${rb#*|}" = "disable --now ianpf-listes.timer,disable --now ianpf-categories-maj.timer,disable --now ianpf-pays-maj.timer," ]      && [ "$rp" = "ianpf-agent ianpf-listes.timer ianpf-regles.timer ianpf-categories-maj.timer ianpf-pays-maj.timer ianpf-courrier|" ]; echo $?)" "banc=[$rb] client=[$rp]"
+v "C1 install.sh --banc : ianpf-listes, -categories-maj, -pays-maj retirées de la liste AVANT la boucle « enable » et désactivées ; client : inchangé"   "$([ -n "$nb" ] && [ -n "$nf" ] && [ "$nb" -lt "$nf" ]      && [ "${rb%%|*}" = "ianpf-agent ianpf-regles.timer ianpf-courrier" ]      && [ "${rb#*|}" = "disable --now ianpf-listes.timer,disable --now ianpf-categories-maj.timer,disable --now ianpf-pays-maj.timer,disable --now ianpf-maj-securite.timer," ]      && [ "$rp" = "ianpf-agent ianpf-listes.timer ianpf-regles.timer ianpf-categories-maj.timer ianpf-pays-maj.timer ianpf-courrier|" ]; echo $?)" "banc=[$rb] client=[$rp]"
 v "C2 install.sh --banc : crowdsec-hubupdate.timer (paquet CrowdSec) désactivé"   "$(printf '%s
 ' "$I" | grep -A1 '^case "\$MODE" in banc)$' | grep -q '^  systemctl disable --now crowdsec-hubupdate.timer'; echo $?)"
 # ianpf-apres-paquets : au banc, le postinst a réactivé crowdsec-hubupdate.timer -> recoupé

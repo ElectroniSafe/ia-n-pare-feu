@@ -34,7 +34,35 @@ MARGE = 64 * 1024                      # en-têtes multipart et champ csrf
 RE_VERSION = r"\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9]{1,16})?"
 RE_ARCHIVE = re.compile(rf"ianpf-({RE_VERSION})\.tar\.gz")
 MESSAGES = {"lancee": "ok", "deposee": "ok", "supprimee": "ok", "erreur_fichier": "erreur", "erreur_suppression": "erreur",
-            "erreur_csrf": "erreur", "occupee": "attention", "depot_plein": "attention", "espace": "erreur"}
+            "erreur_csrf": "erreur", "occupee": "attention", "depot_plein": "attention", "espace": "erreur",
+            "secu_enregistre": "ok", "secu_erreur": "erreur"}
+SECU_MODES = ("auto", "avertir", "non")
+SECU_REPORTS = ("0", "24", "72", "168")
+
+
+def _heure(t):
+    try:
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(t))) if t else ""
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
+def etat_securite():
+    """Canal des correctifs de sécurité (22/12/2026) : réglage + dernier état écrit par ianpf_maj_securite.py."""
+    o = OUTILS["o"]
+    e = o.lire_json("maj-securite", {}) or {}
+    e = e if isinstance(e, dict) else {}
+    mode = str(o.C.lire_conf().get("MAJ_SECURITE", "auto") or "auto").strip().lower()
+    mode = mode if mode in SECU_MODES else ("auto" if mode in ("", "oui") else "auto")
+    jusqu = float(e.get("report_jusqu", 0) or 0)
+    return {"mode": mode, "resultat": str(e.get("resultat", "") or ""), "cause": str(e.get("cause", "") or ""),
+            "essai": _heure(e.get("dernier_essai")), "succes": _heure(e.get("dernier_succes")),
+            "attente": str(e.get("attente", "") or ""), "version_sure": str(e.get("version_sure", "") or ""),
+            "report": _heure(jusqu) if jusqu > time.time() else "",
+            "installee": str(e.get("installee", "") or ""), "installee_avant": str(e.get("installee_avant", "") or ""),
+            "install_resultat": str(e.get("dernier_install_resultat", "") or ""), "install_quand": _heure(e.get("dernier_install")),
+            "sources": ", ".join(str(x) for x in (e.get("sources") or []) if isinstance(x, str))[:80],
+            "en_alerte": bool(e.get("en_alerte"))}
 
 
 # ------------------------------------------------------------------ lecture d'état
@@ -216,7 +244,7 @@ def brancher(app, o):
                        op={k[3:]: str(v) for k, v in e.items() if k.startswith("op_")}, en_cours=en_cours,
                        retour_possible=bool(e.get("precedente")) and os.path.isdir(os.path.join(VERSIONS, e.get("precedente", "-"))),
                        fichiers=depot(), dossier_depot=DEPOT, cle=cle, chemin_cle=CLE,
-                       cle_secours=cle_secours, depot_max=DEPOT_MAX,
+                       cle_secours=cle_secours, depot_max=DEPOT_MAX, secu=etat_securite(),
                        message=m if m in MESSAGES else "", message_classe=MESSAGES.get(m, ""), taille_max=TAILLE_MAX // 1048576)
 
     @app.get("/mises_a_jour")
@@ -339,6 +367,35 @@ def brancher(app, o):
             return aller("occupee")
         await asyncio.to_thread(o.evenement, "important", "maj", o.ip_client(req), "msg.maj_lancee", "administrateur", quoi="retour")
         return aller("lancee")
+
+    # ---------------------------------------------------------- correctifs de sécurité (22/12/2026)
+    @app.post("/mises-a-jour/securite/mode")
+    async def secu_mode(req: Request):
+        s, redir = o.exiger(req)
+        if redir:
+            return redir
+        f = await o.formulaire(req)
+        if not o.csrf_ok(req, f, s):
+            return aller("erreur_csrf")
+        mode = f.get("mode", "")
+        if mode not in SECU_MODES:
+            return aller("secu_erreur")
+        r = await asyncio.to_thread(o.action_sensible_sync, req, s, f, "conf", {"reglages": {"MAJ_SECURITE": mode}})
+        return aller("secu_enregistre" if r.get("ok") else "secu_erreur")
+
+    @app.post("/mises-a-jour/securite/reporter")
+    async def secu_reporter(req: Request):
+        s, redir = o.exiger(req)
+        if redir:
+            return redir
+        f = await o.formulaire(req)
+        if not o.csrf_ok(req, f, s):
+            return aller("erreur_csrf")
+        h = f.get("heures", "")
+        if h not in SECU_REPORTS:
+            return aller("secu_erreur")
+        r = await asyncio.to_thread(o.action_sensible_sync, req, s, f, "maj", {"op": "secu_reporter", "heures": int(h)})
+        return aller("secu_enregistre" if r.get("ok") else "secu_erreur")
 
     # ---------------------------------------------------------- à propos
     @app.get("/a-propos")

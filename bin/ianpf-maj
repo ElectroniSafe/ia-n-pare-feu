@@ -8,6 +8,7 @@
 #   ianpf-maj telecharger [version]                 sources publiques (GitHub Releases, Codeberg, miroirs) -> dépôt local
 #   ianpf-maj sources                               liste les sources de téléchargement, dans l'ordre d'essai
 #   ianpf-maj comparer <a> <b>                      affiche <, = ou > (1.0.0-rc1 < 1.0.0)
+#   ianpf-maj verifier-signature <fichier> <sig>   petit fichier signé (SECURITE), même chaîne de confiance
 #   ianpf-maj enregistrer <version> [precedente]    note une version posée par install.sh (état + plancher)
 #   ianpf-maj sante                                 contrôle de santé instantané (services, nftables, HTTPS)
 #   ianpf-maj reprise                               au démarrage : reprend une opération coupée pendant son contrôle
@@ -785,6 +786,27 @@ cmd_verifier() {
   echo "OK : version $v — signature, SBOM et sommes conformes"
 }
 
+# 22/12/2026 (canal des correctifs de sécurité) : signature Ed25519 d'un PETIT fichier publié avec chaque version
+# (SECURITE : version minimale sûre), par la même chaîne de confiance que les archives (clé principale, sinon clé de
+# secours ; clé révoquée ignorée). Lecture seule, aucun droit exigé. Code 0 = signé par une clé de confiance.
+cmd_verifier_signature() {   # <fichier> <signature>
+  [ $# -eq 2 ] || usage
+  local f=$1 s=$2 k
+  [ -f "$f" ] && [ ! -L "$f" ] && [ -f "$s" ] && [ ! -L "$s" ] || { echo "REFUSÉ : fichier ou signature introuvable" >&2; exit 1; }
+  [ "$(stat -c %s -- "$f")" -gt 0 ] && [ "$(stat -c %s -- "$f")" -le 4096 ] || { echo "REFUSÉ : taille du fichier signé" >&2; exit 1; }
+  [ "$(stat -c %s -- "$s")" = 64 ] || { echo "REFUSÉ : signature : 64 octets attendus (Ed25519 brute)" >&2; exit 1; }
+  for k in "$CLE" "$CLE_SECOURS"; do
+    [ -r "$k" ] || continue
+    openssl pkey -pubin -in "$k" -noout -text 2>/dev/null | grep -q 'ED25519' || continue
+    revoquee "$k" && continue
+    if openssl pkeyutl -verify -pubin -inkey "$k" -rawin -in "$f" -sigfile "$s" >/dev/null 2>&1; then
+      echo "OK : signé par $(empreinte "$k")"; return 0
+    fi
+  done
+  echo "REFUSÉ : signature invalide (fichier modifié ou signé par une autre clé)" >&2
+  exit 1
+}
+
 cmd_installer() {
   local a="" s="" ancienne=0 x
   for x in "$@"; do
@@ -1114,13 +1136,14 @@ cmd_sante() {
   if [ -z "$r" ]; then echo "sain : $UNITES"; else echo "PAS SAIN : $r" >&2; exit 4; fi
 }
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 c=$1; shift
 trap 'fenetre_fermer' EXIT   # retour, reprise : fenêtre ouverte par redemarrer, toujours close en sortie
 case "$c" in
   verifier) cmd_verifier "$@" ;;
+  verifier-signature) cmd_verifier_signature "$@" ;;
   installer) cmd_installer "$@" ;;
   retour) cmd_retour "$@" ;;
   etat) cmd_etat ;;

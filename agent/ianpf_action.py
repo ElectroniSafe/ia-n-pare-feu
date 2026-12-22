@@ -1013,6 +1013,9 @@ REGLAGES = {
     "MAIL_PASSERELLE": _oui_non,
     "DOMAINE_MAIL": lambda v: v == "" or bool(RE_DOMAINE_MAIL.fullmatch(v)),
     "SERVEUR_MAIL": _serveur_mail,
+    # correctifs de sécurité automatiques (22/12/2026) : auto (défaut) | avertir | non ; alerte après N jours sans vérification
+    "MAJ_SECURITE": lambda v: v in ("auto", "avertir", "non"),
+    "MAJ_SECURITE_ALERTE_J": _entier_borne(1, 30),
 }
 
 
@@ -1982,6 +1985,16 @@ def a_maj(p):
         # plancher anti-retour
         if not lancer_unite(UNITE_MAJ, [MAJ_BIN, "retour", "--autoriser-ancienne"], "IA-N Pare-feu - operation de mise a jour"):
             raise Refus("occupe")
+    elif op == "secu_reporter":
+        # report TEMPORAIRE du correctif de sécurité automatique (22/12/2026) : 24 h, 3 j ou 7 j (code exigé) ;
+        # 0 = annuler le report (sans code)
+        h = p.get("heures")
+        if not isinstance(h, int) or isinstance(h, bool) or h not in (0, 24, 72, 168):
+            raise Refus("parametre")
+        r = subprocess.run([sys.executable, "-I", "/opt/ianpf/agent/ianpf_maj_securite.py", "reporter", str(h)],
+                           capture_output=True, text=True, timeout=30)
+        if r.returncode != 0:
+            raise Refus("echec")
     else:
         raise Refus("parametre")
     return {}
@@ -2691,6 +2704,7 @@ LECTURES = {   # nom -> (chemin, octets au plus, derniers octets ?)
     "ia-etat": ("/var/lib/ianpf/ia/ia-etat.json", 256_000, False),
     "listes-maj": ("/var/lib/ianpf/listes-maj", 256, False),
     "maj-etat": ("/var/lib/ianpf/maj/etat.json", 64_000, False),
+    "maj-securite": ("/var/lib/ianpf/maj/securite.json", 16_000, False),   # canal des correctifs de sécurité (22/12)
     "stats-envoyes": ("/var/lib/ianpf/stats/stats-envoyes.jsonl", 400_000, True),   # dossier stats/
     "portail-envoyes": ("/var/lib/ianpf/portail/envoyes.jsonl", 400_000, True),   # dans le dossier du service
     "ia-envoyes": ("/var/lib/ianpf/ia/ia-envoyes.jsonl", 400_000, True),
@@ -3020,7 +3034,7 @@ SENSIBLES = {
     "ia_locale": lambda p: p.get("op") in ("installer", "desinstaller"),
     "portail": lambda p: p.get("op") in ("relier", "delier", "restaurer", "appliquer_restauration", "installer")
     or (p.get("op") == "accord" and p.get("accepter") is not False),   # accepter une option = code
-    "maj": lambda p: p.get("op") in ("installer", "retour"),
+    "maj": lambda p: p.get("op") in ("installer", "retour") or (p.get("op") == "secu_reporter" and p.get("heures") != 0),
     # ABO : payer, résilier, reprendre, saisir une clé = code ; lire, offres, etat : sans code
     "abonnement": lambda p: p.get("op") in OPS_ABONNEMENT_SENSIBLES,
     "sauvegardes": lambda p: p.get("op") in ("restaurer", "degeler", "mdp"),

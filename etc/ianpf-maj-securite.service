@@ -1,0 +1,19 @@
+# IA-N Pare-feu — canal des CORRECTIFS DE SÉCURITÉ (22/12/2026) : lit le fichier signé SECURITE de la dernière version
+# publiée (mêmes sources que les mises à jour), vérifie sa signature et, selon MAJ_SECURITE (auto par défaut, avertir,
+# non), installe seule la version de sécurité désignée (unité passagère ianpf-maj-operation), prévient, ou ne fait
+# rien. Aucune donnée envoyée (la source voit seulement l'adresse IP). Toujours code 0 : la protection n'en dépend pas.
+# Posé par install.sh et, sur une box mise à jour, par ianpf-adapter (mêmes fichiers, etc-modeles/).
+[Unit]
+Description=IA-N Pare-feu - correctifs de securite (verification signee, installation automatique)
+After=network-online.target ianpf-pare-feu.service
+Wants=network-online.target
+# au BANC pendant une batterie : sauté (aucun téléchargement hors des séries qui le demandent)
+ConditionPathExists=!/run/ianpf-banc-batterie
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/ianpf/agent/ianpf_maj_securite.py controler
+TimeoutStartSec=900
+Nice=10
+IOSchedulingClass=idle
+ProtectHome=yes
+PrivateTmp=yes

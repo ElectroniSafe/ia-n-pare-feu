@@ -147,7 +147,7 @@ sorties_reprendre() {
 # arrêté (pas désactivé) ; COURRIER_REPRENDRE_BANC=1 le reprend (sur choix d'ElectroniSafe seulement).
 # ianpf-regles.timer (IPAddressDeny=any, sans réseau) est aussi arrêté au banc (demande du 10/12 : aucune minuterie
 # produit active après une batterie) ; hors liste : ianpf-inspection-*.timer, ianpf-*-garde.timer (locaux).
-TELECHARGE_BANC=${TELECHARGE_BANC:-"ianpf-listes.timer ianpf-listes.service ianpf-categories-maj.timer ianpf-categories-maj.service ianpf-pays-maj.timer ianpf-pays-maj.service ianpf-signatures.timer ianpf-signatures.service ianpf-stats.timer ianpf-stats.service ianpf-regles.timer clamav-freshclam.service crowdsec-hubupdate.timer crowdsec-hubupdate.service"}
+TELECHARGE_BANC=${TELECHARGE_BANC:-"ianpf-listes.timer ianpf-listes.service ianpf-maj-securite.timer ianpf-maj-securite.service ianpf-categories-maj.timer ianpf-categories-maj.service ianpf-pays-maj.timer ianpf-pays-maj.service ianpf-signatures.timer ianpf-signatures.service ianpf-stats.timer ianpf-stats.service ianpf-regles.timer clamav-freshclam.service crowdsec-hubupdate.timer crowdsec-hubupdate.service"}
 telechargements_banc() {   # <moment> : arrête et désactive, puis contrôle ; ligne « minuteries-banc-<moment> » comptée
   [ "${BLANC:-0}" = 1 ] && return 0
   local u ko="" trouve="" f=$D/minuteries-banc-$1.txt

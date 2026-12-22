@@ -196,6 +196,12 @@ FICHIERS = {
     "maj-etat": json.dumps({"courante": "0.4.0", "precedente": "0.3.2", "date": "2026-12-01T09:12:44",
                             "version_max_installee": "0.4.0", "op_type": "installation", "op_version": "0.4.0",
                             "op_statut": "reussie", "op_fin": "2026-12-01T09:14:02"}),
+    # canal des correctifs de sécurité (0.4.3) : vérifié il y a 2 h, à jour, dernier correctif installé il y a 3 jours
+    "maj-securite": json.dumps({"mode": "auto", "resultat": "ok", "cause": "", "dernier_essai": MAINTENANT - 7200,
+                                "dernier_succes": MAINTENANT - 7200, "version_sure": "0.4.3", "attente": "",
+                                "version_courante": "0.4.3", "sources": ["GitHub"], "installee": "0.4.3",
+                                "installee_avant": "0.4.2", "dernier_install_resultat": "installee",
+                                "dernier_install": MAINTENANT - 3 * 86400}),
     "stats-envoyes": json.dumps({"t": "2026-12-07T03:12:09", "adresse": "https://stats.example/api/v1", "resultat": "200",
                                  "corps": {"id": "3f6c…", "evenement": "actif", "jour": "2026-12-07", "version": "0.4.0",
                                            "langue": "fr", "offre": "gratuit", "alertes_traitees": 41, "menaces_bloquees": 1312}}),
