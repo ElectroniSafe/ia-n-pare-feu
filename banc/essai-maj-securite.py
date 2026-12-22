@@ -213,6 +213,46 @@ st = S.lire_etat(); st.pop("alerte_signature", None); S.ecrire_etat(st)
 publier("", texte="IA-N Pare-feu securite 1\nversion 0.4.7; rm -rf /\n")
 e = tour()
 v("S11 fichier signé mais mal formé -> refusé, rien lancé", LANCES == [] and "msg.maj_secu_signature" in cles(), EVTS)
+# S12 installer() : réponses d'ianpf-maj simulées (téléchargement refusé, injoignable, installée, retour automatique)
+FAUX = f"{T}/faux-maj"
+
+
+def faux_maj(tele_rc, tele_err, inst_rc, nouveau=None):
+    with open(FAUX, "w") as f:
+        f.write("#!/bin/bash\n"
+                f'if [ "$1" = telecharger ]; then echo "{tele_err}" >&2; exit {tele_rc}; fi\n'
+                + (f'[ "$1" = installer ] && {{ rm -f "{T}/lien"; mkdir -p "{T}/versions/{nouveau}"; ln -s "{T}/versions/{nouveau}" "{T}/lien"; }}\n' if nouveau else "")
+                + f"exit {inst_rc}\n")
+    os.chmod(FAUX, 0o755)
+
+
+S.MAJ_BIN = FAUX
+
+
+def inst(v):
+    EVTS.clear()
+    S.installer(v)
+    return S.lire_etat()
+
+
+faux_maj(4, "  MAJ_URL : 0.4.7 REFUSÉE (signature absente)", 0)
+e = inst("0.4.7")
+v("S12 archive refusée au téléchargement -> « refusée » + alerte, rien installé, nouvel essai dans 24 h",
+  ("alerte", "msg.maj_secu_refusee", {"version": "0.4.7"}) in EVTS and e.get("echec_version") == "0.4.7"
+  and os.path.basename(os.readlink(f"{T}/lien")) == "0.4.4" if os.path.islink(f"{T}/lien") else False, (EVTS, e))
+faux_maj(4, "  MAJ_URL : 0.4.7 injoignable", 0)
+e = inst("0.4.7")
+v("S12 source injoignable -> « en attente » (info, sans alerte)", [c for _g, c, _p in EVTS] == ["msg.maj_secu_attente"], EVTS)
+e = inst("0.4.7")
+v("S12 « en attente » annoncé une seule fois par version", EVTS == [], EVTS)
+faux_maj(0, "", 0, nouveau="0.4.7")
+e = inst("0.4.7")
+v("S12 installation réussie -> « installée » + alerte (version, précédente)",
+  ("alerte", "msg.maj_secu_installee", {"version": "0.4.7", "precedente": "0.4.4"}) in EVTS and e.get("dernier_install_resultat") == "installee", EVTS)
+faux_maj(0, "", 3)
+e = inst("0.4.8")
+v("S12 contrôle de santé raté (code 3) -> « retour automatique » critique + alerte",
+  ("alerte", "msg.maj_secu_retour", {"version": "0.4.8", "precedente": "0.4.7"}) in EVTS and e.get("echec_version") == "0.4.8", EVTS)
 # état lisible et sans secret
 st = json.load(open(f"{T}/securite.json"))
 v("état : JSON lisible, aucune clé privée ni chemin de clé", "PRIVATE" not in json.dumps(st) and "bonne.key" not in json.dumps(st))

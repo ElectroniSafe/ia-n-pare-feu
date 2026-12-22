@@ -1073,9 +1073,12 @@ cmd_telecharger() {
       local ua=${gabarit//\{V\}/$cand}; local us=$ua
       ua=${ua//\{F\}/ianpf-$cand.tar.gz}; us=${us//\{F\}/ianpf-$cand.tar.gz.sig}
       rm -f "$w/ianpf-$cand.tar.gz" "$w/ianpf-$cand.tar.gz.sig"
-      if ! "${CURL[@]}" --max-time 600 --max-filesize "$TAILLE_MAX" -o "$w/ianpf-$cand.tar.gz" "$ua" 2>/dev/null ||
-         ! "${CURL[@]}" --max-time 30 --max-filesize 64 -o "$w/ianpf-$cand.tar.gz.sig" "$us" 2>/dev/null; then
+      if ! "${CURL[@]}" --max-time 600 --max-filesize "$TAILLE_MAX" -o "$w/ianpf-$cand.tar.gz" "$ua" 2>/dev/null; then
         echo "  $nom : $cand injoignable" >&2; continue
+      fi
+      # 22/12/2026 (canal des correctifs) : archive servie SANS signature = refus nommé, pas « injoignable »
+      if ! "${CURL[@]}" --max-time 30 --max-filesize 64 -o "$w/ianpf-$cand.tar.gz.sig" "$us" 2>/dev/null; then
+        echo "  $nom : $cand REFUSÉE (signature absente)" >&2; continue
       fi
       # contrôle complet dans un processus séparé : un refus (signature, SBOM…) passe à la source suivante
       vv=$(bash "$moi" verifier "$w/ianpf-$cand.tar.gz" "$w/ianpf-$cand.tar.gz.sig" 2>"$w/err" | sed -n 's/^OK : version \([^ ]*\) .*/\1/p' || true)

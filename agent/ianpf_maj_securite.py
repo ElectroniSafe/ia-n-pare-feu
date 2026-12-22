@@ -292,13 +292,23 @@ def installer(v):
         return 2
     avant = version_courante()
     e = lire_etat()
+    err = ""
     try:
         r = subprocess.run([MAJ_BIN, "telecharger", v], capture_output=True, text=True, timeout=1200)
-        rc = r.returncode
+        rc, err = r.returncode, r.stderr or ""
     except (OSError, subprocess.TimeoutExpired):
         rc = 4
+    if rc != 0 and "REFUSÉE" in err:
+        # une source a servi une archive non signée, mal signée ou modifiée : refus nommé, rien installé, alerte ;
+        # nouvel essai dans 24 h (une source honnête peut l'avoir corrigée)
+        e.update(dernier_install=time.time(), dernier_install_resultat="refusee", echec_version=v, echec_t=time.time())
+        evenement("important", "msg.maj_secu_refusee", alerte=True, version=v)
+        ecrire_etat(e)
+        return 1
     if rc != 0:   # réseau ou source : réessayé au prochain contrôle (la box reste protégée par la version en place)
-        evenement("info", "msg.maj_secu_attente", version=v)
+        if e.get("attente_annonce") != v:   # une fois par version (contrôle toutes les 6 h : pas de répétition)
+            evenement("info", "msg.maj_secu_attente", version=v)
+            e["attente_annonce"] = v
         e.update(dernier_install=time.time(), dernier_install_resultat="telechargement")
         ecrire_etat(e)
         return 1
