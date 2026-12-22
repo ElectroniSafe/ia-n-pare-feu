@@ -41,6 +41,8 @@ MAJ_BIN = _chemin("IANPF_MAJ_BIN", "/opt/ianpf/bin/ianpf-maj")
 DOSSIER = "/var/lib/ianpf/maj"
 ETAT = _chemin("IANPF_MAJ_SECU_ETAT", os.path.join(DOSSIER, "securite.json"))
 DEPOT = _chemin("IANPF_MAJ_DEPOT", os.path.join(DOSSIER, "depot"))
+CYCLES = _chemin("IANPF_MAJ_SECU_CYCLES", os.path.join(DOSSIER, "securite-cycles.jsonl"))
+CYCLES_MAX = 500
 UNITE_OP = "ianpf-maj-operation"
 RE_V = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9]{1,16})?")
 MODES = ("auto", "avertir", "non")
@@ -112,6 +114,37 @@ def evenement(gravite, cle, alerte=False, **p):
         print("évènement non écrit :", x, file=sys.stderr)
 
 
+# ------------------------------------------------------------------ journal des vérifications (22/12/2026)
+def _utc(t=None):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if t is None else t))
+
+
+def declencheur():
+    """Qui a lancé ce contrôle : minuteur (systemd ≥ 250 pose TRIGGER_UNIT et l'heure réelle du départ) ou main."""
+    u = os.environ.get("TRIGGER_UNIT", "")
+    us = os.environ.get("TRIGGER_TIMER_REALTIME_USEC", "")
+    return {"minuteur": u if re.fullmatch(r"[\w@.-]{1,80}", u) else None,
+            "depart_utc": _utc(int(us) / 1e6) if us.isdigit() else None, "manuel": not u}
+
+
+def journal_cycle(d):
+    """Une ligne JSON par vérification ou installation (versions, sources, décisions ; aucune donnée personnelle),
+    500 dernières gardées. Lu par les preuves et par l'administrateur ; jamais envoyé."""
+    try:
+        os.makedirs(os.path.dirname(CYCLES), exist_ok=True)
+        lignes = []
+        if os.path.exists(CYCLES):
+            lignes = open(CYCLES, encoding="utf-8", errors="replace").read().splitlines()[-(CYCLES_MAX - 1):]
+        lignes.append(json.dumps({"t_utc": _utc(), **d}, ensure_ascii=False, sort_keys=True))
+        tmp = CYCLES + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as x:
+            x.write("\n".join(lignes) + "\n")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, CYCLES)
+    except OSError as x:
+        print("journal des vérifications non écrit :", x, file=sys.stderr)
+
+
 # ------------------------------------------------------------------ lecture des sources
 def sources():
     try:
@@ -167,39 +200,49 @@ def lire_securite(chemin):
     return ""
 
 
+DETAILS = []   # détail par source du dernier contrôle (journal des vérifications)
+
+
 def lire_sources(trav):
     """-> (versions sûres signées [(source, version)], causes d'échec {source: cause}, sources à signature fausse)."""
     bonnes, causes, fausses = [], {}, []
     for nom, u_num, gabarit in sources():
+        det = {"source": nom, "numero_publie": None, "catalogue_lu": None, "signature_catalogue": None,
+               "version_securite": None, "cause": None}
+        DETAILS.append(det)
         num = os.path.join(trav, nom + ".num")
         c = telecharger(u_num, num, 262144)
         if c:
-            causes[nom] = c
+            causes[nom] = det["cause"] = c
             continue
         n = lire_numero(num)
         if not n:
-            causes[nom] = "introuvable"
+            causes[nom] = det["cause"] = "introuvable"
             continue
+        det["numero_publie"] = n
         f, s = os.path.join(trav, nom + ".securite"), os.path.join(trav, nom + ".securite.sig")
         base = gabarit.replace("{V}", n)
         c = telecharger(base.replace("{F}", "SECURITE"), f, 4096) or telecharger(base.replace("{F}", "SECURITE.sig"), s, 64)
         if c:
-            causes[nom] = c
+            causes[nom] = det["cause"] = c
             continue
+        det["catalogue_lu"] = "SECURITE"
         try:
             r = subprocess.run([MAJ_BIN, "verifier-signature", f, s], capture_output=True, text=True, timeout=30)
             ok = r.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             ok = False
+        det["signature_catalogue"] = "ok" if ok else "ko"
         if not ok:
-            causes[nom] = "signature"
+            causes[nom] = det["cause"] = "signature"
             fausses.append(nom)
             continue
         v = lire_securite(f)
         if not v:
-            causes[nom] = "signature"   # signé mais illisible : traité comme non fiable
+            causes[nom] = det["cause"] = "format"   # signé mais illisible : traité comme non fiable
             fausses.append(nom)
             continue
+        det["version_securite"] = v
         bonnes.append((nom, v))
     return bonnes, causes, fausses
 
@@ -214,14 +257,30 @@ def operation_en_cours():
 
 
 def controler():
+    DETAILS.clear()
+    c = {"type": "verification", "declencheur": declencheur(), "version_avant": version_courante()}
+    try:
+        d = _controler(c)
+    except Exception as x:   # le journal dit aussi un contrôle cassé
+        c["decision"], c["raison"] = "erreur", type(x).__name__
+        raise
+    finally:
+        c["sources"] = list(DETAILS)
+        journal_cycle(c)
+    return d
+
+
+def _controler(c):
     maintenant = time.time()
     mode, alerte_j = reglages()
     e = lire_etat()
     e.setdefault("cree", maintenant)
     e.update(mode=mode, dernier_essai=maintenant, version_courante=version_courante())
+    c["mode"] = mode
     if mode == "non":
         e.update(resultat="desactive", attente="")
         ecrire_etat(e)
+        c["decision"] = "desactivee"
         return 0
     with tempfile.TemporaryDirectory(prefix="ianpf-securite-") as trav:
         bonnes, causes, fausses = lire_sources(trav)
@@ -238,7 +297,10 @@ def controler():
                       jours=str(int((maintenant - depuis) // JOUR)))
             e["alerte_injoignable"] = maintenant
             e["en_alerte"] = True
+            c["alerte_emise"] = "msg.maj_secu_injoignable_" + cause
         ecrire_etat(e)
+        c["decision"] = "refusee" if cause == "signature" else "echec_consultation"
+        c["raison"] = cause
         return 0
     if e.pop("en_alerte", False):
         evenement("info", "msg.maj_secu_retablie")
@@ -247,9 +309,16 @@ def controler():
     e.update(resultat="ok", cause="", dernier_succes=maintenant, version_sure=cible,
              sources=sorted({s for s, _v in bonnes}))
     cur = e["version_courante"]
+    c["version_proposee"] = cible
     if not cur or not plus_recente(cible, cur):
         e["attente"] = ""
         ecrire_etat(e)
+        # une version plus récente publiée mais NON marquée sécurité : ignorée (nouveauté, à la main)
+        pub = [x["numero_publie"] for x in DETAILS if x.get("numero_publie")]
+        plus = [n for n in pub if cur and plus_recente(n, cur)]
+        c["decision"] = "ignoree" if plus else "deja_a_jour"
+        if plus:
+            c["raison"] = "version publiée %s non marquée sécurité" % max(plus, key=cle_version)
         return 0
     e["attente"] = cible
     deja = e.get("annonce") == cible
@@ -258,6 +327,7 @@ def controler():
         if not deja:
             evenement("important", "msg.maj_secu_disponible", alerte=True, version=cible, courante=cur)
         ecrire_etat(e)
+        c["decision"], c["raison"] = "signalee", "mode avertir"
         return 0
     jusqu = float(e.get("report_jusqu", 0) or 0)
     if jusqu > maintenant:
@@ -266,14 +336,18 @@ def controler():
                       jusqu=time.strftime("%Y-%m-%d %H:%M", time.localtime(jusqu)))
             e["report_annonce"] = cible
         ecrire_etat(e)
+        c["decision"], c["echeance_utc"] = "differee", _utc(jusqu)
         return 0
     # version déjà essayée et revenue en arrière (ou refusée) : pas de nouvel essai avant 24 h
     if e.get("echec_version") == cible and maintenant - float(e.get("echec_t", 0) or 0) < JOUR:
         ecrire_etat(e)
+        c["decision"], c["raison"] = "ignoree", "échec de cette version il y a moins de 24 h"
         return 0
     if operation_en_cours():
         ecrire_etat(e)
+        c["decision"], c["raison"] = "ignoree", "opération de mise à jour déjà en cours"
         return 0
+    c["decision"] = "installation_lancee"
     e["lancee"] = maintenant
     ecrire_etat(e)
     try:   # unité à part : l'installation relance les services, jamais celui qui la mène
@@ -288,7 +362,18 @@ def controler():
 
 # ------------------------------------------------------------------ installation (unité ianpf-maj-operation)
 def installer(v):
+    c = {"type": "installation", "version_proposee": v, "version_avant": version_courante(),
+         "archive_telechargee": None, "signature_archive": None}
+    try:
+        return _installer(v, c)
+    finally:
+        c["version_active_apres"] = version_courante()
+        journal_cycle(c)
+
+
+def _installer(v, c):
     if not RE_V.fullmatch(v or ""):
+        c["decision"] = "refusee"
         return 2
     avant = version_courante()
     e = lire_etat()
@@ -298,12 +383,17 @@ def installer(v):
         rc, err = r.returncode, r.stderr or ""
     except (OSError, subprocess.TimeoutExpired):
         rc = 4
+    c["archive_telechargee"] = rc == 0 or "REFUSÉE" in err
+    c["signature_archive"] = "ok" if rc == 0 else ("ko" if "REFUSÉE" in err else None)
+    if rc != 0:
+        c["raison"] = (err.strip().splitlines() or [""])[-1][:200]
     if rc != 0 and "REFUSÉE" in err:
         # une source a servi une archive non signée, mal signée ou modifiée : refus nommé, rien installé, alerte ;
         # nouvel essai dans 24 h (une source honnête peut l'avoir corrigée)
         e.update(dernier_install=time.time(), dernier_install_resultat="refusee", echec_version=v, echec_t=time.time())
         evenement("important", "msg.maj_secu_refusee", alerte=True, version=v)
         ecrire_etat(e)
+        c["decision"] = "refusee"
         return 1
     if rc != 0:   # réseau ou source : réessayé au prochain contrôle (la box reste protégée par la version en place)
         if e.get("attente_annonce") != v:   # une fois par version (contrôle toutes les 6 h : pas de répétition)
@@ -311,6 +401,7 @@ def installer(v):
             e["attente_annonce"] = v
         e.update(dernier_install=time.time(), dernier_install_resultat="telechargement")
         ecrire_etat(e)
+        c["decision"] = "echec_telechargement"
         return 1
     a = os.path.join(DEPOT, f"ianpf-{v}.tar.gz")
     try:
@@ -324,12 +415,16 @@ def installer(v):
     if rc == 0 and apres == v:
         e.update(dernier_install_resultat="installee", attente="", echec_version="", installee=v, installee_avant=avant)
         evenement("important", "msg.maj_secu_installee", alerte=True, version=v, precedente=avant)
+        c["decision"] = "installee"
     elif rc == 3:
         e.update(dernier_install_resultat="retour_automatique", echec_version=v, echec_t=time.time())
         evenement("critique", "msg.maj_secu_retour", alerte=True, version=v, precedente=avant)
+        c["decision"] = "retour_arriere"
+        c["raison"] = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1][:200] if isinstance(r, subprocess.CompletedProcess) and ((r.stdout or "") + (r.stderr or "")).strip() else None
     else:
         e.update(dernier_install_resultat="refusee", echec_version=v, echec_t=time.time())
         evenement("important", "msg.maj_secu_refusee", alerte=True, version=v)
+        c["decision"] = "refusee"
     ecrire_etat(e)
     return 0 if rc == 0 else 1
 
@@ -349,6 +444,7 @@ def reporter(heures):
         evenement("info", "msg.maj_secu_report", heures=str(heures),
                   jusqu=time.strftime("%Y-%m-%d %H:%M", time.localtime(e["report_jusqu"])))
     ecrire_etat(e)
+    journal_cycle({"type": "report", "heures": heures, "echeance_utc": _utc(e["report_jusqu"]) if heures else None})
     return e
 
 

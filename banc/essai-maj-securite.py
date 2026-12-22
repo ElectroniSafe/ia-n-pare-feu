@@ -102,7 +102,7 @@ def conf(mode="auto"):
 os.environ.update(IANPF_CONF=f"{T}/ianpf.conf", IANPF_MAJ_CLE=f"{T}/bonne.pem", IANPF_MAJ_CLE_SECOURS=f"{T}/absente.pem",
                   IANPF_MAJ_REVOQUEES=f"{T}/revoquees.txt", CURL_CA_BUNDLE=f"{T}/tls.crt", IANPF_MAJ_SECU_ESSAI="1",
                   IANPF_MAJ_LIEN=f"{T}/lien", IANPF_MAJ_BIN=BIN, IANPF_MAJ_SECU_ETAT=f"{T}/securite.json",
-                  IANPF_MAJ_DEPOT=f"{T}/depot")
+                  IANPF_MAJ_DEPOT=f"{T}/depot", IANPF_MAJ_SECU_CYCLES=f"{T}/cycles.jsonl")
 conf()
 sys.path.insert(0, os.path.join(RACINE, "agent"))
 import ianpf_maj_securite as S  # noqa: E402
@@ -141,6 +141,14 @@ publier("0.4.4")
 e = tour()
 v("S1 fichier signé 0.4.4 > 0.4.3, mode auto -> installation de 0.4.4 lancée", LANCES == ["0.4.4"] and e.get("resultat") == "ok",
   f"lances={LANCES} etat={e}")
+def dernier_cycle():
+    return json.loads(open(f"{T}/cycles.jsonl").read().splitlines()[-1])
+
+
+c = dernier_cycle()
+v("S1 journal des vérifications : décision installation_lancee, source MAJ_URL signature ok, déclenchement manuel noté",
+  c.get("decision") == "installation_lancee" and c["sources"][0].get("signature_catalogue") == "ok"
+  and c["sources"][0].get("version_securite") == "0.4.4" and c["declencheur"]["manuel"] is True, c)
 v("S1 requêtes : DERNIERE puis SECURITE et SECURITE.sig", {"/DERNIERE", "/SECURITE", "/SECURITE.sig"} <= set(REQUETES), REQUETES)
 # S2
 os.remove(f"{T}/lien")
@@ -163,6 +171,14 @@ v("S4 fichier modifié après signature -> rien lancé, alerte « signature »",
 # S5
 publier("0.4.2")
 e = tour()
+v("S5 journal : version publiée plus récente (0.4.9) non marquée sécurité -> « ignoree »",
+  dernier_cycle().get("decision") == "ignoree", dernier_cycle())
+os.environ.update(TRIGGER_UNIT="ianpf-maj-securite.timer", TRIGGER_TIMER_REALTIME_USEC=str(int(time.time() * 1e6)))
+tour()
+d = dernier_cycle()["declencheur"]
+v("S5 journal : départ par le minuteur noté (nom, heure réelle, manuel=false)",
+  d["minuteur"] == "ianpf-maj-securite.timer" and d["manuel"] is False and d["depart_utc"], d)
+del os.environ["TRIGGER_UNIT"], os.environ["TRIGGER_TIMER_REALTIME_USEC"]
 v("S5 version sûre plus ancienne que la box -> rien", LANCES == [] and e.get("resultat") == "ok" and e.get("attente") == "", e)
 # S6
 publier("0.4.6")
