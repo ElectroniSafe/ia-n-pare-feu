@@ -154,8 +154,15 @@ namespace IAN.Agent
             return false;
         }
 
+        internal static bool ADesDroits(FileSystemSecurity s)
+        {
+            var brut = new RawSecurityDescriptor(s.GetSecurityDescriptorBinaryForm(), 0);
+            return brut.DiscretionaryAcl != null && brut.DiscretionaryAcl.Count > 0;
+        }
+
         static bool SeulementSysAdmins(FileSystemSecurity s)
         {
+            if (!ADesDroits(s)) return false;
             foreach (FileSystemAccessRule r in s.GetAccessRules(true, true, typeof(SecurityIdentifier)))
                 if (r.AccessControlType != AccessControlType.Allow || !Permis(r.IdentityReference)) return false;
             return true;
@@ -198,6 +205,7 @@ namespace IAN.Agent
             catch (Exception e) { return "liste d'accès illisible (" + e.Message + ")"; }
             var proprio = s.GetOwner(typeof(SecurityIdentifier));
             if (!Permis(proprio)) return "propriétaire inattendu (" + proprio + ")";
+            if (!ADesDroits(s)) return "liste d'accès absente ou vide";
             if (dossier && !s.AreAccessRulesProtected) return "héritage des droits non coupé";
             foreach (FileSystemAccessRule r in s.GetAccessRules(true, true, typeof(SecurityIdentifier)))
             {
@@ -317,10 +325,11 @@ namespace IAN.Agent
     public static class Json
     {
         static readonly JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = 1024 * 1024, RecursionLimit = 16 };
-        public static string Ecrire(object o) { return js.Serialize(o); }
+        public static string Ecrire(object o) { lock (js) return js.Serialize(o); }
         public static Dictionary<string, object> Lire(string s)
         {
-            var o = js.DeserializeObject(s) as Dictionary<string, object>;
+            Dictionary<string, object> o;
+            lock (js) o = js.DeserializeObject(s) as Dictionary<string, object>;
             if (o == null) throw new FormatException("objet JSON attendu");
             return o;
         }

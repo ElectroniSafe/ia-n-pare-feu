@@ -16,9 +16,12 @@
 <section class="carte">
   <p class="message ok">{{ _('postes.code.nouveau', code=nouveau.code, expire=nouveau.expire, max=nouveau.max) }}</p>
   <p>{{ _('postes.code.empreinte') }}<br><code>{{ empreinte }}</code></p>
+  {% if commande_agent %}
   <p>{{ _('postes.code.commande') }}</p>
-  <pre><code>powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box {{ box_ip }} -Code {{ nouveau.code }} -Empreinte {{ empreinte }}{% if sha_agent %} -Sha256Agent {{ sha_agent }}{% endif %}</code></pre>
-  <pre><code>msiexec /i IA-N-Agent.msi BOX={{ box_ip }} CODE={{ nouveau.code }} EMPREINTE={{ empreinte }} /qn</code></pre>
+  <pre><code>{{ commande_agent }}</code></pre>
+  {% else %}
+  <p class="bandeau alerte">{{ _('postes.code.indisponible') }}</p>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -44,8 +47,12 @@
         {% elif p.etat == 'sain' %}<span class="etiquette"><span class="pastille vert"></span> {{ _('postes.etat.sain') }}</span>
         {% else %}<span class="etiquette g-important">{{ _('postes.etat.' ~ p.etat) }}</span>{% endif %}
         {% for i in p.incidents %}
+        {% if i.type == 'renommages_masse' %}
+        <br><small>{{ _('postes.rafale', quand=i.quand, lieu=_('postes.lieu.' ~ i.lieu)) }}</small>
+        {% else %}
         <br><small>{{ _('postes.incident', quand=i.quand, type=_('postes.type.' ~ i.type), lieu=_('postes.lieu.' ~ i.lieu),
               processus=i.processus or '?', arret=_('postes.arret.' ~ i.arret)) }}</small>
+        {% endif %}
         {% endfor %}
       </td>
       <td class="doux">{{ p.vu }}</td>
@@ -60,7 +67,8 @@
         {% if d.falsification == false %}<span class="etiquette g-important">{{ _('postes.def.falsification_non') }}</span>{% endif %}
       </small></td>
       <td><small>
-        {% if p.apprentissage %}{{ _('postes.pf.apprentissage', date=p.apprentissage_fin) }}
+        {% if pf.regles == 'serveur' %}{{ _('postes.pf.serveur') }}
+        {% elif p.apprentissage %}{{ _('postes.pf.apprentissage', date=p.apprentissage_fin) }}
         {% else %}{{ _('postes.pf.' ~ (pf.regles or 'arret')) }}{% endif %}
         {% if pf.profils_actifs is not none %}<br>{{ _('postes.pf.profils', n=pf.profils_actifs) }}{% endif %}
         {% if pf.doublon_script %}<br>{{ _('postes.pf.doublon') }}{% endif %}
@@ -116,10 +124,11 @@
       {% endfor %}
       {% for e in p.asr_audit %}
         <li>{{ _('postes.prop.asr', exe=e.exe) }} <small class="doux"><code>{{ e.regle }}</code></small>
+          {% if p.exclusions_anciennes %}
           <form method="post" action="/postes/poste" class="ligne">
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="poste" value="{{ p.id }}">
             <input type="hidden" name="quoi" value="autoriser_asr"><input type="hidden" name="h" value="{{ e.h }}">
-            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form></li>
+            <button class="bouton">{{ _('postes.bouton.autoriser') }}</button></form>{% endif %}</li>
       {% endfor %}
       </ul>
       {% endif %}

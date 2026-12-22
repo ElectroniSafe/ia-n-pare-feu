@@ -1,5 +1,5 @@
 // IA-N Agent — observation : outils de prise en main à distance et connexions entrantes.
-// Liste blanche par défaut (modifiable dans la box) : ces logiciels ne sont JAMAIS bloqués ni arrêtés.
+// Le catalogue sert aux alertes de téléassistance. Un nom ne dispense pas du contrôle des incidents.
 // L'agent alerte seulement (sans couper) quand l'un d'eux apparaît pour la 1re fois sur le poste
 // (après l'apprentissage) ou démarre hors des heures habituelles.
 // Connexions entrantes : pendant l'apprentissage, l'agent note qui se connecte en SMB/RDP/RPC/WinRM
@@ -50,13 +50,6 @@ namespace IAN.Agent
             string o; return parExe.TryGetValue(exe ?? "", out o) ? o : null;
         }
 
-        /// <summary>Tous les exécutables du catalogue (jamais arrêtés par l'agent, quelle que soit la liste blanche).</summary>
-        public static HashSet<string> TousLesExe()
-        {
-            var h = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in OUTILS) foreach (string e in kv.Value) h.Add(e);
-            return h;
-        }
     }
 
     public class Evt { public string Outil, Type; public int Heure; }
@@ -68,7 +61,6 @@ namespace IAN.Agent
         // pour qu'un redémarrage de l'agent ne ré-alerte pas sur un outil déjà lancé (essai VM 07/12/2026)
         HashSet<string> dejaVus;
         const int DEJA_VUS_MAX = 64;
-        public readonly HashSet<string> CheminsOutils = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string, int> entrants = new Dictionary<string, int>();
         public readonly List<Evt> Evenements = new List<Evt>();
         readonly object verrou = new object();
@@ -112,28 +104,27 @@ namespace IAN.Agent
                     string cle = Cle(p.Id);
                     nouveaux.Add(cle);
                     if (dejaVus.Contains(cle)) continue;   // déjà vu lancé (y compris avant un redémarrage de l'agent)
-                    string chemin = Processus_.Chemin(p.Id);
-                    // seulement un exécutable AUTHENTIQUE (signé, ou composant de Windows) : un programme quelconque
-                    // nommé « anydesk.exe » ne doit pas obtenir l'accès aux dossiers protégés
-                    if (chemin.Length > 0 && IAN.Agent.Processus.Authentique(chemin)) lock (verrou) CheminsOutils.Add(chemin);
-                    var info = Json.Objet(vus, outil);
-                    bool premiere = info == null;
-                    if (premiere) { info = new Dictionary<string, object> { { "premiere", Outils.Maintenant() }, { "heures", new List<object>() } }; vus[outil] = info; }
-                    var hs = Json.Liste(info, "heures", 24);
-                    var heuresApprises = new List<object>();
-                    foreach (string x in hs) heuresApprises.Add(x);
-                    string hh = h.Hour.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    if (apprentissage)
+                    lock (etat.Verrou)
                     {
-                        if (!hs.Contains(hh)) { heuresApprises.Add(hh); info["heures"] = heuresApprises; }
-                        continue;   // apprentissage : on observe, aucune alerte
-                    }
-                    lock (verrou)
-                    {
-                        if (premiere) Evenements.Add(new Evt { Outil = outil, Type = "premiere_fois", Heure = h.Hour });
-                        else if (horsHeures && !hs.Contains(hh)) Evenements.Add(new Evt { Outil = outil, Type = "hors_heures", Heure = h.Hour });
-                        if (!autorises.Contains(outil)) Evenements.Add(new Evt { Outil = outil, Type = "hors_liste", Heure = h.Hour });
-                        if (Evenements.Count > 20) Evenements.RemoveRange(0, Evenements.Count - 20);
+                        var info = Json.Objet(vus, outil);
+                        bool premiere = info == null;
+                        if (premiere) { info = new Dictionary<string, object> { { "premiere", Outils.Maintenant() }, { "heures", new List<object>() } }; vus[outil] = info; }
+                        var hs = Json.Liste(info, "heures", 24);
+                        var heuresApprises = new List<object>();
+                        foreach (string x in hs) heuresApprises.Add(x);
+                        string hh = h.Hour.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        if (apprentissage)
+                        {
+                            if (!hs.Contains(hh)) { heuresApprises.Add(hh); info["heures"] = heuresApprises; }
+                            continue;   // apprentissage : on observe, aucune alerte
+                        }
+                        lock (verrou)
+                        {
+                            if (premiere) Evenements.Add(new Evt { Outil = outil, Type = "premiere_fois", Heure = h.Hour });
+                            else if (horsHeures && !hs.Contains(hh)) Evenements.Add(new Evt { Outil = outil, Type = "hors_heures", Heure = h.Hour });
+                            if (!autorises.Contains(outil)) Evenements.Add(new Evt { Outil = outil, Type = "hors_liste", Heure = h.Hour });
+                            if (Evenements.Count > 20) Evenements.RemoveRange(0, Evenements.Count - 20);
+                        }
                     }
                 }
             // seuls les processus encore en cours sont gardés (borné) ; écrit sur disque seulement s'il y a un changement
@@ -161,10 +152,18 @@ namespace IAN.Agent
                     string svc = PareFeu.ServiceDuPort(c.LocalEndPoint.Port, true);
                     if (svc == null || !Outils.IpLan(ip)) continue;
                     string k = ip + "|" + svc;
-                    lock (verrou) { int n; entrants.TryGetValue(k, out n); entrants[k] = n + 1; }
+                    lock (verrou) Compter(entrants, k, 1);
                 }
             }
             catch (Exception e) { Journal.Ecrire("observation des connexions : " + e.Message); }
+        }
+
+        // Un boîtier injoignable ne doit pas laisser croître ces files sans limite.
+        internal static void Compter(Dictionary<string, int> compteurs, string cle, int plus)
+        {
+            int n;
+            if (!compteurs.TryGetValue(cle, out n) && compteurs.Count >= 512) return;
+            compteurs[cle] = (int)Math.Min(100000L, (long)n + plus);
         }
 
         /// <summary>Observations à envoyer (vidées après un battement réussi).</summary>
@@ -175,8 +174,9 @@ namespace IAN.Agent
             {
                 foreach (var kv in entrants)
                 {
+                    if (r.Count == 50) break;
                     string[] p = kv.Key.Split('|');
-                    if (r.Count < 50) r.Add(new Dictionary<string, object> { { "ip", p[0] }, { "service", p[1] }, { "n", kv.Value } });
+                    r.Add(new Dictionary<string, object> { { "ip", p[0] }, { "service", p[1] }, { "n", kv.Value } });
                 }
                 if (vider) entrants.Clear();
             }
@@ -194,15 +194,22 @@ namespace IAN.Agent
             return r;
         }
 
+        internal void Confirmer(List<Dictionary<string, object>> connexions, List<Dictionary<string, object>> messages)
+        {
+            lock (verrou)
+            {
+                Moteur.Deduire(entrants, connexions);
+                foreach (var d in messages)
+                {
+                    int i = Evenements.FindIndex(e => e.Outil == (string)d["outil"] && e.Type == (string)d["evt"] && e.Heure == (int)d["heure"]);
+                    if (i >= 0) Evenements.RemoveAt(i);
+                }
+            }
+        }
+
         public List<string> OutilsVus()
         {
-            return new List<string>(etat.Sous("outils_vus").Keys);
+            lock (etat.Verrou) return new List<string>(etat.Sous("outils_vus").Keys);
         }
-    }
-
-    /// <summary>Accès au chemin d'un processus (alias, évite le conflit de nom avec la méthode Observation.Processus).</summary>
-    static class Processus_
-    {
-        public static string Chemin(int pid) { return IAN.Agent.Processus.Chemin(pid); }
     }
 }

@@ -1,41 +1,78 @@
-﻿<#
+﻿#Requires -Version 5.1
+<#
 .SYNOPSIS
-  IA-N Agent pour postes Windows - désinstallation (installation faite par installer-agent.ps1).
-
+  IA-N Agent, désinstallation d'une installation par script. Licence GPL-3.0-or-later.
 .DESCRIPTION
-  AVANT : dans le pare-feu IA-N, page « Postes Windows », cliquer « Retirer ce poste ». Sinon le pare-feu IA-N voit l'agent
-  s'arrêter alors que le poste reste branché, et l'ISOLE au bout du délai (comportement voulu contre un
-  rançongiciel qui couperait l'agent).
-  Le script : arrête et supprime le service, retire les règles « IA-N Agent » du Pare-feu Windows,
-  retire les fichiers pièges (appâts cachés) et l'autorisation de l'agent dans l'accès contrôlé aux dossiers,
-  supprime les fichiers du programme. Les réglages Defender (temps réel, cloud, règles anti-rançon,
-  dossiers protégés) sont LAISSÉS : ce sont de bons réglages.
-  -Purger efface aussi C:\ProgramData\IA-N\Agent (jeton, état, journal).
-
-.NOTES
-  IA-N Pare-feu - Licence : GPL-3.0-or-later.
+  Retirer le poste dans le pare-feu avant de confirmer -PosteRetireDeLaBox.
+  Lancer la copie installée dans Program Files\IA-N\Agent, en administrateur.
+  Les protections Defender restent en place. Sans -Purger, les données locales
+  (dont le jeton, l'état, le journal et les copies locales éventuelles) restent.
+  -Purger efface aussi les copies de secours. Restaurer les fichiers utiles avant.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][switch]$PosteRetireDeLaBox, [switch]$Purger)
-Set-StrictMode -Version 2.0
+param([Parameter(Mandatory)][switch]$PosteRetireDeLaBox, [switch]$Purger)
+Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$SERVICE = 'IANAgent'
-$DEST = Join-Path $env:ProgramFiles 'IA-N\Agent'
+if (-not $PosteRetireDeLaBox) { throw 'Retirer le poste dans le pare-feu avant de désinstaller.' }
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Host 'Refusé : lancer PowerShell « en tant qu''administrateur ».' -ForegroundColor Red; exit 2
+if (-not [Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Ouvrir PowerShell en tant qu''administrateur.'
 }
-$s = Get-Service -Name $SERVICE -ErrorAction SilentlyContinue
-if ($s) {
-    if ($s.Status -ne 'Stopped') { Stop-Service -Name $SERVICE -Force }
-    & "$env:SystemRoot\System32\sc.exe" delete $SERVICE | Out-Null
+if (([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) -or $env:IANPF_AGENT_DOSSIER) {
+    throw 'Utiliser PowerShell natif, hors environnement d''essai.'
 }
-$agent = Join-Path $DEST 'IA-N-Agent.exe'
-if (Test-Path -LiteralPath $agent) { & $agent --nettoyer }   # règles « IA-N Agent », appâts, autorisation de l'agent dans l'accès contrôlé
-if (Test-Path -LiteralPath $DEST) { Remove-Item -LiteralPath $DEST -Recurse -Force }
-if ($Purger) {
-    $donnees = Join-Path $env:ProgramData 'IA-N\Agent'
-    if (Test-Path -LiteralPath $donnees) { Remove-Item -LiteralPath $donnees -Recurse -Force }
+$parent = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'IA-N'
+$destination = Join-Path $parent 'Agent'
+$agent = Join-Path $destination 'IA-N-Agent.exe'
+$langues = Join-Path $destination 'langues'
+if ($PSCommandPath -ne (Join-Path $destination 'desinstaller-agent.ps1')) { throw 'Utiliser la copie installée.' }
+foreach ($d in $parent, $destination, $langues, $agent) {
+    if ((Test-Path -LiteralPath $d) -and ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Lien inattendu dans le programme.'
+    }
 }
-Write-Host 'IA-N Agent désinstallé.' -ForegroundColor Green
-exit 0
+# Contrôler AVANT tout arrêt du service. L'empreinte est inscrite dans le
+# désinstalleur signé au moment de la construction, jamais lue dans un partage.
+if ((Get-FileHash -LiteralPath $agent -Algorithm SHA256).Hash -ne '@AGENT@') { throw 'Exécutable modifié.' }
+$preuve = Get-AuthenticodeSignature -LiteralPath $agent
+if ($preuve.Status -ne 'Valid') { throw 'Signature de l''agent refusée.' }
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $editeur = [BitConverter]::ToString($sha.ComputeHash($preuve.SignerCertificate.RawData)).Replace('-', '') }
+finally { $sha.Dispose() }
+if ($editeur -ne '@EDITEUR@') { throw 'Éditeur inattendu.' }
+
+function Supprimer-ServiceAgent {
+    & (Join-Path ([Environment]::SystemDirectory) 'sc.exe') delete IANAgent | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Suppression du service impossible.' }
+}
+
+function Retirer-Installation {
+    $service = Get-Service -Name IANAgent -ErrorAction SilentlyContinue
+    if ($service) {
+        if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\IANAgent').ImagePath -ne ('"' + $agent + '"')) {
+            throw 'Le service IANAgent a un chemin inattendu.'
+        }
+        if ($service.Status -ne 'Stopped') { Stop-Service -Name IANAgent }
+    }
+    $arguments = @('--nettoyer')
+    if ($Purger) { $arguments += '--purger' }
+    & $agent @arguments
+    if ($LASTEXITCODE -ne 0) { throw 'Nettoyage incomplet. Les fichiers du programme sont conservés pour une nouvelle tentative.' }
+    if ($service) { Supprimer-ServiceAgent }
+    # Aucun effacement récursif de dossiers tiers.
+    if (Test-Path -LiteralPath $langues) {
+        foreach ($fichier in Get-ChildItem -LiteralPath $langues -File -Force) {
+            if ($fichier.Name -match '\A[a-z]{2}\.txt\z') { [IO.File]::Delete($fichier.FullName) }
+        }
+        if (-not [IO.Directory]::GetFileSystemEntries($langues).Length) { [IO.Directory]::Delete($langues) }
+    }
+    foreach ($nom in 'LICENCE.txt','COPYING.txt','IA-N-Agent.exe','desinstaller-agent.ps1') {
+        [IO.File]::Delete((Join-Path $destination $nom))
+    }
+    foreach ($d in $destination, $parent) {
+        if (-not [IO.Directory]::GetFileSystemEntries($d).Length) { [IO.Directory]::Delete($d) }
+    }
+}
+
+Retirer-Installation
+Write-Host 'IA-N Agent désinstallé. Protections Defender conservées.'

@@ -44,7 +44,11 @@ namespace IAN.Agent
         public static string Normaliser(string empreinte)
         {
             var sb = new StringBuilder();
-            foreach (char c in (empreinte ?? "").ToLowerInvariant()) if ("0123456789abcdef".IndexOf(c) >= 0) sb.Append(c);
+            foreach (char c in (empreinte ?? "").ToLowerInvariant())
+            {
+                if ("0123456789abcdef".IndexOf(c) >= 0) sb.Append(c);
+                else if (c != ':' && c != ' ' && c != '-') return "";
+            }
             return sb.Length == 64 ? sb.ToString() : "";
         }
 
@@ -122,6 +126,7 @@ namespace IAN.Agent
             if (code.Length != 16) throw new ErreurBox(0, "code d'appairage : 16 caractères attendus");
             Dossiers.Preparer();   // dossier contrôlé AVANT tout échange (jamais de jeton dans un dossier douteux)
             string empreinte = Normaliser(empreinteAttendue);
+            if (!string.IsNullOrEmpty(empreinteAttendue) && empreinte.Length == 0) throw new ErreurBox(-2, "empreinte invalide");
             var nonceB = new byte[32];
             using (var g = RandomNumberGenerator.Create()) g.GetBytes(nonceB);
             string nonce = Convert.ToBase64String(nonceB).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -166,15 +171,16 @@ namespace IAN.Agent
     {
         public long ApprentissageFin;
         public List<string> Outils = new List<string>(Catalogue.OUTILS.Keys), Admins = new List<string>(), Serveurs = new List<string>(),
-            Exceptions = new List<string>(), AsrAutorises = new List<string>();
+            Exceptions = new List<string>();
         public string Box = "";
         public int[] Heures = { 7, 20 }, Jours = { 1, 2, 3, 4, 5 };
-        public long Acquitte;
+        public long Acquitte, Isolement;
         public int Intervalle = 60;
 
         public static Reglages Depuis(Dictionary<string, object> d, Reglages ancien)
         {
-            var r = ancien ?? new Reglages();
+            // Construire une nouvelle vue avant publication aux autres fils.
+            var r = ancien == null ? new Reglages() : (Reglages)ancien.MemberwiseClone();
             if (d == null) return r;
             r.ApprentissageFin = Json.Entier(d, "apprentissage_fin", r.ApprentissageFin);
             var o = Json.Liste(d, "outils_autorises", 64);
@@ -182,10 +188,8 @@ namespace IAN.Agent
             r.Admins = Json.Liste(d, "admins", 256).FindAll(IAN.Agent.Outils.IpLan);
             r.Serveurs = Json.Liste(d, "serveurs", 256).FindAll(IAN.Agent.Outils.IpLan);
             r.Exceptions = Json.Liste(d, "exceptions", 256).FindAll(IAN.Agent.Outils.IpLan);
-            r.AsrAutorises = Json.Liste(d, "asr_autorises", 100).FindAll(x => x.Length == 16);
             string b = Json.Texte(d, "box", "");
             r.Box = IAN.Agent.Outils.IpLan(b) ? b : r.Box;
-            var h = Json.Liste(d, "heures", 2);
             object hv; d.TryGetValue("heures", out hv);
             // JavaScriptSerializer rend un tableau JSON en object[] (pas en ArrayList) : avec « as ArrayList », les
             // heures et jours réglés dans la box n'étaient JAMAIS appliqués (essai VM : aucune alerte « hors heures »)
@@ -201,6 +205,7 @@ namespace IAN.Agent
                 r.Jours = l.ToArray();
             }
             r.Acquitte = Math.Max(0, Json.Entier(d, "acquitte", 0));
+            r.Isolement = Json.Entier(d, "incident_isole", 0);
             long iv = Json.Entier(d, "intervalle", 60);
             r.Intervalle = iv >= 30 && iv <= 600 ? (int)iv : 60;
             return r;

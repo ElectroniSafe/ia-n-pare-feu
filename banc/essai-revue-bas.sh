@@ -53,8 +53,9 @@ else
 fi
 # ---------------------------------------------------------------- n° 27 (agent Windows ; exécutable essayé sous Windows)
 P=$(tr -d '\r' < "$ICI/postes/agent-windows/src/Programme.cs" | sed '1s/^\xEF\xBB\xBF//')
-awk '/case "--appairer":/{f=1} f{print} f && /Reseau.Appairer\(/{exit}' <<<"$P" > "$T/app"
+awk '/case "--appairer":/{f=1} f{print} f && /case "--etat":/{exit}' <<<"$P" > "$T/app"
 grep -q 'if (empreinte.Length > 0 && Reseau.Normaliser(empreinte).Length == 0)' "$T/app" && grep -q 'return 2; }' "$T/app" \
+  && grep -q 'if (!Console.IsInputRedirected || empreinte.Length == 0) return 2;' "$T/app" \
   && grep -q 'Reseau.Appairer(args\[1\], port, args\[2\], empreinte,' "$T/app"
 v "n° 27 : --appairer refuse une empreinte donnée mais mal formée AVANT tout contact (plus « aucune empreinte »)" $?
 echo "== essai-revue-bas : $ok OK, $ko échec(s)"

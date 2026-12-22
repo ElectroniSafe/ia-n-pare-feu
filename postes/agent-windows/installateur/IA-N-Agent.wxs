@@ -14,7 +14,7 @@
   Licence : GPL-3.0-or-later
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
-  <?ifndef Version ?><?define Version = "0.4.0" ?><?endif ?>
+  <?ifndef Version ?><?define Version = "0.4.2" ?><?endif ?>
   <?ifndef Sortie ?><?define Sortie = "..\sortie" ?><?endif ?>
   <Product Id="*" Name="IA-N Agent" Language="1036" Codepage="1252" Version="$(var.Version)" Manufacturer="ElectroniSafe"
            UpgradeCode="6B0E2A51-3C7D-4F8E-9A12-5D4C3B2A1F09">
@@ -49,6 +49,7 @@
             <Component Id="Programme" Guid="*" Win64="yes">
               <File Id="AgentExe" Source="$(var.Sortie)\IA-N-Agent.exe" KeyPath="yes"/>
               <File Id="Licence" Source="$(var.Sortie)\LICENCE.txt"/>
+              <File Id="GPL" Source="$(var.Sortie)\COPYING.txt"/>
               <ServiceInstall Id="Service" Name="IANAgent" DisplayName="IA-N Agent" Type="ownProcess" Start="auto"
                               ErrorControl="normal" Account="LocalSystem" Vital="yes"
                               Description="IA-N Pare-feu : pilote Defender, isole les postes voisins, fichiers pièges, signe de vie vers le pare-feu (GPL-3.0).">
@@ -135,7 +136,7 @@
          PURGER=1 : dossier de données aussi. Réglages Defender laissés tels quels (bons réglages). -->
     <SetProperty Id="PURGER_ARG" Value="--purger" Before="NettoyerDonnees" Sequence="execute">PURGER="1"</SetProperty>
     <CustomAction Id="NettoyerDonnees" Property="Nettoyer" Value="&quot;[INSTALLFOLDER]IA-N-Agent.exe&quot; --nettoyer [PURGER_ARG]"/>
-    <CustomAction Id="Nettoyer" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="ignore"/>
+    <CustomAction Id="Nettoyer" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="deferred" Impersonate="no" Return="check"/>
     <InstallExecuteSequence>
       <Custom Action="PreparerDossierDonnees" Before="PreparerDossier">NOT REMOVE~="ALL"</Custom>
       <Custom Action="PreparerDossier" After="InstallFiles">NOT REMOVE~="ALL"</Custom>

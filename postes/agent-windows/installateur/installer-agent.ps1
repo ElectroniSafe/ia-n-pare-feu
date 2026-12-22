@@ -1,155 +1,248 @@
-﻿<#
+﻿#Requires -Version 5.1
+<#
 .SYNOPSIS
-  IA-N Agent pour postes Windows - installation (sans MSI), appairage avec le pare-feu IA-N, service Windows.
-
+  IA-N Agent, installation ou mise à jour du paquet signé. Licence GPL-3.0-or-later.
 .DESCRIPTION
-  1. vérifie les droits administrateur et la présence de .NET Framework 4.8 ;
-  2. copie IA-N-Agent.exe dans un dossier réservé aux administrateurs, puis vérifie CETTE copie (seule exécutée
-     ensuite) : signature Authenticode valide d'un éditeur connu, ou SHA-256 exact donné par le pare-feu IA-N
-     (-Sha256Agent, affiché dans la page « Postes Windows ») ; sinon refus ;
-  3. copie les fichiers dans « Program Files\IA-N\Agent » (ancienne version gardée en .bak_<date>) ;
-  4. appaire le poste avec le pare-feu IA-N (code affiché dans l'interface du pare-feu IA-N, page « Postes Windows ») ;
-  5. crée le service « IANAgent » (compte Système local, démarrage automatique, relance sur échec)
-     et le démarre.
-  Pendant les 7 premiers jours (réglable dans le pare-feu IA-N), l'agent OBSERVE seulement : rien n'est bloqué.
-
-.PARAMETER Box      Adresse IPv4 du pare-feu IA-N (ex. 192.168.1.2).
-.PARAMETER Code     Code d'appairage (ex. K7QF-ABCD-EFGH-JKLM). -Box et -Code sont exigés pour un poste pas encore
-                    appairé. Poste DÉJÀ appairé : le script fait une simple mise à jour et garde l'appairage (le
-                    relancer à chaque démarrage par GPO/Intune ne crée pas de doublon dans le pare-feu IA-N).
-.PARAMETER Reappairer  Force un nouvel appairage d'un poste déjà appairé (retirer d'abord l'ancien poste dans le pare-feu IA-N,
-                    sinon il reste « muet » et le PC est isolé au bout du délai).
-.PARAMETER Empreinte  Empreinte SHA-256 du certificat du pare-feu IA-N (facultative : sans elle, le pare-feu IA-N prouve
-                    qu'elle connaît le code avant que l'agent ne l'envoie).
-.PARAMETER Sha256Agent  SHA-256 de IA-N-Agent.exe affiché par le pare-feu IA-N (page « Postes Windows »). Exigé tant que
-                    l'agent n'est pas signé par un certificat d'éditeur connu.
-.PARAMETER Nom      Nom du poste affiché dans le pare-feu IA-N (facultatif ; sinon identifiant tiré au hasard).
-.PARAMETER Source   Dossier contenant IA-N-Agent.exe et langues\ (défaut : dossier du script\..\sortie).
-
-.EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\installer-agent.ps1 -Box 192.168.1.2 -Code K7QF-ABCD-EFGH-JKLM
-
-.NOTES
-  IA-N Pare-feu - Licence : GPL-3.0-or-later. Windows PowerShell 5.1 (Windows 10/11, Server 2016+).
-  Fichier en UTF-8 avec BOM : prêt à être signé (Set-AuthenticodeSignature).
+  La page Postes Windows du pare-feu donne la ligne à coller dans PowerShell
+  administrateur depuis le dossier du paquet. Elle vérifie une copie du script
+  AVANT de l'exécuter. Ne jamais lancer un script provenant d'un partage inconnu.
+  -Sha256Editeur désigne le SHA-256 du certificat de signature (DER).
+  -Sha256Agent désigne l'exécutable signé, -Empreinte le certificat TLS du pare-feu.
+  L'appairage demande le code masqué ou accepte un SecureString fourni par un coffre.
+  La mise à jour garde l'appairage sauf demande explicite (-Reappairer).
+  Pour retirer l'agent, retirer le poste du pare-feu puis exécuter la copie installée
+  de desinstaller-agent.ps1 avec -PosteRetireDeLaBox et éventuellement -Purger.
 #>
 [CmdletBinding()]
 param(
-    [ValidatePattern('^\d{1,3}(\.\d{1,3}){3}$')][string]$Box = '',
-    [ValidatePattern('^[A-Za-z0-9]{4}(-?[A-Za-z0-9]{4}){3}$')][string]$Code = '',
+    [Parameter(Mandatory)][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Agent,
+    [Parameter(Mandatory)][ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Sha256Editeur,
+    [ValidatePattern('\A[0-9]{1,3}(\.[0-9]{1,3}){3}\z')][string]$Box,
+    [ValidatePattern('\A[0-9A-Fa-f]{64}\z')][string]$Empreinte,
+    [SecureString]$Code,
     [switch]$Reappairer,
-    [ValidatePattern('^([0-9A-Fa-f]{2}:?){31}[0-9A-Fa-f]{2}$')][string]$Empreinte = '',
-    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$')][string]$Nom = '',
-    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$Sha256Agent = '',
+    [ValidatePattern('\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}\z')][string]$Nom,
     [ValidateRange(1024, 65535)][int]$Port = 8444,
-    [ValidatePattern('^[a-z]{2}$')][string]$Langue = '',
-    [string]$Source = ''
+    [ValidatePattern('\A[a-z]{2}\z')][string]$Langue,
+    [string]$Source = $PSScriptRoot
 )
-Set-StrictMode -Version 2.0
+Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
-$SERVICE = 'IANAgent'
-$DEST = Join-Path $env:ProgramFiles 'IA-N\Agent'
-if ($Source -eq '') { $Source = Join-Path (Split-Path -Parent $PSCommandPath) '..\sortie' }
 
-function Dire([string]$t, [string]$c = 'Gray') { Write-Host $t -ForegroundColor $c }
+function Verifier-Signature([string]$chemin, [string]$editeur) {
+    $preuve = Get-AuthenticodeSignature -LiteralPath $chemin
+    if ($preuve.Status -ne 'Valid' -or -not $preuve.SignerCertificate) {
+        throw "Signature Authenticode absente ou invalide ($chemin)."
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $empreinteDer = [BitConverter]::ToString($sha.ComputeHash($preuve.SignerCertificate.RawData)).Replace('-', '') }
+    finally { $sha.Dispose() }
+    if ($empreinteDer -ne $editeur) { throw "Éditeur inattendu ($chemin)." }
+}
 
+function Verifier-Empreinte([string]$chemin, [string]$attendue) {
+    if ((Get-FileHash -LiteralPath $chemin -Algorithm SHA256).Hash -ne $attendue) {
+        throw "Empreinte SHA-256 inattendue ($chemin)."
+    }
+}
+
+function Verifier-DroitsProgramme([string]$chemin) {
+    # Ne pas se fier au seul libellé Program Files. Une ancienne installation
+    # a pu laisser un répertoire modifiable par un utilisateur ordinaire.
+    if ([IO.File]::GetAttributes($chemin) -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'Lien inattendu dans le programme.'
+    }
+    $acl = Get-Acl -LiteralPath $chemin
+    # SYSTEM, Administrateurs et TrustedInstaller (hérité de Program Files).
+    $permis = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    $descripteur = [Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(), 0)
+    if ($null -eq $descripteur.DiscretionaryAcl) { throw 'Liste de contrôle des accès absente.' }
+    $sid = [Security.Principal.SecurityIdentifier]
+    if ($acl.GetOwner($sid).Value -notin $permis) { throw 'Propriétaire du programme inattendu.' }
+    $ecriture = [Security.AccessControl.FileSystemRights]'Write,Delete,DeleteSubdirectoriesAndFiles,ChangePermissions,TakeOwnership'
+    foreach ($regle in $acl.GetAccessRules($true, $true, $sid)) {
+        if ($regle.AccessControlType -eq 'Allow' -and ($regle.FileSystemRights -band $ecriture) -and
+            -not ($regle.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -and
+            $regle.IdentityReference.Value -notin $permis) { throw 'Droits en écriture excessifs sur le programme.' }
+    }
+}
+
+function Proteger-Copie([string]$chemin) {
+    # Certaines stratégies attribuent les nouveaux objets au compte personnel
+    # de l'administrateur, y compris pour un processus élevé. Ne toucher qu'aux
+    # objets neufs, jamais aux ACL d'une installation déjà présente.
+    $acl = Get-Acl -LiteralPath $chemin
+    if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) {
+        $acl.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
+        Set-Acl -LiteralPath $chemin -AclObject $acl
+    }
+    Verifier-DroitsProgramme $chemin
+}
+
+function Verifier-DossierProgramme([string]$dossier) {
+    # Les dossiers de programme sont créés sous Program Files, héritage normal.
+    # Refus des liens et des fichiers étrangers avant toute rotation ou suppression.
+    foreach ($item in Get-ChildItem -LiteralPath $dossier -Force) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Lien dans le dossier du programme.' }
+        if ($item.PSIsContainer -and $item.Name -eq 'langues') {
+            foreach ($langueInstallee in Get-ChildItem -LiteralPath $item.FullName -Force) {
+                if ($langueInstallee.Attributes -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Directory) -or
+                    $langueInstallee.Name -notmatch '\A[a-z]{2}\.txt\z') { throw 'Ressource de langue inattendue.' }
+            }
+        } elseif ($item.PSIsContainer -or $item.Name -notin 'IA-N-Agent.exe','desinstaller-agent.ps1','LICENCE.txt','COPYING.txt') {
+            throw 'Fichier étranger dans le dossier du programme.'
+        }
+    }
+}
+
+function Copier-Paquet([string]$origine, [string]$cible) {
+    [void][IO.Directory]::CreateDirectory((Join-Path $cible 'langues'))
+    $exe = Join-Path $cible 'IA-N-Agent.exe'
+    [IO.File]::Copy((Join-Path $origine 'IA-N-Agent.exe'), $exe)
+    Verifier-Empreinte $exe $Sha256Agent
+    Verifier-Signature $exe $Sha256Editeur
+    # Carte des fichiers construite AVANT la signature du script. N'énumérer ni
+    # les chemins ni les empreintes fournis par un partage de déploiement.
+    $ressources = ConvertFrom-Json -InputObject '@RESSOURCES@'
+    foreach ($fichier in $ressources.PSObject.Properties) {
+        if ($fichier.Name -cnotmatch '\A(langues\\[a-z]{2}\.txt|LICENCE\.txt|COPYING\.txt|desinstaller-agent\.ps1)\z') {
+            throw 'Nom de ressource interdit.'
+        }
+        $copie = Join-Path $cible $fichier.Name
+        [IO.File]::Copy((Join-Path $origine $fichier.Name), $copie)
+        Verifier-Empreinte $copie $fichier.Value
+    }
+    Verifier-Signature (Join-Path $cible 'desinstaller-agent.ps1') $Sha256Editeur
+}
+
+function Appairer-Poste([string]$agent, [SecureString]$secret) {
+    $arguments = @('--appairer', $Box, '--code-stdin', '--port', "$Port", '--empreinte', $Empreinte)
+    if ($Nom) { $arguments += @('--nom', $Nom) }
+    if ($Langue) { $arguments += @('--langue', $Langue) }
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+    try {
+        $texte = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+        if ($texte -notmatch '\A[A-Za-z0-9]{4}(-?[A-Za-z0-9]{4}){3}\z') { throw "Format du code d'appairage incorrect." }
+        $texte | & $agent @arguments
+        if ($LASTEXITCODE -ne 0) { throw 'Appairage refusé.' }
+    } finally {
+        $texte = $null
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+    }
+}
+
+function Configurer-Reprise {
+    $sc = Join-Path ([Environment]::SystemDirectory) 'sc.exe'
+    & $sc failure IANAgent reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Échec de la configuration de la reprise du service.' }
+    & $sc failureflag IANAgent 1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Échec de la configuration du service.' }
+}
+
+function Supprimer-ServiceCree {
+    & (Join-Path ([Environment]::SystemDirectory) 'sc.exe') delete IANAgent | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Échec du retrait du service après erreur.' }
+}
+
+function Paquet-Identique([string]$reference, [string]$installe) {
+    foreach ($fichier in Get-ChildItem -LiteralPath $reference -File -Recurse) {
+        $cible = Join-Path $installe $fichier.FullName.Substring($reference.Length + 1)
+        if (-not (Test-Path -LiteralPath $cible -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $cible).Hash -ne (Get-FileHash -LiteralPath $fichier.FullName).Hash) {
+            return $false
+        }
+    }
+    return $true
+}
+
+function Deployer-Service([string]$preparation, [bool]$appairage) {
+    $ancien = Join-Path $parent ('precedent-' + [guid]::NewGuid())
+    $service = Get-Service -Name IANAgent -ErrorAction SilentlyContinue
+    $nouveau = $false
+    $bascule = $false
+    $actif = $service -and $service.Status -eq 'Running'
+    $installe = Join-Path $destination 'IA-N-Agent.exe'
+    if ($service) {
+        $image = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\IANAgent').ImagePath
+        if ($image -ne ('"' + $installe + '"')) { throw 'Le service IANAgent existant a un chemin inattendu.' }
+    }
+    if (Test-Path -LiteralPath $destination) {
+        Verifier-DossierProgramme $destination
+        if (Test-Path -LiteralPath $installe) {
+            $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($installe).FileVersion
+            $cible = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $preparation 'IA-N-Agent.exe')).FileVersion
+            if (-not $version -or [version]$version -gt [version]$cible) { throw 'Retour à une version antérieure refusé.' }
+            if ($service -and -not $appairage -and (Paquet-Identique $preparation $destination)) {
+                if (-not $actif) { Start-Service -Name IANAgent }
+                Write-Host 'IA-N Agent déjà à jour et appairé.'
+                return
+            }
+        }
+    }
+    try {
+        if ($service -and $service.Status -ne 'Stopped') { Stop-Service -Name IANAgent }
+        if (Test-Path -LiteralPath $destination) { [IO.Directory]::Move($destination, $ancien) }
+        [IO.Directory]::Move($preparation, $destination)
+        $bascule = $true
+        if (-not $service) {
+            $null = New-Service -Name IANAgent -BinaryPathName ('"' + $installe + '"') -DisplayName 'IA-N Agent' -StartupType Automatic
+            $nouveau = $true
+        }
+        Configurer-Reprise
+        if ($appairage) { Appairer-Poste $installe $Code }
+        Start-Service -Name IANAgent
+    } catch {
+        if ($nouveau) { Supprimer-ServiceCree }
+        if ($bascule) { [IO.Directory]::Move($destination, $preparation) }
+        if (Test-Path -LiteralPath $ancien) { [IO.Directory]::Move($ancien, $destination) }
+        if ($actif) { Start-Service -Name IANAgent }
+        throw
+    }
+    if (Test-Path -LiteralPath $ancien) { [IO.Directory]::Delete($ancien, $true) }
+    Write-Host 'IA-N Agent installé et démarré. Vérifier le premier signe de vie dans le pare-feu.'
+}
+
+Verifier-Signature $PSCommandPath $Sha256Editeur
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Dire 'Refusé : lancer PowerShell « en tant qu''administrateur ».' 'Red'; exit 2
+if (-not [Security.Principal.WindowsPrincipal]::new($id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Ouvrir PowerShell en tant qu''administrateur.'
 }
-$net = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction SilentlyContinue
-if ($null -eq $net -or $net.Release -lt 528040) {
-    Dire 'Refusé : .NET Framework 4.8 absent (Windows Update l''installe sur Windows 10 1903+ et Server 2016+).' 'Red'; exit 2
+if (([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) -or $env:IANPF_AGENT_DOSSIER) {
+    throw 'Utiliser PowerShell natif, hors environnement d''essai.'
 }
-$exeSource = Join-Path $Source 'IA-N-Agent.exe'
-if (-not (Test-Path -LiteralPath $exeSource)) { Dire "Refusé : $exeSource introuvable." 'Red'; exit 2 }
-# 16/12/2026 : le dossier source (partage de déploiement, clé USB) peut être modifiable par d'autres
-# comptes. Tout est d'abord COPIÉ dans un dossier réservé aux administrateurs (Program Files hérite : écriture
-# administrateurs et SYSTEM seuls) ; seule cette copie est vérifiée, exécutée et installée (plus de décalage entre la
-# vérification et l'usage). Empreintes des certificats d'éditeur acceptés : vide tant qu'ElectroniSafe n'en a pas.
-$EDITEURS = @()
-$PREP = Join-Path $env:ProgramFiles 'IA-N\installation-en-cours'
-if (Test-Path -LiteralPath $PREP) { Remove-Item -LiteralPath $PREP -Recurse -Force }
-New-Item -ItemType Directory -Path (Join-Path $PREP 'langues') -Force | Out-Null
-Copy-Item -LiteralPath $exeSource -Destination $PREP -Force
-Copy-Item -Path (Join-Path $Source 'langues\*.txt') -Destination (Join-Path $PREP 'langues') -Force
-if (Test-Path -LiteralPath (Join-Path $Source 'LICENCE.txt')) { Copy-Item -LiteralPath (Join-Path $Source 'LICENCE.txt') -Destination $PREP -Force }
-$Source = $PREP
-$exe = Join-Path $PREP 'IA-N-Agent.exe'
-$hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
-$sig = Get-AuthenticodeSignature -LiteralPath $exe
-$editeurConnu = ($sig.Status -eq 'Valid') -and ($EDITEURS -contains $sig.SignerCertificate.Thumbprint)
-$hashDonne = ($Sha256Agent -ne '') -and ($hash -eq $Sha256Agent.ToUpperInvariant())
-if ($sig.Status -ne 'Valid' -and $sig.Status -ne 'NotSigned') {
-    Dire "Refusé : signature de IA-N-Agent.exe invalide ($($sig.Status))." 'Red'; exit 2
+if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release -lt 528040) {
+    throw '.NET Framework 4.8 est nécessaire.'
 }
-if ($Sha256Agent -ne '' -and -not $hashDonne) {
-    Dire "Refusé : IA-N-Agent.exe n'est pas celui attendu par le pare-feu IA-N (SHA-256 $hash)." 'Red'; exit 2
-}
-if (-not $editeurConnu -and -not $hashDonne) {
-    Dire 'Refusé : IA-N-Agent.exe n''est pas signé par l''éditeur. Relancer avec -Sha256Agent <valeur affichée par le pare-feu IA-N, page « Postes Windows »>.' 'Red'; exit 2
-}
+if (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -Name DisplayName -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -eq 'IA-N Agent' }) { throw 'Agent géré par MSI. Utiliser le même mode de déploiement.' }
 
-# ------------------------------------------------------------------ déjà appairé ? (mise à jour sans doublon)
-# Essai VM 07/12/2026 : relancer le script sur un poste appairé créait un 2e poste dans le pare-feu IA-N ; l'ancien,
-# devenu muet alors que le PC reste branché, faisait ISOLER le PC au bout du délai.
-$donnees = Join-Path $env:ProgramData 'IA-N\Agent'
-# le dossier de données est créé FERMÉ (SYSTEM et Administrateurs seuls, héritage coupé) s'il n'existe pas ;
-# s'il existe déjà (un utilisateur standard peut le créer à l'avance et en rester propriétaire), il est CONTRÔLÉ :
-# propriétaire, liste d'accès, liens, fichiers. Dossier douteux = installation refusée, jamais « déjà appairé ».
-& $exe --preparer-dossier
-if ($LASTEXITCODE -ne 0) {
-    Dire "Refusé : le dossier $donnees n'est pas sûr (créé ou modifié par un autre compte ?). Un administrateur doit le supprimer, puis relancer l'installation." 'Red'; exit 2
+$parent = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'IA-N'
+$destination = Join-Path $parent 'Agent'
+$donnees = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'IA-N\Agent'
+$prep = Join-Path $parent ('installation-' + [guid]::NewGuid())
+if (-not (Test-Path -LiteralPath $parent)) {
+    [void][IO.Directory]::CreateDirectory($parent)
+    $acl = [Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;FRFX;;;BU)')
+    Set-Acl -LiteralPath $parent -AclObject $acl
 }
-$dejaAppaire = (Test-Path -LiteralPath (Join-Path $donnees 'config.json')) -and (Test-Path -LiteralPath (Join-Path $donnees 'jeton.bin'))
-if ((-not $dejaAppaire -or $Reappairer) -and ($Box -eq '' -or $Code -eq '')) {
-    Dire 'Refusé : -Box et -Code sont exigés pour appairer ce poste.' 'Red'; exit 2
+Verifier-DroitsProgramme $parent
+if (Test-Path -LiteralPath $destination) { Verifier-DroitsProgramme $destination }
+try {
+    Copier-Paquet $Source $prep
+    Proteger-Copie $prep
+    foreach ($item in Get-ChildItem -LiteralPath $prep -Force -Recurse) { Proteger-Copie $item.FullName }
+    # Le programme ne s'exécute que depuis la copie vérifiée dans Program Files.
+    $exe = Join-Path $prep 'IA-N-Agent.exe'
+    & $exe --preparer-dossier
+    if ($LASTEXITCODE -ne 0) { throw 'Dossier de données non sûr.' }
+    $appairage = $Reappairer -or -not ((Test-Path -LiteralPath (Join-Path $donnees 'config.json')) -and
+        (Test-Path -LiteralPath (Join-Path $donnees 'jeton.bin')))
+    if ($appairage) {
+        if (-not $Box -or -not $Empreinte) { throw 'Adresse et empreinte du pare-feu requises.' }
+        if (-not $Code) { $Code = Read-Host "Code d'appairage IA-N" -AsSecureString }
+    }
+    Deployer-Service $prep $appairage
+} finally {
+    if (Test-Path -LiteralPath $prep) { [IO.Directory]::Delete($prep, $true) }
 }
-
-# ------------------------------------------------------------------ copie (ancienne version gardée)
-$existe = Get-Service -Name $SERVICE -ErrorAction SilentlyContinue
-$installe = Join-Path $DEST 'IA-N-Agent.exe'
-if ($existe -and $dejaAppaire -and -not $Reappairer -and (Test-Path -LiteralPath $installe) -and
-    (Get-FileHash -LiteralPath $installe).Hash -eq (Get-FileHash -LiteralPath $exe).Hash) {
-    # déjà à jour (script relancé à chaque démarrage par GPO/Intune) : rien à faire, pas d'arrêt du service
-    if ($existe.Status -ne 'Running') { Start-Service -Name $SERVICE }
-    Dire 'IA-N Agent déjà installé, à jour et appairé : rien à faire.' 'Green'; exit 0
-}
-if ($existe) {
-    if ($existe.Status -ne 'Stopped') { Stop-Service -Name $SERVICE -Force }   # annonce « arrêt du service » au pare-feu IA-N : mise à jour rapide
-}
-if (Test-Path -LiteralPath $DEST) {
-    $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
-    Copy-Item -LiteralPath $DEST -Destination "$DEST.bak_$ts" -Recurse
-}
-New-Item -ItemType Directory -Path (Join-Path $DEST 'langues') -Force | Out-Null
-Copy-Item -LiteralPath $exe -Destination $DEST -Force
-Copy-Item -Path (Join-Path $Source 'langues\*.txt') -Destination (Join-Path $DEST 'langues') -Force
-if (Test-Path -LiteralPath (Join-Path $Source 'LICENCE.txt')) { Copy-Item -LiteralPath (Join-Path $Source 'LICENCE.txt') -Destination $DEST -Force }
-# Program Files hérite déjà des droits « lecture seule » pour les utilisateurs : rien à changer.
-
-# ------------------------------------------------------------------ appairage
-$agent = Join-Path $DEST 'IA-N-Agent.exe'
-if ($dejaAppaire -and -not $Reappairer) {
-    Dire 'Poste déjà appairé : mise à jour du programme, appairage conservé.' 'Gray'
-} else {
-    $argsA = @('--appairer', $Box, $Code, '--port', "$Port")
-    if ($Empreinte -ne '') { $argsA += @('--empreinte', $Empreinte) }
-    if ($Nom -ne '') { $argsA += @('--nom', $Nom) }
-    if ($Langue -ne '') { $argsA += @('--langue', $Langue) }
-    & $agent @argsA
-    if ($LASTEXITCODE -ne 0) { Dire 'Appairage refusé : vérifier le code (valable ?), l''adresse du pare-feu IA-N et le port 8444.' 'Red'; exit 1 }
-}
-
-# ------------------------------------------------------------------ service
-if (-not $existe) {
-    New-Service -Name $SERVICE -BinaryPathName "`"$agent`"" -DisplayName 'IA-N Agent' -StartupType Automatic `
-        -Description 'IA-N Pare-feu : pilote Defender, isole les postes voisins, fichiers pièges, signe de vie vers le pare-feu (GPL-3.0).' | Out-Null
-}
-& "$env:SystemRoot\System32\sc.exe" failure $SERVICE reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
-& "$env:SystemRoot\System32\sc.exe" failureflag $SERVICE 1 | Out-Null
-Start-Service -Name $SERVICE
-Remove-Item -LiteralPath $PREP -Recurse -Force -ErrorAction SilentlyContinue
-if ($dejaAppaire -and -not $Reappairer) { Dire 'IA-N Agent mis à jour et redémarré (réglages et apprentissage inchangés).' 'Green' }
-else { Dire 'IA-N Agent installé et démarré. Apprentissage : rien n''est bloqué pendant les premiers jours ; suivre le poste dans le pare-feu IA-N (Postes Windows).' 'Green' }
-exit 0

@@ -79,11 +79,16 @@ namespace IAN.Agent
                     if (k.ValueCount > 0) return true;
                     foreach (string sous in new[] { @"Real-Time Protection", @"Spynet",
                         @"Windows Defender Exploit Guard\ASR", @"Windows Defender Exploit Guard\Controlled Folder Access" })
-                        using (var k2 = k.OpenSubKey(sous)) if (k2 != null && k2.ValueCount > 0) return true;
+                        using (var k2 = k.OpenSubKey(sous)) if (k2 != null && (k2.ValueCount > 0 || k2.SubKeyCount > 0)) return true;
                 }
             }
-            catch { }
+            catch { return true; }   // stratégie illisible : lecture seule
             return false;
+        }
+
+        internal static bool AsrCoherentes(string[] ids, byte[] actions)
+        {
+            return (ids == null && actions == null) || (ids != null && actions != null && ids.Length == actions.Length);
         }
 
         public static Statut Lire()
@@ -91,32 +96,36 @@ namespace IAN.Agent
             var s = new Statut { Strategie = GereParStrategie() };
             try
             {
-                var st = Premier("MSFT_MpComputerStatus");
-                if (st == null) { s.Mode = "indisponible"; s.Cfa = "indisponible"; return s; }
-                string mode = Convert.ToString(st["AMRunningMode"]) ?? "";
-                // « Not running » au démarrage de Windows (Defender pas encore prêt) n'est PAS un antivirus tiers
-                // (essai VM : « Un autre antivirus est actif » après chaque redémarrage, Defender non réglé 1 h)
-                s.Mode = mode == "" || mode.Equals("Normal", StringComparison.OrdinalIgnoreCase) ? "normal"
-                       : mode.IndexOf("Passive", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
-                       : mode.IndexOf("EDR", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
-                       : mode.IndexOf("Not running", StringComparison.OrdinalIgnoreCase) >= 0 ? "inconnu" : "tiers";
-                if (st["RealTimeProtectionEnabled"] != null) s.TempsReel = (bool)st["RealTimeProtectionEnabled"];
-                if (st["IsTamperProtected"] != null) s.Falsification = (bool)st["IsTamperProtected"];
-                if (st["AntivirusSignatureAge"] != null) s.SignaturesJours = (int)Math.Min(9999, Convert.ToInt64(st["AntivirusSignatureAge"]));
-                var p = Premier("MSFT_MpPreference");
-                if (p != null)
+                using (var st = Premier("MSFT_MpComputerStatus"))
                 {
+                    if (st == null) { s.Mode = "indisponible"; s.Cfa = "indisponible"; return s; }
+                    string mode = Convert.ToString(st["AMRunningMode"]) ?? "";
+                    // « Not running » au démarrage de Windows (Defender pas encore prêt) n'est PAS un antivirus tiers
+                    // (essai VM : « Un autre antivirus est actif » après chaque redémarrage, Defender non réglé 1 h)
+                    s.Mode = mode == "" ? "inconnu" : mode.Equals("Normal", StringComparison.OrdinalIgnoreCase) ? "normal"
+                           : mode.IndexOf("Passive", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
+                           : mode.IndexOf("EDR", StringComparison.OrdinalIgnoreCase) >= 0 ? "passif"
+                           : mode.IndexOf("Not running", StringComparison.OrdinalIgnoreCase) >= 0 ? "inconnu" : "tiers";
+                    if (st["RealTimeProtectionEnabled"] != null) s.TempsReel = (bool)st["RealTimeProtectionEnabled"];
+                    if (st["IsTamperProtected"] != null) s.Falsification = (bool)st["IsTamperProtected"];
+                    if (st["AntivirusSignatureAge"] != null) s.SignaturesJours = (int)Math.Min(9999, Convert.ToInt64(st["AntivirusSignatureAge"]));
+                }
+                using (var p = Premier("MSFT_MpPreference"))
+                {
+                    if (p == null) { s.Mode = "inconnu"; return s; }
                     if (p["MAPSReporting"] != null) s.Cloud = Convert.ToInt32(p["MAPSReporting"]) > 0;
                     if (p["EnableControlledFolderAccess"] != null)
                     {
                         s.CfaValeur = Convert.ToInt32(p["EnableControlledFolderAccess"]);
-                        s.Cfa = s.CfaValeur == 1 ? "bloque" : s.CfaValeur == 2 ? "audit" : "arret";
+                        s.Cfa = s.CfaValeur == 1 ? "bloque" : s.CfaValeur == 2 ? "audit" : s.CfaValeur == 0 ? "arret" : "inconnu";
                     }
                     else s.Cfa = "indisponible";   // Windows Server 2016 : pas d'accès contrôlé aux dossiers
                     var ids = p["AttackSurfaceReductionRules_Ids"] as string[];
                     var act = p["AttackSurfaceReductionRules_Actions"] as byte[];
-                    if (ids != null && act != null)
-                        for (int i = 0; i < ids.Length && i < act.Length; i++) s.Asr[ids[i].ToLowerInvariant()] = act[i];
+                    if (!AsrCoherentes(ids, act) || (p["AttackSurfaceReductionRules_Ids"] != null && ids == null) ||
+                        (p["AttackSurfaceReductionRules_Actions"] != null && act == null)) { s.Mode = "inconnu"; return s; }
+                    if (ids != null)
+                        for (int i = 0; i < ids.Length; i++) s.Asr.Add(ids[i], act[i]);
                     foreach (string g in REGLES_ASR)
                     {
                         int a;
@@ -127,7 +136,7 @@ namespace IAN.Agent
                 }
             }
             catch (ManagementException) { s.Mode = "indisponible"; if (s.Cfa == "inconnu") s.Cfa = "indisponible"; }
-            catch (Exception e) { Journal.Ecrire("lecture Defender : " + e.Message); }
+            catch (Exception e) { s.Mode = "inconnu"; Journal.Ecrire("lecture Defender : " + e.Message); }
             return s;
         }
 
@@ -135,7 +144,24 @@ namespace IAN.Agent
         /// (les exceptions validées par l'administrateur et les outils de prise en main sont laissés).</summary>
         public static bool RetirerAppliAutorisee(string chemin)
         {
-            return Appeler("Remove", new Dictionary<string, object> { { "ControlledFolderAccessAllowedApplications", new[] { chemin } } });
+            try
+            {
+                using (var p = Premier("MSFT_MpPreference"))
+                {
+                    if (p == null) return true;
+                    var apps = p["ControlledFolderAccessAllowedApplications"] as string[];
+                    if (apps == null || !Array.Exists(apps, x => string.Equals(x, chemin, StringComparison.OrdinalIgnoreCase))) return true;
+                }
+                return Appeler("Remove", new Dictionary<string, object> { { "ControlledFolderAccessAllowedApplications", new[] { chemin } } });
+            }
+            catch (ManagementException e)
+            {
+                // Serveur sans Defender ou fournisseur ne proposant pas le contrôle des dossiers.
+                if (e.ErrorCode == ManagementStatus.InvalidNamespace || e.ErrorCode == ManagementStatus.InvalidClass ||
+                    e.ErrorCode == ManagementStatus.NotFound) return true;
+                Journal.Ecrire("Defender : " + e.ErrorCode);
+                return false;
+            }
         }
 
         static bool Appeler(string methode, Dictionary<string, object> p)
@@ -155,23 +181,28 @@ namespace IAN.Agent
             catch (Exception e) { Journal.Ecrire("Defender " + methode + " : " + e.Message); return false; }
         }
 
+        // Préserver aussi les modes spécialisés (protection des secteurs) et inconnus.
+        internal static bool RenforcerCfa(int valeur, bool apprentissage)
+        {
+            return valeur == 0 || (valeur == 2 && !apprentissage);
+        }
+
         /// <summary>Vérifie et corrige. Renvoie la liste des corrections faites (pour le journal).</summary>
-        public static List<string> Appliquer(bool apprentissage, IEnumerable<string> appsAutorisees, IEnumerable<string> exclusionsAsr)
+        public static List<string> Appliquer(bool apprentissage, string agent)
         {
             var faits = new List<string>();
             var s = Lire();
-            if (s.Mode == "inconnu") return null;   // Defender pas encore prêt : nouvel essai au prochain entretien
+            if (s.Mode == "inconnu" || s.Mode == "indisponible") return null;   // Defender pas encore prêt : nouvel essai au prochain entretien
             if (s.Mode != "normal") { Journal.Ecrire(Langues.T("defender.tiers")); return faits; }
             if (s.Strategie) { Journal.Ecrire(Langues.T("defender.strategie")); return faits; }
             if (s.TempsReel == false && Appeler("Set", new Dictionary<string, object> { { "DisableRealtimeMonitoring", false } }))
                 faits.Add("temps_reel");
-            if (s.Cloud == false && Appeler("Set", new Dictionary<string, object> { { "MAPSReporting", (byte)2 } }))
-                faits.Add("cloud");
+            // Le client choisit la protection cloud et la soumission d'échantillons. Ne modifier ni l'une ni l'autre.
             // accès contrôlé aux dossiers : audit pendant l'apprentissage, puis activé ; jamais rétrogradé
             if (s.CfaValeur >= 0)
             {
                 int voulu = apprentissage ? 2 : 1;
-                if (s.CfaValeur != 1 && s.CfaValeur != voulu &&
+                if (RenforcerCfa(s.CfaValeur, apprentissage) &&
                     Appeler("Set", new Dictionary<string, object> { { "EnableControlledFolderAccess", (byte)voulu } }))
                     faits.Add("cfa=" + voulu);
             }
@@ -183,20 +214,19 @@ namespace IAN.Agent
                 int actuel;
                 s.Asr.TryGetValue(g, out actuel);
                 byte voulu = (byte)(apprentissage || Array.IndexOf(AUDIT_PERMANENT, g) >= 0 ? 2 : 1);
-                if (actuel == 1 || actuel == 6 && voulu == 2 || actuel == voulu) continue;   // jamais affaibli
+                if (actuel != 0 && !(voulu == 1 && (actuel == 2 || actuel == 6))) continue;   // jamais affaibli
                 ids.Add(g); acts.Add(voulu);
             }
             if (ids.Count > 0 && Appeler("Add", new Dictionary<string, object> {
                     { "AttackSurfaceReductionRules_Ids", ids.ToArray() }, { "AttackSurfaceReductionRules_Actions", acts.ToArray() } }))
                 faits.Add("asr:" + ids.Count);
-            // exceptions validées par l'administrateur (bouton « autoriser » de la box) + outils de prise en main
-            var apps = new List<string>(appsAutorisees);
-            if (apps.Count > 0 && s.CfaValeur >= 0 &&
-                Appeler("Add", new Dictionary<string, object> { { "ControlledFolderAccessAllowedApplications", apps.ToArray() } }))
-                faits.Add("cfa_apps:" + apps.Count);
-            var exc = new List<string>(exclusionsAsr);
-            if (exc.Count > 0 && Appeler("Add", new Dictionary<string, object> { { "AttackSurfaceReductionOnlyExclusions", exc.ToArray() } }))
-                faits.Add("asr_exclusions:" + exc.Count);
+            // Un audit, un nom de RMM ou un chemin transmis par le boîtier ne doit jamais créer
+            // d'exclusion ASR ou CFA. Seul l'agent installé et signé doit entretenir les appâts.
+            string installe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"IA-N\Agent\IA-N-Agent.exe");
+            if (s.CfaValeur >= 0 && string.Equals(agent, installe, StringComparison.OrdinalIgnoreCase) &&
+                Outils.SansLien(Path.GetDirectoryName(agent)) && !Outils.EstLien(agent) && Processus.Authentique(agent) &&
+                Appeler("Add", new Dictionary<string, object> { { "ControlledFolderAccessAllowedApplications", new[] { agent } } }))
+                faits.Add("cfa_agent");
             if (s.Falsification == false) Journal.Ecrire(Langues.T("defender.falsification_off"));
             return faits;
         }

@@ -6,7 +6,7 @@
 # passe par le service root (agent/ianpf_action.py, action « postes », opérations revalidées dans
 # agent/ianpf_postes.py:action). Opérations qui changent quelque chose = SENSIBLES (code à 6 chiffres).
 # Licence : GPL-3.0-or-later
-import asyncio, ipaddress, os, re, time
+import asyncio, ipaddress, json, os, re, time
 
 MENU = [("/postes", "postes.menu")]
 OPS_OK = ("code", "enregistre", "libere", "retire")
@@ -52,18 +52,47 @@ def entier(f, cle, mini, maxi, defaut):
     return v if mini <= v <= maxi else defaut
 
 
-def sha_agent():
-    """SHA-256 de IA-N-Agent.exe livré avec CETTE version (etc/agent-windows.sha256, couvert par la
-    signature de l'étiquette et du paquet) ; affiché dans la commande d'installation (-Sha256Agent). "" si absent."""
-    ici = os.path.dirname(os.path.abspath(__file__))
-    for d in ("etc-modeles", "etc"):
-        try:
-            v = open(os.path.join(ici, "..", "..", d, "agent-windows.sha256"), encoding="ascii").read(80).strip().lower()
-        except (OSError, UnicodeDecodeError):
-            continue
-        if re.fullmatch(r"[0-9a-f]{64}", v):
-            return v
-    return ""
+def paquet_signe():
+    """Empreintes issues du paquet signé du pare-feu, jamais du poste ni du partage."""
+    racine = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    dossier = "etc-modeles" if os.path.isdir(os.path.join(racine, "etc-modeles")) else "etc"
+    try:
+        with open(os.path.join(racine, dossier, "agent-windows-signe.json"), encoding="ascii") as f:
+            contenu = f.read(1025)
+            if len(contenu) > 1024:
+                return {}
+            p = json.loads(contenu)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(p, dict) or set(p) != {"editeur", "agent", "installateur"}:
+        return {}
+    if not all(isinstance(v, str) and re.fullmatch(r"[a-fA-F0-9]{64}", v) for v in p.values()):
+        return {}
+    return p
+
+
+def commande_agent(etat):
+    """Commande unique. Vérifier la copie locale protégée AVANT de lancer le script."""
+    p = paquet_signe()
+    adresse, port = etat.get("box_ip"), etat.get("port", 8444)
+    empreinte = etat.get("empreinte")
+    if not p or not isinstance(adresse, str) or not ip_lan(adresse):
+        return ""
+    if not re.match(r"^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)", adresse):
+        return ""
+    if not isinstance(port, int) or not 1024 <= port <= 65535:
+        return ""
+    if not isinstance(empreinte, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", empreinte):
+        return ""
+    # Le code est demandé masqué par l'installateur, jamais copié dans l'historique.
+    return ("& { $ErrorActionPreference='Stop'; $d=$PWD.ProviderPath; "
+            "$p=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) ([guid]::NewGuid().ToString()+'.ps1'); "
+            "[IO.File]::Copy((Join-Path $d 'installer-agent.ps1'),$p); try { "
+            f"if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ne '{p['installateur']}' -or "
+            "(Get-AuthenticodeSignature -LiteralPath $p).Status -ne 'Valid') { throw 'IA-N Authenticode / SHA256' }; "
+            f"& $p -Source $d -Box '{adresse}' -Port {port} -Empreinte '{empreinte}' "
+            f"-Sha256Agent '{p['agent']}' -Sha256Editeur '{p['editeur']}' "
+            "} finally { [IO.File]::Delete($p) } }")
 
 
 def brancher(app, o):
@@ -85,7 +114,8 @@ def brancher(app, o):
         return o.rendu(req, "postes.html", s, indisponible=False, postes=r.get("postes", []), reglages=reg,
                        codes=r.get("codes", []), outils=r.get("outils", []), recus=r.get("recus", []),
                        champs=CHAMPS_ENVOYES, empreinte=r.get("empreinte", ""), box_ip=r.get("box_ip", ""),
-                       sha_agent=sha_agent(), port=r.get("port", 8444), delai_min=int(reg.get("delai_muet_s", 300)) // 60,
+                       commande_agent=commande_agent(r) if nouveau else "", port=r.get("port", 8444),
+                       delai_min=int(reg.get("delai_muet_s", 300)) // 60,
                        ok=q.get("ok", "") if q.get("ok", "") in OPS_OK else "",
                        erreur=q.get("e", "") if q.get("e", "") in ERREURS else "",
                        nouveau=nouveau)
@@ -188,7 +218,7 @@ def brancher(app, o):
         elif quoi == "retirer":
             if f.get("confirmer") != "oui":
                 return o.RedirectResponse("/postes?e=confirmer", 303)
-        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par code de déploiement
+        elif quoi not in ("terminer_apprentissage", "approuver"):   # approuver : poste appairé par code de déploiement (D-VPN-2)
             return o.RedirectResponse("/postes?e=echec", 303)
         r = await o.action_sensible(req, s, f, "postes", p, delai=20)
         ok = "retire" if quoi == "retirer" else "enregistre"

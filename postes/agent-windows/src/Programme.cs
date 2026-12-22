@@ -1,6 +1,8 @@
 // IA-N Agent pour postes Windows — point d'entrée.
 //   IA-N-Agent.exe                         (lancé par le Gestionnaire de services : service « IANAgent »)
 //   IA-N-Agent.exe --version
+//   IA-N-Agent.exe --copier-documents <dossier> | --restaurer-copie <nouveau-dossier> | --supprimer-copie
+//   IA-N-Agent.exe --appairer <box> --code-stdin --empreinte <sha256> (script signé)
 //   IA-N-Agent.exe --appairer <box> <code> [--empreinte <sha256>] [--nom <nom>] [--port 8444] [--langue fr]
 //   IA-N-Agent.exe --etat                  état en LECTURE SEULE (Defender, pare-feu, appairage) ; ne change rien
 //   IA-N-Agent.exe --essai-reseau          un battement avec l'état lu (lecture seule) ; ne change rien au poste
@@ -21,12 +23,22 @@ namespace IAN.Agent
 {
     public static class Programme
     {
-        public const string VERSION = "0.4.0";
+        public const string VERSION = "0.4.2";
 
         static string Option(string[] a, string nom, string defaut)
         {
             for (int i = 0; i < a.Length - 1; i++) if (a[i] == nom) return a[i + 1];
             return defaut;
+        }
+
+        internal static bool DonneeAgent(string nom)
+        {
+            switch (nom)
+            {
+                case "config.json": case "config.json.tmp": case "etat.json": case "etat.json.tmp":
+                case "jeton.bin": case "agent.log": case "agent.log.1": case "copie-locale.bin": return true;
+                default: return false;
+            }
         }
 
         public static int Main(string[] args)
@@ -56,6 +68,18 @@ namespace IAN.Agent
                     case "--version":
                         Console.WriteLine("IA-N Agent " + VERSION + " (GPL-3.0-or-later)");
                         return 0;
+                    case "--copier-documents":
+                        if (args.Length != 2) return 2;
+                        Console.WriteLine(CopieLocale.Creer(args[1]) + " document(s) copié(s) sur ce poste.");
+                        return 0;
+                    case "--restaurer-copie":
+                        if (args.Length != 2) return 2;
+                        Console.WriteLine(CopieLocale.Restaurer(args[1]) + " document(s) restauré(s) hors place.");
+                        return 0;
+                    case "--supprimer-copie":
+                        if (args.Length != 1) return 2;
+                        CopieLocale.Supprimer();
+                        return 0;
                     case "--appairer":
                         if (args.Length < 3) { Console.Error.WriteLine("usage : --appairer <box> <code> [--empreinte X] [--nom N] [--port P] [--langue L]"); return 2; }
                         bool essai = args[1] == "127.0.0.1" && Environment.GetEnvironmentVariable("IANPF_AGENT_DOSSIER") != null;
@@ -68,7 +92,14 @@ namespace IAN.Agent
                         string empreinte = Option(args, "--empreinte", "");
                         if (empreinte.Length > 0 && Reseau.Normaliser(empreinte).Length == 0)
                         { Console.Error.WriteLine("empreinte du certificat invalide (SHA-256 : 64 chiffres hexadécimaux attendus)"); return 2; }
-                        Reseau.Appairer(args[1], port, args[2], empreinte, Option(args, "--nom", ""), Option(args, "--langue", ""));
+                        if (args[2] == "--code-stdin")
+                        {
+                            if (!Console.IsInputRedirected || empreinte.Length == 0) return 2;
+                            string code = Console.ReadLine();
+                            if (string.IsNullOrEmpty(code) || code.Length > 20) return 2;
+                            Reseau.Appairer(args[1], port, code, empreinte, Option(args, "--nom", ""), Option(args, "--langue", ""));
+                        }
+                        else Reseau.Appairer(args[1], port, args[2], empreinte, Option(args, "--nom", ""), Option(args, "--langue", ""));
                         Console.WriteLine(Langues.T("appairage.ok", Json.Texte(Json.LireFichier(Dossiers.Config), "poste", "?")));
                         return 0;
                     case "--etat":
@@ -90,14 +121,33 @@ namespace IAN.Agent
                     {
                         // désinstallation (MSI ou desinstaller-agent.ps1), service DÉJÀ arrêté : règles du pare-feu, appâts,
                         // autorisation de l'agent dans l'accès contrôlé ; --purger efface aussi le dossier de données
-                        // (jeton, état, journal). Les réglages Defender (bons réglages) restent. Ne lève jamais d'erreur.
-                        Console.WriteLine(PareFeu.Retirer() + " règle(s) « IA-N Agent » retirée(s).");
-                        Console.WriteLine(Appats.RetirerTous() + " appât(s) retiré(s).");
-                        try { Defender.RetirerAppliAutorisee(Process.GetCurrentProcess().MainModule.FileName); } catch { }
-                        if (Array.IndexOf(args, "--purger") > 0 && Environment.GetEnvironmentVariable("IANPF_AGENT_DOSSIER") == null)
+                        // Ne jamais lancer la purge récursive sur un dossier non contrôlé ou redirigé.
+                        if (Environment.GetEnvironmentVariable("IANPF_AGENT_DOSSIER") != null) return 3;
+                        bool purge = Array.IndexOf(args, "--purger") > 0;
+                        string prefixe = "";
+                        if (System.IO.Directory.Exists(Dossiers.Racine))
                         {
-                            try { if (System.IO.Directory.Exists(Dossiers.Racine)) System.IO.Directory.Delete(Dossiers.Racine, true); Console.WriteLine("données effacées."); }
-                            catch (Exception e) { Console.WriteLine("données non effacées : " + e.Message); }
+                            string refus = ControleDossier.Verifier(Dossiers.Racine);
+                            if (refus.Length > 0) throw new DossierNonSur(Dossiers.Racine, refus);
+                            prefixe = Json.Texte(Json.LireFichier(Dossiers.Etat), "prefixe_appats", "");
+                            if (purge)
+                                foreach (string f in System.IO.Directory.GetFiles(Dossiers.Racine))
+                                    if (!DonneeAgent(System.IO.Path.GetFileName(f)))
+                                        throw new DossierNonSur(Dossiers.Racine, "Fichier étranger conservé, purge refusée.");
+                        }
+                        Console.WriteLine(PareFeu.Retirer(true) + " règle(s) IA-N retirée(s).");
+                        Console.WriteLine(Appats.RetirerTous(prefixe) + " appât(s) retiré(s).");
+                        if (!Defender.RetirerAppliAutorisee(Process.GetCurrentProcess().MainModule.FileName))
+                        {
+                            Console.Error.WriteLine("Vérifier le retrait de l'agent des applications autorisées de Defender.");
+                            return 1;
+                        }
+                        if (purge && System.IO.Directory.Exists(Dossiers.Racine))
+                        {
+                            foreach (string f in System.IO.Directory.GetFiles(Dossiers.Racine))
+                                if (DonneeAgent(System.IO.Path.GetFileName(f))) System.IO.File.Delete(f);
+                            System.IO.Directory.Delete(Dossiers.Racine, false);
+                            Console.WriteLine("Données, y compris la copie locale éventuelle, effacées.");
                         }
                         return 0;
                     }

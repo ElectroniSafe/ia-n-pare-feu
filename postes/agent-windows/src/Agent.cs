@@ -16,8 +16,12 @@ namespace IAN.Agent
         readonly ManualResetEvent arret = new ManualResetEvent(false);
         readonly object verrouBattement = new object();
         readonly bool lectureSeule;
+        readonly bool posteClient = PareFeu.EstPoste();
+        readonly object verrouSmb = new object();
+        bool? smbActif;
+        int relances;
         EtatAgent etat;
-        Reglages reg;
+        volatile Reglages reg;
         Observation obs;
         Appats appats;
         Defender.Statut defender;
@@ -49,7 +53,9 @@ namespace IAN.Agent
             Langues.Charger(Json.Texte(c, "langue", ""));
             jeton = Reseau.LireJeton();
             etat = EtatAgent.Charger();
+            lock (etat.Verrou) etat.D.Remove("asr_map");   // plus de correspondance empreinte → chemin en clair
             reg = Reglages.Depuis(Json.Objet(etat.D, "reglages"), null);
+            if (IncidentsOuverts().Count > 0) relances = 6;
             obs = new Observation(etat);
             string pref = Json.Texte(etat.D, "prefixe_appats", "");
             if (pref.Length == 0) { pref = Appats.NouveauPrefixe(); etat.Mettre("prefixe_appats", pref); etat.Sauver(); }
@@ -74,7 +80,9 @@ namespace IAN.Agent
                 if (t % 5 == 0) Tache(appats.ControlerAmovibles);
                 if (t % 20 == 0 && Apprentissage) Tache(obs.Entrants);
                 if (t % 30 == 0) Tache(() => obs.Processus(Apprentissage, reg.Outils, reg.Heures, reg.Jours));
-                if (t % reg.Intervalle == 0) Tache(() => Battre());
+                bool urgent = t % 10 == 0 && Volatile.Read(ref relances) > 0;
+                if (urgent) Interlocked.Decrement(ref relances);
+                if (t % reg.Intervalle == 0 || urgent) Tache(() => Battre());
                 if (t % 600 == 0 || entretienDemande) { entretienDemande = false; Tache(Entretien); Tache(Alleger); }
                 if (t % 3600 == 0) Tache(Alleger);
             }
@@ -100,7 +108,6 @@ namespace IAN.Agent
             // Defender
             long dernier = etat.Entier("asr_dernier", 0);
             var props = etat.ListeObj("asr_props");
-            var carte = etat.Sous("asr_map");
             string moi = Process.GetCurrentProcess().MainModule.FileName;
             foreach (var a in Defender.LireAudits(ref dernier))
             {
@@ -108,31 +115,26 @@ namespace IAN.Agent
                 if (string.Equals(a.Chemin, moi, StringComparison.OrdinalIgnoreCase)) continue;
                 // détecté par Defender, ou réellement BLOQUÉ par Defender (1121/1123 : c'est Defender qui a eu raison) :
                 // jamais proposé à l'autorisation (essai VM 07/12/2026 : rançongiciel bloqué proposé avec « Autoriser »)
-                if (a.Detection) { NoterSuspect(a.Chemin); continue; }
-                if (a.Bloque) continue;
+                if (a.Detection || a.Bloque) { NoterSuspect(a.Chemin); continue; }
                 string h = Outils.Sha256Hex(a.Chemin.ToLowerInvariant()).Substring(0, 16);
-                if (Suspect(h)) continue;   // fautif d'un incident
-                if (!carte.ContainsKey(h)) { if (carte.Count < 500) carte[h] = a.Chemin; }
-                bool deja = false;
-                foreach (object o in props) { var d = o as Dictionary<string, object>; if (d != null && Json.Texte(d, "h", "") == h && Json.Texte(d, "regle", "") == a.Regle) deja = true; }
-                if (!deja && props.Count < 50 && a.Regle.Length == 36)
-                    props.Add(new Dictionary<string, object> { { "regle", a.Regle }, { "exe", Outils.NomFichierSur(a.Chemin) }, { "h", h } });
+                lock (etat.Verrou)
+                {
+                    if (Suspect(h) || props.Count >= 50 || a.Regle.Length != 36) continue;
+                    bool deja = props.Exists(o => {
+                        var d = o as Dictionary<string, object>;
+                        return d != null && Json.Texte(d, "h", "") == h && Json.Texte(d, "regle", "") == a.Regle;
+                    });
+                    if (!deja) props.Add(new Dictionary<string, object> { { "regle", a.Regle }, { "exe", Outils.NomFichierSur(a.Chemin) }, { "h", h } });
+                }
             }
             etat.Mettre("asr_dernier", dernier);
             if (!lectureSeule)
             {
-                var apps = new List<string>(obs.CheminsOutils);   // outils de prise en main : jamais gênés par l'accès contrôlé
-                // l'agent lui-même : il repose les appâts de Documents et Bureau, dossiers protégés (essai VM :
-                // Defender 1124 « IA-N-Agent.exe » en audit, donc bloqué une fois l'accès contrôlé en « Bloquer »)
-                apps.Add(moi);
-                var exc = new List<string>();
-                // une autorisation venue de la box n'est JAMAIS appliquée à un programme suspect (fautif d'un incident, détecté)
-                foreach (string h in reg.AsrAutorises) { object p; if (!Suspect(h) && carte.TryGetValue(h, out p) && p is string) { exc.Add((string)p); apps.Add((string)p); } }
-                string sig = Outils.Sha256Hex((app ? "A" : "B") + string.Join("|", apps) + "#" + string.Join("|", exc));
+                string sig = Outils.Sha256Hex((app ? "A" : "B") + moi);
                 if (sig != Json.Texte(etat.D, "def_sig", "") || t_def++ % 6 == 0)   // corrections au plus toutes les heures sinon
                 {
-                    var faits = Defender.Appliquer(app, apps, exc);
-                    if (faits == null) faits = new List<string>();   // Defender pas prêt (démarrage) : signature non gardée
+                    var faits = Defender.Appliquer(app, moi);
+                    if (faits == null) { faits = new List<string>(); t_def = 0; }   // Defender pas prêt (démarrage) : signature non gardée
                     else etat.Mettre("def_sig", sig);
                     if (faits.Count > 0)
                     {
@@ -144,8 +146,10 @@ namespace IAN.Agent
             defender = Defender.Lire();
             // pare-feu
             pareFeu = PareFeu.Lire();
-            if (!lectureSeule)
+            if (!lectureSeule && posteClient)
             {
+                lock (verrouSmb) smbActif = pareFeu.SmbBloque;
+                ActualiserIsolement();
                 if (app)
                 {
                     if (pareFeu.Regles > 0) { PareFeu.Retirer(); pareFeu = PareFeu.Lire(); }   // apprentissage prolongé
@@ -154,7 +158,7 @@ namespace IAN.Agent
                 else
                 {
                     string sig = PareFeu.Signature(PareFeu.Complement(reg.Permises()));
-                    if (sig != Json.Texte(etat.D, "pf_sig", "") || pareFeu.Regles != PareFeu.SERVICES.Length)
+                    if (sig != Json.Texte(etat.D, "pf_sig", "") || pareFeu.Actives != PareFeu.SERVICES.Length)
                     {
                         string s2;
                         pfOk = PareFeu.Appliquer(reg.Permises(), out s2);
@@ -164,7 +168,7 @@ namespace IAN.Agent
                     else pfOk = true;
                     if (!Json.Booleen(etat.D, "pf_journal", false)) { PareFeu.ActiverJournalRefus(); etat.Mettre("pf_journal", true); }
                     if (posRefus < 0) posRefus = etat.Entier("pf_pos", 0);
-                    foreach (var kv in PareFeu.LireRefus(ref posRefus)) lock (refus) { int n; refus.TryGetValue(kv.Key, out n); refus[kv.Key] = n + kv.Value; }
+                    foreach (var kv in PareFeu.LireRefus(ref posRefus)) lock (refus) Observation.Compter(refus, kv.Key, kv.Value);
                     etat.Mettre("pf_pos", posRefus);
                 }
                 if (pareFeu.Doublon) Journal.Ecrire(Langues.T("parefeu.doublon"));
@@ -174,36 +178,70 @@ namespace IAN.Agent
         int t_def;
         volatile bool relireDefender, entretienDemande;
 
-        // ------------------------------------------------------------ incident (appât touché)
+        void ActualiserIsolement()
+        {
+            if (lectureSeule || !posteClient) return;
+            lock (verrouSmb)
+            {
+                var configuration = reg;
+                var locaux = IncidentsOuverts().ConvertAll(i => Json.Entier(i, "id", 0));
+                bool voulu = PareFeu.Confirme(posteClient, lectureSeule, configuration.Isolement, configuration.Acquitte, locaux);
+                if (smbActif == voulu) return;
+                if (PareFeu.IsolerSmb(voulu)) smbActif = voulu;
+                else Journal.Evenement("IA-N SMB : échec du changement de règle.", EventLogEntryType.Warning, 104);
+            }
+        }
+
+        internal static void AjouterIncident(List<object> l, Dictionary<string, object> inc, long isole)
+        {
+            l.Add(inc);
+            // Conserver l'identifiant confirmé par la box jusqu'à la libération, même après 20 alertes.
+            while (l.Count > 20)
+            {
+                var premier = l[0] as Dictionary<string, object>;
+                l.RemoveAt(isole > 0 && Json.Entier(premier, "id", 0) == isole ? 1 : 0);
+            }
+        }
+
+        // L'envoi et l'attribution sont indépendants : ne jamais attendre une réponse réseau pour réagir.
         void Incident(string type, string lieu, string chemin)
         {
-            // 1) la box est prévenue AVANT l'identification du fautif (jusqu'à 5 s) et son arrêt (jusqu'à 8 s) :
-            //    essai VM 07/12/2026, isolement 13 à 15 s après le 1er appât touché quand l'alerte attendait l'arrêt
-            long id = etat.Suivant("incident_seq");
+            if (arret.WaitOne(0)) return;
+            DateTime maintenant = DateTime.UtcNow;
+            bool rafale = type == Rafale.Type;
+            string resultat = rafale ? "non_tente" : "inconnu", nom = "";
             var inc = new Dictionary<string, object> {
-                { "id", id }, { "type", type }, { "lieu", lieu }, { "processus", "" }, { "arret", "en_cours" }, { "heure", Outils.Maintenant() } };
+                { "type", type }, { "lieu", lieu }, { "processus", "" },
+                { "arret", rafale ? "non_tente" : "en_cours" }, { "heure", Outils.Maintenant() } };
             lock (etat.Verrou)
             {
-                var l = etat.ListeObj("incidents");
-                l.Add(inc);
-                if (l.Count > 20) l.RemoveRange(0, l.Count - 20);
+                inc["id"] = etat.Suivant("incident_seq");
+                AjouterIncident(etat.ListeObj("incidents"), inc, reg.Isolement);
+                etat.Sauver();
             }
-            etat.Sauver();
-            Battre();   // tout de suite : « compromis », la box isole le poste
-            // 2) identification et arrêt, puis second battement : la box complète le même incident (même id)
-            int pid = Processus.Identifier(chemin);
-            string nom = "", resultat = "inconnu", cheminFautif = pid > 0 ? Processus.Chemin(pid) : "";
-            if (pid > 0 && lectureSeule) { resultat = "non_tente"; nom = Outils.NomFichierSur(cheminFautif); }
-            else if (pid > 0) resultat = Processus.Arreter(pid, Catalogue.TousLesExe(), out nom);
-            // le fautif n'est JAMAIS proposé à l'autorisation (exclusion ASR / accès contrôlé) dans la box
-            if (cheminFautif.Length > 0 && resultat != "liste_blanche" && resultat != "systeme") NoterSuspect(cheminFautif);
-            lock (etat.Verrou) { inc["processus"] = nom; inc["arret"] = resultat; }
-            etat.Sauver();
+            Interlocked.Exchange(ref relances, 6);
+            ThreadPool.QueueUserWorkItem(_ => Tache(() => Battre()));
+            if (!rafale)
+            {
+                try
+                {
+                    var preuve = Processus.Identifier(chemin, maintenant);
+                    if (lectureSeule) resultat = "non_tente";
+                    else if (preuve != null)
+                    {
+                        resultat = Processus.Arreter(preuve, out nom);
+                        if (nom.Length > 0 && resultat != "systeme") NoterSuspect(preuve.Image);
+                    }
+                }
+                catch (Exception e) { Journal.Ecrire("attribution : " + e.GetType().Name); }
+                lock (etat.Verrou) { inc["processus"] = nom; inc["arret"] = resultat; etat.Sauver(); }
+            }
             string texte = Langues.T("incident.texte", nom.Length > 0 ? nom : Langues.T("incident.non_identifie"),
                                      Langues.T("incident.arret_" + resultat));
-            Journal.Evenement(texte, EventLogEntryType.Error, 100);
-            Battre();   // la box complète l'incident (nom du programme, arrêt)
-            Prevenir(Langues.T("incident.titre"), texte);   // en dernier : ne retarde rien
+            Journal.Evenement(type + " : " + texte, EventLogEntryType.Error, 100);
+            Prevenir(Langues.T("incident.titre"), texte);
+            // Deuxième battement : résultat local et confirmation éventuelle de l'isolement par le surveillant.
+            if (!arret.WaitOne(1500)) Battre();
         }
 
         /// <summary>Programmes désignés fautifs (incident) ou détectés par Defender : empreintes de chemin, bornées
@@ -247,20 +285,51 @@ namespace IAN.Agent
         List<Dictionary<string, object>> IncidentsOuverts()
         {
             var r = new List<Dictionary<string, object>>();
-            foreach (object o in etat.ListeObj("incidents"))
+            lock (etat.Verrou) foreach (object o in etat.ListeObj("incidents"))
             {
                 var d = o as Dictionary<string, object>;
-                if (d != null && Json.Entier(d, "id", 0) > reg.Acquitte) r.Add(d);
+                if (d != null && Json.Entier(d, "id", 0) > reg.Acquitte) r.Add(new Dictionary<string, object>(d));
             }
             return r;
         }
 
-        void Vider()
+        // Les incidents et le numéro de séquence sont prioritaires. Réduire les lots d'observation,
+        // sans retirer de la file ce qui n'a pas été envoyé.
+        internal static void Borner(Dictionary<string, object> corps)
         {
-            lock (refus) refus.Clear();
-            obs.PrendreEvenements(true);
-            obs.PrendreEntrants(true);
-            etat.ListeObj("asr_props").Clear();
+            var a = Json.Objet(corps, "apprentissage");
+            foreach (var lot in new[] { a["asr_audit"], corps["blocages"], a["entrants"], corps["prises_en_main"] })
+            {
+                var l = (System.Collections.IList)lot;
+                while (System.Text.Encoding.UTF8.GetByteCount(Json.Ecrire(corps)) > Reseau.TAILLE_MAX)
+                {
+                    if (l.Count == 0) break;
+                    int n = (l.Count + 1) / 2;
+                    while (n-- > 0) l.RemoveAt(l.Count - 1);
+                }
+                if (l.Count > 0) return;
+            }
+        }
+
+        internal static void Deduire(Dictionary<string, int> compteurs, List<Dictionary<string, object>> recus)
+        {
+            foreach (var d in recus)
+            {
+                string cle = (string)d["ip"] + "|" + (string)d["service"];
+                int n;
+                if (!compteurs.TryGetValue(cle, out n)) continue;
+                n -= (int)d["n"];
+                if (n <= 0) compteurs.Remove(cle); else compteurs[cle] = n;
+            }
+        }
+
+        void ConfirmerEnvoi(Dictionary<string, object> corps)
+        {
+            var a = Json.Objet(corps, "apprentissage");
+            lock (refus) Deduire(refus, (List<Dictionary<string, object>>)corps["blocages"]);
+            obs.Confirmer((List<Dictionary<string, object>>)a["entrants"], (List<Dictionary<string, object>>)corps["prises_en_main"]);
+            lock (etat.Verrou)
+                foreach (object o in (List<object>)a["asr_audit"]) etat.ListeObj("asr_props").Remove(o);
         }
 
         public Dictionary<string, object> Corps()
@@ -271,9 +340,10 @@ namespace IAN.Agent
             var blocs = new List<Dictionary<string, object>>();
             lock (refus)
             {
-                foreach (var kv in refus) { string[] p = kv.Key.Split('|'); if (blocs.Count < 50) blocs.Add(new Dictionary<string, object> { { "ip", p[0] }, { "service", p[1] }, { "n", kv.Value } }); }
+                foreach (var kv in refus) { if (blocs.Count == 50) break; string[] p = kv.Key.Split('|'); blocs.Add(new Dictionary<string, object> { { "ip", p[0] }, { "service", p[1] }, { "n", kv.Value } }); }
             }
-            var asr = new List<object>(etat.ListeObj("asr_props"));
+            List<object> asr;
+            lock (etat.Verrou) asr = new List<object>(etat.ListeObj("asr_props"));
             return new Dictionary<string, object> {
                 { "v", 1 }, { "poste", poste }, { "seq", etat.Suivant("seq") },
                 { "etat", inc.Count > 0 ? "compromis" : "sain" }, { "agent", Programme.VERSION },
@@ -283,7 +353,7 @@ namespace IAN.Agent
                     { "asr", new Dictionary<string, object> { { "bloque", d.AsrBloque }, { "audit", d.AsrAudit }, { "arret", d.AsrArret } } },
                     { "falsification", d.Falsification }, { "mode", d.Mode }, { "signatures_jours", d.SignaturesJours }, { "strategie", d.Strategie } } },
                 { "pare_feu", new Dictionary<string, object> {
-                    { "regles", Apprentissage ? "apprentissage" : pfOk && pf.Regles == PareFeu.SERVICES.Length ? "appliquees" : "erreur" },
+                    { "regles", !posteClient ? "serveur" : Apprentissage ? "apprentissage" : pfOk && pf.Actives == PareFeu.SERVICES.Length ? "appliquees" : "erreur" },
                     { "profils_actifs", pf.ProfilsActifs }, { "doublon_script", pf.Doublon } } },
                 { "appats", new Dictionary<string, object> { { "poses", appats.Poses }, { "surveilles", appats.Surveilles } } },
                 { "incidents", inc },
@@ -307,8 +377,9 @@ namespace IAN.Agent
                     string vue;
                     if (relireDefender) { relireDefender = false; defender = Defender.Lire(); }
                     var corps = Corps();
+                    Borner(corps);
                     var rep = Reseau.Poster(box, port, "/v1/battement", corps, jeton, empreinte, out vue);
-                    Vider();   // ce qui vient d'être transmis
+                    ConfirmerEnvoi(corps);
                     bool etaitCompromis = IncidentsOuverts().Count > 0;
                     bool avant = Apprentissage;
                     string permisesAvant = string.Join(",", reg.Permises());
@@ -317,7 +388,10 @@ namespace IAN.Agent
                     // pas au prochain entretien (jusqu'à 10 min ; essai VM : « appliquées » annoncé sans aucune règle)
                     if (avant != Apprentissage || permisesAvant != string.Join(",", reg.Permises())) entretienDemande = true;
                     etat.Mettre("reglages", rep);
-                    if (etaitCompromis && IncidentsOuverts().Count == 0)
+                    bool ouvert = IncidentsOuverts().Count > 0;
+                    if (!ouvert) Interlocked.Exchange(ref relances, 0);
+                    ActualiserIsolement();
+                    if (etaitCompromis && !ouvert)
                     {
                         Journal.Evenement(Langues.T("incident.acquitte"), EventLogEntryType.Information, 101);
                         entretienDemande = true;   // appâts reposés tout de suite (essai VM : Documents resté sans appât jusqu'à 10 min)

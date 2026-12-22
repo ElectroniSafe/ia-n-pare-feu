@@ -4,8 +4,8 @@
 // SAUF : la box, les postes administrateurs, les serveurs et les exceptions (complément calculé, car
 // une règle de blocage prime toujours sur une règle d'autorisation dans le Pare-feu Windows).
 // L'agent ne crée AUCUNE règle d'autorisation : il ne rouvre jamais ce qui était fermé.
-// Rien ne touche aux connexions SORTANTES : TeamViewer, AnyDesk, RustDesk, etc. passent par Internet
-// et ne sont jamais concernés. VNC (5900) n'est pas visé.
+// Après confirmation d'un isolement par la box, règle sortante distincte pour SMB (partages du même LAN).
+// Pas de filtrage local des voisins sur Windows Server.
 // Cohérence avec outils/isolement-postes.ps1 (groupe « IA-N isolement ») : mêmes services ; ce script
 // crée en plus des règles d'autorisation et vise la plage 49152-65535 ; l'agent vise le mot-clé « RPC »
 // (seuls les ports réellement ouverts par le service RPC). Les deux peuvent coexister : un blocage de
@@ -51,7 +51,72 @@ namespace IAN.Agent
 
         static dynamic Politique() { return Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2")); }
 
-        public class Lecture { public int ProfilsActifs, Regles; public bool Doublon; }
+        public class Lecture { public int ProfilsActifs, Regles, Actives; public bool Doublon, SmbBloque; }
+
+        const string GROUPE_INCIDENT = "IA-N Incident", NOM_SMB = "IANagent-Incident-SMB";
+        const int SORTANT = 2;
+
+        // Un serveur de fichiers ou un contrôleur de domaine ne doit pas recevoir la politique d'un PC.
+        public static bool EstPoste()
+        {
+            try
+            {
+                return string.Equals(Microsoft.Win32.Registry.GetValue(
+                    @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\ProductOptions", "ProductType", "") as string,
+                    "WinNT", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        internal static bool MemesPorts(string ports, string attendus)
+        {
+            if (string.IsNullOrEmpty(ports)) return false;
+            var valeurs = new HashSet<string>(ports.Replace(" ", "").Split(','), StringComparer.OrdinalIgnoreCase);
+            return valeurs.SetEquals(attendus.Split(','));
+        }
+
+        internal static bool RegleActive(string nom, bool active, int sens, int action, int protocole, int profils, string ports)
+        {
+            return active && sens == ENTRANT && action == BLOQUER && profils == TOUS_PROFILS &&
+                Array.Exists(SERVICES, s => nom == PREFIXE + s.Cle + "-Bloquer" && protocole == s.Protocole && MemesPorts(ports, s.Ports));
+        }
+
+        // L'agent vérifie l'identifiant local avant d'agir. Aucun port, chemin ou programme reçu du réseau.
+        internal static bool Confirme(bool poste, bool lectureSeule, long incident, long acquitte, IEnumerable<long> locaux)
+        {
+            if (!poste || lectureSeule || incident <= 0 || incident <= acquitte) return false;
+            foreach (long id in locaux) if (id == incident) return true;
+            return false;
+        }
+
+        public static bool IsolerSmb(bool bloquer)
+        {
+            try
+            {
+                dynamic p = Politique();
+                foreach (dynamic regle in p.Rules)
+                    if ((string)regle.Name == NOM_SMB)
+                    {
+                        if ((string)regle.Grouping != GROUPE_INCIDENT) return false;
+                        if (!bloquer) { p.Rules.Remove(NOM_SMB); return true; }
+                        break;
+                    }
+                if (!bloquer) return true;
+                dynamic r = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule"));
+                r.Name = NOM_SMB;
+                r.Grouping = GROUPE_INCIDENT;
+                r.Protocol = TCP;
+                r.RemotePorts = "139,445";
+                r.Direction = SORTANT;
+                r.Action = BLOQUER;
+                r.Profiles = TOUS_PROFILS;
+                r.InterfaceTypes = "All";
+                r.Enabled = true;
+                p.Rules.Add(r);
+                return true;
+            }
+            catch (Exception e) { Journal.Ecrire("IA-N SMB : " + e.Message); return false; }
+        }
 
         public static Lecture Lire()
         {
@@ -59,13 +124,23 @@ namespace IAN.Agent
             try
             {
                 dynamic p = Politique();
+                var actives = new HashSet<string>();
                 foreach (int prof in new[] { 1, 2, 4 }) if ((bool)p.FirewallEnabled[prof]) l.ProfilsActifs++;
                 foreach (dynamic r in p.Rules)
                 {
                     string g = r.Grouping as string;
-                    if (g == GROUPE) l.Regles++;
+                    if (g == GROUPE)
+                    {
+                        l.Regles++;
+                        if (RegleActive((string)r.Name, (bool)r.Enabled, (int)r.Direction, (int)r.Action, (int)r.Protocol, (int)r.Profiles, (string)r.LocalPorts))
+                            actives.Add((string)r.Name);
+                    }
+                    else if (g == GROUPE_INCIDENT && (string)r.Name == NOM_SMB)
+                        l.SmbBloque = (bool)r.Enabled && (int)r.Direction == SORTANT && (int)r.Action == BLOQUER &&
+                            (int)r.Protocol == TCP && (int)r.Profiles == TOUS_PROFILS && MemesPorts((string)r.RemotePorts, "139,445");
                     else if (g == "IA-N isolement") l.Doublon = true;
                 }
+                l.Actives = actives.Count;
             }
             catch (Exception e) { Journal.Ecrire("lecture pare-feu : " + e.Message); }
             return l;
@@ -130,17 +205,20 @@ namespace IAN.Agent
             catch (Exception e) { Journal.Ecrire(Langues.T("parefeu.echec", e.Message)); return false; }
         }
 
-        public static int Retirer()
+        public static int Retirer(bool desinstallation = false)
         {
             int n = 0;
             try
             {
                 dynamic p = Politique();
                 var noms = new List<string>();
-                foreach (dynamic r in p.Rules) if ((r.Grouping as string) == GROUPE) noms.Add((string)r.Name);
+                foreach (dynamic r in p.Rules)
+                    if (((r.Grouping as string) == GROUPE && ((string)r.Name).StartsWith(PREFIXE, StringComparison.Ordinal)) ||
+                        (desinstallation && (r.Grouping as string) == GROUPE_INCIDENT && (string)r.Name == NOM_SMB))
+                        noms.Add((string)r.Name);
                 foreach (string nom in noms) { p.Rules.Remove(nom); n++; }
             }
-            catch (Exception e) { Journal.Ecrire("retrait des règles : " + e.Message); }
+            catch (Exception e) { Journal.Ecrire("retrait des règles : " + e.Message); if (desinstallation) throw; }
             return n;
         }
 
@@ -182,8 +260,7 @@ namespace IAN.Agent
                             if (!int.TryParse(c[7], out port) || !Outils.IpLan(c[4])) continue;
                             string svc = ServiceDuPort(port, c[3] == "TCP");
                             if (svc == null || svc == "vnc") continue;
-                            string k = c[4] + "|" + svc;
-                            int n; r.TryGetValue(k, out n); r[k] = n + 1;
+                            Observation.Compter(r, c[4] + "|" + svc, 1);
                         }
                         position = f.Length;
                     }

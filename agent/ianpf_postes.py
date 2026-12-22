@@ -85,7 +85,7 @@ RE_SYSTEME = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4,6}")
 RE_JETON = re.compile(r"[A-Za-z0-9_-]{40,64}")
 ETATS = ("sain", "compromis")
 ARRETS = ("extinction", "veille", "service")
-TYPES_INCIDENT = ("appat_modifie", "appat_renomme", "appat_supprime")
+TYPES_INCIDENT = ("appat_modifie", "appat_renomme", "appat_supprime", "renommages_masse")
 LIEUX = ("documents", "bureau", "amovible", "autre")
 # « en_cours » : l'agent prévient AVANT d'identifier et d'arrêter le fautif (isolement plus rapide), puis complète
 # le même incident (même id) au battement suivant
@@ -93,7 +93,7 @@ ARRET_PROC = ("en_cours", "fait", "echec", "non_tente", "systeme", "liste_blanch
 SERVICES = ("smb", "netbios", "rdp", "winrm", "rpc", "vnc", "autre")
 CFA = ("bloque", "audit", "arret", "indisponible", "inconnu")
 MODES_AV = ("normal", "passif", "tiers", "indisponible", "inconnu")
-REGLES_PF = ("apprentissage", "appliquees", "erreur", "arret")
+REGLES_PF = ("apprentissage", "appliquees", "erreur", "arret", "serveur")
 EVTS_PEM = ("premiere_fois", "hors_heures", "hors_liste")
 
 # Catalogue des logiciels de prise en main à distance (liste blanche par défaut, modifiable).
@@ -123,7 +123,7 @@ OUTILS = collections.OrderedDict([
 ])
 
 REGLAGES_DEFAUT = {
-    "outils": list(OUTILS),          # liste blanche des prises en main (jamais bloquées, jamais arrêtées)
+    "outils": list(OUTILS),          # outils de prise en main habituels (alertes uniquement)
     "admins": [],                    # postes administrateurs : RDP, SMB, RPC, WinRM permis vers les postes
     "serveurs": [],                  # serveurs (contrôleur de domaine, RMM sur site…) : idem
     "exceptions": [],                # autres adresses permises sur TOUS les postes
@@ -511,11 +511,21 @@ def journaliser(gravite, cle, machine="box", **params):
 
 
 def noter_recu(ip, chemin, corps, resultat):
-    """Transparence : les 50 derniers messages reçus, tels que reçus après validation (jamais de jeton ni de code)."""
-    c = dict(corps) if isinstance(corps, dict) else {}
-    for k in ("code", "jeton", "nonce"):
-        if k in c:
-            c[k] = "***"
+    """Historique borné des messages validés. Un refus ne conserve aucun corps."""
+    c = {}
+    if resultat == 200 and isinstance(corps, dict):
+        if chemin == "/v1/battement":
+            c, _ = valider_battement(corps)
+        elif chemin == "/v1/appairer":
+            c = {"code": "***"}
+            for cle, motif in (("agent", RE_VERSION), ("nom", RE_NOM)):
+                if isinstance(corps.get(cle), str) and motif.fullmatch(corps[cle]):
+                    c[cle] = corps[cle]
+        elif chemin == "/v1/arret":
+            c = {"raison": _choix(corps.get("raison"), ARRETS)}
+        if isinstance(corps.get("poste"), str) and RE_POSTE.fullmatch(corps["poste"]):
+            c["poste"] = corps["poste"]
+        c["v"] = PROTOCOLE
     lignes = lire_lignes(RECUS)[-(RECUS_MAX - 1):]
     lignes.append(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "ip": ip, "chemin": chemin, "corps": c,
                               "resultat": resultat}, ensure_ascii=False))
@@ -572,6 +582,13 @@ def reponse_reglages(pid, p):
         fin = p.get("cree", maintenant()) + r["apprentissage_jours"] * 86400
     surv = CACHE_SURV.get()
     acq = surv.get("acquitte", {}).get(pid, 0) if isinstance(surv.get("acquitte"), dict) else 0
+    # La règle SMB du poste ne peut suivre qu'un isolement déjà décidé par le surveillant
+    # pour CET incident et CETTE adresse. Pas de nouvelle instruction ni de port fourni par le serveur.
+    isoles = surv.get("isoles")
+    iso = isoles.get(pid) if isinstance(isoles, dict) else None
+    numero = 0
+    if isinstance(iso, dict) and iso.get("motif") == "compromis" and iso.get("ip") == p.get("ip"):
+        numero = _entier(iso.get("incident"), 1, 2 ** 31) or 0
     box_ip = conf().get("BOX_IP", "")
     # un poste appairé par un code de déploiement (lisible dans un script GPO), pas encore approuvé
     # et encore en apprentissage (il n'applique AUCUNE règle) ne reçoit pas la liste des adresses de confiance
@@ -581,8 +598,8 @@ def reponse_reglages(pid, p):
             "exceptions": [] if cache else sorted(set(r["exceptions"]) | set(liste_ip(d.get("exceptions", []))))[:256],
             "box": box_ip if ip_lan(box_ip) else "", "heures": r["heures"], "jours": r["jours"],
             "asr_autorises": [h for h in d.get("asr", []) if isinstance(h, str) and RE_H.fullmatch(h)][:100]
-            if isinstance(d.get("asr", []), list) else [],
-            "acquitte": acq if isinstance(acq, int) else 0}
+            if exclusions_anciennes(p) and isinstance(d.get("asr", []), list) else [],
+            "incident_isole": numero, "acquitte": acq if isinstance(acq, int) else 0}
 
 
 def fusionner(liste_ancienne, nouveaux, cles, maxi):
@@ -703,7 +720,9 @@ def traiter(chemin, ip, corps, autorisation):
                 p["vu_sain"] = int(maintenant())
             anciens = {i.get("id"): i for i in p.get("incidents", []) if isinstance(i, dict)}
             for i in b["incidents"]:
-                if i["id"] not in anciens:
+                if i["id"] not in anciens and i["type"] == "renommages_masse":
+                    journaliser("critique", "msg.poste_rafale", ip, poste=p.get("nom", pid), lieu=i["lieu"])
+                elif i["id"] not in anciens:
                     journaliser("critique", "msg.poste_incident", ip, poste=p.get("nom", pid), processus=i["processus"] or "?",
                                 lieu=i["lieu"], arret=i["arret"])
                 elif anciens[i["id"]].get("arret") == "en_cours" and i["arret"] != "en_cours":
@@ -1243,7 +1262,7 @@ def postes_lus():
 def relayer_journal():
     """Événements écrits par le récepteur : liste fermée de clés, paramètres bornés."""
     permis = {"msg.poste_appaire", "msg.poste_retire", "msg.poste_code_refuse", "msg.poste_jeton_refuse",
-              "msg.poste_service_arrete", "msg.poste_incident", "msg.poste_pem_premiere_fois",
+              "msg.poste_service_arrete", "msg.poste_incident", "msg.poste_rafale", "msg.poste_pem_premiere_fois",
               "msg.poste_pem_hors_heures", "msg.poste_pem_hors_liste", "msg.poste_arret", "msg.poste_arret_refuse",
               "msg.poste_defi_refuse", "msg.postes_appairages_nombreux"}
     try:
@@ -1360,8 +1379,9 @@ def surveillant(une_fois=False, depart=None):
                         s["signales"][pid] = dernier
                         change = True
                         continue
-                if C.isoler(p["ip"], "motif.poste_compromis", "poste", auteur="box", force="forte", approuve=p["approuve"], poste=p["nom"],
-                            processus=i.get("processus") or "?"):
+                motif = "motif.poste_rafale" if i.get("type") == "renommages_masse" else "motif.poste_compromis"
+                params = {} if motif == "motif.poste_rafale" else {"processus": i.get("processus") or "?"}
+                if C.isoler(p["ip"], motif, "poste", auteur="box", force="forte", approuve=p["approuve"], poste=p["nom"], **params):
                     s["isoles"][pid] = {"ip": p["ip"], "ts": t, "motif": "compromis", "incident": dernier}
                     if not p["approuve"]:
                         s["iso_non_approuves"][pid] = t
@@ -1637,7 +1657,8 @@ def action(p):
             h = p.get("h")
             if not isinstance(h, str) or not RE_H.fullmatch(h):
                 raise Refus("parametre")
-            if not asr_autorisable(lire_json(POSTES, {}).get(pid, {}), h):
+            poste = lire_json(POSTES, {}).get(pid, {})
+            if not exclusions_anciennes(poste) or not asr_autorisable(poste, h):
                 raise Refus("parametre")   # programme fautif d'un incident ou bloqué par Defender : jamais autorisé
             d["asr"] = sorted(set([x for x in d.get("asr", []) if isinstance(x, str) and RE_H.fullmatch(x)] + [h]))[:100]
         else:
@@ -1646,6 +1667,11 @@ def action(p):
         _ecrire_etc(DECISIONS, dec)
         return {"fait": quoi}
     raise Refus("parametre")
+
+
+def exclusions_anciennes(p):
+    """Les agents 0.4.2 et suivants réservent les exceptions à la politique locale de Defender."""
+    return isinstance(p, dict) and p.get("agent") in ("0.4.0", "0.4.1")
 
 
 def asr_autorisable(p, h):
@@ -1708,6 +1734,7 @@ def etat_pour_interface():
             "appats": p.get("appats", {}) if isinstance(p.get("appats"), dict) else {},
             "incidents": [i for i in p.get("incidents", []) if isinstance(i, dict)][-5:],
             "propositions": props[:30], "blocages": blocs[:30],
+            "exclusions_anciennes": exclusions_anciennes(p),
             "asr_audit": [e for e in p.get("asr_audit", []) if isinstance(e, dict) and e.get("h") not in asr_ok
                           and asr_autorisable(p, e.get("h"))][:30],
             "outils_vus": [OUTILS[o][0] for o in p.get("outils_vus", []) if o in OUTILS],
