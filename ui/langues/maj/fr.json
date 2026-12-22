@@ -119,7 +119,7 @@
  "maj.secu.h168": "7 jours",
  "maj.secu.reporter_bouton": "Reporter",
  "maj.secu.annuler_report": "Annuler le report",
- "maj.secu.vie_privee": "Aucune donnée n'est envoyée : le pare-feu télécharge un petit fichier. Le site qui le sert (GitHub, Codeberg ou votre miroir) voit l'adresse IP de la box, comme pour tout téléchargement.",
+ "maj.secu.vie_privee": "Aucune donnée n'est envoyée : le pare-feu télécharge un petit fichier. Le site qui le sert (GitHub, Codeberg ou votre miroir) voit l'adresse IP du pare-feu, comme pour tout téléchargement.",
  "maj.secu.sources": "Dernière source valide : {sources}.",
  "maj.m.secu_enregistre": "Réglage des correctifs de sécurité enregistré.",
  "maj.m.secu_erreur": "Réglage refusé."

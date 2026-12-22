@@ -46,5 +46,5 @@
   "tr.console_titre": "Console CrowdSec (si vous la liez)",
   "tr.console_texte": "Non liée par défaut. Si vous collez votre clé d'enrôlement (Système > Sécurité, code demandé), le pare-feu envoie à CrowdSec SAS (France) son identifiant de machine et ses alertes (adresse IP de l'attaquant, scénario, heure) pour votre Console, et reçoit les listes de blocage de votre compte. La Console exige le partage avec la communauté (ci-dessus). Base légale : intérêt légitime, sécurité du réseau (RGPD art. 6.1.f, considérant 49). « Délier » coupe ces envois.",
   "tr.maj_secu_titre": "Correctifs de sécurité automatiques (actifs par défaut)",
-  "tr.maj_secu_texte": "Toutes les 6 heures, la box télécharge un petit fichier signé (SECURITE) depuis GitHub, Codeberg ou votre miroir. Rien n'est envoyé ; le site voit seulement l'adresse IP de la box. Désactivable ou reportable dans Mises à jour."
+  "tr.maj_secu_texte": "Toutes les 6 heures, le pare-feu télécharge un petit fichier signé (SECURITE) depuis GitHub, Codeberg ou votre miroir. Rien n'est envoyé ; le site voit seulement l'adresse IP du pare-feu. Désactivable ou reportable dans Mises à jour."
 }

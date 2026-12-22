@@ -478,7 +478,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    if os.geteuid() != 0 and not (len(sys.argv) == 2 and sys.argv[1] == "etat") and not os.environ.get("IANPF_MAJ_SECU_ESSAI"):
-        print("à lancer en root", file=sys.stderr)
-        sys.exit(2)
+    # Appel égaré hors root = sortie propre AVANT toute écriture (lecture « etat » permise ; essai hors ligne du banc)
+    if not (len(sys.argv) == 2 and sys.argv[1] == "etat") and not os.environ.get("IANPF_MAJ_SECU_ESSAI"):
+        sys.modules["ianpf_variables"].exiger_root("ianpf_maj_securite.py", json_sortie=False)
     sys.exit(main(sys.argv))

@@ -135,7 +135,7 @@ def ac_m1():
     ad = texte("bin", "ianpf-adapter")
     verifier("AC-M1 ianpf-adapter (box mise à jour) : minuteur dans la liste fermée, activé par un lien noté au "
              "manifeste (défait au retour arrière), démarré",
-             "ianpf-verif-droits.timer\"" in ad.split("LIEN_TIMER_REL=")[0] and "LIEN_DROITS_REL=timers.target.wants/ianpf-verif-droits.timer" in ad
+             "ianpf-verif-droits.timer" in (ad.split('FICHIERS_POSES="', 1) + [""])[1].split('"', 1)[0].split() and "LIEN_DROITS_REL=timers.target.wants/ianpf-verif-droits.timer" in ad
              and '[ "$p" = "$SD/$LIEN_DROITS_REL" ]' in ad and "systemctl start --no-block ianpf-verif-droits.timer" in ad)
     u = texte("etc", "ianpf-verif-droits.service")
     verifier("AC-B6 unité confinée : capacités de lecture seules, systemd et bus masqués, mémoire bornée, appels filtrés",

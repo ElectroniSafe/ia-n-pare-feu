@@ -119,7 +119,7 @@
  "maj.secu.h168": "7 dagen",
  "maj.secu.reporter_bouton": "Uitstellen",
  "maj.secu.annuler_report": "Uitstel annuleren",
- "maj.secu.vie_privee": "Er worden geen gegevens verzonden: de firewall downloadt een klein bestand. De site die het aanbiedt (GitHub, Codeberg of uw mirror) ziet het IP-adres van de box, zoals bij elke download.",
+ "maj.secu.vie_privee": "Er worden geen gegevens verzonden: de firewall downloadt een klein bestand. De site die het aanbiedt (GitHub, Codeberg of uw mirror) ziet het IP-adres van de firewall, zoals bij elke download.",
  "maj.secu.sources": "Laatste geldige bron: {sources}.",
  "maj.m.secu_enregistre": "Instelling van de beveiligingsupdates opgeslagen.",
  "maj.m.secu_erreur": "Instelling geweigerd."

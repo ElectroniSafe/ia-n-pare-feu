@@ -46,5 +46,5 @@
   "tr.console_titre": "Console CrowdSec (se la colleghi)",
   "tr.console_texte": "Non collegata per impostazione predefinita. Se incolli la tua chiave di iscrizione (Sistema > Sicurezza, codice richiesto), il firewall invia a CrowdSec SAS (Francia) il suo identificativo di macchina e i suoi avvisi (indirizzo IP dell'attaccante, scenario, ora) per la tua Console, e riceve le liste di blocco del tuo account. La Console richiede la condivisione con la community (vedi sopra). Base giuridica: interesse legittimo, sicurezza della rete (GDPR art. 6.1.f, considerando 49). «Scollega» interrompe questi invii.",
   "tr.maj_secu_titre": "Correzioni di sicurezza automatiche (attive per impostazione predefinita)",
-  "tr.maj_secu_texte": "Ogni 6 ore il box scarica un piccolo file firmato (SECURITE) da GitHub, Codeberg o dal vostro mirror. Non viene inviato nulla; il sito vede solo l'indirizzo IP del box. Disattivabili o rinviabili in Aggiornamenti."
+  "tr.maj_secu_texte": "Ogni 6 ore il firewall scarica un piccolo file firmato (SECURITE) da GitHub, Codeberg o dal vostro mirror. Non viene inviato nulla; il sito vede solo l'indirizzo IP del firewall. Disattivabili o rinviabili in Aggiornamenti."
 }

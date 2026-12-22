@@ -119,7 +119,7 @@
  "maj.secu.h168": "7 days",
  "maj.secu.reporter_bouton": "Postpone",
  "maj.secu.annuler_report": "Cancel postponement",
- "maj.secu.vie_privee": "No data is sent: the firewall downloads a small file. The site serving it (GitHub, Codeberg or your mirror) sees the box's IP address, as with any download.",
+ "maj.secu.vie_privee": "No data is sent: the firewall downloads a small file. The site serving it (GitHub, Codeberg or your mirror) sees the firewall's IP address, as with any download.",
  "maj.secu.sources": "Last valid source: {sources}.",
  "maj.m.secu_enregistre": "Security fix setting saved.",
  "maj.m.secu_erreur": "Setting rejected."

@@ -46,5 +46,5 @@
   "tr.console_titre": "CrowdSec Console (if you link it)",
   "tr.console_texte": "Not linked by default. If you paste your enrollment key (System > Security, code required), the firewall sends CrowdSec SAS (France) its machine identifier and its alerts (attacker's IP address, scenario, time) for your Console, and receives the blocklists of your account. The Console requires community sharing (above). Legal basis: legitimate interest, network security (GDPR Art. 6(1)(f), recital 49). “Unlink” stops this.",
   "tr.maj_secu_titre": "Automatic security fixes (on by default)",
-  "tr.maj_secu_texte": "Every 6 hours the box downloads a small signed file (SECURITE) from GitHub, Codeberg or your mirror. Nothing is sent; the site only sees the box's IP address. Can be turned off or postponed under Updates."
+  "tr.maj_secu_texte": "Every 6 hours the firewall downloads a small signed file (SECURITE) from GitHub, Codeberg or your mirror. Nothing is sent; the site only sees the firewall's IP address. Can be turned off or postponed under Updates."
 }

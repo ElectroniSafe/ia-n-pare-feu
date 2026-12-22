@@ -119,7 +119,7 @@
  "maj.secu.h168": "7 Tage",
  "maj.secu.reporter_bouton": "Verschieben",
  "maj.secu.annuler_report": "Verschiebung aufheben",
- "maj.secu.vie_privee": "Es werden keine Daten gesendet: Die Firewall lädt eine kleine Datei herunter. Die Website, die sie bereitstellt (GitHub, Codeberg oder Ihr Spiegelserver), sieht die IP-Adresse der Box, wie bei jedem Download.",
+ "maj.secu.vie_privee": "Es werden keine Daten gesendet: Die Firewall lädt eine kleine Datei herunter. Die Website, die sie bereitstellt (GitHub, Codeberg oder Ihr Spiegelserver), sieht die IP-Adresse der Firewall, wie bei jedem Download.",
  "maj.secu.sources": "Letzte gültige Quelle: {sources}.",
  "maj.m.secu_enregistre": "Einstellung der Sicherheitsupdates gespeichert.",
  "maj.m.secu_erreur": "Einstellung abgelehnt."
