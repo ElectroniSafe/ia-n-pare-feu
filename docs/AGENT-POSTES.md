@@ -643,7 +643,7 @@ Facultative. Un certificat **OV** (≈ 200–400 € par an) ou **EV** (≈ 300�
 | Essai local du récepteur et du surveillant avec le faux agent du banc, nftables remplacé par des doublures (`essai_local.py`, hors dépôt) | ✅ **25/25** : défi, code faux, code unique réutilisé, jeton faux, empreinte, 20 Ko → 413, chemin → 404, GET → 405, compromis → isolé, libération → acquitté, même incident → pas de ré-isolement, nouvel incident → isolé, arrêt propre → rien, muet présent → isolé, libéré muet → rien, absent → rien, revenu muet → isolé, `sc stop` → isolé, disjoncteur, transparence sans secret, vue interface sans secret, rafale → 429, IP publique refusée |
 | Page `/postes` rendue par l'aperçu de l'interface (fr, de, ga) | ✅ aucune clé de traduction manquante |
 | 24 langues : mêmes clés et mêmes paramètres `{…}` que le français, JSON valide, sans BOM | ✅ 45 fichiers contrôlés |
-| Scripts PowerShell (analyseur PowerShell) | ✅ syntaxe valide ; liste du paquet, fichier en trop ou modifié : `banc/essai-installation-agent.ps1` (hors ligne, sans élévation). Le MSI des versions 0.4.0 et 0.4.1 avait été prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) ; il est retiré de la 0.4.3 |
+| Scripts PowerShell (analyseur PowerShell) | ✅ syntaxe valide ; liste du paquet, fichier en trop ou modifié : `banc/essai-installation-agent.ps1` (hors ligne, sans élévation). Le MSI des versions 0.4.0 à 0.4.2 avait été prouvé en VM (`PREUVES-POSTES-WINDOWS.md` § 6) ; il est retiré de la 0.4.3 |
 
 ### 10.2 Sur le banc Linux : `sudo banc/preuve-postes.sh`
 

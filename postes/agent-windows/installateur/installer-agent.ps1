@@ -269,7 +269,7 @@ if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'
     throw '.NET Framework 4.8 est nécessaire.'
 }
 if (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -Name DisplayName -ErrorAction SilentlyContinue |
-    Where-Object { $_.DisplayName -eq 'IA-N Agent' }) { throw 'Agent géré par MSI. Utiliser le même mode de déploiement.' }
+    Where-Object { $_.DisplayName -eq 'IA-N Agent' }) { throw 'Agent installé par le MSI d''une version précédente : le désinstaller d''abord (Paramètres > Applications, « IA-N Agent », ou msiexec /x), puis relancer la commande avec un nouveau code.' }
 
 $parent = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'IA-N'
 $destination = Join-Path $parent 'Agent'
