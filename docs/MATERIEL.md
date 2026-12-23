@@ -21,8 +21,8 @@ l'a **pas** été. Mesures du 8 décembre 2026 (débit refait le même jour apr�
 2 ports réseau. Un cœur de 2010 inspecte en entier environ 0,12 Gb/s, et le débit inspecté monte avec le nombre de
 cœurs (1,4 Gb/s mesuré sur un serveur de 2010 à 24 cœurs logiques). Le trafic chiffré (HTTPS, SSH) n'est inspecté
 que pendant sa poignée de main, puis il passe sans être renvoyé à l'inspection. Au-delà de la capacité
-d'inspection, le trafic RALENTIT (paquets retardés ou jetés, TCP s'adapte) : il ne passe jamais sans inspection, et
-la box le signale. »
+d'inspection, ou si Suricata s'arrête, le trafic passe SANS inspection de contenu (réglage d'origine depuis le
+10/12/2026 ; le filtrage reste actif). L'option « inspection stricte » le ralentit ou le coupe à la place. »
 
 **Mini-PC Core i5 récent à 2 ports 2,5 G : ESTIMATION, non mesurée** (§ 4.5) : **≈ 1 à 1,2 Gb/s inspectés en
 entier**, plus le trafic chiffré contourné. Le seuil « ≥ 1 Gb/s inspecté » est donc **probable** mais pas prouvé
@@ -99,7 +99,7 @@ Mesuré le 8 décembre 2026 (`perf`, `/proc/net/netfilter/nfnetlink_queue`, fils
 | 1 file (`queue num 0`), Suricata `-q 0` | **N files** (`queue num 0-(N-1) bypass`, Suricata `-q 0 … -q N-1`), N = cœurs logiques en ligne (32 au plus ; réglage `SURICATA_FILES`) ; **une seule source** pour nft et Suricata : `ianpf-suricata-files` | le travail se répartit sur tous les cœurs |
 | répartition — | **hachage symétrique des adresses** (pas `fanout`) | les deux sens d'une connexion dans la même file ; indépendant du cœur |
 | `runmode autofp` | **`runmode workers`** | chaque fil reçoit, inspecte et rend le verdict de sa file : aucun passage de main |
-| `nfq.fail-open=yes` (silencieux) | **`fail-open: no`** | file pleine = paquet **retardé ou jeté** (TCP ralentit), **jamais** laissé passer sans inspection ; les pertes sont comptées (`queue_dropped`) |
+| `nfq.fail-open=yes` (silencieux) | **`fail-open: no` le 08/12/2026, revenu à `yes` par défaut le 10/12/2026** | réglage d'origine : file pleine = le paquet **passe sans inspection de contenu**, pour ne pas couper Internet. Option « inspection stricte » (`fail-open: no`) : paquet **retardé ou jeté**, pertes comptées (`queue_dropped`) |
 | file de 4 096 paquets | **1 024** (`max-pending-packets: 256`) | latence sous saturation divisée par 3 (2 cœurs : 376 → 116 ms), débit inchangé à ± 10 % |
 | tout le trafic inspecté de bout en bout | **contournement** des seuls flux TLS et SSH **après** leur poignée de main (§ 4.3) | la suite est chiffrée : Suricata ne l'inspectait déjà plus (« track-only ») |
 | aucune alerte | **garde `ianpf-inspection-garde`** chaque minute : file visée sans lecteur > 3 min → alerte critique ; files pleines et figées 20 s → Suricata relancé + alerte ; paquets jetés file pleine → alerte « inspection saturée » (1 fois par heure) | jamais de dégradation silencieuse |
@@ -118,7 +118,7 @@ des cœurs physiques distincts ; 12 = ces 6 cœurs et leurs jumeaux « hyperthre
 générateurs compris) avec N files ; générateurs sur les cœurs impairs. Règles ET Open complètes + règles maison
 (53 699 signatures), configuration livrée. « Inspecté en entier » = protocole que la liste blanche ne contourne
 pas : TCP inconnu (données aléatoires) et HTTP en clair, **100 % des paquets** passés par Suricata (colonne
-« files lues » = N/N à chaque essai ; aucun fail-open possible).
+« files lues » = N/N à chaque essai ; mesure faite avec `fail-open: no`, donc sans passage non inspecté).
 
 | Cœurs logiques (files) | TCP inconnu | HTTP en clair | Paquets inspectés/s | Petits paquets UDP 200 o (reçus/s) | Mémoire Suricata |
 |---|---:|---:|---:|---:|---:|
@@ -236,9 +236,11 @@ Preuves : `banc/preuve-contournement.sh` (§ 6), 18 essais.
 
 ### 4.4 Saturation, latence, alertes
 
-- Au-delà de la capacité d'inspection, la file se remplit puis **jette** (compteur noyau `queue_dropped`) : TCP
-  ralentit, l'UDP perd des paquets. Rien ne passe sans inspection. La garde envoie l'alerte « Inspection saturée :
-  N paquets retardés puis jetés » au plus une fois par heure (journal de la box + courriel / ntfy).
+- **Mesures de ce paragraphe faites avec `fail-open: no`** (option « inspection stricte »). Avec le réglage d'origine,
+  une file pleine laisse passer les paquets sans inspection de contenu.
+- En mode strict, au-delà de la capacité d'inspection, la file se remplit puis **jette** (compteur noyau
+  `queue_dropped`) : TCP ralentit, l'UDP perd des paquets. Rien ne passe sans inspection. La garde envoie l'alerte « Inspection saturée :
+  N paquets retardés puis jetés » au plus une fois par heure (journal de la box + ntfy ; le courriel ne part pas en 0.4.3).
 - Latence (25 pings vers la « box Internet ») :
 
 | Situation | Aller-retour |

@@ -139,10 +139,10 @@ Récupérez les sources du logiciel, puis lancez l'installation :
 V=0.4.3; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
-> **À savoir.** Le dépôt public n'est **pas encore publié**. En attendant, copiez le dossier cloné et vérifié, **avec son dossier `.git`**, sur la machine (clé USB), puis lancez `sudo ./install.sh --production` dans ce dossier.
+> **Sans accès à GitHub depuis la machine ?** Copiez le dossier cloné et vérifié, **avec son dossier `.git`**, sur la machine (clé USB), puis lancez `sudo ./install.sh --production` dans ce dossier.
 
 - La commande importe la clé de l'éditeur livrée dans le dépôt et refuse de continuer si l'étiquette n'est pas signée **par la clé d'empreinte** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (comparez-la avec celle publiée sur parefeu.electronisafe.cloud) ; `git checkout --detach` installe EXACTEMENT ce code ; `install.sh --production` le recontrôle et refuse sinon. Comparez l'empreinte de la clé affichée en fin d'installation à celle publiée par ElectroniSafe (site, notice papier).
-- Les paquets viennent des **dépôts officiels** d'Ubuntu. Rien d'autre n'est téléchargé.
+- Les paquets viennent d'Ubuntu et des **dépôts signés des éditeurs** de Suricata, CrowdSec et Rspamd. Les listes de menaces et les règles sont ensuite téléchargées chaque jour.
 - En mode `--production`, **rien ne change sur le réseau** : le pont n'est pas encore activé.
 - Les cartes réseau sont **détectées seules** : la carte qui mène à la box Internet est proposée côté Internet, une autre carte branchée côté PC ; la carte qui porte votre session d'administration (SSH) n'est jamais mise dans le pont. L'installation affiche la répartition choisie (« Cartes : Internet=… PC=… »).
 - À la fin, l'installation affiche le **code de mise en service** et l'**empreinte du certificat**. Ils s'affichent aussi sur l'écran de la box. Notez-les.
@@ -604,7 +604,7 @@ Page **Système › Mises à jour** (Mode avancé).
 
 Les **versions de nouveautés** s'installent **à la main** en version gratuite. L'abonnement facultatif les installe automatiquement.
 
-> **Si les serveurs d'ElectroniSafe sont en panne.** La box protège exactement de la même façon. Les mises à jour viennent de GitHub et de Codeberg, les listes de menaces viennent directement de leurs sources. Seules les options de l'abonnement (mises à jour automatiques des nouveautés, sauvegarde par le portail, alertes du portail, console multi-sites) attendent ; les alertes locales (courriel, ntfy) continuent.
+> **Si les serveurs d'ElectroniSafe sont en panne.** La box protège exactement de la même façon. Les mises à jour viennent de GitHub et de Codeberg, les listes de menaces viennent directement de leurs sources. Seules les options de l'abonnement (mises à jour automatiques des nouveautés, sauvegarde par le portail, alertes du portail, console multi-sites) attendent ; les alertes locales (ntfy) continuent.
 
 ### Abonnement facultatif (page Abonnement)
 
@@ -620,7 +620,7 @@ Page **Abonnement** (Mode avancé). L'achat se fait depuis la box ; le compte de
 
 - **Mises à jour automatiques.**
 - **Sauvegarde chiffrée de la configuration** par le portail, illisible pour lui ([§ 9.5](#95-configuration-de-la-box)).
-- **Alertes du portail sur le téléphone** : notification dans l'application gratuite ntfy, reliée au serveur ntfy d'ElectroniSafe hébergé dans l'UE (accès créé dans l'espace client : compte en lecture seule sur un sujet secret), et courriel de secours facultatif. Événements critiques seulement, **20 par heure au plus**, gardés **30 jours**. Elles s'ajoutent aux alertes locales **gratuites** (courriel et ntfy), qui restent disponibles avec ou sans abonnement.
+- **Alertes du portail sur le téléphone** : notification dans l'application gratuite ntfy, reliée au serveur ntfy d'ElectroniSafe hébergé dans l'UE (accès créé dans l'espace client : compte en lecture seule sur un sujet secret), et courriel de secours facultatif. Événements critiques seulement, **20 par heure au plus**, gardés **30 jours**. Elles s'ajoutent aux alertes locales **gratuites** (ntfy ; le courriel ne fonctionne pas en 0.4.3), qui restent disponibles avec ou sans abonnement.
 - **Console multi-sites** dans l'espace client : état de chaque pare-feu relié, nom du site, dernier rapport.
 
 **Espace client ElectroniSafe** : `https://portail.electronisafe.cloud/pare-feu/espace/`. Le compte est créé à l'achat (courriel d'invitation) ; la **double authentification** (TOTP) y est obligatoire. On y trouve : les licences (échéance, jours restants, clé masquée), la résiliation, la reprise et le renouvellement, **« Libérer pour réinstallation »** (code TOTP exigé, 3 fois par 30 jours au plus), les factures, les sauvegardes (télécharger, effacer), les alertes (inscrire le téléphone, envoyer un essai), la console, et le compte (mot de passe, export des données, suppression).
@@ -629,7 +629,7 @@ Page **Abonnement** (Mode avancé). L'achat se fait depuis la box ; le compte de
 
 La licence reçue est vérifiée. Quand la clé publique de l'éditeur est livrée avec le logiciel (posée en `/etc/ianpf/cle-licences-editeur.pem` par l'installation et par chaque mise à jour), la **signature de l'éditeur est obligatoire** : une licence sans signature, avec une signature fausse ou modifiée en route est refusée avec un message clair, et rien n'est enregistré. Tant que cette clé n'est pas livrée, la licence est vérifiée par le portail au moment de la liaison. La clé n'est gardée que dans `/etc/ianpf/portail.json` (root seul) ; les journaux n'en montrent que `***`.
 
-**Sans abonnement, ou à son expiration, la box protège exactement de la même façon** : seules les options de l'abonnement (mises à jour automatiques, sauvegarde par le portail, alertes du portail, console multi-sites) s'arrêtent, à l'expiration comme à la résiliation. Les alertes locales (courriel, ntfy) et les sauvegardes locales continuent. Les mises à jour à la main restent gratuites.
+**Sans abonnement, ou à son expiration, la box protège exactement de la même façon** : seules les options de l'abonnement (mises à jour automatiques, sauvegarde par le portail, alertes du portail, console multi-sites) s'arrêtent, à l'expiration comme à la résiliation. Les alertes locales (ntfy) et les sauvegardes locales continuent. Les mises à jour à la main restent gratuites.
 
 **Échanges avec ElectroniSafe pour l'abonnement.** **Aucune requête** tant que vous n'avez pas cliqué sur un bouton de la page Abonnement : ouvrir la page ne contacte pas le portail. Ensuite, la box envoie seulement : un **identifiant d'installation** tiré au hasard sur la box (sans lien avec rien d'autre, ni avec les statistiques anonymes ; le portail n'en garde que l'empreinte), l'**offre** choisie, la **langue** de la page et, pour « J'ai déjà une clé », la **clé** saisie. Jamais d'adresse IP de vos postes, de nom de machine, de courriel ni de donnée réseau. Une fois la box reliée, l'état est redemandé **une fois par jour**. Chaque envoi est visible, secrets masqués, dans **Système › Ce qui est envoyé**. **Base légale** : exécution du contrat (RGPD art. 6.1.b).
 
@@ -758,8 +758,15 @@ La désinstallation remet les configurations d'origine des services utilisés. S
 
 ## 15. Limites
 
-Ce que le pare-feu ne fait pas, ou pas encore, dit franchement.
+Ce que le pare-feu ne fait pas, ou pas encore, dit franchement. Les chiffres viennent d'essais en laboratoire sur la 0.4.3 (23/12/2026, un passage par attaque).
 
+- **Attaques web connues** : l'attaquant est banni, mais sa première requête peut atteindre la machine. Le contenu HTTPS n'est jamais inspecté.
+- **Essais de mot de passe et balayages depuis Internet** : signalés, pas bloqués (25 essais SSH sur 25 sont arrivés). Pour l'accès à distance, utilisez le VPN et n'ouvrez pas ces ports.
+- **Rançongiciel** : la machine est isolée après les premiers fichiers (25 sur 300 sur un partage). Sur un PC Windows, s'il commence par les sous-dossiers, l'agent le détecte sans l'arrêter (508 fichiers). Gardez une sauvegarde débranchée.
+- **Fichiers téléchargés par le web** : la box ne les contrôle pas. Gardez Microsoft Defender actif.
+- **Alertes par courriel** : elles ne partent pas en 0.4.3, et la box ne le signale pas. Consultez le tableau de bord.
+- **Passerelle mail** : en 0.4.3, l'activer dans l'interface affiche une réussite, mais la messagerie n'est pas configurée. Ne dirigez pas votre courrier vers la box.
+- **Inspection saturée ou arrêtée** : Internet continue sans inspection de contenu. Le filtrage reste actif.
 - **Limite : usurpation d'adresse entre deux postes d'un même switch.** Deux appareils branchés sur le même switch, derrière le pare-feu, se parlent directement : ce trafic ne passe pas par le pare-feu, qui ne peut donc ni le voir ni l'arrêter. Un appareil malveillant peut ainsi se faire passer pour un autre auprès de ses voisins de switch (usurpation ARP). Remède : sur un switch administrable, activez l'**inspection ARP dynamique** (DAI, *Dynamic ARP Inspection*) et, si le switch le propose, le **DHCP snooping**.
 - **Limite : mise à jour de sécurité du DNS filtrant.** Quand une mise à jour de sécurité du paquet unbound est installée, l'ancienne version reste active jusqu'au redémarrage du service. Après une mise à jour de paquets, le pare-feu relance lui-même les services concernés, un par un. Pour le DNS filtrant, ce serait, selon la mesure en cours, une relève sans coupure ou, à défaut, un redémarrage à 3 h du matin.
 

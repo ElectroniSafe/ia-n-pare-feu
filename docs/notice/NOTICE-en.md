@@ -139,10 +139,10 @@ Get the software sources, then run the installer:
 V=0.4.3; F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/ElectroniSafe/ia-n-pare-feu.git && cd ia-n-pare-feu && gpg --import etc/cle-etiquettes-editeur.asc && git verify-tag --raw "v$V" 2>&1 | grep -qE "^\[GNUPG:\] VALIDSIG .* $F$" && git checkout --detach "v$V" && sudo ./install.sh --production
 ```
 
-> **Note.** The public repository is **not published yet**. In the meantime, copy the cloned and verified folder, **including its `.git` folder**, to the machine (USB stick), then run `sudo ./install.sh --production` in that folder.
+> **No access to GitHub from the machine?** Copy the cloned and verified folder, **including its `.git` folder**, to the machine (USB stick), then run `sudo ./install.sh --production` in that folder.
 
 - The command imports the publisher key shipped in the repository and stops unless the tag is signed **by the key with fingerprint** `FB434D1330D2090F4DFC6A4F6098CD9F21B1A258` (compare it with the one published on parefeu.electronisafe.cloud); `git checkout --detach` installs EXACTLY that code; `install.sh --production` checks it again and refuses otherwise. Compare the key fingerprint printed at the end with the one published by ElectroniSafe (website, paper notice).
-- Packages come from the **official Ubuntu repositories**. Nothing else is downloaded.
+- Packages come from Ubuntu and from the **signed repositories of the publishers** of Suricata, CrowdSec and Rspamd. Threat lists and rules are then downloaded every day.
 - In `--production` mode, **nothing changes on the network**: the bridge is not active yet.
 - Network cards are **detected automatically**: the card leading to the Internet box is proposed as Internet, another connected card as PCs; the card carrying your administration session (SSH) is never put in the bridge. The installer shows the chosen layout ("Cartes : Internet=… PC=…").
 - At the end, the installer shows the **setup code** and the **certificate fingerprint**. They also appear on the box screen. Write them down.
@@ -606,7 +606,7 @@ Page **System › Updates** (Advanced mode).
 
 **Feature releases** are installed **by hand** in the free version. The optional subscription installs them automatically.
 
-> **If ElectroniSafe's servers are down.** The box protects in exactly the same way. Updates come from GitHub and Codeberg, threat lists come straight from their sources. Only the subscription options (automatic feature updates, portal backup, portal alerts, multi-site console) wait; local alerts (e-mail, ntfy) carry on.
+> **If ElectroniSafe's servers are down.** The box protects in exactly the same way. Updates come from GitHub and Codeberg, threat lists come straight from their sources. Only the subscription options (automatic feature updates, portal backup, portal alerts, multi-site console) wait; local alerts (ntfy) carry on.
 
 ### Optional subscription (Subscription page)
 
@@ -622,7 +622,7 @@ Page **System › Updates** (Advanced mode).
 
 - **Automatic updates.**
 - **Encrypted backup of the configuration** by the portal, unreadable by it ([§ 9.5](#95-box-configuration)).
-- **Portal alerts on the phone**: notification in the free ntfy app, connected to ElectroniSafe's own ntfy server hosted in the EU (access created in the customer area: read-only account on a secret topic), and an optional fallback e-mail. Critical events only, **20 per hour at most**, kept **30 days**. They come on top of the **free** local alerts (e-mail and ntfy), which stay available with or without a subscription.
+- **Portal alerts on the phone**: notification in the free ntfy app, connected to ElectroniSafe's own ntfy server hosted in the EU (access created in the customer area: read-only account on a secret topic), and an optional fallback e-mail. Critical events only, **20 per hour at most**, kept **30 days**. They come on top of the **free** local alerts (ntfy; e-mail does not work in 0.4.3), which stay available with or without a subscription.
 - **Multi-site console** in the customer area: status of each linked firewall, site name, last report.
 
 **ElectroniSafe customer area**: `https://portail.electronisafe.cloud/pare-feu/espace/`. The account is created at purchase (invitation e-mail); **two-factor authentication** (TOTP) is mandatory. It holds: licences (due date, days left, masked key), cancellation, resumption and renewal, **"Release for reinstallation"** (TOTP code required, 3 times per 30 days at most), invoices, backups (download, delete), alerts (register the phone, send a test), the console, and the account (password, data export, deletion).
@@ -631,7 +631,7 @@ Page **System › Updates** (Advanced mode).
 
 The licence received is checked. When the publisher's public key ships with the software (installed as `/etc/ianpf/cle-licences-editeur.pem` by the installer and by every update), the **publisher's signature is mandatory**: a licence without a signature, with a wrong signature or changed in transit is refused with a clear message, and nothing is saved. Until that key ships, the licence is checked by the portal when linking. The key is kept only in `/etc/ianpf/portail.json` (root only); logs only show `***`.
 
-**Without a subscription, or once it expires, the box protects in exactly the same way**: only the subscription options (automatic updates, portal backup, portal alerts, multi-site console) stop, on expiry as on cancellation. Local alerts (e-mail, ntfy) and local backups carry on. Manual updates stay free.
+**Without a subscription, or once it expires, the box protects in exactly the same way**: only the subscription options (automatic updates, portal backup, portal alerts, multi-site console) stop, on expiry as on cancellation. Local alerts (ntfy) and local backups carry on. Manual updates stay free.
 
 **Exchanges with ElectroniSafe for the subscription.** **No request** until you click a button on the Subscription page: opening the page does not contact the portal. After that, the box only sends: an **installation identifier** drawn at random on the box (linked to nothing else, not even the anonymous statistics; the portal only keeps its hash), the chosen **plan**, the page **language** and, for "I already have a key", the typed **key**. Never your computers' IP addresses, machine names, e-mail addresses or network data. Once the box is linked, the status is asked again **once a day**. Every request is visible, secrets masked, in **System › What is sent**. **Legal basis**: performance of the contract (GDPR Art. 6(1)(b)).
 
@@ -760,8 +760,15 @@ Uninstalling restores the original configuration of the services used. If anonym
 
 ## 15. Limits
 
-What the firewall does not do, or not yet, stated plainly.
+What the firewall does not do, or not yet, stated plainly. The figures come from lab tests on 0.4.3 (23/12/2026, one run per attack).
 
+- **Known web attacks**: the attacker is banned, but the first request can reach the machine. HTTPS content is never inspected.
+- **Password attempts and scans from the Internet**: flagged, not blocked (25 SSH attempts out of 25 arrived). For remote access, use the VPN and do not open these ports.
+- **Ransomware**: the machine is isolated after the first files (25 out of 300 on a share). On a Windows PC, if it starts with the subfolders, the agent detects it without stopping it (508 files). Keep an unplugged backup.
+- **Files downloaded from the web**: the box does not check them. Keep Microsoft Defender on.
+- **Email alerts**: they are not sent in 0.4.3, and the box does not report it. Check the dashboard.
+- **Mail gateway**: in 0.4.3, turning it on in the interface shows success, but the mail server is not configured. Do not point your mail to the box.
+- **Inspection saturated or stopped**: Internet keeps working without content inspection. Filtering stays active.
 - **Limit: address spoofing between two devices on the same switch.** Two devices plugged into the same switch behind the firewall talk to each other directly. That traffic never goes through the firewall, so it can neither see nor stop it. A malicious device can therefore impersonate another one towards its switch neighbours (ARP spoofing). Remedy: on a managed switch, enable **Dynamic ARP Inspection** (DAI) and, if the switch offers it, **DHCP snooping**.
 - **Limit: security update of the filtering DNS.** When a security update of the unbound package is installed, the old version stays active until the service restarts. After a package update, the firewall restarts the affected services by itself, one at a time. For the filtering DNS this would be, depending on the measurement in progress, a handover without interruption or, failing that, a restart at 3 a.m. 
 

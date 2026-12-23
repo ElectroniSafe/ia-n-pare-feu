@@ -499,7 +499,7 @@ Les règles et agents existants ont été relus côté pare-feu. Résultat de la
 | Zones nftables (PC → Internet) | aucun : les PC sortent librement | ✅ |
 | `PROTOCOLES_PERMIS` (TCP, UDP, ICMP, IGMP) | ces outils utilisent TCP et UDP | ✅ |
 | DoT 853 / DoH par adresse (`doh4`, `doh6`) | vise des résolveurs DNS publics, pas les relais de ces outils | ✅ |
-| Suricata (NFQUEUE, `bypass` si arrêté ; plus de `fail-open` depuis le 08/12) | règles ET Open en **alerte** seulement, aucune `drop` configurée | ✅ |
+| Suricata (NFQUEUE, `bypass` si arrêté ; `fail-open` actif par défaut) | règles ET Open en **alerte** seulement, aucune `drop` configurée | ✅ |
 | Listes Feodo et DROP (réseaux détournés) | serveurs de commande, pas ces éditeurs | ✅ |
 | **`ianpf_agent.py`** : alerte de gravité 1, source externe, flux dans les deux sens → `bannir(src)` 1 h | Les règles ET POLICY / ET INFO qui nomment TeamViewer, AnyDesk ou ScreenConnect sont souvent de classe `policy-violation` (gravité 1). Une alerte dont la **source** est un relais de l'éditeur **bannirait ce relais** | ⚠️ à corriger |
 | **`ianpf_agent.py`** : signature « trojan / malware / C2 » → isolement du PC | Certaines signatures ET MALWARE nomment l'abus d'un outil RMM : le PC serait isolé 4 h | ⚠️ à corriger (alerte seulement) |

@@ -38,6 +38,23 @@ Ces limites ont été relevées lors de la revue de sécurité faite avant publi
 5. **Enrôlement à la Console CrowdSec.** Pendant l'enrôlement, qui dure 1 à 2 secondes, la clé d'enrôlement figure dans la ligne de commande de `cscli`. Un compte local non administrateur de la box pourrait la voir dans `ps`. L'interface web ne la voit pas, et la box ne comporte pas de compte local ouvert aux utilisateurs.
 6. **Bannissement CrowdSec sur une alerte Suricata.** Les scénarios Suricata de CrowdSec ne retiennent que des alertes TCP, ce qui écarte les paquets UDP falsifiés. Une signature de gravité maximale déclenchée par un seul paquet TCP à source falsifiée reste théoriquement possible. Elle entraînerait le bannissement temporaire de l'adresse usurpée, sans effet sur les adresses protégées de la box.
 
+### Limites de protection de la 0.4.3
+
+Mesurées en laboratoire le 23/12/2026 (un passage par attaque) ou lues dans le code. Corrections prévues en 0.4.4, sauf mention contraire.
+
+7. **Les règles d'intrusion signalent, elles ne coupent pas.** Une attaque grave fait bannir son auteur, mais les premières requêtes peuvent atteindre la machine visée.
+8. **Essais de mot de passe SSH et balayages depuis Internet** : signalés, pas bloqués. Un port IPv4 redirigé par la box Internet reste ouvert. Pour l'accès à distance, préférer le VPN.
+9. **Rançongiciel sur un partage** : l'isolement arrive après les premiers fichiers (25 sur 300). Un chiffrement sur place, sans renommage, n'est pas détecté par la box (lu dans le code). Un partage SMB chiffré n'est pas visible.
+10. **Rançongiciel sur un PC Windows** : s'il commence par les sous-dossiers, l'agent le détecte mais ne l'arrête pas (508 fichiers).
+11. **Fichier malveillant téléchargé par le web** : non contrôlé. L'antivirus de la box ne voit que le courrier.
+12. **Contenu chiffré** (HTTPS) : jamais déchiffré, donc jamais inspecté. C'est un choix qui reste.
+13. **Balayage du réseau par une machine interne** : alerte ; isolement seulement si une autre sorte d'indice s'y ajoute.
+14. **Inspection saturée ou arrêtée** : le trafic passe sans inspection de contenu, par défaut. Le filtrage (menaces, pays, DNS, quarantaines) reste actif. Le réglage « inspection stricte » coupe à la place. Le défaut restera « Internet d'abord ».
+15. **Alertes par courriel** : elles ne partent pas, et le pare-feu ne le signale pas.
+16. **Passerelle mail** : l'activer dans l'interface affiche une réussite, mais la messagerie n'est pas configurée et ne reçoit rien.
+17. **Bannissement trop large** : une alerte grave sur la réponse d'un site peut faire bannir l'adresse de ce site pour tout le réseau, jusqu'à 4 h (lu dans le code et la configuration).
+18. **Machines d'un même commutateur, appareils reliés au Wi-Fi de la box Internet** : leur trafic ne traverse pas le pare-feu. Cette limite reste.
+
 ---
 
 ## Reporting a vulnerability
@@ -75,3 +92,20 @@ These limitations were found in the security review carried out before release. 
 4. **DNS rebinding towards the local network.** The box resolver does not yet reject public DNS answers that point to private addresses. A web page could thus reach the HTTP interface of a local device (camera, NAS) from a workstation's browser. The box's own administration interface is not affected.
 5. **CrowdSec Console enrolment.** During enrolment, which lasts 1 to 2 seconds, the enrolment key appears on the `cscli` command line. A local non-administrator account on the box could see it with `ps`. The web interface cannot see it, and the box has no local account open to users.
 6. **CrowdSec ban on a Suricata alert.** CrowdSec's Suricata scenarios only take TCP alerts, which rules out spoofed UDP packets. A maximum-severity signature triggered by a single spoofed-source TCP packet remains theoretically possible. It would cause a temporary ban of the spoofed address, with no effect on the box's protected addresses.
+
+### Protection limits of 0.4.3
+
+Measured in a lab on 23/12/2026 (one run per attack) or read in the code. Fixes planned for 0.4.4 unless stated otherwise.
+
+7. **Intrusion rules flag, they do not cut.** A serious attack gets its source banned, but the first requests can reach the targeted machine.
+8. **SSH password attempts and scans from the Internet**: flagged, not blocked. An IPv4 port forwarded by the Internet router stays open. For remote access, prefer the VPN.
+9. **Ransomware on a share**: isolation comes after the first files (25 out of 300). In-place encryption, without renaming, is not detected by the box (read in the code). An encrypted SMB share cannot be seen.
+10. **Ransomware on a Windows PC**: if it starts with the subfolders, the agent detects it but does not stop it (508 files).
+11. **Malicious file downloaded from the web**: not checked. The box's antivirus only sees email.
+12. **Encrypted content** (HTTPS): never decrypted, so never inspected. This choice stays.
+13. **Network scan by an internal machine**: alert; isolation only if a different kind of sign is added.
+14. **Inspection saturated or stopped**: traffic passes without content inspection by default. Filtering (threats, countries, DNS, quarantines) stays active. The "strict inspection" setting cuts instead. The default will remain "Internet first".
+15. **Email alerts**: they are not sent, and the firewall does not report it.
+16. **Mail gateway**: turning it on in the interface shows success, but the mail server is not configured and receives nothing.
+17. **Ban too broad**: a serious alert on a website's reply can get that site's address banned for the whole network, for up to 4 hours (read in the code and configuration).
+18. **Machines on the same switch, devices on the Internet router's Wi-Fi**: their traffic does not cross the firewall. This limit stays.

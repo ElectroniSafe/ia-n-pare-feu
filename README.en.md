@@ -26,25 +26,42 @@
 
 ### 🛡️ What it protects against
 
-- **Ransomware**: a PC that starts encrypting or renaming files en masse is **automatically isolated** from the network.
-- **Intrusions**: known attacks are detected and blocked, and the attacker is banned.
-- **Dangerous websites**: phishing, malware and booby-trapped domains are blocked for every device.
+- **Ransomware**: a PC that mass-renames files on a share, through the firewall, is cut off from the network. The first files are already hit: **25 out of 300** in our lab.
+- **Intrusions**: known web attacks are detected in unencrypted traffic, and their source is banned. **The first request can reach the targeted machine.**
+- **Dangerous websites**: domains known for phishing or malware are blocked for the devices behind the firewall.
 - **Countries** you do not want connections from.
 - **Compromised PCs**: they are set aside without cutting off the rest of the network.
-- **Cameras and connected devices**: they are kept off the Internet and separated from the PCs.
-- **Email**: viruses, booby-trapped attachments and fake senders are stopped.
-- **Your files**: a backup copy is taken every 15 minutes, out of an attacker's reach.
+- **Cameras**: plugged into a separate network port, they are kept off the Internet and separated from the PCs.
+- **Email**: the optional mail gateway refuses viruses, booby-trapped attachments and fake senders. In 0.4.3, turning it on in the interface is **not enough** (see below).
+- **Your files**: those on the firewall's backup share are copied every 15 minutes, read-only. A dedicated disk is needed.
+
+### What it does not stop (0.4.3)
+
+Attacks run in a lab on 23/12/2026 against the published version, default settings, **one run per attack**. The Windows PC test was separate, on the same day.
+
+| Attack | Result |
+|---|---|
+| Log4Shell, over unencrypted HTTP | attacker banned, but **the first request reached the machine** |
+| 25 SSH password attempts from the Internet | flagged, **not blocked**: all 25 arrived |
+| Scan of 300 ports from the Internet | flagged, **not blocked** |
+| Antivirus test file (EICAR) downloaded from the web, over HTTP and HTTPS | **not stopped**: the antivirus only checks email |
+| Simulated ransomware, 300 documents on a share | PC cut off after **25 files were hit** |
+| Simulated ransomware on a Windows PC with the agent, subfolders first | detected, **not stopped**: 508 files encrypted |
+| Requests for a known malicious domain | blocked, 4 out of 4 |
+| IPv6 connections from the Internet to a PC | blocked, 4 out of 4 |
+
+**Also in 0.4.3: email alerts are not sent**, and the firewall does not report it. Fixes are planned for 0.4.4. Full list: [SECURITY.md](SECURITY.md#known-limitations).
 
 ### ⚙️ What it does, what you can do
 
 | | |
 |---|---|
 | 🌐 **Web filtering** | by category and lists of dangerous domains |
-| 👥 **CrowdSec** | collaborative defence: attackers are banned |
-| 🔎 **Suricata** | intrusion detection and blocking |
+| 👥 **CrowdSec** | collaborative defence: recognised attackers are banned |
+| 🔎 **Suricata** | intrusion detection; a recognised attacker is then banned |
 | 🔐 **VPN** | WireGuard for phones and laptops, with a QR code |
 | 📶 **Bandwidth** | priority for what matters (QoS) |
-| ✉️ **Email** | antivirus and mail filter |
+| ✉️ **Email** | antivirus and mail filter (activation incomplete in 0.4.3) |
 | 💻 **Windows agent** | watches each PC and can isolate it |
 | 🚦 **Two modes** | simple (a traffic light) or advanced (all settings) |
 | 🤖 **AI assistant** | local by preference; it can **never** turn off a protection |
@@ -107,7 +124,7 @@ French versions: [présentation](https://youtu.be/J-Vck5hIB_Q) · [installation 
 | Licence signed by the publisher | — | ✅ |
 | Multi-site console (customer area) | — | ✅ |
 | Encrypted configuration backup by the portal (unreadable by it) | — | ✅ |
-| Local alerts (e-mail, ntfy on your phone) | ✅ | ✅ |
+| Local alerts (ntfy on your phone; e-mail does not work in 0.4.3) | ✅ | ✅ |
 | Portal alerts on your phone (ntfy app, ElectroniSafe server in the EU, fallback e-mail) | — | ✅ |
 | Customer area (licences, invoices, reinstallation) | — | ✅ |
 | Help | community | community |
@@ -129,7 +146,7 @@ The command imports the publisher key shipped in the repository and stops unless
 
 > **Status: prototype proven on a test bench, not yet in production.**
 
-- **Test bench**: version 0.4.3 (security-fix channel, Windows agent reworked, display fixes) ran the **full test suite** on 23/12/2026: 107 series, **0 failure** (2,337 checks). The security-fix channel was tested in 9 scenarios on a brand-new virtual machine at the documented minimum (2 CPUs, 4 GB), starting from the published 0.4.2, with no intervention: a signed fix installed by itself; an unsigned archive, one signed by another key, an older one and one changed by one byte were refused; automatic rollback when the health check fails, with every protection active afterwards; deferral and disabling respected; an alert when the source cannot be reached. Under load, 4 automatic installs out of 4 succeeded. **Measured limit**: during an install, intrusion detection reloads its rules and traffic passes **77 to 103 s without content inspection** on that loaded hardware (nftables filtering stays active; 6 HTTPS requests out of 3,601 failed, all during those windows). The Windows agent was replayed in a Windows Server 2022 virtual machine: a modified install refused 5 times out of 5, simulated ransomware stopped 3 times out of 3 when it reaches the bait files early; when it reaches them last, it is detected but not stopped (limit described in docs/PREUVES-POSTES-WINDOWS.md).
+- **Test bench**: version 0.4.3 (security-fix channel, Windows agent reworked, display fixes) ran the **full test suite** on 23/12/2026: 107 series, **0 failure** (2,337 checks). These series check that the software works; they do not prove that an attack never reaches its target: see [What it does not stop](#what-it-does-not-stop-043). The security-fix channel was tested in 9 scenarios on a brand-new virtual machine at the documented minimum (2 CPUs, 4 GB), starting from the published 0.4.2, with no intervention: a signed fix installed by itself; an unsigned archive, one signed by another key, an older one and one changed by one byte were refused; automatic rollback when the health check fails, with every protection active afterwards; deferral and disabling respected; an alert when the source cannot be reached. Under load, 4 automatic installs out of 4 succeeded. **Measured limit**: during an install, intrusion detection reloads its rules and traffic passes **77 to 103 s without content inspection** on that loaded hardware (nftables filtering stays active; 6 HTTPS requests out of 3,601 failed, all during those windows). The Windows agent was replayed in a Windows Server 2022 virtual machine: a modified install refused 5 times out of 5, simulated ransomware stopped 3 times out of 3 when it reaches the bait files early; when it reaches them last, it is detected but not stopped (limit described in docs/PREUVES-POSTES-WINDOWS.md).
 - **Test bench (0.4.2)**: version 0.4.2 (comments and documents reworded, guides regenerated, no change in behaviour) ran the **full test suite** (105 series, on 21 and 22/12/2026). 3 series failed for reasons specific to the bench: timers re-enabled by the test update (stopped by the suite), and a test that, on an installed box, wrote the detection state outside its own folder. That test was fixed and the 2 affected series were replayed one by one, with no failure. The signed update from 0.4.1 to 0.4.2 succeeded on the bench (healthy version in 64 s); an archive signed by another key or changed by one byte is refused. On 22/12/2026, the published 0.4.2 installed with one command on a brand-new machine (Ubuntu 26.04), bridge enabled, with the whole setup assistant run in a real browser.
 - **Test bench (0.4.1)**: version 0.4.1 ran the **full test suite** (104 series, on 20 and 21/12/2026). 4 series failed for reasons specific to the bench (files missing from the test copies, an expired test account); the bench was fixed and these 4 series were replayed one by one, with no failure. The fix for the false “Protection failure” banner is covered by a new test, and the series it affects were replayed on the final version, with no failure. On 21/12/2026, the one-command installation succeeded on a brand-new machine (Ubuntu 26.04), with the whole setup assistant run in a real browser.
 - **Test bench (0.4.0)**: version 0.4.0 passed its **full test suite** (104 series, 0 failures, on 18/12/2026), then an end-to-end proof against the real subscription portal (13 checks out of 13, on 19/12/2026); the suite was replayed in full on 19 and 20/12/2026, and the 18 series affected by the last changes were replayed on the final version (0 failures). An installation on a brand-new machine then revealed a defect (the first start of the backups failed): it is fixed, covered by a new test, and the 9 affected series were replayed on 20/12/2026 with no failure. The bench is a fully virtual, isolated network on a test server, and no packet left for the Internet during these tests.
@@ -152,7 +169,7 @@ pfSense CE and OPNsense are excellent free firewalls, proven for years and backe
 | **Setup** | transparent bridge by default: no address changes | router by default; a bridge is possible, configured by hand |
 | **For whom** | a non-technical person: traffic light, "What happened?" story, 24 languages | network administrators: many more settings |
 | **Intrusions, collaborative defence** | Suricata and CrowdSec built in and pre-configured | Suricata built into OPNsense, a package on pfSense; CrowdSec as a plugin |
-| **Ransomware** | automatic isolation of a PC that encrypts or renames files in bulk; untouchable backups | no equivalent built-in feature, to our knowledge |
+| **Ransomware** | cuts off a PC that mass-renames files on a share, after the first files are hit; read-only backups | no equivalent built-in feature, to our knowledge |
 | **Mail** | built-in Rspamd + ClamAV gateway | plugins depending on the product |
 | **Multi-WAN, high availability, site-to-site VPN** | no | yes |
 | **Maturity** | first public release (0.4.0), not yet in production | years in production, very large installed base |
@@ -176,7 +193,7 @@ If you need several Internet links, two firewalls in failover or a complex corpo
 
 **Does the firewall decrypt HTTPS?** No, on purpose (privacy, broken applications). Encrypted traffic is inspected during its handshake; threats, countries, DNS and quarantines still apply to every packet.
 
-**Why Ubuntu rather than a dedicated system?** To install only the distribution's official packages, updated by Ubuntu, on a PC you already own.
+**Why Ubuntu rather than a dedicated system?** To rely on Ubuntu's packages and fixes, on a PC you already own. Suricata, CrowdSec and Rspamd come from their publishers' signed repositories ([docs/SOURCES-PAQUETS.md](docs/SOURCES-PAQUETS.md), in French).
 
 **Who is behind it?** ElectroniSafe SAS, a small company in Savoie (France) that installs security systems. Software designed in France.
 
@@ -187,11 +204,11 @@ If you need several Internet links, two firewalls in failover or a complex corpo
 ## In detail
 
 - **Firewall** (nftables) as a transparent 4-port bridge: Internet, PCs, cameras, servers. Cameras are cut off from the Internet and kept separate from the PCs. Over IPv6, no new connection from the Internet reaches the local network (PCs, servers, cameras): only replies to connections opened from inside get through, plus whatever the administrator opens in the rules. Over IPv4, the Internet router already does this (NAT): only the ports forwarded on it come in.
-- **Intrusion detection and blocking** (Suricata, ET Open rules plus in-house rules) and **collaborative defence** (CrowdSec: an attacker coming from the Internet is banned for 1 hour, for the box and for the machines behind it).
+- **Intrusion detection** (Suricata, ET Open rules plus in-house rules) and **collaborative defence** (CrowdSec). In 0.4.3 the rules **flag** without cutting: a serious attack from the Internet gets its source banned (1 hour by the firewall, 4 hours by CrowdSec), for the box and for the machines behind it, but the first requests can get through.
 - **DNS filtering** of malicious domains (Unbound, about 135,000 domains from public lists). DNS questions are intercepted even if a PC changes its resolver. Encrypted DNS is held back: port 853 is blocked, as are `use-application-dns.net` and about twenty known DoH servers. Limit: a DoH server reached directly by its IP address remains possible.
-- **Mail gateway**: viruses (ClamAV), executable or disguised attachments refused, SPF / DKIM / DMARC spoofing (Rspamd).
+- **Mail gateway**: viruses (ClamAV), executable or disguised attachments refused, SPF / DKIM / DMARC spoofing (Rspamd). In 0.4.3, turning it on in the interface does not configure the mail server: it receives nothing.
 - **WireGuard VPN** for phones and laptops (QR code).
-- **Anti-ransomware**: a machine is **isolated automatically** on a **strong** sign:
+- **Anti-ransomware**: a machine is **isolated** on a **strong** sign, so after the first files are hit:
   - it mass-renames files on a share to an unusual extension;
   - it renames or encrypts a decoy file;
   - it genuinely exchanges data (back and forth) with a confirmed command server.
@@ -218,8 +235,8 @@ method and limits, in French: [docs/MATERIEL.md](docs/MATERIEL.md)):
   with the cores** (measured: 0.25 Gb/s with 2 cores, 0.5 with 4, 0.9 with 12, **1.4 Gb/s with 24 logical cores**).
   **Encrypted** traffic (HTTPS, SSH) is inspected during its handshake only, then **bypassed** (whitelist, proofs and
   limits: [docs/MATERIEL.md § 4.3](docs/MATERIEL.md)); threat lists, countries, DNS and quarantines still apply to
-  every packet. Beyond the inspection capacity, traffic **slows down**: it **never** passes uninspected, and the box
-  reports it. Recent Core i5 mini-PC: **about 1 Gb/s fully inspected, estimated, not measured**. No graphics card
+  every packet. Beyond the inspection capacity, or if Suricata stops, traffic **passes without content
+  inspection** (filtering stays active); a strict setting cuts it instead. Recent Core i5 mini-PC: **about 1 Gb/s fully inspected, estimated, not measured**. No graphics card
   is needed.
 - **Memory**: **4 GB** without the mail cleaner, **8 GB** with it (measured: 2.6 GB used by the services, everything
   active; 2.9 GB with 13 web categories).
@@ -248,7 +265,7 @@ sudo /opt/ianpf/bin/ianpf-activer-pont   # on connection day (automatic rollback
 
 - **Signature bound to the installed code**: the commands are chained with `&&` (a bad signature stops everything) and `git checkout --detach` puts the tree EXACTLY on the verified tag. In `--production`, `install.sh` checks it itself (`outils/verifier-arbre-signe.sh`: HEAD = signed tag `v<VERSION>`, no modified or added file) and refuses otherwise, touching nothing. Compare the publisher key fingerprint with the one published **outside the repository** (website, paper notice); at the end the installer prints the fingerprint of the release key it installed: it must match.
 
-- `install.sh` installs the distribution's **official packages** (no redistributed binary) and prepares the services. In `--production` mode, **the bridge is not enabled**: nothing changes on the network. At the end, the installation shows the **commissioning code** and the certificate fingerprint, in the terminal **and** on the firewall machine's screen.
+- `install.sh` installs packages from Ubuntu and from the signed repositories of Suricata, CrowdSec and Rspamd (no redistributed binary) and prepares the services. In `--production` mode, **the bridge is not enabled**: nothing changes on the network. At the end, the installation shows the **commissioning code** and the certificate fingerprint, in the terminal **and** on the firewall machine's screen.
 - `--production` is **refused without the release public key** (`etc/cle-versions.pem`): without it, the firewall could never receive a signed fix. For a simple trial: `sudo IANPF_SANS_CLE=oui IANPF_SANS_VERIFICATION=oui ./install.sh --production`.
 - `sudo ./install.sh --banc` sets up the isolated **test bench** (virtual networks, no physical card touched). Without options, `install.sh` refuses: bench mode is never the default.
 
@@ -341,7 +358,7 @@ First reply within 5 working days. Coordinated disclosure; no legal action again
 
 ## Free, with an optional subscription
 
-The complete software **and its security updates** are free for everyone, with local alerts (e-mail, ntfy) and local backups. Since 0.4.3, **security fixes install by themselves**, with no subscription (can be turned off or postponed: [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)); feature releases are installed by hand, with a command or a button.
+The complete software **and its security updates** are free for everyone, with local alerts (ntfy; e-mail does not work in 0.4.3) and local backups. Since 0.4.3, **security fixes install by themselves**, with no subscription (can be turned off or postponed: [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)); feature releases are installed by hand, with a command or a button.
 
 ElectroniSafe sells an **optional subscription** (monthly, 1 year or 2 years), paid through Stripe from the firewall's Subscription page (prices shown on that page):
 - automatic updates of feature releases;
@@ -357,7 +374,7 @@ The **customer area** (`https://portail.electronisafe.cloud/pare-feu/espace/`, a
 
 ## Licence
 
-GPL-3.0-or-later: notice in `LICENCE`, full text in `COPYING`. The components used (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) keep their own licences. They are installed from the distribution's official repositories, and no binary of these components is redistributed.
+GPL-3.0-or-later: notice in `LICENCE`, full text in `COPYING`. The components used (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) keep their own licences. They are installed from Ubuntu's repositories or their publishers' signed repositories, and no binary of these components is redistributed.
 
 Exception: the fallback ruleset `regles/reference-et-open.rules` is an extract of Emerging Threats Open (sids 2000000 to 2799999), © 2003-2026 Emerging Threats, redistributed under the BSD licence: see `regles/LICENCE-ET-OPEN.txt`.
 

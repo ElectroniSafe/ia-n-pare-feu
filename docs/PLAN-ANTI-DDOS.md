@@ -12,7 +12,7 @@ pareil quand le portail est en panne, saturé ou attaqué. Le banc l'a prouvé (
   abuse.ch, HaGeZi, liste DROP des réseaux détournés).
 - **Ce qui attend pendant une panne du portail :** seules les options de l'abonnement (console
   multi-sites, sauvegarde de configuration par le portail, alertes du portail sur le téléphone)
-  attendent ; les alertes locales gratuites (courriel, ntfy) continuent. La file est bornée. Les nouvelles tentatives sont
+  attendent ; les alertes locales gratuites (ntfy ; le courriel ne part pas en 0.4.3) continuent. La file est bornée. Les nouvelles tentatives sont
   espacées de 15 min à 6 h, avec ±20 % de hasard.
 
 Une attaque contre le portail retarde donc des **options de l'abonnement**, jamais la **sécurité**. L'enjeu du plan :

@@ -26,25 +26,42 @@
 
 ### 🛡️ Ce qu'il protège
 
-- **Les rançongiciels** : un PC qui se met à chiffrer ou renommer des fichiers en masse est **isolé automatiquement** du réseau.
-- **Les intrusions** : les attaques connues sont repérées et bloquées, et l'attaquant est banni.
-- **Les sites dangereux** : hameçonnage, logiciels malveillants et domaines piégés sont bloqués pour tous les appareils.
+- **Les rançongiciels** : un PC qui renomme en masse les fichiers d'un partage, à travers le pare-feu, est mis à l'écart du réseau. Les premiers fichiers sont déjà touchés : **25 sur 300** en laboratoire.
+- **Les intrusions** : les attaques web connues sont repérées dans le trafic non chiffré, et leur auteur est banni. **La première requête peut atteindre la machine visée.**
+- **Les sites dangereux** : les domaines connus pour l'hameçonnage ou les logiciels malveillants sont bloqués pour les appareils placés derrière le pare-feu.
 - **Les pays** dont vous ne voulez pas recevoir de connexions.
 - **Les PC compromis** : ils sont mis à l'écart sans couper le reste du réseau.
-- **Les caméras et objets connectés** : ils sont privés d'Internet et séparés des PC.
-- **Le courrier** : virus, pièces jointes piégées et faux expéditeurs sont arrêtés.
-- **Vos fichiers** : une copie de sauvegarde est prise toutes les 15 min, hors de portée d'un pirate.
+- **Les caméras** : branchées sur un port réseau à part, elles sont privées d'Internet et séparées des PC.
+- **Le courrier** : la passerelle mail, facultative, refuse virus, pièces jointes piégées et faux expéditeurs. En 0.4.3, l'activer dans l'interface **ne suffit pas** (voir plus bas).
+- **Vos fichiers** : ceux du partage de sauvegarde du pare-feu sont copiés toutes les 15 min, en lecture seule. Il faut un disque dédié.
+
+### Ce qu'il n'arrête pas (0.4.3)
+
+Attaques jouées en laboratoire le 23/12/2026 sur la version publiée, réglages d'origine, **un passage par attaque**. L'essai sur un PC Windows est à part, le même jour.
+
+| Attaque | Résultat |
+|---|---|
+| Log4Shell, en HTTP non chiffré | attaquant banni, mais **la première requête a atteint la machine** |
+| 25 essais de mot de passe SSH depuis Internet | signalés, **pas bloqués** : les 25 sont arrivés |
+| Balayage de 300 ports depuis Internet | signalé, **pas bloqué** |
+| Fichier de test antivirus (EICAR) téléchargé par le web, en HTTP et en HTTPS | **pas arrêté** : l'antivirus ne contrôle que le courrier |
+| Rançongiciel simulé, 300 documents sur un partage | PC mis à l'écart après **25 fichiers touchés** |
+| Rançongiciel simulé sur un PC Windows avec l'agent, sous-dossiers d'abord | détecté, **pas arrêté** : 508 fichiers chiffrés |
+| Demandes vers un domaine malveillant connu | bloquées, 4 sur 4 |
+| Connexions IPv6 depuis Internet vers un PC | bloquées, 4 sur 4 |
+
+**Aussi en 0.4.3 : les alertes par courriel ne partent pas**, et le pare-feu ne le signale pas. Les corrections sont prévues en 0.4.4. Liste complète : [SECURITY.md](SECURITY.md#limites-connues).
 
 ### ⚙️ Ce qu'il fait, ce que vous pouvez faire
 
 | | |
 |---|---|
 | 🌐 **Filtrage web** | par catégories et listes de domaines dangereux |
-| 👥 **CrowdSec** | défense collaborative : les attaquants sont bannis |
-| 🔎 **Suricata** | détection et blocage d'intrusion |
+| 👥 **CrowdSec** | défense collaborative : les attaquants reconnus sont bannis |
+| 🔎 **Suricata** | détection d'intrusion ; l'attaquant reconnu est banni ensuite |
 | 🔐 **VPN** | WireGuard pour téléphones et portables, avec un QR code |
 | 📶 **Bande passante** | priorité aux usages importants (QoS) |
-| ✉️ **Courrier** | antivirus et filtre de la messagerie |
+| ✉️ **Courrier** | antivirus et filtre de la messagerie (activation incomplète en 0.4.3) |
 | 💻 **Agent Windows** | surveille chaque PC et peut l'isoler |
 | 🚦 **Deux modes** | simple (un feu tricolore) ou avancé (tous les réglages) |
 | 🤖 **Assistant IA** | local de préférence ; il ne peut **jamais** couper une protection |
@@ -105,7 +122,7 @@ Autres captures : [Appareils](docs/captures/v3_fr_appareils.png) · [Sauvegardes
 | Licence signée par l'éditeur | — | ✅ |
 | Console multi-sites (espace client) | — | ✅ |
 | Sauvegarde chiffrée de la configuration par le portail (illisible pour lui) | — | ✅ |
-| Alertes locales (courriel, ntfy sur le téléphone) | ✅ | ✅ |
+| Alertes locales (ntfy sur le téléphone ; courriel : ne fonctionne pas en 0.4.3) | ✅ | ✅ |
 | Alertes du portail sur le téléphone (application ntfy, serveur ElectroniSafe dans l'UE, courriel de secours) | — | ✅ |
 | Espace client (licences, factures, réinstallation) | — | ✅ |
 | Aide | communauté | communauté |
@@ -127,7 +144,7 @@ La commande importe la clé de l'éditeur livrée dans le dépôt et refuse de c
 
 > **Statut : prototype prouvé sur banc, pas encore en production.**
 
-- **Banc d'essai** : la version 0.4.3 (canal des correctifs de sécurité, agent Windows repris, affichages corrigés) a joué la **batterie d'essais complète** le 23/12/2026 : 107 séries, **0 échec** (2 337 contrôles). Le canal des correctifs a été essayé en 9 scénarios sur une machine virtuelle neuve au minimum documenté (2 processeurs, 4 Go), partie de la 0.4.2 publiée, sans aucune intervention : correctif signé installé seul ; refus d'une archive non signée, signée par une autre clé, plus ancienne ou modifiée d'un octet ; retour arrière automatique quand le contrôle de santé échoue, avec toutes les protections ensuite actives ; report et désactivation respectés ; alerte quand la source est injoignable. Sous charge, 4 installations automatiques sur 4 ont réussi. **Limite mesurée** : pendant une installation, la détection d'intrusion recharge ses règles et le trafic passe **77 à 103 s sans inspection de contenu** sur ce matériel chargé (le filtrage nftables reste actif ; 6 requêtes HTTPS sur 3 601 ont échoué, toutes pendant ces fenêtres). L'agent Windows a été rejoué dans une machine virtuelle Windows Server 2022 : installation modifiée refusée 5 fois sur 5, rançongiciel simulé arrêté 3 fois sur 3 quand il touche les appâts tôt ; quand il les atteint en dernier, il est détecté mais pas arrêté (limite décrite dans docs/PREUVES-POSTES-WINDOWS.md).
+- **Banc d'essai** : la version 0.4.3 (canal des correctifs de sécurité, agent Windows repris, affichages corrigés) a joué la **batterie d'essais complète** le 23/12/2026 : 107 séries, **0 échec** (2 337 contrôles). Ces séries vérifient le fonctionnement du logiciel ; elles ne prouvent pas qu'une attaque n'atteint pas sa cible : voir [Ce qu'il n'arrête pas](#ce-quil-narrête-pas-043). Le canal des correctifs a été essayé en 9 scénarios sur une machine virtuelle neuve au minimum documenté (2 processeurs, 4 Go), partie de la 0.4.2 publiée, sans aucune intervention : correctif signé installé seul ; refus d'une archive non signée, signée par une autre clé, plus ancienne ou modifiée d'un octet ; retour arrière automatique quand le contrôle de santé échoue, avec toutes les protections ensuite actives ; report et désactivation respectés ; alerte quand la source est injoignable. Sous charge, 4 installations automatiques sur 4 ont réussi. **Limite mesurée** : pendant une installation, la détection d'intrusion recharge ses règles et le trafic passe **77 à 103 s sans inspection de contenu** sur ce matériel chargé (le filtrage nftables reste actif ; 6 requêtes HTTPS sur 3 601 ont échoué, toutes pendant ces fenêtres). L'agent Windows a été rejoué dans une machine virtuelle Windows Server 2022 : installation modifiée refusée 5 fois sur 5, rançongiciel simulé arrêté 3 fois sur 3 quand il touche les appâts tôt ; quand il les atteint en dernier, il est détecté mais pas arrêté (limite décrite dans docs/PREUVES-POSTES-WINDOWS.md).
 - **Banc d'essai (0.4.2)** : la version 0.4.2 (commentaires et documents reformulés, notices régénérées, sans changement de fonctionnement) a joué la **batterie d'essais complète** (105 séries, les 21 et 22/12/2026). 3 séries ont échoué pour des causes propres au banc : les minuteries réactivées par la mise à jour d'essai (arrêtées par la batterie), et un essai qui, sur une box installée, écrivait l'état de la détection hors de son dossier. Cet essai a été corrigé et les 2 séries touchées ont été rejouées une par une, sans échec. La mise à jour signée 0.4.1 → 0.4.2 a réussi au banc (version saine en 64 s) ; une archive signée par une autre clé ou modifiée d'un octet est refusée. Le 22/12/2026, la 0.4.2 publiée s'est installée en une commande sur une machine neuve (Ubuntu 26.04), pont activé, avec le parcours complet de l'assistant dans un vrai navigateur.
 - **Banc d'essai (0.4.1)** : la version 0.4.1 a joué la **batterie d'essais complète** (104 séries, les 20 et 21/12/2026). 4 séries ont échoué pour des causes propres au banc (fichiers absents des copies d'essai, compte d'essai périmé) ; le banc a été corrigé et ces 4 séries ont été rejouées une par une, sans échec. La correction du faux « Protection en panne » est couverte par un nouvel essai, et les séries qu'elle touche ont été rejouées sur la version finale, sans échec. Le 21/12/2026, l'installation en une commande a réussi sur une machine neuve (Ubuntu 26.04), avec le parcours complet de l'assistant dans un vrai navigateur.
 - **Banc d'essai (0.4.0)** : la version 0.4.0 a réussi sa **batterie d'essais complète** (104 séries, 0 échec, le 18/12/2026), puis une preuve de bout en bout avec le vrai portail d'abonnement (13 contrôles sur 13, le 19/12/2026) ; la batterie a été rejouée en entier les 19 et 20/12/2026, et les 18 séries touchées par les derniers changements ont été rejouées sur la version finale (0 échec). Une installation sur une machine neuve a ensuite révélé un défaut (la première mise en route des sauvegardes échouait) : il est corrigé, couvert par un nouvel essai, et les 9 séries concernées ont été rejouées le 20/12/2026 sans échec. Le banc est un réseau entièrement virtuel et isolé, sur un serveur de test, et aucun paquet n'est sorti vers Internet pendant ces essais.
@@ -150,7 +167,7 @@ pfSense CE et OPNsense sont d'excellents pare-feu libres, éprouvés depuis des 
 | **Mise en place** | pont transparent par défaut : aucune adresse ne change | routeur par défaut ; un pont est possible, réglé à la main |
 | **Pour qui** | une personne non technicienne : feu tricolore, récit « Que s'est-il passé ? », 24 langues | des administrateurs réseau : beaucoup plus de réglages |
 | **Intrusions, défense collaborative** | Suricata et CrowdSec intégrés et réglés d'avance | Suricata intégré à OPNsense, en paquet sur pfSense ; CrowdSec en extension |
-| **Rançongiciels** | isolement automatique d'un PC qui chiffre ou renomme des fichiers en masse ; sauvegardes intouchables | pas de fonction équivalente intégrée, à notre connaissance |
+| **Rançongiciels** | mise à l'écart d'un PC qui renomme en masse les fichiers d'un partage, après les premiers fichiers touchés ; sauvegardes en lecture seule | pas de fonction équivalente intégrée, à notre connaissance |
 | **Courrier** | passerelle Rspamd + ClamAV intégrée | extensions selon le produit |
 | **Multi-WAN, haute disponibilité, VPN site à site** | non | oui |
 | **Maturité** | première version publique (0.4.0), pas encore en production | des années en production, très grande base installée |
@@ -174,7 +191,7 @@ Si vous avez besoin de plusieurs accès Internet, de deux pare-feu en secours ou
 
 **Le pare-feu déchiffre-t-il le HTTPS ?** Non, c'est un choix volontaire (vie privée, pannes d'applications). Le trafic chiffré est inspecté pendant sa poignée de main ; menaces, pays, DNS et quarantaines restent appliqués à chaque paquet.
 
-**Pourquoi Ubuntu et pas un système dédié ?** Pour installer uniquement les paquets officiels de la distribution, mis à jour par Ubuntu, sur un PC que vous avez déjà.
+**Pourquoi Ubuntu et pas un système dédié ?** Pour s'appuyer sur les paquets d'Ubuntu et ses correctifs, sur un PC que vous avez déjà. Suricata, CrowdSec et Rspamd viennent des dépôts signés de leurs éditeurs ([docs/SOURCES-PAQUETS.md](docs/SOURCES-PAQUETS.md)).
 
 **Qui est derrière ?** ElectroniSafe SAS, une petite société de Savoie qui installe des systèmes de sécurité. Logiciel conçu en France.
 
@@ -185,11 +202,11 @@ Si vous avez besoin de plusieurs accès Internet, de deux pare-feu en secours ou
 ## En détail
 
 - **Pare-feu** (nftables) en pont transparent à 4 ports : Internet, PC, caméras, serveurs. Les caméras sont privées d'Internet et séparées des PC. En IPv6, aucune connexion nouvelle venue d'Internet n'atteint le réseau local (PC, serveurs, caméras) : seules passent les réponses aux connexions ouvertes de l'intérieur, et ce que l'administrateur ouvre lui-même dans les règles. En IPv4, la box opérateur fait déjà ce travail (NAT) : seuls les ports qu'on y a redirigés arrivent.
-- **Détection et blocage d'intrusion** (Suricata, règles ET Open + règles maison) et **défense collaborative** (CrowdSec : un attaquant venu d'Internet est banni 1 h, pour la box comme pour les machines derrière elle).
+- **Détection d'intrusion** (Suricata, règles ET Open + règles maison) et **défense collaborative** (CrowdSec). En 0.4.3, les règles **signalent** sans couper : une attaque grave venue d'Internet fait bannir son auteur (1 h par le pare-feu, 4 h par CrowdSec), pour la box comme pour les machines derrière elle, mais les premières requêtes peuvent passer.
 - **Filtrage DNS** des domaines malveillants (Unbound, environ 135 000 domaines de listes publiques). Les questions DNS sont interceptées même si un PC change de résolveur. Le DNS chiffré est freiné : port 853 bloqué, `use-application-dns.net` et une vingtaine de serveurs DoH connus bloqués. Limite : un DoH joint directement par son adresse IP reste possible.
-- **Passerelle mail** : virus (ClamAV), pièces jointes exécutables ou déguisées refusées, usurpation SPF / DKIM / DMARC (Rspamd).
+- **Passerelle mail** : virus (ClamAV), pièces jointes exécutables ou déguisées refusées, usurpation SPF / DKIM / DMARC (Rspamd). En 0.4.3, l'activer dans l'interface ne configure pas la messagerie : elle ne reçoit rien.
 - **VPN** WireGuard pour téléphones et portables (QR code).
-- **Anti-rançon** : une machine est **isolée automatiquement** sur un indice **fort** :
+- **Anti-rançon** : une machine est **isolée** sur un indice **fort**, donc après les premiers fichiers touchés :
   - elle renomme en masse des fichiers d'un partage vers une extension inhabituelle ;
   - elle renomme ou chiffre un fichier appât ;
   - elle échange réellement (aller et retour) avec un serveur de commande confirmé.
@@ -216,8 +233,8 @@ banc (détail, méthode et limites : [docs/MATERIEL.md](docs/MATERIEL.md)) :
   débit **monte avec les cœurs** (mesuré : 0,25 Gb/s avec 2 cœurs, 0,5 avec 4, 0,9 avec 12, **1,4 Gb/s avec 24 cœurs
   logiques**). Le trafic **chiffré** (HTTPS, SSH) n'est inspecté que pendant sa poignée de main, puis il est
   **contourné** (liste blanche, preuves et limites : [docs/MATERIEL.md § 4.3](docs/MATERIEL.md)) ; menaces, pays, DNS
-  et quarantaines restent appliqués à chaque paquet. Au-delà de la capacité d'inspection, le trafic **ralentit** :
-  il ne passe **jamais** sans inspection, et la box le signale. Mini-PC Core i5 récent : **≈ 1 Gb/s inspecté en
+  et quarantaines restent appliqués à chaque paquet. Au-delà de la capacité d'inspection, ou si Suricata
+  s'arrête, le trafic **passe sans inspection de contenu** (le filtrage reste actif) ; un réglage strict le coupe à la place. Mini-PC Core i5 récent : **≈ 1 Gb/s inspecté en
   entier, estimé, non mesuré**. Aucune carte graphique n'est nécessaire.
 - **Mémoire** : **4 Go** sans le nettoyeur mail, **8 Go** avec (mesuré : 2,6 Go utilisés par les services, tout
   actif ; 2,9 Go avec 13 catégories web).
@@ -245,7 +262,7 @@ F=FB434D1330D2090F4DFC6A4F6098CD9F21B1A258; git clone https://github.com/Electro
 sudo /opt/ianpf/bin/ianpf-activer-pont   # le jour du branchement (retour automatique en 2 min si échec)
 ```
 
-- `install.sh` installe les paquets **officiels de la distribution** (aucun binaire redistribué) et prépare les services. En mode `--production`, **le pont n'est pas activé** : rien ne change sur le réseau. L'installation affiche à la fin le **code de mise en service** et l'empreinte du certificat, dans le terminal **et** sur l'écran de la machine du pare-feu.
+- `install.sh` installe des paquets d'Ubuntu et des dépôts signés de Suricata, CrowdSec et Rspamd (aucun binaire redistribué) et prépare les services. En mode `--production`, **le pont n'est pas activé** : rien ne change sur le réseau. L'installation affiche à la fin le **code de mise en service** et l'empreinte du certificat, dans le terminal **et** sur l'écran de la machine du pare-feu.
 - **Signature liée au code installé** : les commandes sont enchaînées par `&&` (une signature invalide arrête tout) et `git checkout --detach` place l'arbre EXACTEMENT sur l'étiquette vérifiée. En `--production`, `install.sh` le contrôle lui-même (`outils/verifier-arbre-signe.sh` : HEAD = étiquette `v<VERSION>` signée, aucun fichier modifié ou ajouté) et refuse sinon, sans rien toucher. La clé de l'éditeur doit être dans votre trousseau ; comparez son empreinte à celle publiée **hors du dépôt** (site electronisafe, notice papier). À la fin, l'installation affiche l'empreinte de la clé des versions qu'elle a posée : elle doit être identique à l'empreinte publiée.
 - `--production` est **refusé sans la clé publique des versions** (`etc/cle-versions.pem`) : sans elle, le pare-feu ne pourrait jamais recevoir de correctif signé. Pour un simple essai : `sudo IANPF_SANS_CLE=oui IANPF_SANS_VERIFICATION=oui ./install.sh --production`.
 - `sudo ./install.sh --banc` monte le **banc d'essai** isolé (réseaux virtuels, aucune carte physique touchée). Sans option, `install.sh` refuse : le mode banc n'est jamais pris par défaut.
@@ -338,7 +355,7 @@ Première réponse sous 5 jours ouvrés. Divulgation coordonnée ; aucune poursu
 
 ## Gratuit, et un abonnement facultatif
 
-Le logiciel complet **et ses mises à jour de sécurité** sont gratuits pour tous, avec les alertes locales (courriel, ntfy) et les sauvegardes locales. Depuis la 0.4.3, les **correctifs de sécurité s'installent seuls**, sans abonnement (désactivables et à reporter : [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)) ; les versions de nouveautés s'installent à la main, avec une commande ou un bouton.
+Le logiciel complet **et ses mises à jour de sécurité** sont gratuits pour tous, avec les alertes locales (ntfy ; le courriel ne fonctionne pas en 0.4.3) et les sauvegardes locales. Depuis la 0.4.3, les **correctifs de sécurité s'installent seuls**, sans abonnement (désactivables et à reporter : [docs/MISES-A-JOUR-SECURITE.md](docs/MISES-A-JOUR-SECURITE.md)) ; les versions de nouveautés s'installent à la main, avec une commande ou un bouton.
 
 ElectroniSafe vend un **abonnement facultatif** (mensuel, 1 an ou 2 ans), payé par Stripe depuis la page Abonnement du pare-feu (tarifs affichés dans cette page) :
 - mises à jour automatiques des versions de nouveautés ;
@@ -354,7 +371,7 @@ L'**espace client** (`https://portail.electronisafe.cloud/pare-feu/espace/`, com
 
 ## Licence
 
-GPL-3.0-or-later : avis dans `LICENCE`, texte complet dans `COPYING`. Les briques utilisées (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) gardent leurs propres licences. Elles sont installées depuis les dépôts officiels de la distribution, et aucun binaire de ces briques n'est redistribué.
+GPL-3.0-or-later : avis dans `LICENCE`, texte complet dans `COPYING`. Les briques utilisées (Suricata, nftables, Unbound, Rspamd, ClamAV, CrowdSec, Samba…) gardent leurs propres licences. Elles sont installées depuis les dépôts d'Ubuntu ou les dépôts signés de leurs éditeurs, et aucun binaire de ces briques n'est redistribué.
 
 Exception : le jeu de règles de secours `regles/reference-et-open.rules` est un extrait d'Emerging Threats Open (sids 2000000 à 2799999), © 2003-2026 Emerging Threats, redistribué sous licence BSD : texte dans `regles/LICENCE-ET-OPEN.txt`.
 
@@ -377,8 +394,8 @@ IA-N Pare-feu n'est affilié à aucun de ces éditeurs ni approuvé par eux.
 ## English summary
 
 IA-N Pare-feu is a **free and open-source firewall** (GPL-3.0-or-later) designed in France by ElectroniSafe. It sits as a **transparent bridge** between the Internet router and the LAN, so no IP address changes. It provides:
-- a zone firewall, intrusion prevention (Suricata), DNS filtering, a mail gateway and a WireGuard VPN;
-- automatic isolation of ransomware-like machines, with no agent on the PCs;
+- a zone firewall, intrusion detection (Suricata; a recognised attacker is banned, but the first request can get through), DNS filtering, a mail gateway and a WireGuard VPN;
+- isolation of a machine that mass-renames files on a share, after the first files are hit, with no agent on the PCs;
 - immutable 15-minute backup snapshots and a network inventory;
 - an optional AI assistant with hard-coded guardrails;
 - a 24-language admin UI and signed A/B updates.
