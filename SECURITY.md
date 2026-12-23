@@ -44,7 +44,7 @@ Mesurées en laboratoire le 23/12/2026 (un passage par attaque) ou lues dans le 
 
 7. **Les règles d'intrusion signalent, elles ne coupent pas.** Une attaque grave fait bannir son auteur, mais les premières requêtes peuvent atteindre la machine visée.
 8. **Essais de mot de passe SSH et balayages depuis Internet** : signalés, pas bloqués. Un port IPv4 redirigé par la box Internet reste ouvert. Pour l'accès à distance, préférer le VPN.
-9. **Rançongiciel sur un partage** : l'isolement arrive après les premiers fichiers (25 sur 300). Un chiffrement sur place, sans renommage, n'est pas détecté par la box (lu dans le code). Un partage SMB chiffré n'est pas visible.
+9. **Rançongiciel sur un partage** : l'isolement arrive après les premiers fichiers (25 sur 300). Des documents remplacés sous le même nom, sans renommage, ne sont pas détectés par la box : 300 fichiers touchés sur 300 (un passage). Un partage SMB chiffré n'est pas visible.
 10. **Rançongiciel sur un PC Windows** : s'il commence par les sous-dossiers, l'agent le détecte mais ne l'arrête pas (508 fichiers).
 11. **Fichier malveillant téléchargé par le web** : non contrôlé. L'antivirus de la box ne voit que le courrier.
 12. **Contenu chiffré** (HTTPS) : jamais déchiffré, donc jamais inspecté. C'est un choix qui reste.
@@ -54,6 +54,7 @@ Mesurées en laboratoire le 23/12/2026 (un passage par attaque) ou lues dans le 
 16. **Passerelle mail** : l'activer dans l'interface affiche une réussite, mais la messagerie n'est pas configurée et ne reçoit rien.
 17. **Bannissement trop large** : une alerte grave sur la réponse d'un site peut faire bannir l'adresse de ce site pour tout le réseau, jusqu'à 4 h (lu dans le code et la configuration).
 18. **Machines d'un même commutateur, appareils reliés au Wi-Fi de la box Internet** : leur trafic ne traverse pas le pare-feu. Cette limite reste.
+19. **Mise à l'écart à tort** : un petit programme sain qui lit une page web peut faire isoler son PC (vu au laboratoire, un passage). Le PC se libère dans l'interface.
 
 ---
 
@@ -99,7 +100,7 @@ Measured in a lab on 23/12/2026 (one run per attack) or read in the code. Fixes 
 
 7. **Intrusion rules flag, they do not cut.** A serious attack gets its source banned, but the first requests can reach the targeted machine.
 8. **SSH password attempts and scans from the Internet**: flagged, not blocked. An IPv4 port forwarded by the Internet router stays open. For remote access, prefer the VPN.
-9. **Ransomware on a share**: isolation comes after the first files (25 out of 300). In-place encryption, without renaming, is not detected by the box (read in the code). An encrypted SMB share cannot be seen.
+9. **Ransomware on a share**: isolation comes after the first files (25 out of 300). Documents replaced under the same name, without renaming, are not detected by the box: 300 files hit out of 300 (one run). An encrypted SMB share cannot be seen.
 10. **Ransomware on a Windows PC**: if it starts with the subfolders, the agent detects it but does not stop it (508 files).
 11. **Malicious file downloaded from the web**: not checked. The box's antivirus only sees email.
 12. **Encrypted content** (HTTPS): never decrypted, so never inspected. This choice stays.
@@ -109,3 +110,4 @@ Measured in a lab on 23/12/2026 (one run per attack) or read in the code. Fixes 
 16. **Mail gateway**: turning it on in the interface shows success, but the mail server is not configured and receives nothing.
 17. **Ban too broad**: a serious alert on a website's reply can get that site's address banned for the whole network, for up to 4 hours (read in the code and configuration).
 18. **Machines on the same switch, devices on the Internet router's Wi-Fi**: their traffic does not cross the firewall. This limit stays.
+19. **PC cut off by mistake**: a small harmless program that reads a web page can get its PC isolated (seen in the lab, one run). The PC is released in the interface.

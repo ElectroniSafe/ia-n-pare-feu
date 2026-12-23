@@ -46,9 +46,11 @@ Attacks run in a lab on 23/12/2026 against the published version, default settin
 | Scan of 300 ports from the Internet | flagged, **not blocked** |
 | Antivirus test file (EICAR) downloaded from the web, over HTTP and HTTPS | **not stopped**: the antivirus only checks email |
 | Simulated ransomware, 300 documents on a share | PC cut off after **25 files were hit** |
+| Same ransomware, but documents are replaced under the same name | **not detected**: 300 files hit out of 300 |
 | Simulated ransomware on a Windows PC with the agent, subfolders first | detected, **not stopped**: 508 files encrypted |
 | Requests for a known malicious domain | blocked, 4 out of 4 |
 | IPv6 connections from the Internet to a PC | blocked, 4 out of 4 |
+| False alarm: a small harmless program reads a web page, 6 times | **PC cut off by mistake**, 5 reads out of 6 lost |
 
 **Also in 0.4.3: email alerts are not sent**, and the firewall does not report it. Fixes are planned for 0.4.4. Full list: [SECURITY.md](SECURITY.md#known-limitations).
 

@@ -46,9 +46,11 @@ Attaques jouées en laboratoire le 23/12/2026 sur la version publiée, réglages
 | Balayage de 300 ports depuis Internet | signalé, **pas bloqué** |
 | Fichier de test antivirus (EICAR) téléchargé par le web, en HTTP et en HTTPS | **pas arrêté** : l'antivirus ne contrôle que le courrier |
 | Rançongiciel simulé, 300 documents sur un partage | PC mis à l'écart après **25 fichiers touchés** |
+| Même rançongiciel, mais les documents sont remplacés sous le même nom | **pas détecté** : 300 fichiers touchés sur 300 |
 | Rançongiciel simulé sur un PC Windows avec l'agent, sous-dossiers d'abord | détecté, **pas arrêté** : 508 fichiers chiffrés |
 | Demandes vers un domaine malveillant connu | bloquées, 4 sur 4 |
 | Connexions IPv6 depuis Internet vers un PC | bloquées, 4 sur 4 |
+| Fausse alerte : un petit programme sain lit une page web, 6 fois | **PC mis à l'écart à tort**, 5 lectures sur 6 perdues |
 
 **Aussi en 0.4.3 : les alertes par courriel ne partent pas**, et le pare-feu ne le signale pas. Les corrections sont prévues en 0.4.4. Liste complète : [SECURITY.md](SECURITY.md#limites-connues).
 
