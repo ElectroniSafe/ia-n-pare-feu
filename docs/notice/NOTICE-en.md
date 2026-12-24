@@ -118,7 +118,7 @@ In **router** mode, the box replaces the router: each port carries a separate ne
 
 ### 3.1 Install Ubuntu Server
 
-The box runs on **Ubuntu 26.04 LTS** (tested version). The installer also accepts Debian 13 and Ubuntu 24.04, without full testing.
+The box runs on **Ubuntu 26.04 LTS** (tested version). **Do not use Debian 13 with 0.4.3**: the installer accepts it, but the inspection engine does not start there and the box inspects nothing. A fix is planned for 0.4.4. The installer also accepts Ubuntu 24.04, without full testing.
 
 1. On another computer, download **Ubuntu Server 26.04 LTS** from the official site `ubuntu.com`.
 2. Write the image to the USB stick with a tool such as balenaEtcher or Rufus.

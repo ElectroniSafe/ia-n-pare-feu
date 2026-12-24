@@ -118,7 +118,7 @@ En mode **routeur**, la box remplace le routeur : chaque port porte un réseau s
 
 ### 3.1 Installer Ubuntu Server
 
-La box tourne sur **Ubuntu 26.04 LTS** (version essayée). Debian 13 et Ubuntu 24.04 sont annoncés compatibles par l'installateur, sans essai complet.
+La box tourne sur **Ubuntu 26.04 LTS** (version essayée). **N'utilisez pas Debian 13 avec la 0.4.3** : l'installateur l'accepte, mais le moteur d'inspection n'y démarre pas et la box n'inspecte rien. Correction prévue en 0.4.4. Ubuntu 24.04 est accepté par l'installateur, sans essai complet.
 
 1. Sur un autre ordinateur, téléchargez **Ubuntu Server 26.04 LTS** sur le site officiel `ubuntu.com`.
 2. Copiez l'image sur la clé USB avec un outil comme balenaEtcher ou Rufus.

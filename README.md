@@ -37,6 +37,8 @@
 
 ### Ce qu'il n'arrête pas (0.4.3)
 
+> ⚠️ **Debian 13 : n'utilisez pas la 0.4.3.** Son moteur d'inspection (Suricata) n'y démarre pas : la box n'inspecte rien (constaté au laboratoire le 24/12/2026). Installez-la sur **Ubuntu 26.04**. Correction prévue en 0.4.4.
+
 Attaques jouées en laboratoire le 23/12/2026 sur la version publiée, réglages d'origine, **un passage par attaque**. L'essai sur un PC Windows est à part, le même jour.
 
 | Attaque | Résultat |
@@ -250,8 +252,8 @@ banc (détail, méthode et limites : [docs/MATERIEL.md](docs/MATERIEL.md)) :
   ≥ 1 Gb/s inspecté en entier **mesuré** avec 24 cœurs logiques de 2010 (1,4 Gb/s ; 0,9 avec 12), **estimé** sur 4 à 6
   cœurs récents ;
   plus gros (8 ports, 2,5 à 10 Gb/s) : à mesurer sur le matériel visé.
-- **Système** : Ubuntu 26.04 LTS (testé). Debian 13 et Ubuntu 24.04 sont annoncés compatibles par l'installateur,
-  sans essai complet.
+- **Système** : Ubuntu 26.04 LTS (testé). **Debian 13 : à ne pas utiliser avec la 0.4.3**, l'installateur l'accepte mais
+  l'inspection n'y démarre pas. Ubuntu 24.04 est accepté par l'installateur, sans essai complet.
 - **Sauvegardes intouchables** : un **disque dédié** (renseigné dans `SAUVEGARDE_DISQUE`). Sans lui, le module reste en attente.
 
 ## Installation

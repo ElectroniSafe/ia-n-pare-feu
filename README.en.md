@@ -37,6 +37,8 @@
 
 ### What it does not stop (0.4.3)
 
+> ⚠️ **Debian 13: do not use 0.4.3.** Its inspection engine (Suricata) does not start there: the box inspects nothing (seen in the lab on 24/12/2026). Install it on **Ubuntu 26.04**. A fix is planned for 0.4.4.
+
 Attacks run in a lab on 23/12/2026 against the published version, default settings, **one run per attack**. The Windows PC test was separate, on the same day.
 
 | Attack | Result |
@@ -251,8 +253,8 @@ method and limits, in French: [docs/MATERIEL.md](docs/MATERIEL.md)):
 - **Profiles**: small office (2 ports, 100 to 300 Mb/s): covered by the measurement from 2 cores; SME (4 ports,
   1 Gb/s): ≥ 1 Gb/s fully inspected **measured** with 24 logical 2010 cores (1.4 Gb/s; 0.9 with 12), **estimated**
   on 4 to 6 recent cores; larger (8 ports, 2.5 to 10 Gb/s): to be measured on the target hardware.
-- **System**: Ubuntu 26.04 LTS (tested). Debian 13 and Ubuntu 24.04 are announced as compatible by the installer,
-  without a full test.
+- **System**: Ubuntu 26.04 LTS (tested). **Debian 13: not to be used with 0.4.3**, the installer accepts it but
+  inspection does not start there. The installer accepts Ubuntu 24.04, without a full test.
 - **Untouchable backups**: a **dedicated disk** (set in `SAUVEGARDE_DISQUE`). Without it, the module stays on standby.
 
 ## Installation

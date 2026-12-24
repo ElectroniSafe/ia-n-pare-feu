@@ -55,6 +55,7 @@ Mesurées en laboratoire le 23/12/2026 (un passage par attaque) ou lues dans le 
 17. **Bannissement trop large** : une alerte grave sur la réponse d'un site peut faire bannir l'adresse de ce site pour tout le réseau, jusqu'à 4 h (lu dans le code et la configuration).
 18. **Machines d'un même commutateur, appareils reliés au Wi-Fi de la box Internet** : leur trafic ne traverse pas le pare-feu. Cette limite reste.
 19. **Mise à l'écart à tort** : un petit programme sain qui lit une page web peut faire isoler son PC (vu au laboratoire, un passage). Le PC se libère dans l'interface.
+20. **Debian 13** : la 0.4.3 s'y installe, mais son moteur d'inspection (Suricata) refuse sa configuration et ne démarre pas. La box n'inspecte donc rien (constaté au laboratoire le 24/12/2026). À vérifier avec `systemctl status ianpf-suricata`. Utiliser Ubuntu 26.04, ou attendre la 0.4.4.
 
 ---
 
@@ -111,3 +112,4 @@ Measured in a lab on 23/12/2026 (one run per attack) or read in the code. Fixes 
 17. **Ban too broad**: a serious alert on a website's reply can get that site's address banned for the whole network, for up to 4 hours (read in the code and configuration).
 18. **Machines on the same switch, devices on the Internet router's Wi-Fi**: their traffic does not cross the firewall. This limit stays.
 19. **PC cut off by mistake**: a small harmless program that reads a web page can get its PC isolated (seen in the lab, one run). The PC is released in the interface.
+20. **Debian 13**: 0.4.3 installs there, but its inspection engine (Suricata) rejects its configuration and does not start. The box therefore inspects nothing (seen in the lab on 24/12/2026). Check with `systemctl status ianpf-suricata`. Use Ubuntu 26.04, or wait for 0.4.4.
