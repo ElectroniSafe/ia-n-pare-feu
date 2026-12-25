@@ -729,6 +729,7 @@ La désinstallation remet les configurations d'origine des services utilisés. S
 | Problème | Que faire |
 |---|---|
 | Plus d'Internet après le branchement | Remettez le câble de la box Internet directement dans le switch (10 secondes). Cherchez la cause ensuite, au calme. |
+| Après une courte coupure d'Internet, les sites nouveaux ne s'ouvrent pas (0.4.0 à 0.4.3) | Sur la box : `sudo systemctl restart ianpf-unbound`. Internet revient aussitôt. La commande dure une dizaine de secondes, pendant lesquelles les noms ne sont plus filtrés par la box. Sans cela, l'attente est d'environ 15 minutes. Correction prévue en 0.4.4. |
 | `ianpf-activer-pont` affiche « ÉCHEC » | L'ancienne configuration est déjà remise. Vérifiez que le câble de la box Internet est bien au **port 1**, puis relancez. |
 | Les cartes ne sont pas dans le bon rôle | Corrigez `PORT_WAN`, `PORT_LAN`, `PORT_CAM`, `PORT_SRV` dans `/etc/ianpf/ianpf.conf`, puis relancez `ianpf-activer-pont`. |
 | La page `https://…:8443` ne s'ouvre pas | Ouvrez-la depuis un PC du **réseau local**. Vérifiez l'adresse affichée sur l'écran de la box. |

@@ -39,6 +39,8 @@
 
 > ⚠️ **Debian 13: do not use 0.4.3.** Its inspection engine (Suricata) does not start there: the box inspects nothing (seen in the lab on 24/12/2026). Install it on **Ubuntu 26.04**. A fix is planned for 0.4.4.
 
+> ⚠️ **Short Internet outage: up to 15 minutes without new sites (0.4.0 to 0.4.3).** Measured in the lab on 25/12/2026 on 0.4.3: after a 10-second outage, sites already visited open, but names never asked before keep failing for almost 15 minutes. **Workaround:** `sudo systemctl restart ianpf-unbound` on the box. Internet comes back at once; the command takes about ten seconds, during which names are not filtered by the box. A fix is planned for 0.4.4.
+
 Attacks run in a lab on 23/12/2026 against the published version, default settings, **one run per attack**. The Windows PC test was separate, on the same day.
 
 | Attack | Result |

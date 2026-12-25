@@ -731,6 +731,7 @@ Uninstalling restores the original configuration of the services used. If anonym
 | Problem | What to do |
 |---|---|
 | No Internet after the switch-over | Plug the Internet router cable straight back into the switch (10 seconds). Look for the cause later, calmly. |
+| After a short Internet outage, new sites do not open (0.4.0 to 0.4.3) | On the box: `sudo systemctl restart ianpf-unbound`. Internet comes back at once. The command takes about ten seconds, during which names are not filtered by the box. Otherwise the wait is about 15 minutes. A fix is planned for 0.4.4. |
 | `ianpf-activer-pont` shows "ÉCHEC" (failure) | The old configuration is already back. Check the Internet router cable is in **port 1**, then run it again. |
 | The cards are in the wrong role | Fix `PORT_WAN`, `PORT_LAN`, `PORT_CAM`, `PORT_SRV` in `/etc/ianpf/ianpf.conf`, then run `ianpf-activer-pont` again. |
 | The page `https://…:8443` does not open | Open it from a PC on the **local network**. Check the address shown on the box screen. |

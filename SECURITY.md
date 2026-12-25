@@ -56,6 +56,7 @@ Mesurées en laboratoire le 23/12/2026 (un passage par attaque) ou lues dans le 
 18. **Machines d'un même commutateur, appareils reliés au Wi-Fi de la box Internet** : leur trafic ne traverse pas le pare-feu. Cette limite reste.
 19. **Mise à l'écart à tort** : un petit programme sain qui lit une page web peut faire isoler son PC (vu au laboratoire, un passage). Le PC se libère dans l'interface.
 20. **Debian 13** : la 0.4.3 s'y installe, mais son moteur d'inspection (Suricata) refuse sa configuration et ne démarre pas. La box n'inspecte donc rien (constaté au laboratoire le 24/12/2026). À vérifier avec `systemctl status ianpf-suricata`. Utiliser Ubuntu 26.04, ou attendre la 0.4.4.
+21. **Coupure d'Internet courte (0.4.0 à 0.4.3)** : après une coupure de 10 secondes, le DNS filtrant juge ses résolveurs hors service et ne les réessaie qu'environ 15 minutes plus tard. Les noms déjà en mémoire répondent, les autres échouent (879 s mesurées au laboratoire le 25/12/2026 sur la 0.4.3 ; mêmes réglages depuis la 0.4.0). Dépannage : `sudo systemctl restart ianpf-unbound`. Correction prévue en 0.4.4.
 
 ---
 
@@ -113,3 +114,4 @@ Measured in a lab on 23/12/2026 (one run per attack) or read in the code. Fixes 
 18. **Machines on the same switch, devices on the Internet router's Wi-Fi**: their traffic does not cross the firewall. This limit stays.
 19. **PC cut off by mistake**: a small harmless program that reads a web page can get its PC isolated (seen in the lab, one run). The PC is released in the interface.
 20. **Debian 13**: 0.4.3 installs there, but its inspection engine (Suricata) rejects its configuration and does not start. The box therefore inspects nothing (seen in the lab on 24/12/2026). Check with `systemctl status ianpf-suricata`. Use Ubuntu 26.04, or wait for 0.4.4.
+21. **Short Internet outage (0.4.0 to 0.4.3)**: after a 10-second outage, the filtering DNS considers its resolvers down and only retries them about 15 minutes later. Names already in memory are answered, the others fail (879 s measured in the lab on 25/12/2026 on 0.4.3; same settings since 0.4.0). Workaround: `sudo systemctl restart ianpf-unbound`. A fix is planned for 0.4.4.
