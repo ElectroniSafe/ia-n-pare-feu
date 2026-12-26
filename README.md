@@ -41,6 +41,8 @@
 
 > ⚠️ **Coupure d'Internet courte : jusqu'à 15 minutes sans nouveaux sites (0.4.0 à 0.4.3).** Mesuré au laboratoire le 25/12/2026 sur la 0.4.3 : après une coupure de 10 secondes, les sites déjà visités s'ouvrent, mais les noms jamais demandés échouent encore pendant près de 15 minutes. **Dépannage :** `sudo systemctl restart ianpf-unbound` sur la box. Internet revient aussitôt ; la commande dure une dizaine de secondes, pendant lesquelles les noms ne sont plus filtrés par la box. Correction prévue en 0.4.4.
 
+> ⚠️ **Agent Windows : seuls Documents et Bureau sont surveillés (0.4.0 à 0.4.3).** L'agent surveille les dossiers Documents et Bureau de chaque utilisateur (OneDrive compris) et la racine des clés USB. Un rançongiciel qui chiffre un autre dossier du PC, par exemple Téléchargements ou `C:\Compta`, n'est ni signalé ni arrêté par l'agent : 505 documents perdus sur 505 dans Téléchargements, au laboratoire, le 25/12/2026, avec une version de développement qui surveille les mêmes dossiers. **En attendant :** rangez les documents de travail dans Documents ou sur le Bureau, et gardez une sauvegarde débranchée. Même dans ces dossiers, l'arrêt n'est pas garanti. Correction prévue en 0.4.4.
+
 Attaques jouées en laboratoire le 23/12/2026 sur la version publiée, réglages d'origine, **un passage par attaque**. L'essai sur un PC Windows est à part, le même jour.
 
 | Attaque | Résultat |

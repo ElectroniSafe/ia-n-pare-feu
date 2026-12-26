@@ -437,6 +437,8 @@ Page **Réseau › Postes Windows** (Mode avancé). *Fonction récente* : l'agen
 
 L'agent **ne remplace pas l'antivirus**. Il règle Microsoft Defender, ferme les portes qu'un rançongiciel utilise pour sauter de PC en PC, pose des fichiers pièges et envoie un signe de vie à la box.
 
+> ⚠️ **Agent Windows : seuls Documents et Bureau sont surveillés (0.4.0 à 0.4.3).** L'agent surveille les dossiers Documents et Bureau de chaque utilisateur (OneDrive compris) et la racine des clés USB. Un rançongiciel qui chiffre un autre dossier du PC, par exemple Téléchargements ou `C:\Compta`, n'est ni signalé ni arrêté par l'agent : 505 documents perdus sur 505 dans Téléchargements, au laboratoire, le 25/12/2026, avec une version de développement qui surveille les mêmes dossiers. **En attendant :** rangez les documents de travail dans Documents ou sur le Bureau, et gardez une sauvegarde débranchée. Même dans ces dossiers, l'arrêt n'est pas garanti. Correction prévue en 0.4.4.
+
 ![Postes Windows](captures/fr/18-postes-windows.png)
 
 ### 8.1 Créer un code d'appairage

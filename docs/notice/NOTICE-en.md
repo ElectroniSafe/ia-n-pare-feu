@@ -439,6 +439,8 @@ Page **Network › Windows workstations** (Advanced mode). *Recent feature*: the
 
 The agent **does not replace the antivirus**. It configures Microsoft Defender, closes the doors ransomware uses to jump from PC to PC, places decoy files and sends a sign of life to the box.
 
+> ⚠️ **Windows agent: only Documents and Desktop are watched (0.4.0 to 0.4.3).** The agent watches each user's Documents and Desktop folders (OneDrive included) and the root of USB sticks. Ransomware that encrypts another folder of the PC, for example Downloads or `C:\Accounts`, is neither reported nor stopped by the agent: 505 documents lost out of 505 in Downloads, in the lab, on 25/12/2026, with a development version that watches the same folders. **In the meantime:** keep work documents in Documents or on the Desktop, and keep an unplugged backup. Even in these folders, stopping the attack is not guaranteed. A fix is planned for 0.4.4.
+
 ![Windows workstations](captures/en/18-windows-pcs.png)
 
 ### 8.1 Create a pairing code

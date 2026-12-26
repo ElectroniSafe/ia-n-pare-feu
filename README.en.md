@@ -41,6 +41,8 @@
 
 > ⚠️ **Short Internet outage: up to 15 minutes without new sites (0.4.0 to 0.4.3).** Measured in the lab on 25/12/2026 on 0.4.3: after a 10-second outage, sites already visited open, but names never asked before keep failing for almost 15 minutes. **Workaround:** `sudo systemctl restart ianpf-unbound` on the box. Internet comes back at once; the command takes about ten seconds, during which names are not filtered by the box. A fix is planned for 0.4.4.
 
+> ⚠️ **Windows agent: only Documents and Desktop are watched (0.4.0 to 0.4.3).** The agent watches each user's Documents and Desktop folders (OneDrive included) and the root of USB sticks. Ransomware that encrypts another folder of the PC, for example Downloads or `C:\Accounts`, is neither reported nor stopped by the agent: 505 documents lost out of 505 in Downloads, in the lab, on 25/12/2026, with a development version that watches the same folders. **In the meantime:** keep work documents in Documents or on the Desktop, and keep an unplugged backup. Even in these folders, stopping the attack is not guaranteed. A fix is planned for 0.4.4.
+
 Attacks run in a lab on 23/12/2026 against the published version, default settings, **one run per attack**. The Windows PC test was separate, on the same day.
 
 | Attack | Result |
